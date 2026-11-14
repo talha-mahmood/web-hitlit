@@ -753,6 +753,94 @@ export type Database = {
           },
         ]
       }
+      direct_message_reads: {
+        Row: {
+          friendship_id: string
+          last_read_at: string
+          user_id: string
+        }
+        Insert: {
+          friendship_id: string
+          last_read_at?: string
+          user_id: string
+        }
+        Update: {
+          friendship_id?: string
+          last_read_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "direct_message_reads_friendship_id_fkey"
+            columns: ["friendship_id"]
+            isOneToOne: false
+            referencedRelation: "friendships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "direct_message_reads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      direct_messages: {
+        Row: {
+          created_at: string
+          deleted_at: string | null
+          friendship_id: string
+          id: string
+          message: string
+          parent_id: string | null
+          sender_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          deleted_at?: string | null
+          friendship_id: string
+          id?: string
+          message: string
+          parent_id?: string | null
+          sender_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          deleted_at?: string | null
+          friendship_id?: string
+          id?: string
+          message?: string
+          parent_id?: string | null
+          sender_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "direct_messages_friendship_id_fkey"
+            columns: ["friendship_id"]
+            isOneToOne: false
+            referencedRelation: "friendships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "direct_messages_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "direct_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "direct_messages_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       event_chat_reads: {
         Row: {
           event_id: string
@@ -1205,6 +1293,100 @@ export type Database = {
             columns: ["match_id"]
             isOneToOne: false
             referencedRelation: "football_matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      friend_requests: {
+        Row: {
+          created_at: string
+          deleted_at: string | null
+          id: string
+          note: string | null
+          receiver_id: string
+          sender_id: string
+          status: Database["public"]["Enums"]["friend_request_status_type"]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          note?: string | null
+          receiver_id: string
+          sender_id: string
+          status?: Database["public"]["Enums"]["friend_request_status_type"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          note?: string | null
+          receiver_id?: string
+          sender_id?: string
+          status?: Database["public"]["Enums"]["friend_request_status_type"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "friend_requests_receiver_id_fkey"
+            columns: ["receiver_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "friend_requests_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      friendships: {
+        Row: {
+          created_at: string
+          friend_request_id: string | null
+          id: string
+          user_a_id: string
+          user_b_id: string
+        }
+        Insert: {
+          created_at?: string
+          friend_request_id?: string | null
+          id?: string
+          user_a_id: string
+          user_b_id: string
+        }
+        Update: {
+          created_at?: string
+          friend_request_id?: string | null
+          id?: string
+          user_a_id?: string
+          user_b_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "friendships_friend_request_id_fkey"
+            columns: ["friend_request_id"]
+            isOneToOne: false
+            referencedRelation: "friend_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "friendships_user_a_id_fkey"
+            columns: ["user_a_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "friendships_user_b_id_fkey"
+            columns: ["user_b_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -2868,12 +3050,12 @@ export type Database = {
           id: string
           idempotency_key: string
           match_format: string
-          sport_id: string
           receiver_squad_id: string
           responded_at: string | null
           responded_by: string | null
           scheduled_at: string
           sender_squad_id: string
+          sport_id: string
           status: string
           total_players: number | null
           updated_at: string
@@ -2885,12 +3067,12 @@ export type Database = {
           id?: string
           idempotency_key: string
           match_format: string
-          sport_id: string
           receiver_squad_id: string
           responded_at?: string | null
           responded_by?: string | null
           scheduled_at: string
           sender_squad_id: string
+          sport_id: string
           status?: string
           total_players?: number | null
           updated_at?: string
@@ -2902,85 +3084,39 @@ export type Database = {
           id?: string
           idempotency_key?: string
           match_format?: string
-          sport_id?: string
           receiver_squad_id?: string
           responded_at?: string | null
           responded_by?: string | null
           scheduled_at?: string
           sender_squad_id?: string
-          status?: string
-          total_players?: number | null
-          updated_at?: string
-          venue?: string
-        }
-        Relationships: [
-          { foreignKeyName: "team_challenges_sender_squad_id_fkey"; columns: ["sender_squad_id"]; isOneToOne: false; referencedRelation: "squads"; referencedColumns: ["id"] },
-          { foreignKeyName: "team_challenges_receiver_squad_id_fkey"; columns: ["receiver_squad_id"]; isOneToOne: false; referencedRelation: "squads"; referencedColumns: ["id"] },
-        ]
-      }
-      team_fixtures: {
-        Row: {
-          away_squad_id: string
-          challenge_id: string
-          created_at: string
-          football_match_id: string | null
-          game_id: string | null
-          home_squad_id: string
-          id: string
-          match_format: string
-          sport_id: string
-          scorecard_table: string | null
-          scorecard_match_id: string | null
-          result: string | null
-          scheduled_at: string
-          status: string
-          total_players: number | null
-          updated_at: string
-          venue: string
-        }
-        Insert: {
-          away_squad_id: string
-          challenge_id: string
-          created_at?: string
-          football_match_id?: string | null
-          game_id?: string | null
-          home_squad_id: string
-          id?: string
-          match_format: string
-          sport_id: string
-          scorecard_table?: string | null
-          scorecard_match_id?: string | null
-          result?: string | null
-          scheduled_at: string
-          status?: string
-          total_players?: number | null
-          updated_at?: string
-          venue: string
-        }
-        Update: {
-          away_squad_id?: string
-          challenge_id?: string
-          created_at?: string
-          football_match_id?: string | null
-          game_id?: string | null
-          home_squad_id?: string
-          id?: string
-          match_format?: string
           sport_id?: string
-          scorecard_table?: string | null
-          scorecard_match_id?: string | null
-          result?: string | null
-          scheduled_at?: string
           status?: string
           total_players?: number | null
           updated_at?: string
           venue?: string
         }
         Relationships: [
-          { foreignKeyName: "team_fixtures_challenge_id_fkey"; columns: ["challenge_id"]; isOneToOne: true; referencedRelation: "team_challenges"; referencedColumns: ["id"] },
-          { foreignKeyName: "team_fixtures_home_squad_id_fkey"; columns: ["home_squad_id"]; isOneToOne: false; referencedRelation: "squads"; referencedColumns: ["id"] },
-          { foreignKeyName: "team_fixtures_away_squad_id_fkey"; columns: ["away_squad_id"]; isOneToOne: false; referencedRelation: "squads"; referencedColumns: ["id"] },
-          { foreignKeyName: "team_fixtures_game_id_fkey"; columns: ["game_id"]; isOneToOne: false; referencedRelation: "games"; referencedColumns: ["id"] },
+          {
+            foreignKeyName: "team_challenges_receiver_squad_id_fkey"
+            columns: ["receiver_squad_id"]
+            isOneToOne: false
+            referencedRelation: "squads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_challenges_sender_squad_id_fkey"
+            columns: ["sender_squad_id"]
+            isOneToOne: false
+            referencedRelation: "squads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_challenges_sport_id_fkey"
+            columns: ["sport_id"]
+            isOneToOne: false
+            referencedRelation: "sports"
+            referencedColumns: ["id"]
+          },
         ]
       }
       team_chat_reads: {
@@ -3012,6 +3148,109 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_fixtures: {
+        Row: {
+          away_squad_id: string
+          challenge_id: string
+          created_at: string
+          football_match_id: string | null
+          game_id: string | null
+          home_squad_id: string
+          id: string
+          match_format: string
+          result: string | null
+          scheduled_at: string
+          scorecard_match_id: string | null
+          scorecard_table: string | null
+          sport_id: string
+          status: string
+          total_players: number | null
+          updated_at: string
+          venue: string
+        }
+        Insert: {
+          away_squad_id: string
+          challenge_id: string
+          created_at?: string
+          football_match_id?: string | null
+          game_id?: string | null
+          home_squad_id: string
+          id?: string
+          match_format: string
+          result?: string | null
+          scheduled_at: string
+          scorecard_match_id?: string | null
+          scorecard_table?: string | null
+          sport_id: string
+          status?: string
+          total_players?: number | null
+          updated_at?: string
+          venue: string
+        }
+        Update: {
+          away_squad_id?: string
+          challenge_id?: string
+          created_at?: string
+          football_match_id?: string | null
+          game_id?: string | null
+          home_squad_id?: string
+          id?: string
+          match_format?: string
+          result?: string | null
+          scheduled_at?: string
+          scorecard_match_id?: string | null
+          scorecard_table?: string | null
+          sport_id?: string
+          status?: string
+          total_players?: number | null
+          updated_at?: string
+          venue?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_fixtures_away_squad_id_fkey"
+            columns: ["away_squad_id"]
+            isOneToOne: false
+            referencedRelation: "squads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_fixtures_challenge_id_fkey"
+            columns: ["challenge_id"]
+            isOneToOne: true
+            referencedRelation: "team_challenges"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_fixtures_football_match_id_fkey"
+            columns: ["football_match_id"]
+            isOneToOne: true
+            referencedRelation: "football_matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_fixtures_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_fixtures_home_squad_id_fkey"
+            columns: ["home_squad_id"]
+            isOneToOne: false
+            referencedRelation: "squads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_fixtures_sport_id_fkey"
+            columns: ["sport_id"]
+            isOneToOne: false
+            referencedRelation: "sports"
             referencedColumns: ["id"]
           },
         ]
@@ -3865,6 +4104,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_friend_request: {
+        Args: { p_request_id: string }
+        Returns: undefined
+      }
       accept_game_invite: { Args: { p_invite_id: string }; Returns: undefined }
       accept_squad_invite: { Args: { p_invite_id: string }; Returns: undefined }
       accept_team_invite: { Args: { p_invite_id: string }; Returns: undefined }
@@ -3877,6 +4120,14 @@ export type Database = {
         Returns: string
       }
       can_view_poll: { Args: { p_poll_id: string }; Returns: boolean }
+      cancel_friend_request: {
+        Args: { p_request_id: string }
+        Returns: undefined
+      }
+      cancel_team_challenge: {
+        Args: { p_challenge_id: string }
+        Returns: undefined
+      }
       create_notification: {
         Args: {
           p_body: string
@@ -3885,6 +4136,10 @@ export type Database = {
           p_type: string
           p_user_id: string
         }
+        Returns: undefined
+      }
+      decline_friend_request: {
+        Args: { p_request_id: string }
         Returns: undefined
       }
       decline_game_invite: { Args: { p_invite_id: string }; Returns: undefined }
@@ -3901,6 +4156,10 @@ export type Database = {
       delete_own_chat_message: {
         Args: { p_message_id: string; p_table: string }
         Returns: undefined
+      }
+      ensure_team_fixture_game: {
+        Args: { p_fixture_id: string }
+        Returns: string
       }
       expire_past_games: { Args: never; Returns: undefined }
       generate_event_code: { Args: never; Returns: string }
@@ -3966,11 +4225,23 @@ export type Database = {
         Args: { target_user_id: string; target_venue_id: string }
         Returns: undefined
       }
-      is_superadmin: { Args: never; Returns: boolean }
+      is_game_host: { Args: { p_game_id: string }; Returns: boolean }
       is_squad_manager: { Args: { p_squad_id: string }; Returns: boolean }
-      link_team_fixture_scorecard: { Args: { p_fixture_id: string; p_football_match_id: string }; Returns: undefined }
+      is_superadmin: { Args: never; Returns: boolean }
       is_venue_admin: { Args: { target_venue_id: string }; Returns: boolean }
       is_venue_owner: { Args: { target_venue_id: string }; Returns: boolean }
+      link_team_fixture_scorecard: {
+        Args: { p_fixture_id: string; p_football_match_id: string }
+        Returns: undefined
+      }
+      link_team_fixture_scorecard_sport: {
+        Args: {
+          p_fixture_id: string
+          p_scorecard_match_id: string
+          p_scorecard_table: string
+        }
+        Returns: undefined
+      }
       moderate_remove_content: {
         Args: { p_report_id: string }
         Returns: undefined
@@ -3980,37 +4251,64 @@ export type Database = {
         Returns: undefined
       }
       reject_pending_team: { Args: { p_team_id: string }; Returns: undefined }
+      remove_friend: { Args: { p_other_user_id: string }; Returns: undefined }
+      respond_to_team_challenge: {
+        Args: { p_accept: boolean; p_challenge_id: string }
+        Returns: string
+      }
       respond_to_venue_review: {
         Args: { response_text: string; target_review_id: string }
         Returns: undefined
       }
-      respond_to_team_challenge: { Args: { p_accept: boolean; p_challenge_id: string }; Returns: string }
       revoke_venue_admin: {
         Args: { target_user_id: string; target_venue_id: string }
         Returns: undefined
+      }
+      send_friend_request: {
+        Args: { p_note?: string; p_receiver_id: string }
+        Returns: string
       }
       send_personalized_invite: {
         Args: { p_message: string; p_recipient_id: string }
         Returns: undefined
       }
-      send_team_challenge: {
-        Args: {
-          p_idempotency_key: string
-          p_match_format: string
-          p_receiver_squad_id: string
-          p_scheduled_at: string
-          p_sender_squad_id: string
-          p_venue: string
-          p_sport_id: string
-          p_total_players: number
-        }
-        Returns: string
-      }
-      link_team_fixture_scorecard_sport: {
-        Args: { p_fixture_id: string; p_scorecard_match_id: string; p_scorecard_table: string }
-        Returns: undefined
-      }
-      cancel_team_challenge: { Args: { p_challenge_id: string }; Returns: undefined }
+      send_team_challenge:
+        | {
+            Args: {
+              p_idempotency_key: string
+              p_match_format: string
+              p_receiver_squad_id: string
+              p_scheduled_at: string
+              p_sender_squad_id: string
+              p_venue: string
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              p_idempotency_key: string
+              p_match_format: string
+              p_receiver_squad_id: string
+              p_scheduled_at: string
+              p_sender_squad_id: string
+              p_sport_id: string
+              p_venue: string
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              p_idempotency_key: string
+              p_match_format: string
+              p_receiver_squad_id: string
+              p_scheduled_at: string
+              p_sender_squad_id: string
+              p_sport_id: string
+              p_total_players: number
+              p_venue: string
+            }
+            Returns: string
+          }
       squad_add_members_to_team: {
         Args: {
           p_member_user_ids: string[]
@@ -4056,6 +4354,7 @@ export type Database = {
         | "EXPIRED"
         | "COMPLETED"
         | "BLOCKED"
+      friend_request_status_type: "pending" | "accepted" | "declined"
       game_gender_type: "male" | "female" | "mixed"
       game_invite_status_type: "pending" | "accepted" | "declined"
       game_player_status_type:
@@ -4228,6 +4527,7 @@ export const Constants = {
         "COMPLETED",
         "BLOCKED",
       ],
+      friend_request_status_type: ["pending", "accepted", "declined"],
       game_gender_type: ["male", "female", "mixed"],
       game_invite_status_type: ["pending", "accepted", "declined"],
       game_player_status_type: [
@@ -4256,7 +4556,12 @@ export const Constants = {
       squad_role_type: ["captain", "member", "host"],
       tournament_format_type: ["KNOCKOUT", "LEAGUE", "POOL", "MANUAL"],
       tournament_team_invite_status_type: ["pending", "accepted", "declined"],
-      tournament_team_manual_status_type: ["PENDING", "QUALIFIED", "KNOCKED_OUT", "CHAMPION"],
+      tournament_team_manual_status_type: [
+        "PENDING",
+        "QUALIFIED",
+        "KNOCKED_OUT",
+        "CHAMPION",
+      ],
       tournament_team_status_type: [
         "FORMING",
         "PENDING_HOST_APPROVAL",

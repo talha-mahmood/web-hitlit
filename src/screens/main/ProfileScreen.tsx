@@ -14,6 +14,7 @@ import { useAuthStore } from "../../store/authStore";
 import { useProfileStats } from "../../hooks/useProfileStats";
 import { usePlayerPublicProfile } from "../../hooks/usePlayers";
 import { useFollowState } from "../../hooks/usePlayerFollows";
+import { useFriendsList } from "../../hooks/useFriends";
 import { computeRating, computeRankingRating, getRatingTierInfo } from "../../lib/playerRating";
 import PlayerStatCards from "../../components/PlayerStatCards";
 import JerseyNumberCard from "../../components/JerseyNumberCard";
@@ -167,6 +168,7 @@ export default function ProfileScreen() {
   const { data: allSportsProfile } = usePlayerPublicProfile(userId);
   const sportsPlayed = allSportsProfile?.sportBreakdown ?? [];
   const { data: followState } = useFollowState(userId, userId);
+  const { data: friends } = useFriendsList(userId);
   const { data: cricketFigures } = usePlayerCricketFigures(player?.fullName, filterSportId);
   const hasCricketData = !!cricketFigures && cricketFigures.length > 0;
   // Same tab-set resolution PlayerProfileScreen uses when viewing someone
@@ -335,6 +337,13 @@ export default function ProfileScreen() {
                 </Text>
               </View>
             )}
+            <Pressable onPress={() => navigation.navigate("FriendsList")} className="flex-row items-center mt-1" style={{ gap: 4 }} hitSlop={6}>
+              <Ionicons name="person-add-outline" size={10} color={colors.muted} />
+              <Text className="text-muted" style={{ fontSize: 10 }}>
+                {friends?.length ?? 0} friend{(friends?.length ?? 0) === 1 ? "" : "s"}
+              </Text>
+              <Ionicons name="chevron-forward" size={10} color={colors.muted} />
+            </Pressable>
           </View>
           <Pressable
             onPress={() => navigation.navigate("AccountSettings")}

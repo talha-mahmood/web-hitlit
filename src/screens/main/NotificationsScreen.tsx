@@ -23,6 +23,7 @@ import {
   useTeamInviteStatuses,
   useSquadInviteStatuses,
 } from "../../hooks/useInvites";
+import { useAcceptFriendRequest, useDeclineFriendRequest, useFriendRequestStatuses } from "../../hooks/useFriends";
 import type { NotificationRow } from "../../lib/api/notifications";
 import { colors } from "../../constants/theme";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
@@ -68,6 +69,10 @@ const TYPE_META: Record<string, { icon: keyof typeof Ionicons.glyphMap; color: s
   team_challenge_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
   team_challenge_cancelled: { icon: "remove-circle", color: "#DC2626", bg: "bg-red-50" },
   team_fixture_confirmed: { icon: "calendar", get color() { return colors.primary; }, bg: "bg-primary-light" },
+  friend_request: { icon: "person-add", get color() { return colors.primary; }, bg: "bg-primary-light" },
+  friend_request_accepted: { icon: "checkmark-circle", color: "#16A34A", bg: "bg-green-50" },
+  friend_request_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
+  friend_removed: { icon: "person-remove", color: "#DC2626", bg: "bg-red-50" },
 };
 function timeAgo(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -85,7 +90,7 @@ function timeAgo(iso: string): string {
 // gameId covers games, tournaments, and team events (all surfaced on the
 // game detail screen); squadId covers squad events; inviteId is only set on
 // a team_invite, for its inline Approve/Decline below.
-function resolveTarget(n: NotificationRow): { gameId?: string; squadId?: string; commentId?: string; inviteId?: string; challengeId?: string } {
+function resolveTarget(n: NotificationRow): { gameId?: string; squadId?: string; commentId?: string; inviteId?: string; challengeId?: string; friendRequestId?: string } {
   const data = (n.data ?? {}) as Record<string, unknown>;
   const value = (...keys: string[]) => {
     for (const key of keys) {
@@ -100,6 +105,7 @@ function resolveTarget(n: NotificationRow): { gameId?: string; squadId?: string;
     commentId: value("commentId", "comment_id"),
     inviteId: value("inviteId", "invite_id"),
     challengeId: value("challengeId", "challenge_id"),
+    friendRequestId: value("friendRequestId", "friend_request_id"),
   };
 }
 
@@ -209,6 +215,8 @@ export default function NotificationsScreen() {
   const declineTeamInvite = useDeclineTeamInvite();
   const acceptSquadInvite = useAcceptSquadInviteFromNotification();
   const declineSquadInvite = useDeclineSquadInviteFromNotification();
+  const acceptFriendRequest = useAcceptFriendRequest();
+  const declineFriendRequest = useDeclineFriendRequest();
   // Instant local overlay for "I just acted on this" — shows the resolved
   // label right away, before the status queries below have refetched. The
   // real, persisted source of truth is each invite's own status row (see
@@ -228,6 +236,11 @@ export default function NotificationsScreen() {
     .filter((id): id is string => !!id);
   const { data: teamInviteStatuses } = useTeamInviteStatuses(teamInviteIds);
   const { data: squadInviteStatuses } = useSquadInviteStatuses(squadInviteIds);
+  const friendRequestIds = (notifications ?? [])
+    .filter((n) => n.type === "friend_request")
+    .map((n) => resolveTarget(n).friendRequestId)
+    .filter((id): id is string => !!id);
+  const { data: friendRequestStatuses } = useFriendRequestStatuses(friendRequestIds);
 
   const hasUnread = (notifications ?? []).some((n) => !n.is_read);
 
@@ -252,6 +265,12 @@ export default function NotificationsScreen() {
         break;
       case "EventChat":
         navigation.navigate("EventChat", target.params);
+        break;
+      case "DirectChat":
+        navigation.navigate("DirectChat", target.params);
+        break;
+      case "PlayerProfile":
+        navigation.navigate("PlayerProfile", target.params);
         break;
       case "SquadDetail":
         navigation.navigate("Community", { screen: "SquadDetail", params: target.params });
@@ -335,6 +354,30 @@ export default function NotificationsScreen() {
     });
   };
 
+  // Same "instant local overlay over the real persisted status" shape as
+  // the invite handlers above, reusing the same respondedInvites map keyed
+  // by the friend request's own id (ids never collide across notification
+  // types, so one map covers both).
+  const handleApproveFriendRequest = (n: NotificationRow, requestId: string) => {
+    acceptFriendRequest.mutate(requestId, {
+      onSuccess: () => {
+        setRespondedInvites((prev) => new Map(prev).set(requestId, "accepted"));
+        if (!n.is_read) markRead.mutate(n.id);
+      },
+      onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not accept this request.")),
+    });
+  };
+
+  const handleDeclineFriendRequest = (n: NotificationRow, requestId: string) => {
+    declineFriendRequest.mutate(requestId, {
+      onSuccess: () => {
+        setRespondedInvites((prev) => new Map(prev).set(requestId, "declined"));
+        if (!n.is_read) markRead.mutate(n.id);
+      },
+      onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not decline this request.")),
+    });
+  };
+
   return (
     <View className="flex-1 bg-app" style={{ paddingTop: insets.top + 12 }}>
       <View className="flex-row items-center justify-center px-6 mb-7" style={{ minHeight: 52 }}>
@@ -387,8 +430,9 @@ export default function NotificationsScreen() {
             </View>
           }
           renderItem={({ item }) => {
-            const { inviteId } = resolveTarget(item);
+            const { inviteId, friendRequestId } = resolveTarget(item);
             const isInviteType = item.type === "team_invite" || item.type === "squad_invite";
+            const isFriendRequestType = item.type === "friend_request";
             // Local "just acted on it" overlay wins instantly; otherwise fall
             // back to the invite's actual persisted status; default to
             // "pending" while that query hasn't loaded yet so the buttons
@@ -398,20 +442,31 @@ export default function NotificationsScreen() {
               : item.type === "squad_invite"
                 ? squadInviteStatuses?.[inviteId]
                 : teamInviteStatuses?.[inviteId];
+            const friendRequestDbStatus = friendRequestId ? friendRequestStatuses?.[friendRequestId] : undefined;
             const effectiveStatus = (inviteId ? respondedInvites.get(inviteId) : undefined) ?? dbStatus ?? "pending";
+            const effectiveFriendRequestStatus =
+              (friendRequestId ? respondedInvites.get(friendRequestId) : undefined) ?? friendRequestDbStatus ?? "pending";
             const isPendingInvite = isInviteType && !!inviteId && effectiveStatus === "pending";
+            const isPendingFriendRequest = isFriendRequestType && !!friendRequestId && effectiveFriendRequestStatus === "pending";
             const resolvedInviteLabel =
               isInviteType && !!inviteId && effectiveStatus !== "pending"
                 ? effectiveStatus === "accepted"
                   ? ("Approved" as const)
                   : ("Declined" as const)
-                : undefined;
+                : isFriendRequestType && !!friendRequestId && effectiveFriendRequestStatus !== "pending"
+                  ? effectiveFriendRequestStatus === "accepted"
+                    ? ("Approved" as const)
+                    : ("Declined" as const)
+                  : undefined;
             const isResponding =
-              !!inviteId &&
-              ((acceptTeamInvite.isPending && acceptTeamInvite.variables === inviteId) ||
-                (declineTeamInvite.isPending && declineTeamInvite.variables === inviteId) ||
-                (acceptSquadInvite.isPending && acceptSquadInvite.variables === inviteId) ||
-                (declineSquadInvite.isPending && declineSquadInvite.variables === inviteId));
+              (!!inviteId &&
+                ((acceptTeamInvite.isPending && acceptTeamInvite.variables === inviteId) ||
+                  (declineTeamInvite.isPending && declineTeamInvite.variables === inviteId) ||
+                  (acceptSquadInvite.isPending && acceptSquadInvite.variables === inviteId) ||
+                  (declineSquadInvite.isPending && declineSquadInvite.variables === inviteId))) ||
+              (!!friendRequestId &&
+                ((acceptFriendRequest.isPending && acceptFriendRequest.variables === friendRequestId) ||
+                  (declineFriendRequest.isPending && declineFriendRequest.variables === friendRequestId)));
             return (
               <NotificationCard
                 notification={item}
@@ -424,7 +479,13 @@ export default function NotificationsScreen() {
                         onDecline: () => handleDeclineInvite(item, inviteId!),
                         isResponding,
                       }
-                    : undefined
+                    : isPendingFriendRequest
+                      ? {
+                          onApprove: () => handleApproveFriendRequest(item, friendRequestId!),
+                          onDecline: () => handleDeclineFriendRequest(item, friendRequestId!),
+                          isResponding,
+                        }
+                      : undefined
                 }
                 resolvedInviteLabel={resolvedInviteLabel}
               />

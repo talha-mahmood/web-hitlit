@@ -21,6 +21,7 @@ import ExploreEventsScreen from "../screens/events/ExploreEventsScreen";
 import EventDetailScreen from "../screens/events/EventDetailScreen";
 import EventChatScreen from "../screens/events/EventChatScreen";
 import NotificationsScreen from "../screens/main/NotificationsScreen";
+import DirectChatScreen from "../screens/players/DirectChatScreen";
 import TeamChallengesScreen from "../screens/squads/TeamChallengesScreen";
 import ChallengeTeamsScreen from "../screens/squads/ChallengeTeamsScreen";
 import TeamChallengeDetailsScreen from "../screens/squads/TeamChallengeDetailsScreen";
@@ -79,6 +80,7 @@ export type HomeStackParamList = {
   PlayersDashboard: undefined;
   // sportId/sportName: set when opened from Top Players with a sport filter on.
   PlayerProfile: { userId: string; sportId?: string; sportName?: string };
+  DirectChat: { friendshipId: string; otherUserId?: string; otherUserName?: string };
   ManualScore: ManualScoreParams;
   NewMatch: { prefill?: ScorecardPrefill; teamFixture?: TeamFixturePrefill } | undefined;
   LiveScoring: { matchId: string };
@@ -137,6 +139,7 @@ export default function HomeStackNavigator() {
       <Stack.Screen name="AddTeam" component={AddTeamScreen} />
       <Stack.Screen name="PlayersDashboard" component={PlayersDashboardScreen} />
       <Stack.Screen name="PlayerProfile" component={PlayerProfileScreen} />
+      <Stack.Screen name="DirectChat" component={DirectChatScreen} />
       <Stack.Screen name="ManualScore" component={ManualScoreScreen} />
       <Stack.Screen name="NewMatch" component={NewMatchScreen} />
       <Stack.Screen name="LiveScoring" component={LiveScoringScreen} />

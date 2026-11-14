@@ -27,6 +27,7 @@ import TableTennisLiveScoringScreen from "../screens/scorecard/TableTennisLiveSc
 import FootballNewMatchScreen from "../screens/scorecard/FootballNewMatchScreen";
 import FootballLiveScoringScreen from "../screens/scorecard/FootballLiveScoringScreen";
 import PlayerProfileScreen from "../screens/players/PlayerProfileScreen";
+import DirectChatScreen from "../screens/players/DirectChatScreen";
 import AddTeamScreen from "../screens/games/AddTeamScreen";
 import CreateSquadScreen from "../screens/squads/CreateSquadScreen";
 import SquadDetailScreen from "../screens/squads/SquadDetailScreen";
@@ -70,6 +71,7 @@ export type GamesStackParamList = {
   FootballNewMatch: { prefill?: ScorecardPrefill } | undefined;
   FootballLiveScoring: { matchId: string };
   PlayerProfile: { userId: string; sportId?: string; sportName?: string };
+  DirectChat: { friendshipId: string; otherUserId?: string; otherUserName?: string };
 };
 
 const Stack = createNativeStackNavigator<GamesStackParamList>();
@@ -108,6 +110,7 @@ export default function GamesStackNavigator() {
       <Stack.Screen name="FootballNewMatch" component={FootballNewMatchScreen} />
       <Stack.Screen name="FootballLiveScoring" component={FootballLiveScoringScreen} />
       <Stack.Screen name="PlayerProfile" component={PlayerProfileScreen} />
+      <Stack.Screen name="DirectChat" component={DirectChatScreen} />
     </Stack.Navigator>
   );
 }

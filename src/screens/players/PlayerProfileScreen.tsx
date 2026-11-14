@@ -7,7 +7,16 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { usePlayerPublicProfile } from "../../hooks/usePlayers";
 import { useFollowState, useToggleFollow } from "../../hooks/usePlayerFollows";
-import { useBlockUser, useReportMessage } from "../../hooks/useModeration";
+import { useBlockUser, useBlockedUserIds, useReportMessage } from "../../hooks/useModeration";
+import {
+  useFriendStatus,
+  useSendFriendRequest,
+  useCancelFriendRequest,
+  useAcceptFriendRequest,
+  useDeclineFriendRequest,
+  useRemoveFriend,
+} from "../../hooks/useFriends";
+import AddFriendNoteModal from "../../components/AddFriendNoteModal";
 import { showReportBlockActions } from "../../lib/moderationActions";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { useAuthStore } from "../../store/authStore";
@@ -62,7 +71,82 @@ export default function PlayerProfileScreen() {
   const toggleFollow = useToggleFollow(route.params.userId, viewerId);
   const reportMessage = useReportMessage();
   const blockUser = useBlockUser(viewerId);
+  const { data: blockedIds } = useBlockedUserIds(viewerId);
   const isOwnProfile = viewerId === route.params.userId;
+
+  const { data: friendStatus } = useFriendStatus(viewerId, route.params.userId);
+  const sendFriendRequest = useSendFriendRequest(route.params.userId);
+  const cancelFriendRequest = useCancelFriendRequest(route.params.userId);
+  const acceptFriendRequest = useAcceptFriendRequest(route.params.userId);
+  const declineFriendRequest = useDeclineFriendRequest(route.params.userId);
+  const removeFriend = useRemoveFriend(route.params.userId);
+  const [friendNoteModalOpen, setFriendNoteModalOpen] = useState(false);
+  const friendActionPending =
+    sendFriendRequest.isPending ||
+    cancelFriendRequest.isPending ||
+    acceptFriendRequest.isPending ||
+    declineFriendRequest.isPending ||
+    removeFriend.isPending;
+  // Hides the Add Friend pill when the viewer has blocked this player —
+  // send_friend_request also rejects it server-side either direction (the
+  // viewer can't see whether this player blocked *them*, so that direction
+  // just surfaces as a friendly error from the RPC instead of being hidden).
+  const isBlockedByViewer = !!blockedIds?.has(route.params.userId);
+
+  const handleSendFriendRequest = (note: string) => {
+    sendFriendRequest.mutate(note || undefined, {
+      onSuccess: () => setFriendNoteModalOpen(false),
+      onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send friend request.")),
+    });
+  };
+
+  const handleFriendPillPress = () => {
+    if (!friendStatus || friendActionPending) return;
+    if (friendStatus.state === "none") {
+      setFriendNoteModalOpen(true);
+    } else if (friendStatus.state === "request_sent") {
+      Alert.alert("Cancel Request", "Cancel this friend request?", [
+        { text: "No", style: "cancel" },
+        {
+          text: "Yes, Cancel",
+          style: "destructive",
+          onPress: () =>
+            cancelFriendRequest.mutate(friendStatus.requestId, {
+              onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not cancel request.")),
+            }),
+        },
+      ]);
+    } else if (friendStatus.state === "friends") {
+      Alert.alert("Remove Friend", `Remove ${player?.fullName ?? "this player"} as a friend?`, [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: () =>
+            removeFriend.mutate(undefined, {
+              onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not remove friend.")),
+            }),
+        },
+      ]);
+    }
+  };
+
+  // Accept/Reject are two separate buttons (not one pill like the other
+  // states) so both actions are reachable right here on the profile, not
+  // only from the Notifications screen.
+  const handleAcceptFriendRequest = () => {
+    if (!friendStatus || friendStatus.state !== "request_received" || friendActionPending) return;
+    acceptFriendRequest.mutate(friendStatus.requestId, {
+      onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not accept request.")),
+    });
+  };
+
+  const handleRejectFriendRequest = () => {
+    if (!friendStatus || friendStatus.state !== "request_received" || friendActionPending) return;
+    declineFriendRequest.mutate(friendStatus.requestId, {
+      onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not reject request.")),
+    });
+  };
 
   // Report/Block for guideline 1.2 — there's no message here to attach the
   // report to, so source_id/context_id both reuse the only real id
@@ -190,11 +274,13 @@ export default function PlayerProfileScreen() {
             ) : null}
             <Text className="text-muted text-xs mt-1">Play Together, Stay Active</Text>
           </View>
-          {/* Follow + sport filter stacked on the right instead of their own
-              row below the name — the tier badge (shown again on the Rating
-              card just below) is dropped here as redundant, so this header
-              doesn't need that extra row at all. */}
-          <View className="items-end" style={{ gap: 8 }}>
+          {/* Stacked rows on the right rather than one wide row — the header
+              was overflowing off the right edge of the screen (and crushing
+              the name text to nothing) once friend-request/chat buttons were
+              added alongside Follow/the menu in a single non-wrapping row.
+              Each row below stays to at most 2-3 small items so it can never
+              exceed the available width regardless of friend-status state. */}
+          <View className="items-end" style={{ gap: 8, maxWidth: "62%" }}>
             {!isOwnProfile && (
               <View className="flex-row items-center" style={{ gap: 8 }}>
                 <Pressable
@@ -205,45 +291,133 @@ export default function PlayerProfileScreen() {
                 >
                   <Ionicons name="ellipsis-vertical" size={16} color={colors.ink} />
                 </Pressable>
-                <Pressable
-                  onPress={() => toggleFollow.mutate(!followState?.isFollowing)}
-                  disabled={toggleFollow.isPending || !viewerId}
-                >
-                  {followState?.isFollowing ? (
-                    <View
-                      className="flex-row items-center rounded-full px-4 py-2"
-                      style={{ gap: 6, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}
-                    >
-                      {toggleFollow.isPending ? (
-                        <ActivityIndicator size="small" color={colors.primary} />
-                      ) : (
-                        <>
-                          <Ionicons name="checkmark" size={16} color={colors.primaryDark} />
-                          <Text className="text-sm font-bold" style={{ color: colors.primaryDark }}>
-                            Following
-                          </Text>
-                        </>
-                      )}
-                    </View>
-                  ) : (
-                    <View
-                      className="flex-row items-center rounded-full px-4 py-2 bg-surface"
-                      style={{ gap: 6 }}
-                    >
-                      {toggleFollow.isPending ? (
-                        <ActivityIndicator size="small" color={colors.primaryDark} />
-                      ) : (
-                        <>
-                          <Ionicons name="add" size={16} color={colors.primaryDark} />
-                          <Text className="text-sm font-bold" style={{ color: colors.primaryDark }}>
-                            Follow
-                          </Text>
-                        </>
-                      )}
-                    </View>
-                  )}
+                {friendStatus?.state === "friends" && (
+                  <Pressable
+                    onPress={() =>
+                      navigation.navigate("DirectChat", {
+                        friendshipId: friendStatus.friendshipId,
+                        otherUserId: route.params.userId,
+                        otherUserName: player?.fullName ?? undefined,
+                      })
+                    }
+                    className="items-center justify-center rounded-full bg-surface"
+                    style={{ width: 32, height: 32, ...cardShadow }}
+                    hitSlop={8}
+                  >
+                    <Ionicons name="chatbubble-ellipses-outline" size={16} color={colors.primaryDark} />
+                  </Pressable>
+                )}
+              </View>
+            )}
+
+            {!isOwnProfile && friendStatus?.state === "request_received" && !isBlockedByViewer && (
+              <View className="flex-row items-center" style={{ gap: 6 }}>
+                <Pressable onPress={handleRejectFriendRequest} disabled={friendActionPending}>
+                  <View
+                    className="flex-row items-center rounded-full px-3 py-2"
+                    style={{ gap: 4, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.danger }}
+                  >
+                    {declineFriendRequest.isPending ? (
+                      <ActivityIndicator size="small" color={colors.danger} />
+                    ) : (
+                      <>
+                        <Ionicons name="close" size={14} color={colors.danger} />
+                        <Text className="text-sm font-bold" style={{ color: colors.danger }}>
+                          Reject
+                        </Text>
+                      </>
+                    )}
+                  </View>
+                </Pressable>
+                <Pressable onPress={handleAcceptFriendRequest} disabled={friendActionPending}>
+                  <GradientFill className="flex-row items-center rounded-full px-3 py-2" style={{ gap: 4 }}>
+                    {acceptFriendRequest.isPending ? (
+                      <ActivityIndicator size="small" color="white" />
+                    ) : (
+                      <>
+                        <Ionicons name="checkmark" size={14} color="white" />
+                        <Text className="text-sm font-bold text-jazba-white">Accept</Text>
+                      </>
+                    )}
+                  </GradientFill>
                 </Pressable>
               </View>
+            )}
+
+            {!isOwnProfile && friendStatus && friendStatus.state !== "request_received" && !isBlockedByViewer && (
+              <Pressable onPress={handleFriendPillPress} disabled={friendActionPending}>
+                {friendStatus.state === "friends" ? (
+                  <View
+                    className="flex-row items-center rounded-full px-4 py-2"
+                    style={{ gap: 6, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}
+                  >
+                    {friendActionPending ? (
+                      <ActivityIndicator size="small" color={colors.primary} />
+                    ) : (
+                      <>
+                        <Ionicons name="people" size={16} color={colors.primaryDark} />
+                        <Text className="text-sm font-bold" style={{ color: colors.primaryDark }}>
+                          Friends
+                        </Text>
+                      </>
+                    )}
+                  </View>
+                ) : (
+                  <View className="flex-row items-center rounded-full px-4 py-2 bg-surface" style={{ gap: 6 }}>
+                    {friendActionPending ? (
+                      <ActivityIndicator size="small" color={colors.primaryDark} />
+                    ) : (
+                      <>
+                        <Ionicons name={friendStatus.state === "request_sent" ? "time-outline" : "person-add"} size={16} color={colors.primaryDark} />
+                        <Text className="text-sm font-bold" style={{ color: colors.primaryDark }}>
+                          {friendStatus.state === "request_sent" ? "Request Sent" : "Add Friend"}
+                        </Text>
+                      </>
+                    )}
+                  </View>
+                )}
+              </Pressable>
+            )}
+
+            {!isOwnProfile && (
+              <Pressable
+                onPress={() => toggleFollow.mutate(!followState?.isFollowing)}
+                disabled={toggleFollow.isPending || !viewerId}
+              >
+                {followState?.isFollowing ? (
+                  <View
+                    className="flex-row items-center rounded-full px-4 py-2"
+                    style={{ gap: 6, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}
+                  >
+                    {toggleFollow.isPending ? (
+                      <ActivityIndicator size="small" color={colors.primary} />
+                    ) : (
+                      <>
+                        <Ionicons name="checkmark" size={16} color={colors.primaryDark} />
+                        <Text className="text-sm font-bold" style={{ color: colors.primaryDark }}>
+                          Following
+                        </Text>
+                      </>
+                    )}
+                  </View>
+                ) : (
+                  <View
+                    className="flex-row items-center rounded-full px-4 py-2 bg-surface"
+                    style={{ gap: 6 }}
+                  >
+                    {toggleFollow.isPending ? (
+                      <ActivityIndicator size="small" color={colors.primaryDark} />
+                    ) : (
+                      <>
+                        <Ionicons name="add" size={16} color={colors.primaryDark} />
+                        <Text className="text-sm font-bold" style={{ color: colors.primaryDark }}>
+                          Follow
+                        </Text>
+                      </>
+                    )}
+                  </View>
+                )}
+              </Pressable>
             )}
 
             {/* Sport filter — opens the same sport-select sheet the Top
@@ -271,6 +445,14 @@ export default function PlayerProfileScreen() {
           setFilterSportName(match?.name);
           setSportSheetOpen(false);
         }}
+      />
+
+      <AddFriendNoteModal
+        visible={friendNoteModalOpen}
+        onClose={() => setFriendNoteModalOpen(false)}
+        onSubmit={handleSendFriendRequest}
+        submitting={sendFriendRequest.isPending}
+        recipientName={player?.fullName ?? undefined}
       />
 
       {isLoading || !player ? (

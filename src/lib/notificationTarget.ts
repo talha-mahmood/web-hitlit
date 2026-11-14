@@ -10,13 +10,15 @@ export type NotificationTarget =
   | { screen: "TeamChat"; params: { teamId: string } }
   | { screen: "SquadChat"; params: { squadId: string } }
   | { screen: "EventChat"; params: { eventId: string } }
+  | { screen: "DirectChat"; params: { friendshipId: string } }
   | { screen: "GameDetail"; params: { gameId: string } }
   | { screen: "TournamentMatches"; params: { gameId: string } }
   | { screen: "SquadDetail"; params: { squadId: string } }
   | { screen: "CommentThread"; params: { rootId: string; highlightId?: string } }
   | { screen: "EventDetail"; params: { eventId: string } }
   | { screen: "VenueDetail"; params: { venueId: string } }
-  | { screen: "VenueBookings"; params: { venueId: string } };
+  | { screen: "VenueBookings"; params: { venueId: string } }
+  | { screen: "PlayerProfile"; params: { userId: string } };
 
 function stringValue(data: Record<string, unknown>, ...keys: string[]): string | undefined {
   for (const key of keys) {
@@ -40,6 +42,9 @@ export function resolveNotificationTarget(
   const category = stringValue(data, "eventCategory", "event_category", "type")?.toLowerCase();
   if (category === "chat_message" || category === "game_message" || category === "team_message" ||
       category === "squad_message" || category === "event_message" || category === "community_reply") {
+    const friendshipId = stringValue(data, "friendshipId", "friendship_id");
+    if (friendshipId) return { screen: "DirectChat", params: { friendshipId } };
+
     const teamId = stringValue(data, "teamId", "team_id");
     if (teamId) return { screen: "TeamChat", params: { teamId } };
 
@@ -58,6 +63,12 @@ export function resolveNotificationTarget(
       return { screen: "CommentThread", params: { rootId: commentId, ...(highlightId ? { highlightId } : {}) } };
     }
   }
+
+  // friend_request carries both requesterId and userId (same value);
+  // friend_request_accepted only carries userId (the person who accepted) —
+  // either way this points at that person's profile.
+  const friendProfileUserId = stringValue(data, "requesterId", "requester_id", "userId", "user_id");
+  if (friendProfileUserId) return { screen: "PlayerProfile", params: { userId: friendProfileUserId } };
 
   // Accepted challenges also carry challengeId. Prefer the fixture so both
   // teams land on the confirmed match rather than its request record.

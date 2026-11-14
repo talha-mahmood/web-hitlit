@@ -60,6 +60,12 @@ async function openNotificationDestination(payload: unknown, isAdminSide: boolea
     case "EventChat":
       navigationRef.navigate("Home", { screen: "EventChat", params: target.params });
       return true;
+    case "DirectChat":
+      navigationRef.navigate("Home", { screen: "DirectChat", params: target.params });
+      return true;
+    case "PlayerProfile":
+      navigationRef.navigate("Home", { screen: "PlayerProfile", params: target.params });
+      return true;
     case "VenueBookings":
       navigationRef.navigate("VenueBookings", target.params);
       return true;
