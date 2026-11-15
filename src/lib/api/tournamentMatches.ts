@@ -9,19 +9,22 @@ type MatchRow = Database["public"]["Tables"]["tournament_matches"]["Row"];
 type TournamentFormat = Database["public"]["Enums"]["tournament_format_type"];
 
 export type TournamentMatch = MatchRow & {
-  team_a: { id: string; name: string } | null;
-  team_b: { id: string; name: string } | null;
-  winner_team: { id: string; name: string } | null;
+  team_a: { id: string; name: string; filledBySquadId: string | null } | null;
+  team_b: { id: string; name: string; filledBySquadId: string | null } | null;
+  winner_team: { id: string; name: string; filledBySquadId: string | null } | null;
 };
 
 // Each team also pulls its joined members so a team with just one player
-// can be shown by that player's name (see soloAwareTeamName).
-const TEAM_FIELDS = "id, name, tournament_team_members(status, profiles(full_name))";
+// can be shown by that player's name (see soloAwareTeamName), and
+// filled_by_squad_id so a squad-filled team's icon can link straight to
+// that squad's own detail page (see TeamIdentityIcon).
+const TEAM_FIELDS = "id, name, filled_by_squad_id, tournament_team_members(status, profiles(full_name))";
 const MATCH_SELECT = `*, team_a:tournament_teams!tournament_matches_team_a_id_fkey(${TEAM_FIELDS}), team_b:tournament_teams!tournament_matches_team_b_id_fkey(${TEAM_FIELDS}), winner_team:tournament_teams!tournament_matches_winner_team_id_fkey(${TEAM_FIELDS})`;
 
 type TeamWithMembers = {
   id: string;
   name: string;
+  filled_by_squad_id: string | null;
   tournament_team_members?: { status: string; profiles: { full_name: string | null } | null }[] | null;
 };
 
@@ -35,10 +38,10 @@ export function soloAwareTeamName(
   return joined.length === 1 && joined[0].full_name ? joined[0].full_name : name;
 }
 
-function toDisplayTeam(team: TeamWithMembers | null): { id: string; name: string } | null {
+function toDisplayTeam(team: TeamWithMembers | null): { id: string; name: string; filledBySquadId: string | null } | null {
   if (!team) return null;
   const members = (team.tournament_team_members ?? []).map((m) => ({ status: m.status, full_name: m.profiles?.full_name }));
-  return { id: team.id, name: soloAwareTeamName(team.name, members) };
+  return { id: team.id, name: soloAwareTeamName(team.name, members), filledBySquadId: team.filled_by_squad_id };
 }
 
 export async function fetchMatchesForTournament(gameId: string): Promise<TournamentMatch[]> {

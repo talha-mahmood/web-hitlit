@@ -42,23 +42,18 @@ import { disambiguateRoster } from "../../lib/matchNameValidation";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import GradientFill from "../../components/GradientFill";
+import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
 
 type Nav = NativeStackNavigationProp<GamesStackParamList>;
 
-const TEAM_STATUS_META: Record<
-  string,
-  { bg: string; text: string; label: string; iconBg: string; iconColor: string }
-> = {
-  FORMING: { bg: "bg-amber-50", text: "text-amber-700", label: "Recruiting", iconBg: colors.warningLight, iconColor: "#D97706" },
-  PENDING_HOST_APPROVAL: {
-    bg: "bg-amber-50",
-    text: "text-amber-700",
-    label: "Awaiting Approval",
-    iconBg: colors.warningLight,
-    iconColor: "#D97706",
-  },
-  APPROVED: { bg: "bg-green-50", text: "text-green-700", label: "Full", iconBg: colors.primaryLight, iconColor: colors.primaryDark },
-  REJECTED: { bg: "bg-red-50", text: "text-red-600", label: "Removed", iconBg: colors.dangerLight, iconColor: colors.danger },
+// Only `label` is read now — the team card's own icon is the auto-generated
+// visual (see GeneratedEntityVisual below), not a status-colored icon, so
+// the rest of this metadata (bg/text/iconBg/iconColor) is no longer needed.
+const TEAM_STATUS_META: Record<string, { label: string }> = {
+  FORMING: { label: "Recruiting" },
+  PENDING_HOST_APPROVAL: { label: "Awaiting Approval" },
+  APPROVED: { label: "Full" },
+  REJECTED: { label: "Removed" },
 };
 
 // A rotating palette so a team's member circles aren't all the same flat
@@ -209,12 +204,6 @@ function TeamCard({
   const isPendingApproval = team.status === "PENDING_HOST_APPROVAL";
   const playersNeeded = Math.max(requiredSize - joinedMembers.length, 0);
   const badge = TEAM_STATUS_META[team.status];
-  const statusIcon: keyof typeof Ionicons.glyphMap =
-    team.status === "APPROVED"
-      ? "trophy"
-      : team.status === "REJECTED"
-        ? "close-circle"
-        : "hourglass"; // FORMING (still recruiting) and PENDING_HOST_APPROVAL both read as "not completed yet"
   // The "Create Team" squad-registration CTA only makes sense on a genuinely
   // empty team — the server only allows it there too.
   const isEmpty = joinedMembers.length === 0;
@@ -281,12 +270,18 @@ function TeamCard({
           style={{ padding: 16, paddingBottom: 28 }}
         >
           <View className="flex-row items-center" style={{ gap: 10 }}>
-            <View
-              className="items-center justify-center rounded-xl bg-surface"
-              style={{ width: 40, height: 40 }}
-            >
-              <Ionicons name={statusIcon} size={19} color={badge?.iconColor ?? colors.primaryDark} />
-            </View>
+            {/* Same auto-generated visual shown on game/tournament/event
+                listing cards — tappable straight to the real squad's detail
+                page when this team was claimed by one (filled_by_squad_id,
+                set by "Add Team"/squad_fill_tournament_team), since the team
+                genuinely *is* that squad. */}
+            {team.filled_by_squad_id ? (
+              <Pressable onPress={() => navigation.navigate("SquadDetail", { squadId: team.filled_by_squad_id! })} hitSlop={6}>
+                <GeneratedEntityVisual id={team.filled_by_squad_id} name={team.name} kind="team" size={40} />
+              </Pressable>
+            ) : (
+              <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={40} />
+            )}
             <View className="flex-1">
               <View className="flex-row items-center" style={{ gap: 6 }}>
                 <Text className="text-jazba-white font-bold text-base flex-shrink" numberOfLines={1}>{team.name}</Text>

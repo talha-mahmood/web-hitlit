@@ -40,6 +40,7 @@ import { soloAwareTeamName, type TournamentMatch, type ScorecardPrefill, type Sc
 import { disambiguateRoster } from "../../lib/matchNameValidation";
 import type { TournamentPool } from "../../lib/api/tournamentPools";
 import GradientFill from "../../components/GradientFill";
+import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import {
   computeFixtures,
@@ -103,6 +104,25 @@ function TeamStatusIcon({ status }: { status: Database["public"]["Enums"]["tourn
     >
       <Ionicons name={pending ? "hourglass" : "person"} size={14} color={pending ? "#C2410C" : "#2563EB"} />
     </View>
+  );
+}
+
+// Same auto-generated visual shown on game/tournament/event listing cards —
+// tappable straight through to the real squad's detail page when this team
+// was claimed by one (team.filledBySquadId, set by "Add Team"/squad_fill_
+// tournament_team), since that team genuinely *is* that squad; otherwise
+// it's just a decorative per-team icon with nothing to open.
+function TeamIdentityIcon({ team, size = 28 }: { team: { id: string; name: string; filledBySquadId: string | null } | null; size?: number }) {
+  const navigation = useNavigation<Nav>();
+  if (!team) return <View style={{ width: size, height: size }} />;
+  const visual = (
+    <GeneratedEntityVisual id={team.filledBySquadId ?? team.id} name={team.name} kind="team" size={size} />
+  );
+  if (!team.filledBySquadId) return visual;
+  return (
+    <Pressable onPress={() => navigation.navigate("SquadDetail", { squadId: team.filledBySquadId! })} hitSlop={6}>
+      {visual}
+    </Pressable>
   );
 }
 
@@ -401,17 +421,13 @@ function MatchRow({
           <StatusPill completed />
         </View>
         <View className="flex-row items-center" style={{ gap: 10 }}>
-          <TeamStatusIcon status={match.team_a?.id ? teamAStatus : undefined} />
+          <TeamIdentityIcon team={match.team_a} />
           <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>{teamAName}</Text>
           <View className="items-center justify-center rounded-full bg-gray-200" style={{ width: 32, height: 32 }}>
             <Text className="text-muted text-xs font-bold">VS</Text>
           </View>
           <Text className="text-ink text-sm font-medium flex-1 text-right" numberOfLines={1}>{teamBName}</Text>
-          {match.team_b ? (
-            <TeamStatusIcon status={match.team_b?.id ? teamBStatus : undefined} />
-          ) : (
-            <View style={{ width: 28 }} />
-          )}
+          <TeamIdentityIcon team={match.team_b} />
         </View>
         <Text className="text-primary text-xs font-semibold mt-1.5">{resultLabel}</Text>
         {match.cricket_match_id && !match.manual_score && (
@@ -462,7 +478,7 @@ function MatchRow({
         <Text className="text-muted text-xs mb-1.5">Not scheduled yet</Text>
       )}
       <View className="flex-row items-center" style={{ gap: 10 }}>
-        <TeamStatusIcon status={match.team_a ? teamAStatus : undefined} />
+        <TeamIdentityIcon team={match.team_a} />
         <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>{teamAName}</Text>
         <View
           className="items-center justify-center rounded-full bg-gray-200"
@@ -471,7 +487,7 @@ function MatchRow({
           <Text className="text-muted text-xs font-bold">VS</Text>
         </View>
         <Text className="text-ink text-sm font-medium flex-1 text-right" numberOfLines={1}>{teamBName}</Text>
-        {match.team_b ? <TeamStatusIcon status={teamBStatus} /> : <View style={{ width: 28 }} />}
+        <TeamIdentityIcon team={match.team_b} />
       </View>
       {match.cricket_match_id && !match.manual_score && <MatchRunRates cricketMatchId={match.cricket_match_id} />}
       <LinkedMatchScoreDetails match={match} />
