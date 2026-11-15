@@ -1,11 +1,23 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { fetchPoolsForTournament, assignTeamToPool } from "../lib/api/tournamentPools";
+import { fetchPoolsForTournament, assignTeamToPool, createPools } from "../lib/api/tournamentPools";
 
 export function useTournamentPools(gameId: string) {
   return useQuery({
     queryKey: ["tournamentPools", gameId],
     queryFn: () => fetchPoolsForTournament(gameId),
     enabled: !!gameId,
+  });
+}
+
+// Unlike POOL format (which creates every group upfront at tournament
+// creation, see CreateGameScreen), a Manual-format host adds groups
+// whenever they like from the tournament screen itself — see
+// ManualGroupsPanel's "+ New Group" field.
+export function useCreatePool(gameId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => createPools(gameId, [name]),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["tournamentPools", gameId] }),
   });
 }
 

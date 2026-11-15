@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, Text, Pressable, Alert, ActivityIndicator, ScrollView, RefreshControl, Modal } from "react-native";
+import { View, Text, Pressable, Alert, ActivityIndicator, ScrollView, RefreshControl, Modal, TextInput } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -19,7 +19,7 @@ import {
   useSetMatchScorer,
   useUpdateMatchSchedule,
 } from "../../hooks/useTournamentMatches";
-import { useTournamentPools, useAssignTeamToPool } from "../../hooks/useTournamentPools";
+import { useTournamentPools, useAssignTeamToPool, useCreatePool } from "../../hooks/useTournamentPools";
 import { useSetTeamManualStatus } from "../../hooks/useTournamentTeams";
 import type { ManualTeamStatus } from "../../lib/api/tournamentTeams";
 import FieldInput from "../../components/FieldInput";
@@ -1151,27 +1151,36 @@ function ManualTeamStatusModal({
   );
 }
 
-// Manual format's "Teams" card — every active team's current tournament
-// status (Pending/Qualified/Knocked Out/Champion), with a host-only tap
-// target to change it. Entirely host-driven: nothing here is ever set by a
-// match result automatically (see the "Important Rules" this implements —
-// no auto-assigning winners/eliminating teams). Knocked Out and Champion
-// ask for confirmation first since they're the most consequential; Pending
-// and Qualified apply immediately, since both are easily reversible.
-function ManualTeamsPanel({
+// Manual format's "Groups" card — replaces the old flat "Teams" list (every
+// team in one ungrouped column) with host-created groups ("Group 1",
+// "Group 2", ...), each showing just its own assigned teams. Each team still
+// carries the same Pending/Qualified/Knocked Out/Champion status as before
+// (ManualTeamStatusModal, tournament_teams.manual_status) — marking a team
+// "Qualified" while it's shown under "Group 1" *is* "this team qualified
+// from Group 1"; there's no separate per-group qualifier flag to track.
+// Entirely host-driven: nothing here is ever set by a match result
+// automatically. Knocked Out and Champion ask for confirmation first since
+// they're the most consequential; Pending and Qualified apply immediately.
+function ManualGroupsPanel({
   gameId,
   teams,
+  pools,
   isHost,
 }: {
   gameId: string;
-  teams: { id: string; name: string; manualStatus: ManualTeamStatus }[];
+  teams: { id: string; name: string; manualStatus: ManualTeamStatus; poolId: string | null }[];
+  pools: TournamentPool[];
   isHost: boolean;
 }) {
   const setStatus = useSetTeamManualStatus(gameId);
+  const createPool = useCreatePool(gameId);
+  const assignTeam = useAssignTeamToPool(gameId);
   const [statusModalTeam, setStatusModalTeam] = useState<{ id: string; name: string; manualStatus: ManualTeamStatus } | null>(null);
+  const [newGroupName, setNewGroupName] = useState("");
 
   if (teams.length === 0) return null;
   const champion = teams.find((t) => t.manualStatus === "CHAMPION");
+  const unassigned = teams.filter((t) => !t.poolId);
 
   const handleSelectStatus = (status: ManualTeamStatus) => {
     if (!statusModalTeam) return;
@@ -1196,36 +1205,127 @@ function ManualTeamsPanel({
     }
   };
 
+  const handleCreateGroup = () => {
+    const name = newGroupName.trim();
+    if (!name) return;
+    createPool.mutate(name, {
+      onSuccess: () => setNewGroupName(""),
+      onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not create the group.")),
+    });
+  };
+
+  const handleAssign = (teamId: string, teamName: string, poolId: string, poolName: string) => {
+    assignTeam.mutate(
+      { teamId, poolId },
+      { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, `Could not add "${teamName}" to ${poolName}.`)) }
+    );
+  };
+
+  const renderTeamRow = (t: { id: string; name: string; manualStatus: ManualTeamStatus }) => {
+    const meta = MANUAL_STATUS_META[t.manualStatus];
+    return (
+      <Pressable
+        key={t.id}
+        onPress={() => isHost && setStatusModalTeam(t)}
+        disabled={!isHost}
+        className="flex-row items-center justify-between rounded-2xl px-3 py-2.5"
+        style={{ gap: 10, backgroundColor: colors.surface }}
+      >
+        <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>
+          {t.name}
+        </Text>
+        <View className={`flex-row items-center rounded-full px-2.5 py-1 ${meta.pillClassName}`} style={{ gap: 4 }}>
+          <Ionicons name={meta.icon} size={12} color={meta.iconColor} />
+          <Text className={`text-xs font-bold ${meta.textClassName}`}>{meta.label}</Text>
+        </View>
+      </Pressable>
+    );
+  };
+
   return (
     <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-      <CardHeader icon="people-outline" title="Teams" subtitle={isHost ? "Tap a team to set its status" : undefined} />
+      <CardHeader icon="people-outline" title="Groups" subtitle={isHost ? "Tap a team to set its status" : undefined} />
       {champion && (
         <View className="bg-primary-light rounded-xl py-3 items-center mb-3">
           <Text className="text-primary-dark text-xs font-semibold">🏆 Tournament Champion: {champion.name}</Text>
         </View>
       )}
-      <View style={{ gap: 8 }}>
-        {teams.map((t) => {
-          const meta = MANUAL_STATUS_META[t.manualStatus];
-          return (
-            <Pressable
-              key={t.id}
-              onPress={() => isHost && setStatusModalTeam(t)}
-              disabled={!isHost}
-              className="flex-row items-center justify-between rounded-2xl px-3 py-2.5"
-              style={{ gap: 10, backgroundColor: colors.surface }}
-            >
-              <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>
-                {t.name}
-              </Text>
-              <View className={`flex-row items-center rounded-full px-2.5 py-1 ${meta.pillClassName}`} style={{ gap: 4 }}>
-                <Ionicons name={meta.icon} size={12} color={meta.iconColor} />
-                <Text className={`text-xs font-bold ${meta.textClassName}`}>{meta.label}</Text>
+
+      {pools.map((pool) => {
+        const teamsInPool = teams.filter((t) => t.poolId === pool.id);
+        return (
+          <View key={pool.id} className="mb-3">
+            <Text className="text-ink text-xs font-semibold mb-1.5">{pool.name}</Text>
+            {teamsInPool.length === 0 ? (
+              <Text className="text-muted text-xs">No teams assigned yet.</Text>
+            ) : (
+              <View style={{ gap: 8 }}>{teamsInPool.map(renderTeamRow)}</View>
+            )}
+          </View>
+        );
+      })}
+
+      {unassigned.length > 0 && (
+        <View className="mb-1">
+          {pools.length > 0 && <Text className="text-ink text-xs font-semibold mb-1.5">Unassigned</Text>}
+          <View style={{ gap: 8 }}>{unassigned.map(renderTeamRow)}</View>
+        </View>
+      )}
+
+      {isHost && pools.length > 0 && unassigned.length > 0 && (
+        <View className="mt-3 pt-3 border-t border-border">
+          <Text className="text-ink text-xs font-semibold mb-3">Add to a Group</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 16, paddingRight: 4 }}>
+            {unassigned.map((t) => (
+              <View key={t.id} className="border border-border rounded-2xl bg-gray-50 p-4" style={{ width: 200 }}>
+                <Text className="text-ink text-base font-bold mb-3" numberOfLines={1}>
+                  {t.name}
+                </Text>
+                <View className="flex-row flex-wrap" style={{ gap: 8 }}>
+                  {pools.map((pool) => (
+                    <Pressable
+                      key={pool.id}
+                      onPress={() => handleAssign(t.id, t.name, pool.id, pool.name)}
+                      disabled={assignTeam.isPending}
+                      className="rounded-lg px-3 py-2 border border-primary"
+                    >
+                      <Text className="text-xs font-semibold text-primary">{pool.name}</Text>
+                    </Pressable>
+                  ))}
+                </View>
               </View>
-            </Pressable>
-          );
-        })}
-      </View>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
+      {isHost && (
+        <View className="flex-row items-center mt-3 pt-3 border-t border-border" style={{ gap: 8 }}>
+          <View className="flex-1 border border-border rounded-xl px-3" style={{ height: 40, justifyContent: "center" }}>
+            <TextInput
+              value={newGroupName}
+              onChangeText={setNewGroupName}
+              placeholder="New group name, e.g. Group 3"
+              placeholderTextColor={colors.muted}
+              className="text-ink text-sm"
+              maxLength={40}
+            />
+          </View>
+          <Pressable
+            onPress={handleCreateGroup}
+            disabled={!newGroupName.trim() || createPool.isPending}
+            className="rounded-xl px-4 items-center justify-center"
+            style={{ height: 40, backgroundColor: newGroupName.trim() ? colors.primary : colors.border }}
+          >
+            {createPool.isPending ? (
+              <ActivityIndicator size="small" color="white" />
+            ) : (
+              <Text className="text-jazba-white text-xs font-bold">Add Group</Text>
+            )}
+          </Pressable>
+        </View>
+      )}
+
       {statusModalTeam && (
         <ManualTeamStatusModal
           visible
@@ -2212,7 +2312,7 @@ export default function TournamentMatchesScreen() {
   // Manual format only — every active team's progression status, read
   // straight off tournament_teams.manual_status (defaults to Pending for
   // every team, including in every other format, where it's just unused).
-  const manualTeams = activeTeams.map((t) => ({ id: t.id, name: t.name, manualStatus: t.manual_status }));
+  const manualTeams = activeTeams.map((t) => ({ id: t.id, name: t.name, manualStatus: t.manual_status, poolId: t.pool_id }));
   const teamStatusById = new Map(teams.map((t) => [t.id, t.status]));
   const requiredTeams = game.number_of_teams ?? 0;
   const hasMatches = (matches?.length ?? 0) > 0;
@@ -2716,7 +2816,7 @@ export default function TournamentMatchesScreen() {
             )}
             {game.tournament_format === "MANUAL" ? (
               <>
-                <ManualTeamsPanel gameId={game.id} teams={manualTeams} isHost={isHost} />
+                <ManualGroupsPanel gameId={game.id} teams={manualTeams} pools={pools ?? []} isHost={isHost} />
                 <ManualMatchesPanel
                   gameId={game.id}
                   teams={manualTeams}
