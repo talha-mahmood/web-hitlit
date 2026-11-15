@@ -258,14 +258,20 @@ export async function setMatchScorer(matchId: string, scorerUserId: string | nul
   if (error) throw new Error(error.message);
 }
 
-// Host picks a date/time for a specific match by hand — there's no
-// automatic conflict-checking against venue slot/pitch availability, this
-// is just "when did you plan to play this one" shown on its match card.
-export async function updateMatchSchedule(matchId: string, scheduledAt: string | null): Promise<void> {
-  const { error } = await supabase
-    .from("tournament_matches")
-    .update({ scheduled_at: scheduledAt })
-    .eq("id", matchId);
+// Host picks a date/time (and, optionally, a freehand venue name) for a
+// specific match by hand — there's no automatic conflict-checking against
+// venue slot/pitch availability or the app's own venues list, this is just
+// "when and where did you plan to play this one" shown on its match card.
+// venueName is only written when explicitly passed (undefined leaves it
+// untouched) so a plain time-only update doesn't blank out one already set.
+export async function updateMatchSchedule(
+  matchId: string,
+  scheduledAt: string | null,
+  venueName?: string | null
+): Promise<void> {
+  const update: { scheduled_at: string | null; venue_name?: string | null } = { scheduled_at: scheduledAt };
+  if (venueName !== undefined) update.venue_name = venueName;
+  const { error } = await supabase.from("tournament_matches").update(update).eq("id", matchId);
   if (error) throw new Error(error.message);
 }
 

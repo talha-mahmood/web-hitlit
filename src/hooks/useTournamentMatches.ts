@@ -181,8 +181,8 @@ export function useSetMatchScorer(gameId: string) {
 export function useUpdateMatchSchedule(gameId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (params: { matchId: string; scheduledAt: string | null }) =>
-      updateMatchSchedule(params.matchId, params.scheduledAt),
+    mutationFn: (params: { matchId: string; scheduledAt: string | null; venueName?: string | null }) =>
+      updateMatchSchedule(params.matchId, params.scheduledAt, params.venueName),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["tournamentMatches", gameId] }),
   });
 }

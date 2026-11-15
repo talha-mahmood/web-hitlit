@@ -421,6 +421,7 @@ function MatchRow({
           <Text className="text-muted text-xs font-bold">
             Match {matchNumber}
             {match.scheduled_at ? ` · ${formatMatchSchedule(match.scheduled_at)}` : ""}
+            {match.venue_name ? ` · ${match.venue_name}` : ""}
           </Text>
           <StatusPill completed />
         </View>
@@ -472,11 +473,28 @@ function MatchRow({
         <StatusPill completed={false} live={isLive} />
       </View>
       {match.scheduled_at ? (
-        <Text className="text-muted text-xs mb-1.5">{formatMatchSchedule(match.scheduled_at)}</Text>
+        onSetTime ? (
+          // Already scheduled, but still tappable for the host — re-opens
+          // the same modal so the time and/or venue can be changed, not
+          // just set once.
+          <Pressable onPress={onSetTime} hitSlop={6} className="flex-row items-center mb-1.5" style={{ gap: 4 }}>
+            <Ionicons name="calendar-outline" size={12} color={colors.muted} />
+            <Text className="text-muted text-xs flex-shrink" numberOfLines={1}>
+              {formatMatchSchedule(match.scheduled_at)}
+              {match.venue_name ? ` · ${match.venue_name}` : ""}
+            </Text>
+            <Ionicons name="pencil" size={10} color={colors.muted} />
+          </Pressable>
+        ) : (
+          <Text className="text-muted text-xs mb-1.5" numberOfLines={1}>
+            {formatMatchSchedule(match.scheduled_at)}
+            {match.venue_name ? ` · ${match.venue_name}` : ""}
+          </Text>
+        )
       ) : onSetTime ? (
         <Pressable onPress={onSetTime} hitSlop={6} className="flex-row items-center mb-1.5" style={{ gap: 4 }}>
           <Ionicons name="calendar-outline" size={12} color={colors.primary} />
-          <Text className="text-primary text-xs font-semibold">Set time</Text>
+          <Text className="text-primary text-xs font-semibold">Set time & venue</Text>
         </Pressable>
       ) : (
         <Text className="text-muted text-xs mb-1.5">Not scheduled yet</Text>
@@ -521,21 +539,31 @@ function MatchRow({
               </Pressable>
             </>
           )}
-          {showSelectScorer && (
-            <Pressable
-              onPress={onSelectScorer}
-              className="flex-row items-center justify-between bg-surface border border-primary rounded-2xl px-4"
-              style={{ paddingVertical: 14 }}
-            >
-              <View className="flex-row items-center" style={{ gap: 8 }}>
-                <Ionicons name="person-add-outline" size={17} color={colors.primary} />
-                <Text className="text-primary font-bold text-sm">
-                  {scorerName ? `Scorer: ${scorerName}` : "Select Scorer"}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color={colors.primary} />
-            </Pressable>
-          )}
+          {showSelectScorer && (() => {
+            // The scorer candidate list suffixes the host's own name with
+            // " (Host)" (see scorerCandidates below) — a long real name plus
+            // that suffix was overflowing past the card's edge, so the name
+            // alone gets truncated (numberOfLines) while "(Host)" always
+            // renders in full as its own non-shrinking Text.
+            const isHostScorer = !!scorerName?.endsWith(" (Host)");
+            const baseScorerName = isHostScorer ? scorerName!.slice(0, -" (Host)".length) : scorerName;
+            return (
+              <Pressable
+                onPress={onSelectScorer}
+                className="flex-row items-center justify-between bg-surface border border-primary rounded-2xl px-4"
+                style={{ paddingVertical: 14 }}
+              >
+                <View className="flex-row items-center flex-1" style={{ gap: 8 }}>
+                  <Ionicons name="person-add-outline" size={17} color={colors.primary} />
+                  <Text className="text-primary font-bold text-sm flex-shrink" numberOfLines={1}>
+                    {scorerName ? `Scorer: ${baseScorerName}` : "Select Scorer"}
+                  </Text>
+                  {isHostScorer && <Text className="text-primary font-bold text-sm">(Host)</Text>}
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={colors.primary} style={{ marginLeft: 8 }} />
+              </Pressable>
+            );
+          })()}
           {/* The host/scorer's own buttons above already open LiveScoring
               for them — this is for anyone else who's ready (e.g. the host
               when they're not the one scoring) to watch once scoring has
@@ -2219,10 +2247,10 @@ export default function TournamentMatchesScreen() {
       );
 
   const scheduleModalMatch = allMatchesFlat.find((m) => m.id === scheduleModalMatchId) ?? null;
-  const handleConfirmSchedule = (iso: string) => {
+  const handleConfirmSchedule = (iso: string, venueName: string | null) => {
     if (!scheduleModalMatchId) return;
     updateMatchSchedule.mutate(
-      { matchId: scheduleModalMatchId, scheduledAt: iso },
+      { matchId: scheduleModalMatchId, scheduledAt: iso, venueName },
       {
         onSuccess: () => setScheduleModalMatchId(null),
         onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not set match time.")),
@@ -2748,6 +2776,7 @@ export default function TournamentMatchesScreen() {
         visible={!!scheduleModalMatchId}
         onClose={() => setScheduleModalMatchId(null)}
         initialIso={scheduleModalMatch?.scheduled_at ?? null}
+        initialVenueName={scheduleModalMatch?.venue_name ?? null}
         onConfirm={handleConfirmSchedule}
         submitting={updateMatchSchedule.isPending}
       />

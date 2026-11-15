@@ -73,6 +73,7 @@ const TYPE_META: Record<string, { icon: keyof typeof Ionicons.glyphMap; color: s
   friend_request_accepted: { icon: "checkmark-circle", color: "#16A34A", bg: "bg-green-50" },
   friend_request_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
   friend_removed: { icon: "person-remove", color: "#DC2626", bg: "bg-red-50" },
+  tournament_match_starting: { icon: "alarm", color: "#D97706", bg: "bg-yellow-50" },
 };
 function timeAgo(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();

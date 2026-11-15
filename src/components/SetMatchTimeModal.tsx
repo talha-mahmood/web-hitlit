@@ -1,33 +1,38 @@
 import { useEffect, useState } from "react";
-import { Modal, View, Text, Pressable, ScrollView } from "react-native";
+import { Modal, View, Text, Pressable, ScrollView, TextInput } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, heroShadow, primaryButtonShadow } from "../constants/theme";
 import GradientFill from "./GradientFill";
+import { SectionLabel } from "./GameFormControls";
 import { DAYS, TIME_SLOTS, isTimeSlotPast } from "../lib/gameFormHelpers";
 
 // Manual per-match scheduling — no automatic conflict-checking against
-// venue slot/pitch availability, just "when did you plan to play this
-// one" for the match card to show. Reuses the same DAYS/TIME_SLOTS chip
-// data CreateGameScreen's own date/time pickers are built from, so this
-// reads as the same picker the host already knows from creating the
-// tournament.
+// venue slot/pitch availability, just "when (and optionally where) did you
+// plan to play this one" for the match card to show. Reuses the same
+// DAYS/TIME_SLOTS chip data CreateGameScreen's own date/time pickers are
+// built from, so this reads as the same picker the host already knows from
+// creating the tournament. The venue field is a plain freehand name, not a
+// pick from the app's own venues list or booking flow.
 export default function SetMatchTimeModal({
   visible,
   onClose,
   initialIso,
+  initialVenueName,
   onConfirm,
   submitting,
 }: {
   visible: boolean;
   onClose: () => void;
   initialIso: string | null;
-  onConfirm: (iso: string) => void;
+  initialVenueName?: string | null;
+  onConfirm: (iso: string, venueName: string | null) => void;
   submitting?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const [dateIso, setDateIso] = useState(DAYS[0].iso);
   const [timeValue, setTimeValue] = useState<string | null>(null);
+  const [venueName, setVenueName] = useState("");
 
   useEffect(() => {
     if (!visible) return;
@@ -40,14 +45,15 @@ export default function SetMatchTimeModal({
       setDateIso(DAYS[0].iso);
       setTimeValue(null);
     }
-  }, [visible, initialIso]);
+    setVenueName(initialVenueName ?? "");
+  }, [visible, initialIso, initialVenueName]);
 
   const availableTimes = TIME_SLOTS.filter((t) => !isTimeSlotPast(dateIso, t.value));
   const canConfirm = !!timeValue && availableTimes.some((t) => t.value === timeValue);
 
   const handleConfirm = () => {
     if (!canConfirm || !timeValue) return;
-    onConfirm(`${dateIso}T${timeValue}:00+05:00`);
+    onConfirm(`${dateIso}T${timeValue}:00+05:00`, venueName.trim() || null);
   };
 
   return (
@@ -60,7 +66,7 @@ export default function SetMatchTimeModal({
           <View className="flex-row items-start justify-between mb-1">
             <View className="flex-1 mr-3">
               <Text className="text-ink font-extrabold" style={{ fontSize: 20 }}>
-                Set Match Time
+                Set Match Time & Venue
               </Text>
               <Text className="text-muted text-xs mt-0.5">Shown on the match card — doesn't book the venue</Text>
             </View>
@@ -117,6 +123,16 @@ export default function SetMatchTimeModal({
                 );
               })}
             </View>
+
+            <SectionLabel title="Venue (optional)" />
+            <TextInput
+              value={venueName}
+              onChangeText={setVenueName}
+              placeholder="e.g. Liberty Ground, Court 2"
+              placeholderTextColor={colors.muted}
+              className="border border-border rounded-2xl px-4 py-3 text-ink"
+              maxLength={80}
+            />
           </ScrollView>
 
           <View className="pt-3">
@@ -124,13 +140,13 @@ export default function SetMatchTimeModal({
               {canConfirm ? (
                 <GradientFill className="items-center rounded-2xl py-4">
                   <Text className="text-jazba-white font-bold" style={{ fontSize: 16 }}>
-                    {submitting ? "Saving…" : "Save Time"}
+                    {submitting ? "Saving…" : "Save"}
                   </Text>
                 </GradientFill>
               ) : (
                 <View className="items-center rounded-2xl py-4 bg-gray-200">
                   <Text className="text-muted font-bold" style={{ fontSize: 16 }}>
-                    Save Time
+                    Save
                   </Text>
                 </View>
               )}

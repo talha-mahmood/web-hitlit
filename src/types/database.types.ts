@@ -3455,12 +3455,14 @@ export type Database = {
           scheduled_at: string | null
           scorer_user_id: string | null
           sort_order: number
+          start_notified_at: string | null
           status: string
           table_tennis_match_id: string | null
           team_a_id: string | null
           team_b_id: string | null
           tennis_match_id: string | null
           updated_at: string
+          venue_name: string | null
           winner_team_id: string | null
         }
         Insert: {
@@ -3481,12 +3483,14 @@ export type Database = {
           scheduled_at?: string | null
           scorer_user_id?: string | null
           sort_order?: number
+          start_notified_at?: string | null
           status?: string
           table_tennis_match_id?: string | null
           team_a_id?: string | null
           team_b_id?: string | null
           tennis_match_id?: string | null
           updated_at?: string
+          venue_name?: string | null
           winner_team_id?: string | null
         }
         Update: {
@@ -3507,12 +3511,14 @@ export type Database = {
           scheduled_at?: string | null
           scorer_user_id?: string | null
           sort_order?: number
+          start_notified_at?: string | null
           status?: string
           table_tennis_match_id?: string | null
           team_a_id?: string | null
           team_b_id?: string | null
           tennis_match_id?: string | null
           updated_at?: string
+          venue_name?: string | null
           winner_team_id?: string | null
         }
         Relationships: [
@@ -4246,6 +4252,7 @@ export type Database = {
         Args: { p_report_id: string }
         Returns: undefined
       }
+      notify_match_start_times: { Args: never; Returns: undefined }
       register_push_token: {
         Args: { p_platform: string; p_token: string }
         Returns: undefined
