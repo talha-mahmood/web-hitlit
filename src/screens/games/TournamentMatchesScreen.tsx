@@ -1396,10 +1396,14 @@ function ManualGroupsPanel({
           )}
 
           {isHost && (
-            <Pressable onPress={() => setCreateGroupOpen(true)} className="flex-row items-center justify-end mb-3" style={{ gap: 4 }}>
-              <Ionicons name="add-circle-outline" size={16} color={colors.primary} />
-              <Text className="text-primary text-xs font-semibold">Add Group</Text>
-            </Pressable>
+            <View className="items-end mb-3">
+              <Pressable onPress={() => setCreateGroupOpen(true)}>
+                <GradientFill className="flex-row items-center rounded-full px-3.5 py-2" style={{ gap: 5 }}>
+                  <Ionicons name="add-circle-outline" size={16} color="white" />
+                  <Text className="text-jazba-white text-xs font-bold">Add Group</Text>
+                </GradientFill>
+              </Pressable>
+            </View>
           )}
 
           {pools.map((pool) => {
