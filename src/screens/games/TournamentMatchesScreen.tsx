@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, Text, Pressable, Alert, ActivityIndicator, ScrollView, RefreshControl, Modal, TextInput } from "react-native";
+import { View, Text, Pressable, Alert, ActivityIndicator, ScrollView, RefreshControl, Modal, TextInput, KeyboardAvoidingView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -23,11 +23,12 @@ import { useTournamentPools, useAssignTeamToPool, useRemoveTeamFromPool, useCrea
 import { useSetTeamManualStatus } from "../../hooks/useTournamentTeams";
 import type { ManualTeamStatus } from "../../lib/api/tournamentTeams";
 import FieldInput from "../../components/FieldInput";
+import { SectionLabel } from "../../components/GameFormControls";
 import { useCricketMatch } from "../../hooks/useCricket";
 import { ballRowToEvent } from "../../lib/api/cricket";
 import { computeRunRate } from "../../lib/cricketScoring";
 import { useAuthStore } from "../../store/authStore";
-import { colors, cardShadow, heroShadow } from "../../constants/theme";
+import { colors, cardShadow, heroShadow, primaryButtonShadow } from "../../constants/theme";
 import { manualSportForName } from "../../lib/manualScore";
 import { isCricketFamily } from "../../lib/api/sports";
 import { LinkedMatchScoreDetails } from "../../components/MatchScoreDetails";
@@ -1161,6 +1162,84 @@ function ManualTeamStatusModal({
 // Entirely host-driven: nothing here is ever set by a match result
 // automatically. Knocked Out and Champion ask for confirmation first since
 // they're the most consequential; Pending and Qualified apply immediately.
+// Same bottom-sheet shape as CreateTeamModal — creating a group is an
+// occasional setup action, so it lives behind its own small modal (opened
+// from the "+ Add Group" link below) rather than taking up permanent space
+// in the main "Choose Qualified Teams" card.
+function CreateGroupModal({
+  visible,
+  onClose,
+  onSubmit,
+  submitting,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onSubmit: (name: string) => void;
+  submitting: boolean;
+}) {
+  const insets = useSafeAreaInsets();
+  const [name, setName] = useState("");
+
+  const handleCreate = () => {
+    if (!name.trim()) return;
+    onSubmit(name.trim());
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <View className="flex-1 bg-black/40 justify-end">
+        <KeyboardAvoidingView behavior="padding">
+          <View
+            className="bg-surface rounded-t-3xl px-5 pt-5"
+            style={{ paddingBottom: 32 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
+          >
+            <View className="flex-row items-center justify-between mb-1">
+              <Text className="text-lg font-bold text-ink">Add Group</Text>
+              <Pressable onPress={onClose} hitSlop={8}>
+                <Ionicons name="close" size={22} color={colors.muted} />
+              </Pressable>
+            </View>
+            <Text className="text-muted text-sm mb-2">
+              Organize teams into groups so you can choose which ones qualify from each.
+            </Text>
+
+            <SectionLabel title="Group Name" required />
+            <FieldInput value={name} onChangeText={setName} placeholder="e.g. Group 3" maxLength={40} autoFocus />
+
+            <Pressable
+              onPress={handleCreate}
+              disabled={!name.trim() || submitting}
+              className="mt-6"
+              style={name.trim() ? primaryButtonShadow : undefined}
+            >
+              {name.trim() ? (
+                <GradientFill className="rounded-xl py-4 items-center">
+                  {submitting ? <ActivityIndicator color="white" /> : <Text className="font-semibold text-base text-jazba-white">Add Group</Text>}
+                </GradientFill>
+              ) : (
+                <View className="rounded-xl py-4 items-center bg-gray-200">
+                  {submitting ? <ActivityIndicator color="white" /> : <Text className="font-semibold text-base text-muted">Add Group</Text>}
+                </View>
+              )}
+            </Pressable>
+          </View>
+        </KeyboardAvoidingView>
+      </View>
+    </Modal>
+  );
+}
+
+// Manual format's "Choose Qualified Teams" card — host-created groups
+// ("Group 1", "Group 2", ...), each showing just its own assigned teams.
+// Each team still carries the same Pending/Qualified/Knocked Out/Champion
+// status as before (ManualTeamStatusModal, tournament_teams.manual_status)
+// — marking a team "Qualified" while it's shown under "Group 1" *is* "this
+// team qualified from Group 1"; there's no separate per-group qualifier
+// flag to track. Entirely host-driven: nothing here is ever set by a match
+// result automatically. Knocked Out and Champion ask for confirmation first
+// since they're the most consequential; Pending and Qualified apply
+// immediately. Collapsed behind a dropdown by default, same as the
+// Game/Tournament Details card on GameDetailScreen.
 function ManualGroupsPanel({
   gameId,
   teams,
@@ -1182,8 +1261,9 @@ function ManualGroupsPanel({
   const createPool = useCreatePool(gameId);
   const assignTeam = useAssignTeamToPool(gameId);
   const removeFromPool = useRemoveTeamFromPool(gameId);
+  const [expanded, setExpanded] = useState(false);
   const [statusModalTeam, setStatusModalTeam] = useState<{ id: string; name: string; manualStatus: ManualTeamStatus } | null>(null);
-  const [newGroupName, setNewGroupName] = useState("");
+  const [createGroupOpen, setCreateGroupOpen] = useState(false);
 
   if (teams.length === 0) return null;
   const champion = teams.find((t) => t.manualStatus === "CHAMPION");
@@ -1212,11 +1292,9 @@ function ManualGroupsPanel({
     }
   };
 
-  const handleCreateGroup = () => {
-    const name = newGroupName.trim();
-    if (!name) return;
+  const handleCreateGroup = (name: string) => {
     createPool.mutate(name, {
-      onSuccess: () => setNewGroupName(""),
+      onSuccess: () => setCreateGroupOpen(false),
       onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not create the group.")),
     });
   };
@@ -1263,10 +1341,23 @@ function ManualGroupsPanel({
           <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>
             {t.name}
           </Text>
-          <View className={`flex-row items-center rounded-full px-2.5 py-1 ${meta.pillClassName}`} style={{ gap: 4 }}>
-            <Ionicons name={meta.icon} size={12} color={meta.iconColor} />
-            <Text className={`text-xs font-bold ${meta.textClassName}`}>{meta.label}</Text>
-          </View>
+          {/* Still-Pending reads as an action to take ("Select Status"),
+              not a status worth displaying — Qualified/Knocked Out/Champion
+              are real outcomes worth their own pill once chosen. */}
+          {t.manualStatus === "PENDING" ? (
+            <View
+              className="flex-row items-center rounded-full px-2.5 py-1"
+              style={{ gap: 4, borderWidth: 1.5, borderColor: colors.primary }}
+            >
+              <Text className="text-xs font-bold text-primary">Select Status</Text>
+              <Ionicons name="add" size={14} color={colors.primary} />
+            </View>
+          ) : (
+            <View className={`flex-row items-center rounded-full px-2.5 py-1 ${meta.pillClassName}`} style={{ gap: 4 }}>
+              <Ionicons name={meta.icon} size={12} color={meta.iconColor} />
+              <Text className={`text-xs font-bold ${meta.textClassName}`}>{meta.label}</Text>
+            </View>
+          )}
         </Pressable>
         {canRemove && (
           <Pressable
@@ -1282,86 +1373,82 @@ function ManualGroupsPanel({
   };
 
   return (
-    <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-      <CardHeader icon="people-outline" title="Groups" subtitle={isHost ? "Tap a team to set its status" : undefined} />
-      {champion && (
-        <View className="bg-primary-light rounded-xl py-3 items-center mb-3">
-          <Text className="text-primary-dark text-xs font-semibold">🏆 Tournament Champion: {champion.name}</Text>
+    <View className="mx-4 mt-4 rounded-2xl bg-surface px-4" style={cardShadow}>
+      {/* Collapsed behind a dropdown by default, same as the Game/Tournament
+          Details card — tapping the header reveals it. */}
+      <Pressable onPress={() => setExpanded((v) => !v)} className="flex-row items-center py-4" style={{ gap: 12 }}>
+        <View className="items-center justify-center rounded-full" style={{ width: 40, height: 40, backgroundColor: colors.primaryLight }}>
+          <Ionicons name="people-outline" size={19} color={colors.primaryDark} />
         </View>
-      )}
-
-      {pools.map((pool) => {
-        const teamsInPool = teams.filter((t) => t.poolId === pool.id);
-        return (
-          <View key={pool.id} className="mb-3">
-            <Text className="text-ink text-xs font-semibold mb-1.5">{pool.name}</Text>
-            {teamsInPool.length === 0 ? (
-              <Text className="text-muted text-xs">No teams assigned yet.</Text>
-            ) : (
-              <View style={{ gap: 8 }}>{teamsInPool.map((t) => renderTeamRow(t, true))}</View>
-            )}
-          </View>
-        );
-      })}
-
-      {unassigned.length > 0 && (
-        <View className="mb-1">
-          {pools.length > 0 && <Text className="text-ink text-xs font-semibold mb-1.5">Unassigned</Text>}
-          <View style={{ gap: 8 }}>{unassigned.map((t) => renderTeamRow(t, false))}</View>
+        <View className="flex-1">
+          <Text className="text-ink font-bold text-base">Choose Qualified Teams</Text>
+          {isHost && <Text className="text-muted text-xs mt-0.5">Tap a team to set its status</Text>}
         </View>
-      )}
+        <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
+      </Pressable>
 
-      {isHost && pools.length > 0 && unassigned.length > 0 && (
-        <View className="mt-3 pt-3 border-t border-border">
-          <Text className="text-ink text-xs font-semibold mb-3">Add to a Group</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 16, paddingRight: 4 }}>
-            {unassigned.map((t) => (
-              <View key={t.id} className="border border-border rounded-2xl bg-gray-50 p-4" style={{ width: 200 }}>
-                <Text className="text-ink text-base font-bold mb-3" numberOfLines={1}>
-                  {t.name}
-                </Text>
-                <View className="flex-row flex-wrap" style={{ gap: 8 }}>
-                  {pools.map((pool) => (
-                    <Pressable
-                      key={pool.id}
-                      onPress={() => handleAssign(t.id, t.name, pool.id, pool.name)}
-                      disabled={assignTeam.isPending}
-                      className="rounded-lg px-3 py-2 border border-primary"
-                    >
-                      <Text className="text-xs font-semibold text-primary">{pool.name}</Text>
-                    </Pressable>
-                  ))}
-                </View>
+      {expanded && (
+        <View className="pb-4" style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12 }}>
+          {champion && (
+            <View className="bg-primary-light rounded-xl py-3 items-center mb-3">
+              <Text className="text-primary-dark text-xs font-semibold">🏆 Tournament Champion: {champion.name}</Text>
+            </View>
+          )}
+
+          {isHost && (
+            <Pressable onPress={() => setCreateGroupOpen(true)} className="flex-row items-center justify-end mb-3" style={{ gap: 4 }}>
+              <Ionicons name="add-circle-outline" size={16} color={colors.primary} />
+              <Text className="text-primary text-xs font-semibold">Add Group</Text>
+            </Pressable>
+          )}
+
+          {pools.map((pool) => {
+            const teamsInPool = teams.filter((t) => t.poolId === pool.id);
+            return (
+              <View key={pool.id} className="mb-3">
+                <Text className="text-ink text-xs font-semibold mb-1.5">{pool.name}</Text>
+                {teamsInPool.length === 0 ? (
+                  <Text className="text-muted text-xs">No teams assigned yet.</Text>
+                ) : (
+                  <View style={{ gap: 8 }}>{teamsInPool.map((t) => renderTeamRow(t, true))}</View>
+                )}
               </View>
-            ))}
-          </ScrollView>
-        </View>
-      )}
+            );
+          })}
 
-      {isHost && (
-        <View className="flex-row items-center mt-3 pt-3 border-t border-border" style={{ gap: 8 }}>
-          <View className="flex-1 border border-border rounded-xl px-3" style={{ height: 40, justifyContent: "center" }}>
-            <TextInput
-              value={newGroupName}
-              onChangeText={setNewGroupName}
-              placeholder="New group name, e.g. Group 3"
-              placeholderTextColor={colors.muted}
-              className="text-ink text-sm"
-              maxLength={40}
-            />
-          </View>
-          <Pressable
-            onPress={handleCreateGroup}
-            disabled={!newGroupName.trim() || createPool.isPending}
-            className="rounded-xl px-4 items-center justify-center"
-            style={{ height: 40, backgroundColor: newGroupName.trim() ? colors.primary : colors.border }}
-          >
-            {createPool.isPending ? (
-              <ActivityIndicator size="small" color="white" />
-            ) : (
-              <Text className="text-jazba-white text-xs font-bold">Add Group</Text>
-            )}
-          </Pressable>
+          {unassigned.length > 0 && (
+            <View className="mb-1">
+              {pools.length > 0 && <Text className="text-ink text-xs font-semibold mb-1.5">Unassigned</Text>}
+              <View style={{ gap: 8 }}>{unassigned.map((t) => renderTeamRow(t, false))}</View>
+            </View>
+          )}
+
+          {isHost && pools.length > 0 && unassigned.length > 0 && (
+            <View className="mt-3 pt-3 border-t border-border">
+              <Text className="text-ink text-xs font-semibold mb-3">Add to a Group</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 16, paddingRight: 4 }}>
+                {unassigned.map((t) => (
+                  <View key={t.id} className="border border-border rounded-2xl bg-gray-50 p-4" style={{ width: 200 }}>
+                    <Text className="text-ink text-base font-bold mb-3" numberOfLines={1}>
+                      {t.name}
+                    </Text>
+                    <View className="flex-row flex-wrap" style={{ gap: 8 }}>
+                      {pools.map((pool) => (
+                        <Pressable
+                          key={pool.id}
+                          onPress={() => handleAssign(t.id, t.name, pool.id, pool.name)}
+                          disabled={assignTeam.isPending}
+                          className="rounded-lg px-3 py-2 border border-primary"
+                        >
+                          <Text className="text-xs font-semibold text-primary">{pool.name}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                ))}
+              </ScrollView>
+            </View>
+          )}
         </View>
       )}
 
@@ -1375,6 +1462,13 @@ function ManualGroupsPanel({
           submitting={setStatus.isPending}
         />
       )}
+
+      <CreateGroupModal
+        visible={createGroupOpen}
+        onClose={() => setCreateGroupOpen(false)}
+        onSubmit={handleCreateGroup}
+        submitting={createPool.isPending}
+      />
     </View>
   );
 }
