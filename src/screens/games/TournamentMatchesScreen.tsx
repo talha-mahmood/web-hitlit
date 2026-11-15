@@ -19,7 +19,7 @@ import {
   useSetMatchScorer,
   useUpdateMatchSchedule,
 } from "../../hooks/useTournamentMatches";
-import { useTournamentPools, useAssignTeamToPool, useCreatePool } from "../../hooks/useTournamentPools";
+import { useTournamentPools, useAssignTeamToPool, useRemoveTeamFromPool, useCreatePool } from "../../hooks/useTournamentPools";
 import { useSetTeamManualStatus } from "../../hooks/useTournamentTeams";
 import type { ManualTeamStatus } from "../../lib/api/tournamentTeams";
 import FieldInput from "../../components/FieldInput";
@@ -1166,15 +1166,22 @@ function ManualGroupsPanel({
   teams,
   pools,
   isHost,
+  startedTeamIds,
 }: {
   gameId: string;
   teams: { id: string; name: string; manualStatus: ManualTeamStatus; poolId: string | null }[];
   pools: TournamentPool[];
   isHost: boolean;
+  // A team already paired into a match that's scoring/finished can no
+  // longer be removed from its group (or moved to a different one) —
+  // enforce_pool_assignment blocks it server-side regardless, this just
+  // keeps the control from being offered at all once that's the case.
+  startedTeamIds: Set<string>;
 }) {
   const setStatus = useSetTeamManualStatus(gameId);
   const createPool = useCreatePool(gameId);
   const assignTeam = useAssignTeamToPool(gameId);
+  const removeFromPool = useRemoveTeamFromPool(gameId);
   const [statusModalTeam, setStatusModalTeam] = useState<{ id: string; name: string; manualStatus: ManualTeamStatus } | null>(null);
   const [newGroupName, setNewGroupName] = useState("");
 
@@ -1221,24 +1228,56 @@ function ManualGroupsPanel({
     );
   };
 
-  const renderTeamRow = (t: { id: string; name: string; manualStatus: ManualTeamStatus }) => {
+  const handleRemoveFromGroup = (teamId: string, teamName: string, poolName: string) => {
+    Alert.alert("Remove from Group", `Remove "${teamName}" from ${poolName}? You can add it to a group again afterward.`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: () =>
+          removeFromPool.mutate(teamId, {
+            onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, `Could not remove "${teamName}" from the group.`)),
+          }),
+      },
+    ]);
+  };
+
+  // showRemove is only ever true for a team already in a group (there's
+  // nothing to remove an unassigned team from) — see the two call sites below.
+  const renderTeamRow = (t: { id: string; name: string; manualStatus: ManualTeamStatus; poolId: string | null }, showRemove: boolean) => {
     const meta = MANUAL_STATUS_META[t.manualStatus];
+    const pool = t.poolId ? pools.find((p) => p.id === t.poolId) : undefined;
+    const canRemove = showRemove && isHost && pool && !startedTeamIds.has(t.id);
     return (
-      <Pressable
+      <View
         key={t.id}
-        onPress={() => isHost && setStatusModalTeam(t)}
-        disabled={!isHost}
         className="flex-row items-center justify-between rounded-2xl px-3 py-2.5"
-        style={{ gap: 10, backgroundColor: colors.surface }}
+        style={{ gap: 8, backgroundColor: colors.surface }}
       >
-        <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>
-          {t.name}
-        </Text>
-        <View className={`flex-row items-center rounded-full px-2.5 py-1 ${meta.pillClassName}`} style={{ gap: 4 }}>
-          <Ionicons name={meta.icon} size={12} color={meta.iconColor} />
-          <Text className={`text-xs font-bold ${meta.textClassName}`}>{meta.label}</Text>
-        </View>
-      </Pressable>
+        <Pressable
+          onPress={() => isHost && setStatusModalTeam(t)}
+          disabled={!isHost}
+          className="flex-row items-center justify-between flex-1"
+          style={{ gap: 10 }}
+        >
+          <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>
+            {t.name}
+          </Text>
+          <View className={`flex-row items-center rounded-full px-2.5 py-1 ${meta.pillClassName}`} style={{ gap: 4 }}>
+            <Ionicons name={meta.icon} size={12} color={meta.iconColor} />
+            <Text className={`text-xs font-bold ${meta.textClassName}`}>{meta.label}</Text>
+          </View>
+        </Pressable>
+        {canRemove && (
+          <Pressable
+            onPress={() => handleRemoveFromGroup(t.id, t.name, pool!.name)}
+            disabled={removeFromPool.isPending}
+            hitSlop={8}
+          >
+            <Ionicons name="close-circle" size={20} color={colors.muted} />
+          </Pressable>
+        )}
+      </View>
     );
   };
 
@@ -1259,7 +1298,7 @@ function ManualGroupsPanel({
             {teamsInPool.length === 0 ? (
               <Text className="text-muted text-xs">No teams assigned yet.</Text>
             ) : (
-              <View style={{ gap: 8 }}>{teamsInPool.map(renderTeamRow)}</View>
+              <View style={{ gap: 8 }}>{teamsInPool.map((t) => renderTeamRow(t, true))}</View>
             )}
           </View>
         );
@@ -1268,7 +1307,7 @@ function ManualGroupsPanel({
       {unassigned.length > 0 && (
         <View className="mb-1">
           {pools.length > 0 && <Text className="text-ink text-xs font-semibold mb-1.5">Unassigned</Text>}
-          <View style={{ gap: 8 }}>{unassigned.map(renderTeamRow)}</View>
+          <View style={{ gap: 8 }}>{unassigned.map((t) => renderTeamRow(t, false))}</View>
         </View>
       )}
 
@@ -2332,6 +2371,15 @@ export default function TournamentMatchesScreen() {
   // the same source every panel below already reads, so they can never
   // drift from what's actually rendered.
   const allMatchesFlat = matches ?? [];
+  // Manual format only — a team already paired into a match that's scoring/
+  // finished can no longer be moved between groups (or removed from one),
+  // see enforce_pool_assignment and ManualGroupsPanel.
+  const startedTeamIds = new Set(
+    allMatchesFlat
+      .filter((m) => m.status === "COMPLETED" || !!m.cricket_match_id || !!m.manual_score)
+      .flatMap((m) => [m.team_a_id, m.team_b_id])
+      .filter((id): id is string => !!id)
+  );
   const playedCount = allMatchesFlat.filter((m) => m.status === "COMPLETED").length;
   const totalMatchesCount = allMatchesFlat.length;
   const remainingCount = totalMatchesCount - playedCount;
@@ -2816,7 +2864,13 @@ export default function TournamentMatchesScreen() {
             )}
             {game.tournament_format === "MANUAL" ? (
               <>
-                <ManualGroupsPanel gameId={game.id} teams={manualTeams} pools={pools ?? []} isHost={isHost} />
+                <ManualGroupsPanel
+                  gameId={game.id}
+                  teams={manualTeams}
+                  pools={pools ?? []}
+                  isHost={isHost}
+                  startedTeamIds={startedTeamIds}
+                />
                 <ManualMatchesPanel
                   gameId={game.id}
                   teams={manualTeams}
