@@ -272,12 +272,19 @@ function TeamCard({
           <View className="flex-row items-center" style={{ gap: 10 }}>
             {/* Same auto-generated visual shown on game/tournament/event
                 listing cards — tappable straight to the real squad's detail
-                page when this team was claimed by one (filled_by_squad_id,
-                set by "Add Team"/squad_fill_tournament_team), since the team
-                genuinely *is* that squad. */}
-            {team.filled_by_squad_id ? (
-              <Pressable onPress={() => navigation.navigate("SquadDetail", { squadId: team.filled_by_squad_id! })} hitSlop={6}>
-                <GeneratedEntityVisual id={team.filled_by_squad_id} name={team.name} kind="team" size={40} />
+                page when this team was claimed by one (team.squad, set by
+                "Add Team"/squad_fill_tournament_team), showing that squad's
+                own name/sport/icon exactly as its own listing card does. */}
+            {team.squad ? (
+              <Pressable onPress={() => navigation.navigate("SquadDetail", { squadId: team.squad!.id })} hitSlop={6}>
+                <GeneratedEntityVisual
+                  id={team.squad.id}
+                  name={team.squad.name}
+                  sport={team.squad.sport}
+                  kind={team.squad.kind}
+                  imageUrl={team.squad.imageUrl}
+                  size={40}
+                />
               </Pressable>
             ) : (
               <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={40} />

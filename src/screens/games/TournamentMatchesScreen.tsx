@@ -36,7 +36,7 @@ import SetMatchTimeModal from "../../components/SetMatchTimeModal";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import type { Database } from "../../types/database.types";
 import type { TournamentTeam } from "../../lib/api/tournamentTeams";
-import { soloAwareTeamName, type TournamentMatch, type ScorecardPrefill, type ScorecardPrefillPlayer } from "../../lib/api/tournamentMatches";
+import { soloAwareTeamName, type TournamentMatch, type SquadVisual, type ScorecardPrefill, type ScorecardPrefillPlayer } from "../../lib/api/tournamentMatches";
 import { disambiguateRoster } from "../../lib/matchNameValidation";
 import type { TournamentPool } from "../../lib/api/tournamentPools";
 import GradientFill from "../../components/GradientFill";
@@ -109,18 +109,22 @@ function TeamStatusIcon({ status }: { status: Database["public"]["Enums"]["tourn
 
 // Same auto-generated visual shown on game/tournament/event listing cards —
 // tappable straight through to the real squad's detail page when this team
-// was claimed by one (team.filledBySquadId, set by "Add Team"/squad_fill_
-// tournament_team), since that team genuinely *is* that squad; otherwise
-// it's just a decorative per-team icon with nothing to open.
-function TeamIdentityIcon({ team, size = 28 }: { team: { id: string; name: string; filledBySquadId: string | null } | null; size?: number }) {
+// was claimed by one (team.squad, set by "Add Team"/squad_fill_tournament_
+// team), since that team genuinely *is* that squad; shows that squad's own
+// name/sport/icon exactly as its own listing card does, not a reconstructed
+// lookalike. Otherwise it's just a decorative per-team icon with nothing to open.
+function TeamIdentityIcon({ team, size = 28 }: { team: { id: string; name: string; squad: SquadVisual | null } | null; size?: number }) {
   const navigation = useNavigation<Nav>();
   if (!team) return <View style={{ width: size, height: size }} />;
-  const visual = (
-    <GeneratedEntityVisual id={team.filledBySquadId ?? team.id} name={team.name} kind="team" size={size} />
+  const squad = team.squad;
+  const visual = squad ? (
+    <GeneratedEntityVisual id={squad.id} name={squad.name} sport={squad.sport} kind={squad.kind} imageUrl={squad.imageUrl} size={size} />
+  ) : (
+    <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={size} />
   );
-  if (!team.filledBySquadId) return visual;
+  if (!squad) return visual;
   return (
-    <Pressable onPress={() => navigation.navigate("SquadDetail", { squadId: team.filledBySquadId! })} hitSlop={6}>
+    <Pressable onPress={() => navigation.navigate("SquadDetail", { squadId: squad.id })} hitSlop={6}>
       {visual}
     </Pressable>
   );
