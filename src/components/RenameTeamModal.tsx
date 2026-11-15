@@ -6,7 +6,7 @@ import { colors, heroShadow, primaryButtonShadow } from "../constants/theme";
 import GradientFill from "./GradientFill";
 import { SectionLabel } from "./GameFormControls";
 import FieldInput from "./FieldInput";
-import { isValidName, NAME_REQUIREMENT_HINT } from "../lib/nameValidation";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../lib/nameValidation";
 
 // Same bottom-sheet shape as CreateTeamModal, prefilled with the team's
 // current name instead of starting blank — host-only, and only offered
@@ -36,7 +36,7 @@ export default function RenameTeamModal({
       Alert.alert("Invalid Name", `Team name must be ${NAME_REQUIREMENT_HINT}.`);
       return;
     }
-    onSubmit(name.trim());
+    onSubmit(capitalizeFirstLetter(name));
   };
 
   return (

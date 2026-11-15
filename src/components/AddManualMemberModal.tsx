@@ -6,7 +6,7 @@ import { colors, heroShadow, primaryButtonShadow } from "../constants/theme";
 import GradientFill from "./GradientFill";
 import { SectionLabel } from "./GameFormControls";
 import FieldInput from "./FieldInput";
-import { isValidName, NAME_REQUIREMENT_HINT } from "../lib/nameValidation";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../lib/nameValidation";
 
 // A percentage maxHeight ("85%") resolves against the KeyboardAvoidingView's
 // own auto-sized height (it isn't flex:1), which Yoga computes differently
@@ -68,7 +68,7 @@ export default function AddManualMemberModal({
       return;
     }
     if (trimmedNames.length === 0) return;
-    onSubmit(trimmedNames);
+    onSubmit(trimmedNames.map(capitalizeFirstLetter));
   };
 
   return (

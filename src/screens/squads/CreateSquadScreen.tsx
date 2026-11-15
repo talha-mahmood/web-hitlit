@@ -27,7 +27,7 @@ import LocationMapPicker from "../../components/LocationMapPicker";
 import FieldInput from "../../components/FieldInput";
 import Bouncy from "../../components/Bouncy";
 import { HomeSportTile } from "../../components/HomeWideCards";
-import { isValidName, NAME_REQUIREMENT_HINT } from "../../lib/nameValidation";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
 import { pickImages, uploadImage } from "../../lib/upload";
 import { supabase } from "../../lib/supabase";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
@@ -254,7 +254,7 @@ export default function CreateSquadScreen() {
     try {
       const squad = await createSquad.mutateAsync({
         ownerId: userId,
-        name: name.trim(),
+        name: capitalizeFirstLetter(name),
         sportId,
         skillLevel,
         location: location.trim(),

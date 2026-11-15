@@ -27,7 +27,7 @@ import type { CourtPriceRule } from "../../lib/api/venuesAdmin";
 import { useSports } from "../../hooks/useSports";
 import { getSportIcon } from "../../lib/sportIcons";
 import { getSportImage } from "../../lib/sportImages";
-import { isValidName, NAME_REQUIREMENT_HINT } from "../../lib/nameValidation";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
 import { AMENITY_OPTIONS } from "../../lib/amenities";
 import { colors, primaryButtonShadow } from "../../constants/theme";
 import type { VenueEditingParamList } from "../../navigation/adminTypes";
@@ -237,7 +237,7 @@ export default function EditCourtScreen() {
     }
 
     const input = {
-      name: name.trim(),
+      name: capitalizeFirstLetter(name),
       sportsId,
       pricePerHour: price,
       capacity: capacity ? parseInt(capacity, 10) : null,

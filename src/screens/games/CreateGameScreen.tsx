@@ -55,7 +55,7 @@ import {
   addDays,
   isTimeSlotPast,
 } from "../../lib/gameFormHelpers";
-import { isValidName, NAME_REQUIREMENT_HINT } from "../../lib/nameValidation";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
 import {
   computeKnockoutFixtures,
   distributeTeamsIntoGroups,
@@ -725,7 +725,7 @@ export default function CreateGameScreen() {
     try {
       const game = await createGame.mutateAsync({
         creatorId: userId,
-        title: title.trim(),
+        title: capitalizeFirstLetter(title),
         sportId,
         venueId,
         customVenueName,

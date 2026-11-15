@@ -5,7 +5,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { useCreateVenue } from "../../hooks/useSuperadmin";
-import { isValidName, NAME_REQUIREMENT_HINT } from "../../lib/nameValidation";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
 import { colors, primaryButtonShadow } from "../../constants/theme";
 import type { SuperAdminStackParamList } from "../../navigation/SuperAdminNavigator";
 import FieldInput from "../../components/FieldInput";
@@ -40,7 +40,7 @@ export default function CreateVenueScreen() {
 
     createVenue.mutate(
       {
-        name: name.trim(),
+        name: capitalizeFirstLetter(name),
         description: description.trim(),
         address: address.trim(),
         city: city.trim(),

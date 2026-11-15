@@ -21,7 +21,7 @@ import { useProfileStore } from "../../store/profileStore";
 import { useAuthStore } from "../../store/authStore";
 import { colors, cardShadow } from "../../constants/theme";
 import GradientFill from "../../components/GradientFill";
-import { isValidName, NAME_REQUIREMENT_HINT } from "../../lib/nameValidation";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
 import FieldInput from "../../components/FieldInput";
 import type { ProfileStackParamList } from "../../navigation/ProfileStackNavigator";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
@@ -93,7 +93,7 @@ export default function AccountSettingsScreen() {
     if (!userId || !nameValid) return;
     setSavingName(true);
     try {
-      await updateProfile(userId, { full_name: name.trim() });
+      await updateProfile(userId, { full_name: capitalizeFirstLetter(name) });
       Alert.alert("Saved", "Your display name has been updated.");
     } catch (err) {
       Alert.alert("Could not save", getFriendlyErrorMessage(err, "Something went wrong."));

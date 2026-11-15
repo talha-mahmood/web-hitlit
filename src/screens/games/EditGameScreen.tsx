@@ -36,7 +36,7 @@ import {
   diffDays,
   isTimeSlotPast,
 } from "../../lib/gameFormHelpers";
-import { isValidName, NAME_REQUIREMENT_HINT } from "../../lib/nameValidation";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
 import { pickImages, uploadImage } from "../../lib/upload";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import GradientFill from "../../components/GradientFill";
@@ -231,7 +231,7 @@ function EditGameForm({ game, minPlayers }: { game: GameDetail; minPlayers: numb
       await updateGame.mutateAsync({
         gameId: game.id,
         iconUrl,
-        title: title.trim(),
+        title: capitalizeFirstLetter(title),
         venueId,
         customVenueName,
         gameDate: selectedDate,

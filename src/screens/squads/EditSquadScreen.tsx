@@ -25,7 +25,7 @@ import type { SquadDetail } from "../../lib/api/squads";
 import { SectionLabel, PillRow } from "../../components/GameFormControls";
 import LocationPickerField from "../../components/LocationPickerField";
 import FieldInput from "../../components/FieldInput";
-import { isValidName, NAME_REQUIREMENT_HINT } from "../../lib/nameValidation";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
 import { pickImages, uploadImage } from "../../lib/upload";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { saveGeneratedVisualAsset } from "../../services/assets/assetGenerator";
@@ -113,7 +113,7 @@ function EditSquadForm({ squad }: { squad: SquadDetail }) {
       await updateSquad.mutateAsync({
         squadId: squad.id,
         iconUrl,
-        name: name.trim(),
+        name: capitalizeFirstLetter(name),
         skillLevel,
         location: location.trim(),
         description: description.trim(),

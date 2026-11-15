@@ -15,7 +15,7 @@ import { useNavigation, useRoute, type RouteProp } from "@react-navigation/nativ
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { useAdminVenueDetail, useUpdateVenue } from "../../hooks/useVenuesAdmin";
-import { isValidName, NAME_REQUIREMENT_HINT } from "../../lib/nameValidation";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
 import { extractCoordsFromGoogleMapsLink } from "../../lib/googleMapsLink";
 import { colors, primaryButtonShadow } from "../../constants/theme";
 import type { VenueEditingParamList } from "../../navigation/adminTypes";
@@ -116,7 +116,7 @@ export default function EditVenueDetailsScreen() {
 
     updateVenue.mutate(
       {
-        name: name.trim(),
+        name: capitalizeFirstLetter(name),
         description: description.trim(),
         address: address.trim(),
         city: city.trim(),

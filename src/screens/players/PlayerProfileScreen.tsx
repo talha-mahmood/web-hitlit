@@ -45,6 +45,8 @@ import PlayerSportClubs from "../../components/PlayerSportClubs";
 import PlayerSportInsights from "../../components/PlayerSportInsights";
 import PlayerSportCompare from "../../components/PlayerSportCompare";
 import { SkeletonDetailHeader } from "../../components/Skeleton";
+import ChatIcon from "../../components/ChatIcon";
+import { useDirectChatUnreadCount } from "../../hooks/useDirectMessages";
 import { classifySportKind, type GenericSport } from "../../lib/genericSportStats";
 import type { HomeStackParamList } from "../../navigation/HomeStackNavigator";
 
@@ -80,6 +82,10 @@ export default function PlayerProfileScreen() {
   const acceptFriendRequest = useAcceptFriendRequest(route.params.userId);
   const declineFriendRequest = useDeclineFriendRequest(route.params.userId);
   const removeFriend = useRemoveFriend(route.params.userId);
+  const { data: directChatUnreadCount } = useDirectChatUnreadCount(
+    friendStatus?.state === "friends" ? friendStatus.friendshipId : undefined,
+    viewerId
+  );
   const [friendNoteModalOpen, setFriendNoteModalOpen] = useState(false);
   const friendActionPending =
     sendFriendRequest.isPending ||
@@ -236,7 +242,13 @@ export default function PlayerProfileScreen() {
         }}
       >
 
-        <View className="flex-row items-start">
+        {/* Name row: back/avatar/name on the left, ellipsis (+ chat icon)
+            alone at the top-right corner. All other actions moved to their
+            own full-width row below instead of squeezing into this row —
+            that's what was previously pushing the name to zero width and
+            overflowing the screen's right edge once friend-request buttons
+            were added. */}
+        <View className="flex-row items-center">
           <Bouncy onPress={() => navigation.goBack()} scaleTo={0.85} className="mr-3 p-1">
             <Ionicons name="arrow-back" size={22} color={colors.ink} />
           </Bouncy>
@@ -263,7 +275,7 @@ export default function PlayerProfileScreen() {
               <MaterialCommunityIcons name="crown" size={13} color={tier.color} />
             </View>
           </View>
-          <View className="flex-1">
+          <View className="flex-1 mr-2">
             <Text className="font-extrabold text-ink" style={{ fontSize: 19 }} numberOfLines={1}>
               {player?.fullName ?? "Player"}
             </Text>
@@ -274,163 +286,150 @@ export default function PlayerProfileScreen() {
             ) : null}
             <Text className="text-muted text-xs mt-1">Play Together, Stay Active</Text>
           </View>
-          {/* Stacked rows on the right rather than one wide row — the header
-              was overflowing off the right edge of the screen (and crushing
-              the name text to nothing) once friend-request/chat buttons were
-              added alongside Follow/the menu in a single non-wrapping row.
-              Each row below stays to at most 2-3 small items so it can never
-              exceed the available width regardless of friend-status state. */}
-          <View className="items-end" style={{ gap: 8, maxWidth: "62%" }}>
-            {!isOwnProfile && (
-              <View className="flex-row items-center" style={{ gap: 8 }}>
+          {!isOwnProfile && (
+            <View className="flex-row items-center" style={{ gap: 8 }}>
+              {friendStatus?.state === "friends" && (
                 <Pressable
-                  onPress={handleOpenProfileMenu}
+                  onPress={() =>
+                    navigation.navigate("DirectChat", {
+                      friendshipId: friendStatus.friendshipId,
+                      otherUserId: route.params.userId,
+                      otherUserName: player?.fullName ?? undefined,
+                    })
+                  }
                   className="items-center justify-center rounded-full bg-surface"
-                  style={{ width: 32, height: 32, ...cardShadow }}
+                  style={{ width: 36, height: 36, ...cardShadow }}
                   hitSlop={8}
                 >
-                  <Ionicons name="ellipsis-vertical" size={16} color={colors.ink} />
+                  <ChatIcon size={20} unreadCount={directChatUnreadCount} />
                 </Pressable>
-                {friendStatus?.state === "friends" && (
-                  <Pressable
-                    onPress={() =>
-                      navigation.navigate("DirectChat", {
-                        friendshipId: friendStatus.friendshipId,
-                        otherUserId: route.params.userId,
-                        otherUserName: player?.fullName ?? undefined,
-                      })
-                    }
-                    className="items-center justify-center rounded-full bg-surface"
-                    style={{ width: 32, height: 32, ...cardShadow }}
-                    hitSlop={8}
-                  >
-                    <Ionicons name="chatbubble-ellipses-outline" size={16} color={colors.primaryDark} />
-                  </Pressable>
-                )}
-              </View>
-            )}
-
-            {!isOwnProfile && friendStatus?.state === "request_received" && !isBlockedByViewer && (
-              <View className="flex-row items-center" style={{ gap: 6 }}>
-                <Pressable onPress={handleRejectFriendRequest} disabled={friendActionPending}>
-                  <View
-                    className="flex-row items-center rounded-full px-3 py-2"
-                    style={{ gap: 4, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.danger }}
-                  >
-                    {declineFriendRequest.isPending ? (
-                      <ActivityIndicator size="small" color={colors.danger} />
-                    ) : (
-                      <>
-                        <Ionicons name="close" size={14} color={colors.danger} />
-                        <Text className="text-sm font-bold" style={{ color: colors.danger }}>
-                          Reject
-                        </Text>
-                      </>
-                    )}
-                  </View>
-                </Pressable>
-                <Pressable onPress={handleAcceptFriendRequest} disabled={friendActionPending}>
-                  <GradientFill className="flex-row items-center rounded-full px-3 py-2" style={{ gap: 4 }}>
-                    {acceptFriendRequest.isPending ? (
-                      <ActivityIndicator size="small" color="white" />
-                    ) : (
-                      <>
-                        <Ionicons name="checkmark" size={14} color="white" />
-                        <Text className="text-sm font-bold text-jazba-white">Accept</Text>
-                      </>
-                    )}
-                  </GradientFill>
-                </Pressable>
-              </View>
-            )}
-
-            {!isOwnProfile && friendStatus && friendStatus.state !== "request_received" && !isBlockedByViewer && (
-              <Pressable onPress={handleFriendPillPress} disabled={friendActionPending}>
-                {friendStatus.state === "friends" ? (
-                  <View
-                    className="flex-row items-center rounded-full px-4 py-2"
-                    style={{ gap: 6, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}
-                  >
-                    {friendActionPending ? (
-                      <ActivityIndicator size="small" color={colors.primary} />
-                    ) : (
-                      <>
-                        <Ionicons name="people" size={16} color={colors.primaryDark} />
-                        <Text className="text-sm font-bold" style={{ color: colors.primaryDark }}>
-                          Friends
-                        </Text>
-                      </>
-                    )}
-                  </View>
-                ) : (
-                  <View className="flex-row items-center rounded-full px-4 py-2 bg-surface" style={{ gap: 6 }}>
-                    {friendActionPending ? (
-                      <ActivityIndicator size="small" color={colors.primaryDark} />
-                    ) : (
-                      <>
-                        <Ionicons name={friendStatus.state === "request_sent" ? "time-outline" : "person-add"} size={16} color={colors.primaryDark} />
-                        <Text className="text-sm font-bold" style={{ color: colors.primaryDark }}>
-                          {friendStatus.state === "request_sent" ? "Request Sent" : "Add Friend"}
-                        </Text>
-                      </>
-                    )}
-                  </View>
-                )}
-              </Pressable>
-            )}
-
-            {!isOwnProfile && (
+              )}
               <Pressable
-                onPress={() => toggleFollow.mutate(!followState?.isFollowing)}
-                disabled={toggleFollow.isPending || !viewerId}
+                onPress={handleOpenProfileMenu}
+                className="items-center justify-center rounded-full"
+                style={{ width: 36, height: 36, backgroundColor: "rgba(255,255,255,0.12)" }}
+                hitSlop={8}
               >
-                {followState?.isFollowing ? (
-                  <View
-                    className="flex-row items-center rounded-full px-4 py-2"
-                    style={{ gap: 6, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}
-                  >
-                    {toggleFollow.isPending ? (
-                      <ActivityIndicator size="small" color={colors.primary} />
-                    ) : (
-                      <>
-                        <Ionicons name="checkmark" size={16} color={colors.primaryDark} />
-                        <Text className="text-sm font-bold" style={{ color: colors.primaryDark }}>
-                          Following
-                        </Text>
-                      </>
-                    )}
-                  </View>
-                ) : (
-                  <View
-                    className="flex-row items-center rounded-full px-4 py-2 bg-surface"
-                    style={{ gap: 6 }}
-                  >
-                    {toggleFollow.isPending ? (
-                      <ActivityIndicator size="small" color={colors.primaryDark} />
-                    ) : (
-                      <>
-                        <Ionicons name="add" size={16} color={colors.primaryDark} />
-                        <Text className="text-sm font-bold" style={{ color: colors.primaryDark }}>
-                          Follow
-                        </Text>
-                      </>
-                    )}
-                  </View>
-                )}
+                <Ionicons name="ellipsis-vertical" size={17} color="white" />
               </Pressable>
-            )}
+            </View>
+          )}
+        </View>
 
-            {/* Sport filter — opens the same sport-select sheet the Top
-                Players list's filter icon opens. */}
-            <Pressable onPress={() => setSportSheetOpen(true)}>
-              <GradientFill className="flex-row items-center rounded-full px-3 py-1" style={{ gap: 5 }}>
-                <Text className="text-xs font-bold text-jazba-white" numberOfLines={1}>
-                  {filterSportName ?? "All Sports"}
-                </Text>
-                <Ionicons name="chevron-down" size={13} color="white" />
-              </GradientFill>
+        {/* Action pills row — sport filter, friend action, Follow — sized
+            compactly enough that all three sit on one line (wraps only if a
+            4th pill, e.g. Reject+Accept, needs the room). */}
+        <View className="flex-row flex-wrap items-center" style={{ gap: 6, marginTop: 16 }}>
+          <Pressable onPress={() => setSportSheetOpen(true)}>
+            <GradientFill className="flex-row items-center rounded-full px-3 py-1.5" style={{ gap: 5 }}>
+              <Text className="text-xs font-bold text-jazba-white" numberOfLines={1}>
+                {filterSportName ?? "All Sports"}
+              </Text>
+              <Ionicons name="chevron-down" size={13} color="white" />
+            </GradientFill>
+          </Pressable>
+
+          {!isOwnProfile && friendStatus?.state === "request_received" && !isBlockedByViewer && (
+            <>
+              <Pressable onPress={handleRejectFriendRequest} disabled={friendActionPending}>
+                <View
+                  className="flex-row items-center rounded-full px-3 py-1.5"
+                  style={{ gap: 4, borderWidth: 1.5, borderColor: colors.danger, backgroundColor: "rgba(255,255,255,0.08)" }}
+                >
+                  {declineFriendRequest.isPending ? (
+                    <ActivityIndicator size="small" color={colors.danger} />
+                  ) : (
+                    <>
+                      <Ionicons name="close" size={14} color={colors.danger} />
+                      <Text className="text-xs font-bold" style={{ color: colors.danger }}>
+                        Reject
+                      </Text>
+                    </>
+                  )}
+                </View>
+              </Pressable>
+              <Pressable onPress={handleAcceptFriendRequest} disabled={friendActionPending}>
+                <GradientFill className="flex-row items-center rounded-full px-3 py-1.5" style={{ gap: 4 }}>
+                  {acceptFriendRequest.isPending ? (
+                    <ActivityIndicator size="small" color="white" />
+                  ) : (
+                    <>
+                      <Ionicons name="checkmark" size={14} color="white" />
+                      <Text className="text-xs font-bold text-jazba-white">Accept</Text>
+                    </>
+                  )}
+                </GradientFill>
+              </Pressable>
+            </>
+          )}
+
+          {!isOwnProfile && friendStatus && friendStatus.state !== "request_received" && !isBlockedByViewer && (
+            <Pressable onPress={handleFriendPillPress} disabled={friendActionPending}>
+              <View
+                className="flex-row items-center rounded-full px-3 py-1.5"
+                style={{ gap: 5, borderWidth: 1.5, borderColor: colors.primary, backgroundColor: "rgba(255,255,255,0.08)" }}
+              >
+                {friendActionPending ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <>
+                    <Ionicons
+                      name={
+                        friendStatus.state === "friends"
+                          ? "people"
+                          : friendStatus.state === "request_sent"
+                            ? "time-outline"
+                            : "person-add"
+                      }
+                      size={14}
+                      color={colors.primary}
+                    />
+                    <Text className="text-xs font-bold" style={{ color: colors.primary }} numberOfLines={1}>
+                      {friendStatus.state === "friends"
+                        ? "Friends"
+                        : friendStatus.state === "request_sent"
+                          ? "Request Sent"
+                          : "Add Friend"}
+                    </Text>
+                  </>
+                )}
+              </View>
             </Pressable>
-          </View>
+          )}
+
+          {!isOwnProfile && (
+            <Pressable
+              onPress={() => toggleFollow.mutate(!followState?.isFollowing)}
+              disabled={toggleFollow.isPending || !viewerId}
+            >
+              {followState?.isFollowing ? (
+                <View
+                  className="flex-row items-center rounded-full px-3 py-1.5"
+                  style={{ gap: 5, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.35)", backgroundColor: "rgba(255,255,255,0.08)" }}
+                >
+                  {toggleFollow.isPending ? (
+                    <ActivityIndicator size="small" color="white" />
+                  ) : (
+                    <>
+                      <Ionicons name="checkmark" size={14} color="white" />
+                      <Text className="text-xs font-bold text-white">Following</Text>
+                    </>
+                  )}
+                </View>
+              ) : (
+                <GradientFill className="flex-row items-center rounded-full px-3 py-1.5" style={{ gap: 5 }}>
+                  {toggleFollow.isPending ? (
+                    <ActivityIndicator size="small" color="white" />
+                  ) : (
+                    <>
+                      <Ionicons name="add" size={14} color="white" />
+                      <Text className="text-xs font-bold text-jazba-white">Follow</Text>
+                    </>
+                  )}
+                </GradientFill>
+              )}
+            </Pressable>
+          )}
         </View>
       </View>
 

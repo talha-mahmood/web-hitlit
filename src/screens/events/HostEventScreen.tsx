@@ -25,7 +25,7 @@ import type { Database } from "../../types/database.types";
 import LocationMapPicker from "../../components/LocationMapPicker";
 import FieldInput from "../../components/FieldInput";
 import Bouncy from "../../components/Bouncy";
-import { isValidName, NAME_REQUIREMENT_HINT } from "../../lib/nameValidation";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
 import { pickImages, uploadImage } from "../../lib/upload";
 import { supabase } from "../../lib/supabase";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
@@ -286,10 +286,11 @@ export default function HostEventScreen() {
         : addDays(selectedDate, durationDays - 1);
     const endTimeValue = durationDays === 1 ? `${singleDayEnd!.time}:00` : "23:59:59";
 
+    const finalName = capitalizeFirstLetter(name);
     try {
       const event = await createEvent.mutateAsync({
         ownerId: userId,
-        name: name.trim(),
+        name: finalName,
         eventType: eventType.trim(),
         location: location.trim(),
         description: description.trim(),
@@ -309,7 +310,7 @@ export default function HostEventScreen() {
       } else {
         try {
           const iconUrl = await saveGeneratedVisualAsset(
-            { id: event.id, name: name.trim(), sport: eventType.trim(), kind: "event" },
+            { id: event.id, name: finalName, sport: eventType.trim(), kind: "event" },
             { bucket: "event-icons", folder: event.id },
           );
           const { error: iconUpdateError } = await supabase.from("events").update({ icon_url: iconUrl }).eq("id", event.id);
