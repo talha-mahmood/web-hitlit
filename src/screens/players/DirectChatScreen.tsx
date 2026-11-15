@@ -378,6 +378,7 @@ export default function DirectChatScreen() {
           value={draft}
           onChangeText={setDraft}
           placeholder={`Message ${otherUserName}...`}
+          placeholderTextColor={colors.muted}
           className="flex-1 border border-border rounded-2xl px-4 py-2.5 text-ink"
           style={{ maxHeight: 140, textAlignVertical: "top" }}
           maxLength={500}

@@ -396,6 +396,7 @@ export default function AccountSettingsScreen() {
               autoCapitalize="characters"
               autoCorrect={false}
               placeholder="DELETE"
+              placeholderTextColor={colors.muted}
               className="border border-border rounded-xl px-4 py-3 mb-4 text-ink w-full"
             />
             <Pressable

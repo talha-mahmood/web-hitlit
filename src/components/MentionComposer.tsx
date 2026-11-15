@@ -189,6 +189,7 @@ export default function MentionComposer({
             }}
             selection={forcedSelection}
             placeholder={placeholder}
+            placeholderTextColor={colors.muted}
             // No `flex-1` here — the wrapping View (a column-flow container)
             // already stretches this to full width via its default
             // alignItems, and giving the TextInput itself a flex-grow

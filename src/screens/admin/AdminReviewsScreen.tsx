@@ -150,10 +150,11 @@ export default function AdminReviewsScreen() {
               value={responseText}
               onChangeText={setResponseText}
               placeholder="Write a public response..."
+              placeholderTextColor={colors.muted}
               multiline
               numberOfLines={4}
               maxLength={500}
-              style={{ height: 100, textAlignVertical: "top", borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12 }}
+              style={{ height: 100, textAlignVertical: "top", borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, color: colors.ink }}
             />
             <Pressable
               onPress={handleSubmitResponse}

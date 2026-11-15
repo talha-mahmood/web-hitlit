@@ -73,6 +73,7 @@ export default function AddFriendNoteModal({
               value={note}
               onChangeText={setNote}
               placeholder="Say hi, or let them know how you know each other..."
+              placeholderTextColor={colors.muted}
               className="border border-border rounded-2xl px-4 py-3 text-ink"
               style={{ minHeight: 80, maxHeight: 140, textAlignVertical: "top" }}
               maxLength={200}
