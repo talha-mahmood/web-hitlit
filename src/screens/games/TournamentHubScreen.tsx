@@ -50,6 +50,7 @@ import { soloAwareTeamName, type TournamentMatch, type SquadVisual } from "../..
 import { LinkedMatchScoreDetails } from "../../components/MatchScoreDetails";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
 import ChatIcon from "../../components/ChatIcon";
+import TournamentTeamsSection from "./TournamentTeamsSection";
 import {
   TournamentDashboardTab,
   StatusPill,
@@ -65,7 +66,7 @@ import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 type Route = RouteProp<GamesStackParamList, "TournamentMatches">;
 type Nav = NativeStackNavigationProp<GamesStackParamList, "TournamentMatches">;
 
-const HUB_TABS = ["HOME", "TEAMS", "MATCHES", "POINTS", "STATISTICS", "DASHBOARD"] as const;
+const HUB_TABS = ["HOME", "JOIN", "TEAMS", "MATCHES", "POINTS", "STATISTICS", "DASHBOARD"] as const;
 type HubTab = (typeof HUB_TABS)[number];
 
 // ── shared pieces ───────────────────────────────────────────────────────────
@@ -486,6 +487,28 @@ function BoundaryCell({ label, value }: { label: string; value: number }) {
   );
 }
 
+// ── JOIN ─────────────────────────────────────────────────────────────────────
+
+// The exact same team cards (join/leave, host's Create Team/Add Myself,
+// invite a player, add manually, team chat) the Game Details page's own
+// Teams section already shows — reused wholesale rather than rebuilt, so
+// joining/managing teams from inside the Hub stays the single real
+// implementation, not a second copy to keep in sync. Only the top "Matches
+// List" card (how you get into this very Hub) is skipped — see
+// hideMatchesLink on TournamentTeamsSection.
+function TournamentJoinTab({ gameId }: { gameId: string }) {
+  const core = useHubCore(gameId);
+  if (core.isLoading) return <HubLoading />;
+  const { game } = core;
+  if (!game) return null;
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ paddingVertical: 12, paddingBottom: 40 }}>
+      <TournamentTeamsSection game={game} hideMatchesLink />
+    </ScrollView>
+  );
+}
+
 // ── TEAMS ────────────────────────────────────────────────────────────────────
 
 function TournamentTeamsTab({ gameId }: { gameId: string }) {
@@ -836,6 +859,7 @@ export default function TournamentHubScreen() {
       <HubTabBar active={activeTab} onChange={setActiveTab} />
       <View style={{ flex: 1 }}>
         {activeTab === "HOME" && <TournamentHomeTab gameId={gameId} />}
+        {activeTab === "JOIN" && <TournamentJoinTab gameId={gameId} />}
         {activeTab === "TEAMS" && <TournamentTeamsTab gameId={gameId} />}
         {activeTab === "MATCHES" && <TournamentMatchesTab gameId={gameId} />}
         {activeTab === "POINTS" && <TournamentPointsTab gameId={gameId} />}

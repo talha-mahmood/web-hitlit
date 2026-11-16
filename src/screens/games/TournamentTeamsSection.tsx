@@ -786,7 +786,20 @@ function HeadToHeadMatchCard({
   );
 }
 
-export default function TournamentTeamsSection({ game, isGameHost }: { game: GameDetail; isGameHost?: boolean }) {
+export default function TournamentTeamsSection({
+  game,
+  isGameHost,
+  hideMatchesLink,
+}: {
+  game: GameDetail;
+  isGameHost?: boolean;
+  // The Tournament Hub's own "Join" tab reuses this whole section for its
+  // team cards (join/leave/create/invite, exactly as they work here on
+  // Game Details) but skips this "Matches List" card — tapping it is how
+  // you get to the Hub in the first place, so showing it again from inside
+  // the Hub would just push a second copy of the same screen.
+  hideMatchesLink?: boolean;
+}) {
   const navigation = useNavigation<Nav>();
   const userId = useAuthStore((s) => s.session?.user.id);
   const myGender = useProfileStore((s) => s.profile?.gender);
@@ -968,7 +981,7 @@ export default function TournamentTeamsSection({ game, isGameHost }: { game: Gam
 
   return (
     <View>
-      {isTournament ? (
+      {hideMatchesLink ? null : isTournament ? (
         // Groups/Fixtures/Matches/Standings all live on their own screen —
         // a real tournament can have multiple rounds/pools, so this just
         // links out to it rather than trying to fit all of that here.
