@@ -94,6 +94,41 @@ function CardHeader({
   );
 }
 
+// Flat, Home-tab-style section heading — a top divider, an uppercase muted
+// label, and an optional subtitle/badge — used in place of CardHeader's
+// icon-circle+card-header look wherever this tab's panels no longer wrap
+// themselves in their own outer card (see the Dashboard tab's restyle: it
+// now matches the Tournament Hub's Home tab, which never puts a card around
+// a whole section, only around individual items like a match row).
+function FlatSectionHeader({
+  label,
+  subtitle,
+  badge,
+}: {
+  label: string;
+  subtitle?: string;
+  badge?: string;
+}) {
+  return (
+    <>
+      <View className="h-px mt-4" style={{ backgroundColor: colors.border }} />
+      <View className="flex-row items-center justify-between pt-4 mb-3">
+        <View className="flex-1 pr-3">
+          <Text style={{ fontSize: 12, fontWeight: "700", color: colors.muted, letterSpacing: 0.3 }}>
+            {label.toUpperCase()}
+          </Text>
+          {subtitle && <Text className="mt-1" style={{ color: colors.muted, fontSize: 12 }}>{subtitle}</Text>}
+        </View>
+        {badge && (
+          <View style={{ backgroundColor: colors.primaryLight, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+            <Text className="font-bold" style={{ color: colors.primaryDark, fontSize: 11 }}>{badge}</Text>
+          </View>
+        )}
+      </View>
+    </>
+  );
+}
+
 // A team's real approval status, shown as a small colored icon — blue
 // person for an approved team, orange hourglass for one still pending.
 function TeamStatusIcon({ status }: { status: Database["public"]["Enums"]["tournament_team_status_type"] | undefined }) {
@@ -143,13 +178,8 @@ function FixturesPanel({
   const statusByName = new Map(teams.map((t) => [t.name, t.status]));
 
   return (
-    <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-      <CardHeader
-        icon="calendar-outline"
-        title="Fixtures"
-        subtitle="Tournament matchups"
-        badge={TOURNAMENT_FORMAT_LABEL[format]}
-      />
+    <View className="px-4">
+      <FlatSectionHeader label="Fixtures" subtitle="Tournament matchups" badge={TOURNAMENT_FORMAT_LABEL[format]} />
       <View style={{ gap: 8 }}>
         {fixtures.map((f, i) => (
           <View
@@ -797,10 +827,9 @@ function MatchesPanel({
   if (!hasMatches) {
     if (!isHost) return null;
     return (
-      <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-        <CardHeader
-          icon="git-network-outline"
-          title="Matches"
+      <View className="px-4">
+        <FlatSectionHeader
+          label="Matches"
           subtitle={
             canGenerate
               ? "All teams are approved — generate the matchups"
@@ -867,8 +896,8 @@ function MatchesPanel({
       : [];
 
   return (
-    <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-      <CardHeader icon="git-network-outline" title="Matches" badge={TOURNAMENT_FORMAT_LABEL[format]} />
+    <View className="px-4">
+      <FlatSectionHeader label="Matches" badge={TOURNAMENT_FORMAT_LABEL[format]} />
 
       {rounds.map((round, idx) => {
         const roundMatches = allMatches.filter((m) => m.round === round);
@@ -878,7 +907,7 @@ function MatchesPanel({
         if (visibleMatches.length === 0) return null;
         return (
           <View key={round} className={idx > 0 ? "mt-4" : undefined}>
-            <Text className="text-ink text-xs font-semibold mb-2">{stageKey}</Text>
+            <Text className="text-ink text-sm font-bold mb-2">{stageKey}</Text>
             <View style={{ gap: 8 }}>
               {visibleMatches.map((m, mi) => (
                 <MatchRow
@@ -1436,7 +1465,7 @@ function ManualGroupsPanel({
           className="flex-row items-center justify-between flex-1"
           style={{ gap: 10 }}
         >
-          <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>
+          <Text className="text-ink text-base font-medium flex-1" numberOfLines={1}>
             {t.name}
           </Text>
           {/* Still-Pending reads as an action to take ("Select Status"),
@@ -1444,16 +1473,16 @@ function ManualGroupsPanel({
               are real outcomes worth their own pill once chosen. */}
           {t.manualStatus === "PENDING" ? (
             <View
-              className="flex-row items-center rounded-full px-2.5 py-1"
+              className="flex-row items-center rounded-full px-3 py-1.5"
               style={{ gap: 4, borderWidth: 1.5, borderColor: colors.primary }}
             >
-              <Text className="text-xs font-bold text-primary">Select Status</Text>
-              <Ionicons name="add" size={14} color={colors.primary} />
+              <Text className="text-sm font-bold text-primary">Select Status</Text>
+              <Ionicons name="add" size={16} color={colors.primary} />
             </View>
           ) : (
-            <View className={`flex-row items-center rounded-full px-2.5 py-1 ${meta.pillClassName}`} style={{ gap: 4 }}>
-              <Ionicons name={meta.icon} size={12} color={meta.iconColor} />
-              <Text className={`text-xs font-bold ${meta.textClassName}`}>{meta.label}</Text>
+            <View className={`flex-row items-center rounded-full px-3 py-1.5 ${meta.pillClassName}`} style={{ gap: 4 }}>
+              <Ionicons name={meta.icon} size={14} color={meta.iconColor} />
+              <Text className={`text-sm font-bold ${meta.textClassName}`}>{meta.label}</Text>
             </View>
           )}
         </Pressable>
@@ -1480,9 +1509,9 @@ function ManualGroupsPanel({
         </View>
         <View className="flex-1">
           <Text className="text-ink font-bold text-base">Choose Qualified Teams</Text>
-          {isHost && <Text className="text-muted text-xs mt-0.5">Tap a team to set its status</Text>}
+          {isHost && <Text className="text-muted text-sm mt-0.5">Tap a team to set its status</Text>}
         </View>
-        <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
+        <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={20} color={colors.muted} />
       </Pressable>
 
       {expanded && (
@@ -1496,9 +1525,9 @@ function ManualGroupsPanel({
           {isHost && (
             <View className="items-end mb-3">
               <Pressable onPress={() => setCreateGroupOpen(true)}>
-                <GradientFill className="flex-row items-center rounded-full px-3.5 py-2" style={{ gap: 5 }}>
-                  <Ionicons name="add-circle-outline" size={16} color="white" />
-                  <Text className="text-jazba-white text-xs font-bold">Add Group</Text>
+                <GradientFill className="flex-row items-center rounded-full px-4 py-2.5" style={{ gap: 6 }}>
+                  <Ionicons name="add-circle-outline" size={18} color="white" />
+                  <Text className="text-jazba-white text-sm font-bold">Add Group</Text>
                 </GradientFill>
               </Pressable>
             </View>
@@ -1508,9 +1537,9 @@ function ManualGroupsPanel({
             const teamsInPool = teams.filter((t) => t.poolId === pool.id);
             return (
               <View key={pool.id} className="mb-3">
-                <Text className="text-ink text-xs font-semibold mb-1.5">{pool.name}</Text>
+                <Text className="text-ink text-sm font-bold mb-2">{pool.name}</Text>
                 {teamsInPool.length === 0 ? (
-                  <Text className="text-muted text-xs">No teams assigned yet.</Text>
+                  <Text className="text-muted text-sm">No teams assigned yet.</Text>
                 ) : (
                   <View style={{ gap: 8 }}>{teamsInPool.map((t) => renderTeamRow(t, true))}</View>
                 )}
@@ -1520,14 +1549,14 @@ function ManualGroupsPanel({
 
           {unassigned.length > 0 && (
             <View className="mb-1">
-              {pools.length > 0 && <Text className="text-ink text-xs font-semibold mb-1.5">Unassigned</Text>}
+              {pools.length > 0 && <Text className="text-ink text-sm font-bold mb-2">Unassigned</Text>}
               <View style={{ gap: 8 }}>{unassigned.map((t) => renderTeamRow(t, false))}</View>
             </View>
           )}
 
           {isHost && pools.length > 0 && unassigned.length > 0 && (
             <View className="mt-3 pt-3 border-t border-border">
-              <Text className="text-ink text-xs font-semibold mb-3">Add to a Group</Text>
+              <Text className="text-ink text-sm font-bold mb-3">Add to a Group</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 16, paddingRight: 4 }}>
                 {unassigned.map((t) => (
                   <View key={t.id} className="border border-border rounded-2xl bg-gray-50 p-4" style={{ width: 200 }}>
@@ -1540,9 +1569,9 @@ function ManualGroupsPanel({
                           key={pool.id}
                           onPress={() => handleAssign(t.id, t.name, pool.id, pool.name)}
                           disabled={assignTeam.isPending}
-                          className="rounded-lg px-3 py-2 border border-primary"
+                          className="rounded-lg px-3.5 py-2.5 border border-primary"
                         >
-                          <Text className="text-xs font-semibold text-primary">{pool.name}</Text>
+                          <Text className="text-sm font-bold text-primary">{pool.name}</Text>
                         </Pressable>
                       ))}
                     </View>
@@ -1746,14 +1775,14 @@ function ManualMatchesPanel({
               <Pressable
                 key={r}
                 onPress={() => setTargetRound(r)}
-                className="rounded-full px-3.5 py-2"
+                className="rounded-full px-4 py-2.5"
                 style={{
                   borderWidth: 1.5,
                   borderColor: effectiveRound === r ? colors.primary : colors.border,
                   backgroundColor: effectiveRound === r ? colors.primaryLight : colors.surface,
                 }}
               >
-                <Text className="text-xs font-bold" style={{ color: effectiveRound === r ? colors.primaryDark : colors.muted }} numberOfLines={1}>
+                <Text className="text-sm font-bold" style={{ color: effectiveRound === r ? colors.primaryDark : colors.muted }} numberOfLines={1}>
                   {label}
                 </Text>
               </Pressable>
@@ -1761,16 +1790,16 @@ function ManualMatchesPanel({
           })}
           <Pressable
             onPress={() => setTargetRound(newRoundNumber)}
-            className="flex-row items-center rounded-full px-3.5 py-2"
+            className="flex-row items-center rounded-full px-4 py-2.5"
             style={{
-              gap: 4,
+              gap: 5,
               borderWidth: 1.5,
               borderColor: effectiveRound === newRoundNumber ? colors.primary : colors.border,
               backgroundColor: effectiveRound === newRoundNumber ? colors.primaryLight : colors.surface,
             }}
           >
-            <Ionicons name="add" size={14} color={effectiveRound === newRoundNumber ? colors.primaryDark : colors.muted} />
-            <Text className="text-xs font-bold" style={{ color: effectiveRound === newRoundNumber ? colors.primaryDark : colors.muted }}>
+            <Ionicons name="add" size={16} color={effectiveRound === newRoundNumber ? colors.primaryDark : colors.muted} />
+            <Text className="text-sm font-bold" style={{ color: effectiveRound === newRoundNumber ? colors.primaryDark : colors.muted }}>
               New Stage
             </Text>
           </Pressable>
@@ -1779,7 +1808,7 @@ function ManualMatchesPanel({
 
       {isNewStage && (
         <View className="mb-3">
-          <Text className="text-ink text-xs font-semibold mb-2">Name this stage</Text>
+          <Text className="text-ink text-sm font-bold mb-2">Name this stage</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 8 }}>
             {MANUAL_STAGE_PRESETS.map((preset) => {
               // The Final preset is greyed out (not hidden) once a Final
@@ -1791,7 +1820,7 @@ function ManualMatchesPanel({
                   key={preset}
                   onPress={() => setNewStageName(preset)}
                   disabled={presetBlocked}
-                  className="rounded-full px-3.5 py-2"
+                  className="rounded-full px-4 py-2.5"
                   style={{
                     borderWidth: 1.5,
                     borderColor: newStageName === preset ? colors.primary : colors.border,
@@ -1799,7 +1828,7 @@ function ManualMatchesPanel({
                     opacity: presetBlocked ? 0.4 : 1,
                   }}
                 >
-                  <Text className="text-xs font-bold" style={{ color: newStageName === preset ? colors.primaryDark : colors.muted }}>
+                  <Text className="text-sm font-bold" style={{ color: newStageName === preset ? colors.primaryDark : colors.muted }}>
                     {preset}
                   </Text>
                 </Pressable>
@@ -1817,7 +1846,7 @@ function ManualMatchesPanel({
 
       {finalStageLimitReached ? (
         <View className="rounded-xl px-3.5 py-3" style={{ backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.border }}>
-          <Text className="text-muted text-xs">
+          <Text className="text-muted text-sm">
             Only one match is allowed in the Final stage, and it's already been added. Pick a different stage to add more matches.
           </Text>
         </View>
@@ -1825,34 +1854,34 @@ function ManualMatchesPanel({
         <>
           {groupPickRequired && (
             <View className="mb-3">
-              <Text className="text-ink text-xs font-semibold mb-2">Which group is this match for?</Text>
+              <Text className="text-ink text-sm font-bold mb-2">Which group is this match for?</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                 {pools.map((pool) => (
                   <Pressable
                     key={pool.id}
                     onPress={() => setDraftPoolId(pool.id)}
-                    className="rounded-full px-3.5 py-2"
+                    className="rounded-full px-4 py-2.5"
                     style={{
                       borderWidth: 1.5,
                       borderColor: draftPoolId === pool.id ? colors.primary : colors.border,
                       backgroundColor: draftPoolId === pool.id ? colors.primaryLight : colors.surface,
                     }}
                   >
-                    <Text className="text-xs font-bold" style={{ color: draftPoolId === pool.id ? colors.primaryDark : colors.muted }} numberOfLines={1}>
+                    <Text className="text-sm font-bold" style={{ color: draftPoolId === pool.id ? colors.primaryDark : colors.muted }} numberOfLines={1}>
                       {pool.name}
                     </Text>
                   </Pressable>
                 ))}
                 <Pressable
                   onPress={() => setDraftPoolId(null)}
-                  className="rounded-full px-3.5 py-2"
+                  className="rounded-full px-4 py-2.5"
                   style={{
                     borderWidth: 1.5,
                     borderColor: draftPoolId === null ? colors.primary : colors.border,
                     backgroundColor: draftPoolId === null ? colors.primaryLight : colors.surface,
                   }}
                 >
-                  <Text className="text-xs font-bold" style={{ color: draftPoolId === null ? colors.primaryDark : colors.muted }}>
+                  <Text className="text-sm font-bold" style={{ color: draftPoolId === null ? colors.primaryDark : colors.muted }}>
                     No Group
                   </Text>
                 </Pressable>
@@ -1868,15 +1897,15 @@ function ManualMatchesPanel({
             className="mt-3"
           >
             <GradientFill
-              className="flex-row items-center justify-center rounded-full py-3"
+              className="flex-row items-center justify-center rounded-full py-3.5"
               style={{ gap: 8, opacity: !draftTeamA || !draftTeamB || !groupPicked || (isNewStage && !newStageName.trim()) ? 0.5 : 1 }}
             >
               {addManualMatch.isPending ? (
                 <ActivityIndicator size="small" color="white" />
               ) : (
                 <>
-                  <Ionicons name="add-circle-outline" size={16} color="white" />
-                  <Text className="text-jazba-white text-sm font-bold">
+                  <Ionicons name="add-circle-outline" size={18} color="white" />
+                  <Text className="text-jazba-white text-base font-bold">
                     Add to {isNewStage ? newStageName.trim() || "New Stage" : existingStageName || `Round ${effectiveRound}`}
                   </Text>
                 </>
@@ -1891,8 +1920,8 @@ function ManualMatchesPanel({
   if (!hasMatches) {
     if (!isHost) return null;
     return (
-      <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-        <CardHeader icon="git-network-outline" title="Matches" subtitle="Add this tournament's first match by hand" />
+      <View className="px-4">
+        <FlatSectionHeader label="Matches" subtitle="Add this tournament's first match by hand" />
         {canAddMatches ? (
           addMatchForm
         ) : (
@@ -1903,8 +1932,8 @@ function ManualMatchesPanel({
   }
 
   return (
-    <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-      <CardHeader icon="git-network-outline" title="Matches" badge={TOURNAMENT_FORMAT_LABEL.MANUAL} />
+    <View className="px-4">
+      <FlatSectionHeader label="Matches" badge={TOURNAMENT_FORMAT_LABEL.MANUAL} />
 
       {rounds.map((round, idx) => {
         const roundMatches = allMatches.filter((m) => m.round === round);
@@ -1914,19 +1943,19 @@ function ManualMatchesPanel({
         if (visibleMatches.length === 0) return null;
         return (
           <View key={round} className={idx > 0 ? "mt-4" : undefined}>
-            <Text className="text-ink text-xs font-semibold mb-2">{stageKey}</Text>
+            <Text className="text-ink text-sm font-bold mb-2">{stageKey}</Text>
             <View style={{ gap: 8 }}>
               {visibleMatches.map((m, mi) => (
                 <View key={m.id}>
                   {isHost && m.status !== "COMPLETED" && (
                     <View className="flex-row justify-end mb-1" style={{ gap: 14 }}>
-                      <Pressable onPress={() => setEditingMatch(m)} hitSlop={8} className="flex-row items-center" style={{ gap: 4 }}>
-                        <Ionicons name="pencil-outline" size={14} color={colors.muted} />
-                        <Text className="text-muted text-xs font-semibold">Edit</Text>
+                      <Pressable onPress={() => setEditingMatch(m)} hitSlop={8} className="flex-row items-center" style={{ gap: 5 }}>
+                        <Ionicons name="pencil-outline" size={16} color={colors.muted} />
+                        <Text className="text-muted text-sm font-bold">Edit</Text>
                       </Pressable>
-                      <Pressable onPress={() => handleDeleteMatch(m)} hitSlop={8} className="flex-row items-center" style={{ gap: 4 }}>
-                        <Ionicons name="trash-outline" size={14} color="#DC2626" />
-                        <Text className="text-xs font-semibold" style={{ color: "#DC2626" }}>Remove</Text>
+                      <Pressable onPress={() => handleDeleteMatch(m)} hitSlop={8} className="flex-row items-center" style={{ gap: 5 }}>
+                        <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                        <Text className="text-sm font-bold" style={{ color: "#DC2626" }}>Remove</Text>
                       </Pressable>
                     </View>
                   )}
@@ -2096,22 +2125,22 @@ function GroupsPanel({
   };
 
   return (
-    <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-      <CardHeader icon="people-outline" title="Groups" />
+    <View className="px-4">
+      <FlatSectionHeader label="Groups" />
       {pools.map((pool) => {
         const teamsInPool = approvedTeams.filter((t) => t.pool_id === pool.id);
         return (
           <View key={pool.id} className="mb-3">
             <View className="flex-row items-center justify-between mb-1.5">
-              <Text className="text-ink text-xs font-semibold">{pool.name}</Text>
+              <Text className="text-ink text-sm font-bold">{pool.name}</Text>
               {expectedPerGroup > 0 && (
-                <Text className="text-muted text-xs">
+                <Text className="text-muted text-sm">
                   {teamsInPool.length}/{expectedPerGroup}
                 </Text>
               )}
             </View>
             {teamsInPool.length === 0 ? (
-              <Text className="text-muted text-xs">No teams assigned yet.</Text>
+              <Text className="text-muted text-sm">No teams assigned yet.</Text>
             ) : (
               <View style={{ gap: 4 }}>
                 {teamsInPool.map((t) => (
@@ -2125,7 +2154,7 @@ function GroupsPanel({
 
       {isHost && unassigned.length > 0 && (
         <View className="mt-2 pt-3 border-t border-border">
-          <Text className="text-ink text-xs font-semibold mb-3">Assign Teams to a Group</Text>
+          <Text className="text-ink text-sm font-bold mb-3">Assign Teams to a Group</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -2145,11 +2174,11 @@ function GroupsPanel({
                         key={pool.id}
                         onPress={() => handleAssign(t.id, t.name, pool.id, pool.name)}
                         disabled={assignTeam.isPending || isFull}
-                        className={`rounded-lg px-3 py-2 ${
+                        className={`rounded-lg px-3.5 py-2.5 ${
                           isFull ? "border border-border bg-gray-100" : "border border-primary"
                         }`}
                       >
-                        <Text className={`text-xs font-semibold ${isFull ? "text-muted" : "text-primary"}`}>
+                        <Text className={`text-sm font-bold ${isFull ? "text-muted" : "text-primary"}`}>
                           {pool.name}
                           {isFull ? " · Full" : ""}
                         </Text>
@@ -2229,10 +2258,9 @@ function PoolMatchesPanel({
   if (!hasMatches) {
     if (!isHost) return null;
     return (
-      <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-        <CardHeader
-          icon="git-network-outline"
-          title="Matches"
+      <View className="px-4">
+        <FlatSectionHeader
+          label="Matches"
           subtitle={canGenerate ? "Every approved team has a group — generate the group-stage matchups" : undefined}
         />
         {canGenerate ? (
@@ -2276,8 +2304,8 @@ function PoolMatchesPanel({
 
 
   return (
-    <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-      <CardHeader icon="git-network-outline" title="Matches" badge="Pool" />
+    <View className="px-4">
+      <FlatSectionHeader label="Matches" badge="Pool" />
       {pools.map((pool, idx) => {
         if (stageFilter !== null && stageFilter !== pool.name) return null;
         const poolMatches = allMatches.filter((m) => m.pool_id === pool.id);
@@ -2285,7 +2313,7 @@ function PoolMatchesPanel({
         if (visibleMatches.length === 0) return null;
         return (
           <View key={pool.id} className={idx > 0 ? "mt-4" : undefined}>
-            <Text className="text-ink text-xs font-semibold mb-2">{pool.name}</Text>
+            <Text className="text-ink text-sm font-bold mb-2">{pool.name}</Text>
             <View style={{ gap: 8 }}>
               {visibleMatches.map((m, mi) => (
                 <MatchRow
@@ -2424,10 +2452,9 @@ function PoolPlayoffPanel({
     if (qualifiers.length < 2) return null;
 
     return (
-      <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-        <CardHeader
-          icon="trophy-outline"
-          title="Playoffs"
+      <View className="px-4">
+        <FlatSectionHeader
+          label="Playoffs"
           subtitle={`Every group is done — generate the ${knockoutRoundLabel(qualifiers.length).toLowerCase()}${qualifiers.length > 2 ? "s" : ""} from the group standings`}
         />
         {isHost && (
@@ -2470,8 +2497,8 @@ function PoolPlayoffPanel({
   const previewRounds = statusFilter !== "COMPLETED" ? computeBracketPreviewRounds(latestRoundMatches.length) : [];
 
   return (
-    <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-      <CardHeader icon="trophy-outline" title="Playoffs" />
+    <View className="px-4">
+      <FlatSectionHeader label="Playoffs" />
       {rounds.map((round, idx) => {
         const roundMatches = playoffMatches.filter((m) => m.round === round);
         const stageKey = roundLabel("KNOCKOUT", round, roundMatches);
@@ -2480,7 +2507,7 @@ function PoolPlayoffPanel({
         if (visibleMatches.length === 0) return null;
         return (
           <View key={round} className={idx > 0 ? "mt-4" : undefined}>
-            <Text className="text-ink text-xs font-semibold mb-2">{stageKey}</Text>
+            <Text className="text-ink text-sm font-bold mb-2">{stageKey}</Text>
             <View style={{ gap: 8 }}>
               {visibleMatches.map((m, mi) => (
                 <MatchRow
@@ -2863,7 +2890,7 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
   };
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.background, position: "relative" }}>
+    <View className="flex-1" style={{ backgroundColor: colors.surface, position: "relative" }}>
       {/* Compact tournament header with the existing back action and
           summary — skipped when embedded as the Tournament Hub's Dashboard
           tab, since the Hub's own persistent header already provides back
@@ -2874,7 +2901,7 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
             paddingTop: insets.top + 8,
             paddingBottom: 12,
             paddingHorizontal: 16,
-            backgroundColor: colors.background,
+            backgroundColor: colors.surface,
           }}
         >
           <View className="flex-row items-center" style={{ gap: 10 }}>
@@ -2902,8 +2929,6 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
           </View>
         </View>
       )}
-
-      <View className="h-px bg-border mt-4" />
 
       {/* Live Now — any match a scorer has actually started, surfaced
           immediately to every tournament player via useLiveCricketMatches'
