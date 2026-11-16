@@ -35,6 +35,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useGameDetail, useFavoriteGameIds, useToggleFavoriteGame } from "../../hooks/useGames";
+import { useGameChatUnreadCount } from "../../hooks/useGameMessages";
 import { useTournamentTeams } from "../../hooks/useTournamentTeams";
 import { useTournamentMatches, useTournamentNRR, useLiveCricketMatches } from "../../hooks/useTournamentMatches";
 import { useTournamentPools } from "../../hooks/useTournamentPools";
@@ -48,6 +49,7 @@ import { isCricketFamily } from "../../lib/api/sports";
 import { soloAwareTeamName, type TournamentMatch, type SquadVisual } from "../../lib/api/tournamentMatches";
 import { LinkedMatchScoreDetails } from "../../components/MatchScoreDetails";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
+import ChatIcon from "../../components/ChatIcon";
 import {
   TournamentDashboardTab,
   StatusPill,
@@ -787,6 +789,21 @@ export default function TournamentHubScreen() {
   const gameId = params.gameId;
   const [activeTab, setActiveTab] = useState<HubTab>("HOME");
 
+  const userId = useAuthStore((s) => s.session?.user.id);
+  const { data: game } = useGameDetail(gameId);
+  const { data: teamsData } = useTournamentTeams(gameId);
+  const { data: chatUnreadCount } = useGameChatUnreadCount(gameId, userId);
+  // Same gating GameDetailScreen's own chat icon uses — the host/co-host,
+  // or a player actually seated (JOINED) on an approved team, not just
+  // anyone who happens to open this tournament.
+  const isHost = !!game && (game.creator_id === userId || (!!userId && (game.co_host_ids ?? []).includes(userId)));
+  const isApprovedParticipant =
+    !!userId &&
+    (teamsData ?? []).some(
+      (t) => t.status === "APPROVED" && t.tournament_team_members.some((m) => m.user_id === userId && m.status === "JOINED")
+    );
+  const canOpenChat = isHost || isApprovedParticipant;
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.surface }}>
       <View
@@ -796,9 +813,25 @@ export default function TournamentHubScreen() {
         <Pressable onPress={() => navigation.goBack()} hitSlop={8} className="mr-3">
           <Ionicons name="arrow-back" size={22} color={colors.ink} />
         </Pressable>
-        <Text className="font-extrabold flex-1 text-center" style={{ color: colors.ink, fontSize: 17, marginRight: 22 }}>
+        <Text className="font-extrabold flex-1 text-center" style={{ color: colors.ink, fontSize: 17, marginRight: canOpenChat ? 0 : 22 }}>
           Tournament
         </Text>
+        {canOpenChat && (
+          <Pressable
+            onPress={() =>
+              navigation.navigate("GameChat", {
+                gameId,
+                gameTitle: game?.title,
+                isTournament: true,
+                sportName: game?.sports?.name,
+              })
+            }
+            hitSlop={8}
+            className="ml-3"
+          >
+            <ChatIcon size={22} unreadCount={chatUnreadCount} />
+          </Pressable>
+        )}
       </View>
       <HubTabBar active={activeTab} onChange={setActiveTab} />
       <View style={{ flex: 1 }}>
