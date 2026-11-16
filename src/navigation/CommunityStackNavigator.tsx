@@ -8,6 +8,7 @@ import GameChatScreen from "../screens/games/GameChatScreen";
 import TeamChatScreen from "../screens/games/TeamChatScreen";
 import EditGameScreen from "../screens/games/EditGameScreen";
 import TournamentHubScreen from "../screens/games/TournamentHubScreen";
+import TournamentTeamDetailScreen from "../screens/games/TournamentTeamDetailScreen";
 import SquadsListScreen from "../screens/squads/SquadsListScreen";
 import CreateSquadScreen from "../screens/squads/CreateSquadScreen";
 import SquadDetailScreen from "../screens/squads/SquadDetailScreen";
@@ -71,6 +72,7 @@ export type CommunityStackParamList = {
   TeamChat: { teamId: string; teamName?: string };
   EditGame: { gameId: string };
   TournamentMatches: { gameId: string };
+  TournamentTeamDetail: { gameId: string; teamId: string };
   AddTeam: AddTeamParams;
   SquadsList: undefined;
   ExploreTrainingCamps: undefined;
@@ -125,6 +127,7 @@ export default function CommunityStackNavigator() {
       <Stack.Screen name="TeamChat" component={TeamChatScreen} />
       <Stack.Screen name="EditGame" component={EditGameScreen} />
       <Stack.Screen name="TournamentMatches" component={TournamentHubScreen} />
+      <Stack.Screen name="TournamentTeamDetail" component={TournamentTeamDetailScreen} />
       <Stack.Screen name="AddTeam" component={AddTeamScreen} />
       <Stack.Screen name="SquadsList" component={SquadsListScreen} />
       <Stack.Screen name="ExploreTrainingCamps">

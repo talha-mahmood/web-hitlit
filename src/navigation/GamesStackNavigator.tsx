@@ -6,6 +6,7 @@ import GameChatScreen from "../screens/games/GameChatScreen";
 import TeamChatScreen from "../screens/games/TeamChatScreen";
 import EditGameScreen from "../screens/games/EditGameScreen";
 import TournamentHubScreen from "../screens/games/TournamentHubScreen";
+import TournamentTeamDetailScreen from "../screens/games/TournamentTeamDetailScreen";
 import VenueDetailScreen from "../screens/venues/VenueDetailScreen";
 import SlotPickerScreen from "../screens/venues/SlotPickerScreen";
 import BookingCheckoutScreen from "../screens/venues/BookingCheckoutScreen";
@@ -47,6 +48,7 @@ export type GamesStackParamList = {
   TeamChat: { teamId: string; teamName?: string; sportName?: string };
   EditGame: { gameId: string };
   TournamentMatches: { gameId: string };
+  TournamentTeamDetail: { gameId: string; teamId: string };
   AddTeam: AddTeamParams;
   CreateSquad: CreateSquadRouteParams;
   SquadDetail: { squadId: string };
@@ -86,6 +88,7 @@ export default function GamesStackNavigator() {
       <Stack.Screen name="TeamChat" component={TeamChatScreen} />
       <Stack.Screen name="EditGame" component={EditGameScreen} />
       <Stack.Screen name="TournamentMatches" component={TournamentHubScreen} />
+      <Stack.Screen name="TournamentTeamDetail" component={TournamentTeamDetailScreen} />
       <Stack.Screen name="AddTeam" component={AddTeamScreen} />
       <Stack.Screen name="CreateSquad" component={CreateSquadScreen} />
       <Stack.Screen name="SquadDetail" component={SquadDetailScreen} />

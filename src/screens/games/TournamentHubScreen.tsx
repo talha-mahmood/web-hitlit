@@ -43,8 +43,9 @@ import type { TournamentPlayerRow } from "../../lib/tournamentCricketStats";
 import { useAuthStore } from "../../store/authStore";
 import { colors, cardShadow } from "../../constants/theme";
 import { getSportIcon } from "../../lib/sportIcons";
+import { GAME_SKILL_COLORS } from "../../lib/badgeColors";
 import { isCricketFamily } from "../../lib/api/sports";
-import { soloAwareTeamName, type TournamentMatch } from "../../lib/api/tournamentMatches";
+import { soloAwareTeamName, type TournamentMatch, type SquadVisual } from "../../lib/api/tournamentMatches";
 import { LinkedMatchScoreDetails } from "../../components/MatchScoreDetails";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
 import {
@@ -214,7 +215,8 @@ function useMatchPress(gameId: string, isCricketSport: boolean) {
 
 // ── HOME ─────────────────────────────────────────────────────────────────────
 
-function TournamentHomeTab({ gameId, onOpenTeams }: { gameId: string; onOpenTeams: () => void }) {
+function TournamentHomeTab({ gameId }: { gameId: string }) {
+  const navigation = useNavigation<Nav>();
   const core = useHubCore(gameId);
   const userId = core.userId;
   const { data: favoriteIds } = useFavoriteGameIds(userId);
@@ -234,6 +236,11 @@ function TournamentHomeTab({ gameId, onOpenTeams }: { gameId: string; onOpenTeam
       ? `${formatDateOnly(game.game_date)} – ${formatDateOnly(game.end_date)}`
       : formatDateOnly(game.game_date);
   const locationLine = game.venues?.name ?? game.custom_venue_name ?? null;
+  const timeLine = formatTime(game.game_date, game.start_time);
+  const skillLabel = !game.skill_level ? "Any Level" : game.skill_level === "BEGINNER" ? "Beginner" : game.skill_level === "INTERMEDIATE" ? "Intermediate" : game.skill_level === "ADVANCED" ? "Advanced" : "Pro";
+  const skillPillColor = game.skill_level ? GAME_SKILL_COLORS[game.skill_level] : colors.muted;
+  const genderLabel = game.gender === "male" ? "Male Only" : game.gender === "female" ? "Female Only" : "Everyone";
+  const genderPillColor = game.gender === "male" ? "#2563EB" : game.gender === "female" ? "#EC4899" : colors.primary;
 
   const approvedTeams = (core.teamsData ?? []).filter((t) => t.status !== "REJECTED");
   const recentMatches = core.matches
@@ -301,6 +308,20 @@ function TournamentHomeTab({ gameId, onOpenTeams }: { gameId: string; onOpenTeam
             {locationLine && <Text className="mt-1" style={{ color: colors.muted, fontSize: 13 }} numberOfLines={1}>{locationLine}</Text>}
             <Text className="mt-0.5" style={{ color: colors.muted, fontSize: 13 }}>{dateRange}</Text>
             {!!game.game_code && <Text className="mt-0.5" style={{ color: colors.muted, fontSize: 12 }}>Tour ID: {game.game_code}</Text>}
+            <Text className="mt-0.5" style={{ color: colors.muted, fontSize: 13 }}>{timeLine}</Text>
+            <View className="flex-row flex-wrap mt-2" style={{ gap: 8 }}>
+              <View style={{ backgroundColor: skillPillColor, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+                <Text className="font-bold" style={{ color: "white", fontSize: 11 }}>{skillLabel}</Text>
+              </View>
+              <View style={{ backgroundColor: genderPillColor, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+                <Text className="font-bold" style={{ color: "white", fontSize: 11 }}>{genderLabel}</Text>
+              </View>
+              {game.entry_fee > 0 && (
+                <View style={{ backgroundColor: colors.background, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+                  <Text className="font-bold" style={{ color: colors.ink, fontSize: 11 }}>Entry Fee ₹{game.entry_fee} / team</Text>
+                </View>
+              )}
+            </View>
           </View>
           <View className="items-center" style={{ gap: 10 }}>
             <View className="flex-row" style={{ gap: 10 }}>
@@ -338,8 +359,17 @@ function TournamentHomeTab({ gameId, onOpenTeams }: { gameId: string; onOpenTeam
             <Text style={{ fontSize: 12, fontWeight: "700", color: colors.muted, letterSpacing: 0.3 }}>TEAMS</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 18, paddingTop: 10 }}>
               {approvedTeams.map((t) => (
-                <Pressable key={t.id} onPress={onOpenTeams} className="items-center" style={{ width: 72 }}>
-                  <TeamIdentityIcon team={{ id: t.id, name: t.name, squad: t.squad }} size={56} />
+                <Pressable
+                  key={t.id}
+                  onPress={() =>
+                    t.squad
+                      ? navigation.navigate("SquadDetail", { squadId: t.squad.id })
+                      : navigation.navigate("TournamentTeamDetail", { gameId, teamId: t.id })
+                  }
+                  className="items-center"
+                  style={{ width: 72 }}
+                >
+                  <TeamVisual team={{ id: t.id, name: t.name, squad: t.squad }} size={56} />
                   <Text className="text-center font-bold mt-1.5" style={{ color: colors.ink, fontSize: 11 }} numberOfLines={2}>
                     {displayTeamName(t)}
                   </Text>
@@ -405,8 +435,28 @@ function displayTeamName(t: { name: string; tournament_team_members: { status: s
   return soloAwareTeamName(t.name, t.tournament_team_members.map((m) => ({ status: m.status, full_name: m.profiles?.full_name })));
 }
 
+// Same visual TeamIdentityIcon renders, minus its own built-in Pressable —
+// used where the team icon sits inside a bigger Pressable of our own (whole
+// team row/cell navigates, not just the icon), so there's no nested tap target.
+function TeamVisual({ team, size }: { team: { id: string; name: string; squad: SquadVisual | null }; size: number }) {
+  return team.squad ? (
+    <GeneratedEntityVisual id={team.squad.id} name={team.squad.name} sport={team.squad.sport} kind={team.squad.kind} imageUrl={team.squad.imageUrl} size={size} />
+  ) : (
+    <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={size} />
+  );
+}
+
 function formatDateOnly(iso: string): string {
   return new Date(iso).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" });
+}
+
+// start_time is a TIME column ('HH:MM:SS'), combine with game_date for display.
+function formatTime(dateStr: string, timeStr: string): string {
+  return new Date(`${dateStr}T${timeStr}+05:00`).toLocaleTimeString("en-PK", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
 }
 
 function TopPlayerCell({ label, row, value }: { label: string; row: TournamentPlayerRow | undefined; value: string }) {
@@ -436,6 +486,7 @@ function BoundaryCell({ label, value }: { label: string; value: number }) {
 // ── TEAMS ────────────────────────────────────────────────────────────────────
 
 function TournamentTeamsTab({ gameId }: { gameId: string }) {
+  const navigation = useNavigation<Nav>();
   const { data: teamsData, isLoading } = useTournamentTeams(gameId);
   const [query, setQuery] = useState("");
 
@@ -462,12 +513,21 @@ function TournamentTeamsTab({ gameId }: { gameId: string }) {
       ) : (
         <View className="flex-row flex-wrap mt-5" style={{ gap: 18 }}>
           {filtered.map((t) => (
-            <View key={t.id} className="items-center" style={{ width: "28%" }}>
-              <TeamIdentityIcon team={{ id: t.id, name: t.name, squad: t.squad }} size={72} />
+            <Pressable
+              key={t.id}
+              onPress={() =>
+                t.squad
+                  ? navigation.navigate("SquadDetail", { squadId: t.squad.id })
+                  : navigation.navigate("TournamentTeamDetail", { gameId, teamId: t.id })
+              }
+              className="items-center"
+              style={{ width: "28%" }}
+            >
+              <TeamVisual team={{ id: t.id, name: t.name, squad: t.squad }} size={72} />
               <Text className="text-center font-bold mt-2" style={{ color: colors.ink, fontSize: 12 }} numberOfLines={2}>
                 {displayTeamName(t).toUpperCase()}
               </Text>
-            </View>
+            </Pressable>
           ))}
         </View>
       )}
@@ -743,7 +803,7 @@ export default function TournamentHubScreen() {
       </View>
       <HubTabBar active={activeTab} onChange={setActiveTab} />
       <View style={{ flex: 1 }}>
-        {activeTab === "HOME" && <TournamentHomeTab gameId={gameId} onOpenTeams={() => setActiveTab("TEAMS")} />}
+        {activeTab === "HOME" && <TournamentHomeTab gameId={gameId} />}
         {activeTab === "TEAMS" && <TournamentTeamsTab gameId={gameId} />}
         {activeTab === "MATCHES" && <TournamentMatchesTab gameId={gameId} />}
         {activeTab === "POINTS" && <TournamentPointsTab gameId={gameId} />}

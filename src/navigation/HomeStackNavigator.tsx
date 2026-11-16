@@ -11,6 +11,7 @@ import GameChatScreen from "../screens/games/GameChatScreen";
 import TeamChatScreen from "../screens/games/TeamChatScreen";
 import EditGameScreen from "../screens/games/EditGameScreen";
 import TournamentHubScreen from "../screens/games/TournamentHubScreen";
+import TournamentTeamDetailScreen from "../screens/games/TournamentTeamDetailScreen";
 import SquadsListScreen from "../screens/squads/SquadsListScreen";
 import CreateSquadScreen from "../screens/squads/CreateSquadScreen";
 import SquadDetailScreen from "../screens/squads/SquadDetailScreen";
@@ -76,6 +77,7 @@ export type HomeStackParamList = {
   TeamChat: { teamId: string; teamName?: string };
   EditGame: { gameId: string };
   TournamentMatches: { gameId: string };
+  TournamentTeamDetail: { gameId: string; teamId: string };
   AddTeam: AddTeamParams;
   PlayersDashboard: undefined;
   // sportId/sportName: set when opened from Top Players with a sport filter on.
@@ -136,6 +138,7 @@ export default function HomeStackNavigator() {
       <Stack.Screen name="TeamChat" component={TeamChatScreen} />
       <Stack.Screen name="EditGame" component={EditGameScreen} />
       <Stack.Screen name="TournamentMatches" component={TournamentHubScreen} />
+      <Stack.Screen name="TournamentTeamDetail" component={TournamentTeamDetailScreen} />
       <Stack.Screen name="AddTeam" component={AddTeamScreen} />
       <Stack.Screen name="PlayersDashboard" component={PlayersDashboardScreen} />
       <Stack.Screen name="PlayerProfile" component={PlayerProfileScreen} />

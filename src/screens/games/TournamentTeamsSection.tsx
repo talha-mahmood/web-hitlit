@@ -49,7 +49,7 @@ type Nav = NativeStackNavigationProp<GamesStackParamList>;
 // Only `label` is read now — the team card's own icon is the auto-generated
 // visual (see GeneratedEntityVisual below), not a status-colored icon, so
 // the rest of this metadata (bg/text/iconBg/iconColor) is no longer needed.
-const TEAM_STATUS_META: Record<string, { label: string }> = {
+export const TEAM_STATUS_META: Record<string, { label: string }> = {
   FORMING: { label: "Recruiting" },
   PENDING_HOST_APPROVAL: { label: "Awaiting Approval" },
   APPROVED: { label: "Full" },
@@ -60,7 +60,7 @@ const TEAM_STATUS_META: Record<string, { label: string }> = {
 // green — purely cosmetic (index-based, not tied to any real per-user color).
 const MEMBER_COLORS = ["#7C3AED", "#16A34A", "#D97706", "#DB2777", "#0891B2", "#4F46E5", "#65A30D", "#DC2626"];
 
-function MemberAvatar({
+export function MemberAvatar({
   name,
   avatar,
   colorIndex,
