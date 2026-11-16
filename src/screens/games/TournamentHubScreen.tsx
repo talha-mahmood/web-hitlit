@@ -197,10 +197,32 @@ function useHubCore(gameId: string) {
   const liveCricketMatchIds = new Set(
     (liveCricketMatchesRaw ?? []).filter((lm) => !completedCricketMatchIds.has(lm.id)).map((lm) => lm.id)
   );
-  const isLoading = gameLoading || teamsLoading || matchesLoading || !game;
+  // Just enough to render the Home tab's hero + teams row — game/teams were
+  // very likely already fetched moments ago by the Game Details page this
+  // screen was opened from (same query keys), so this resolves instantly
+  // from React Query's cache instead of waiting on a fresh network round
+  // trip. Matches/stats-dependent sections (Recent Matches, Top Players,
+  // Boundaries) aren't gated on this — they just render once `matches`
+  // itself arrives, same "cards first, real data fills in after" pattern
+  // ProfileScreen already uses.
+  const coreLoading = gameLoading || teamsLoading || !game;
+  // The full gate — Matches/Points/Statistics tabs have nothing meaningful
+  // to show without match data, so they still wait for everything.
+  const isLoading = coreLoading || matchesLoading;
   const isCricketSport = isCricketFamily(game?.sports?.name ?? "");
 
-  return { userId, game, teamsData, matches: matches ?? [], nrrByTeam, pools: pools ?? [], liveCricketMatchIds, isLoading, isCricketSport };
+  return {
+    userId,
+    game,
+    teamsData,
+    matches: matches ?? [],
+    nrrByTeam,
+    pools: pools ?? [],
+    liveCricketMatchIds,
+    coreLoading,
+    isLoading,
+    isCricketSport,
+  };
 }
 
 function groupLabelForMatch(match: TournamentMatch, poolsById: Map<string, { name: string }>): string {
@@ -230,7 +252,7 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   const handleMatchPress = useMatchPress(gameId, core.isCricketSport);
   const [codeCopied, setCodeCopied] = useState(false);
 
-  if (core.isLoading) return <HubLoading />;
+  if (core.coreLoading) return <HubLoading />;
   const { game } = core;
   if (!game) return null;
 

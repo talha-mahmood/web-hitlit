@@ -2596,9 +2596,13 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
   const updateMatchSchedule = useUpdateMatchSchedule(gameId);
   const [scorerModalMatchId, setScorerModalMatchId] = useState<string | null>(null);
   const [scheduleModalMatchId, setScheduleModalMatchId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"MATCHES" | "POINTS">("MATCHES");
-  const [statusFilter, setStatusFilter] = useState<MatchStatusFilter>("ALL");
-  const [stageFilter, setStageFilter] = useState<string | null>(null);
+  // Always "every status"/"every stage" now — the All/Upcoming/Completed and
+  // Tournament-stage filter pills were removed from this tab (the Hub's own
+  // Points tab already covers standings; this tab just lists every match).
+  // Still threaded through to the panels below exactly like a real filter
+  // would be, so none of their own filtering logic needed to change.
+  const statusFilter: MatchStatusFilter = "ALL";
+  const stageFilter: string | null = null;
 
   if (gameLoading || teamsLoading || !game) {
     return (
@@ -2648,11 +2652,7 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
   const isCricketSport = isCricketFamily(sportName);
   const isVenueBooked = game.venue_id ? !!game.booking_id || game.venue_contacted : !!game.custom_venue_name;
 
-  // Header stat row + stage pills — derived straight from `matches`/`pools`,
-  // the same source every panel below already reads, so they can never
-  // drift from what's actually rendered.
   const allMatchesFlat = matches ?? [];
-  const pointsSections = computePointsSections(game.tournament_format ?? "KNOCKOUT", pools ?? [], approvedTeamsFull, allMatchesFlat);
   // Manual format only — a team already paired into a match that's scoring/
   // finished can no longer be moved between groups (or removed from one),
   // see enforce_pool_assignment and ManualGroupsPanel.
@@ -2662,19 +2662,7 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
       .flatMap((m) => [m.team_a_id, m.team_b_id])
       .filter((id): id is string => !!id)
   );
-  const playedCount = allMatchesFlat.filter((m) => m.status === "COMPLETED").length;
   const totalMatchesCount = allMatchesFlat.length;
-  const remainingCount = totalMatchesCount - playedCount;
-  const nonPoolRoundMatches = allMatchesFlat.filter((m) => !isPoolFormat || m.pool_id === null);
-  const nonPoolRounds = Array.from(new Set(nonPoolRoundMatches.map((m) => m.round))).sort((a, b) => a - b);
-  const stageOptions: string[] = isPoolFormat
-    ? [
-        ...(pools ?? []).map((p) => p.name),
-        ...nonPoolRounds.map((r) => roundLabel("KNOCKOUT", r, nonPoolRoundMatches.filter((m) => m.round === r))),
-      ]
-    : nonPoolRounds.map((r) =>
-        roundLabel(game.tournament_format ?? "KNOCKOUT", r, nonPoolRoundMatches.filter((m) => m.round === r))
-      );
 
   const scheduleModalMatch = allMatchesFlat.find((m) => m.id === scheduleModalMatchId) ?? null;
   const handleConfirmSchedule = (iso: string, venueName: string | null) => {
@@ -2879,9 +2867,7 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
       {/* Compact tournament header with the existing back action and
           summary — skipped when embedded as the Tournament Hub's Dashboard
           tab, since the Hub's own persistent header already provides back
-          navigation and this would otherwise duplicate it. Nothing else on
-          this tab changes: the stat row and Matches/Points sub-tabs below
-          render exactly as they always have, embedded or not. */}
+          navigation and this would otherwise duplicate it. */}
       {!embedded && (
         <View
           style={{
@@ -2917,172 +2903,44 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
         </View>
       )}
 
-      {/* Stat row */}
-      <View className="flex-row items-center px-4 py-4" style={{ gap: 12 }}>
-        <View className="flex-1 items-center">
-          <Text className="text-ink font-extrabold" style={{ fontSize: 22 }}>{approvedTeamsFull.length}</Text>
-          <Text className="text-muted text-xs mt-0.5">Teams</Text>
-        </View>
-        <View className="flex-1 items-center">
-          <Text className="text-ink font-extrabold" style={{ fontSize: 22 }}>{playedCount}/{totalMatchesCount}</Text>
-          <Text className="text-muted text-xs mt-0.5">Played</Text>
-        </View>
-        <View className="flex-1 items-center">
-          <Text className="text-ink font-extrabold" style={{ fontSize: 22 }}>{remainingCount}</Text>
-          <Text className="text-muted text-xs mt-0.5">Remaining</Text>
-        </View>
-      </View>
+      <View className="h-px bg-border mt-4" />
 
-      {/* Matches / Points Table */}
-      <View className="flex-row px-4" style={{ gap: 24 }}>
-        {(
-          [
-            { key: "MATCHES", label: "Matches" },
-            { key: "POINTS", label: "Points Table" },
-          ] as const
-        ).map((t) => (
-          <Pressable key={t.key} onPress={() => setActiveTab(t.key)} className="pb-3">
-            <Text
-              className="font-semibold text-sm"
-              style={{ color: activeTab === t.key ? colors.primaryDark : colors.muted }}
-            >
-              {t.label}
-            </Text>
-            {activeTab === t.key && (
-              <View style={{ height: 2.5, width: "100%", backgroundColor: colors.primary, borderRadius: 2, marginTop: 6 }} />
-            )}
-          </Pressable>
-        ))}
-      </View>
-      <View className="h-px bg-border" />
-
-      {activeTab === "MATCHES" && (
-        <>
-          {/* Live Now — any match a scorer has actually started, surfaced
-              immediately to every tournament player via useLiveCricketMatches'
-              realtime subscription (no refresh needed the instant one
-              starts or finishes). */}
-          {!!liveCricketMatches && liveCricketMatches.length > 0 && (
-            <View className="mx-4 mt-3 rounded-2xl p-4" style={{ backgroundColor: colors.dangerLight, borderWidth: 1, borderColor: "#FCA5A5" }}>
-              <View className="flex-row items-center mb-3" style={{ gap: 6 }}>
-                <View className="flex-row items-center bg-red-500 rounded-full px-2 py-0.5" style={{ gap: 4 }}>
-                  <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.ink }} />
-                  <Text className="text-jazba-white text-[10px] font-bold">LIVE</Text>
-                </View>
-                <Text className="font-bold text-sm" style={{ color: "#991B1B" }}>Live Now</Text>
-              </View>
-              <View style={{ gap: 8 }}>
-                {liveCricketMatches.map((lm) => (
-                  <Pressable
-                    key={lm.id}
-                    onPress={() => navigation.navigate("LiveScoring", { matchId: lm.id })}
-                    className="flex-row items-center justify-between bg-surface rounded-xl px-3.5 py-3"
-                    style={cardShadow}
-                  >
-                    <Text className="text-ink text-sm font-semibold flex-1" numberOfLines={1}>
-                      {lm.team_a_name} vs {lm.team_b_name}
-                    </Text>
-                    <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-                  </Pressable>
-                ))}
-              </View>
+      {/* Live Now — any match a scorer has actually started, surfaced
+          immediately to every tournament player via useLiveCricketMatches'
+          realtime subscription (no refresh needed the instant one starts
+          or finishes). */}
+      {!!liveCricketMatches && liveCricketMatches.length > 0 && (
+        <View className="mx-4 mt-3 rounded-2xl p-4" style={{ backgroundColor: colors.dangerLight, borderWidth: 1, borderColor: "#FCA5A5" }}>
+          <View className="flex-row items-center mb-3" style={{ gap: 6 }}>
+            <View className="flex-row items-center bg-red-500 rounded-full px-2 py-0.5" style={{ gap: 4 }}>
+              <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.ink }} />
+              <Text className="text-jazba-white text-[10px] font-bold">LIVE</Text>
             </View>
-          )}
-          <View className="flex-row px-4 py-3" style={{ gap: 8 }}>
-            {(
-              [
-                { key: "ALL", label: "All" },
-                { key: "UPCOMING", label: "Upcoming" },
-                { key: "COMPLETED", label: "Completed" },
-              ] as const
-            ).map((f) => {
-              const selected = statusFilter === f.key;
-              return (
-                <Pressable
-                  key={f.key}
-                  onPress={() =>
-                    // Tapping the already-active pill again clears it back
-                    // to "All" instead of re-selecting itself.
-                    setStatusFilter(selected && f.key !== "ALL" ? "ALL" : f.key)
-                  }
-                >
-                  {selected ? (
-                    <GradientFill className="rounded-full px-4 py-2">
-                      <Text className="text-jazba-white text-xs font-bold">{f.label}</Text>
-                    </GradientFill>
-                  ) : (
-                    <View className="rounded-full px-4 py-2" style={{ backgroundColor: colors.surfaceOverlay }}>
-                      <Text className="text-muted text-xs font-bold">{f.label}</Text>
-                    </View>
-                  )}
-                </Pressable>
-              );
-            })}
+            <Text className="font-bold text-sm" style={{ color: "#991B1B" }}>Live Now</Text>
           </View>
-
-          {stageOptions.length > 0 && (
-            <>
-              <Text className="text-ink font-bold text-sm px-4 mb-2">Tournament stages</Text>
-              {/* A plain wrapping row instead of a horizontal ScrollView —
-                  there are only ever a handful of stages, so there's
-                  nothing to scroll, and a ScrollView here was prone to
-                  native measurement glitches (seen as missing/blank pills
-                  depending on the status filter selected above it). */}
-              <View className="flex-row flex-wrap px-4" style={{ gap: 8, paddingBottom: 8 }}>
-                {stageOptions.map((stage) => {
-                  const selected = stageFilter === stage;
-                  return (
-                    <Pressable key={stage} onPress={() => setStageFilter(selected ? null : stage)}>
-                      <View
-                        className="rounded-full px-4 py-2"
-                        style={{
-                          backgroundColor: selected ? colors.primaryLight : colors.surfaceOverlay,
-                          borderWidth: selected ? 1.5 : 0,
-                          borderColor: colors.primary,
-                        }}
-                      >
-                        <Text
-                          className="text-xs font-bold"
-                          style={{ color: selected ? colors.primaryDark : colors.muted }}
-                        >
-                          {stage}
-                        </Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </>
-          )}
-        </>
+          <View style={{ gap: 8 }}>
+            {liveCricketMatches.map((lm) => (
+              <Pressable
+                key={lm.id}
+                onPress={() => navigation.navigate("LiveScoring", { matchId: lm.id })}
+                className="flex-row items-center justify-between bg-surface rounded-xl px-3.5 py-3"
+                style={cardShadow}
+              >
+                <Text className="text-ink text-sm font-semibold flex-1" numberOfLines={1}>
+                  {lm.team_a_name} vs {lm.team_b_name}
+                </Text>
+                <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+              </Pressable>
+            ))}
+          </View>
+        </View>
       )}
 
       <ScrollView
         contentContainerStyle={{ paddingBottom: 40 }}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
       >
-        {activeTab === "POINTS" ? (
-          pointsSections.length > 0 ? (
-            pointsSections.map((s) => (
-              <StandingsPanel
-                key={s.key}
-                teams={s.teams}
-                matches={s.matches}
-                label={s.label}
-                nrrByTeam={nrrByTeam}
-                showNRR={isCricketSport}
-              />
-            ))
-          ) : (
-            <View className="items-center mt-16 px-6">
-              <Text className="text-muted text-sm text-center">
-                {isPoolFormat
-                  ? "No groups have been created yet."
-                  : "The points table will show up once matches are generated."}
-              </Text>
-            </View>
-          )
-        ) : isPoolFormat ? (
+        {isPoolFormat ? (
           <>
             <GroupsPanel
               gameId={game.id}
