@@ -221,6 +221,8 @@ export default function AddTeamScreen() {
                   <AddMemberByIdField
                     squadId={squad.id}
                     excludeUserIds={[squad.squad_owner_id, ...squad.squad_members.map((m) => m.user_id)]}
+                    blockedUserIds={params.excludeUserIds}
+                    blockedMessage="This player is already playing for another team in this match."
                   />
                 </View>
               </>
