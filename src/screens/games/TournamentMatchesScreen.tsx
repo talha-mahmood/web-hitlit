@@ -236,11 +236,11 @@ export function MatchNetRunRates({
   const formatNrr = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(3)}`;
 
   return (
-    <View className="flex-row items-center justify-between mt-1">
-      <Text className="text-muted text-xs" numberOfLines={1}>
+    <View className="flex-row items-center mt-1" style={{ gap: 8 }}>
+      <Text className="text-muted text-xs" style={{ flex: 1 }} numberOfLines={1}>
         {a !== undefined ? `${teamAName} NRR: ${formatNrr(a)}` : ""}
       </Text>
-      <Text className="text-muted text-xs" numberOfLines={1}>
+      <Text className="text-muted text-xs" style={{ flex: 1, textAlign: "right" }} numberOfLines={1}>
         {b !== undefined ? `${teamBName} NRR: ${formatNrr(b)}` : ""}
       </Text>
     </View>
@@ -618,6 +618,104 @@ function roundLabel(format: Database["public"]["Enums"]["tournament_format_type"
     if (m.team_b_id) teamIds.add(m.team_b_id);
   }
   return knockoutRoundLabel(teamIds.size);
+}
+
+export type PointsSection = { key: string; label: string; teams: { id: string; name: string }[]; matches: TournamentMatch[] };
+
+// Shared by the Dashboard tab's own Points sub-tab and the Tournament Hub's
+// Points tab — turns "this tournament's pools + every match" into an
+// ordered list of standings sections: one per group (built only from that
+// group's own matches), then one per stage/round beyond the group stage
+// (semifinal, final, ...) in whatever order they were generated/added —
+// so a group-based tournament's points table keeps going stage by stage
+// once the group stage finishes, instead of stopping at the group tables.
+// A tournament with no pools at all (League, or a Manual tournament that
+// never set up groups) keeps today's single flat table — nothing changes
+// there, see the pools.length === 0 branch below.
+export function computePointsSections(
+  format: Database["public"]["Enums"]["tournament_format_type"],
+  pools: TournamentPool[],
+  teams: { id: string; name: string; pool_id: string | null }[],
+  matches: TournamentMatch[]
+): PointsSection[] {
+  if (pools.length === 0) {
+    // A Manual tournament that never set up groups keeps one flat combined
+    // table — the host is adding a small, informal set of matches by hand,
+    // with no group/stage structure to break it apart by.
+    if (format === "MANUAL") {
+      return [{ key: "all", label: "Standings", teams: teams.map((t) => ({ id: t.id, name: t.name })), matches }];
+    }
+    if (format !== "LEAGUE" && format !== "KNOCKOUT") return [];
+
+    // League's own round 1 is its round-robin "League Stage" (every team
+    // against every other, one combined table); Knockout has no such stage
+    // at all — round 1 is already its first single-elimination round. Either
+    // way, every round after that is single-elimination, so each gets its
+    // own stage section (Quarter-Final, Semi-Final, Final, ...), continuing
+    // automatically as the host generates each next round — same
+    // round-by-round bracket logic MatchesPanel itself already uses.
+    const rounds = Array.from(new Set(matches.map((m) => m.round))).sort((a, b) => a - b);
+    const sections: PointsSection[] = [];
+    for (const round of rounds) {
+      const roundMatches = matches.filter((m) => m.round === round);
+      const isLeagueStage = format === "LEAGUE" && round === 1;
+      const teamIds = new Set<string>();
+      roundMatches.forEach((m) => {
+        if (m.team_a_id) teamIds.add(m.team_a_id);
+        if (m.team_b_id) teamIds.add(m.team_b_id);
+      });
+      sections.push({
+        key: `round-${round}`,
+        label: roundLabel(format, round, roundMatches),
+        teams: isLeagueStage
+          ? teams.map((t) => ({ id: t.id, name: t.name }))
+          : teams.filter((t) => teamIds.has(t.id)).map((t) => ({ id: t.id, name: t.name })),
+        matches: roundMatches,
+      });
+    }
+    return sections;
+  }
+
+  const poolByTeamId = new Map(teams.map((t) => [t.id, t.pool_id]));
+  // POOL format tags a group-stage match with its own pool_id directly.
+  // Manual format never sets match.pool_id (every match is host-added by
+  // hand, see ManualMatchesPanel) — a group-stage match there is inferred
+  // instead, from both teams still belonging to, and playing within, the
+  // same group. Anything else (a cross-group pairing, or POOL format's own
+  // pool_id-less playoff rounds) belongs to a later stage.
+  const groupIdForMatch = (m: TournamentMatch): string | null => {
+    if (m.pool_id) return m.pool_id;
+    if (!m.team_a_id || !m.team_b_id) return null;
+    const a = poolByTeamId.get(m.team_a_id);
+    const b = poolByTeamId.get(m.team_b_id);
+    return a && a === b ? a : null;
+  };
+
+  const sections: PointsSection[] = pools.map((pool) => ({
+    key: pool.id,
+    label: `${pool.name} Standings`,
+    teams: teams.filter((t) => t.pool_id === pool.id).map((t) => ({ id: t.id, name: t.name })),
+    matches: matches.filter((m) => groupIdForMatch(m) === pool.id),
+  }));
+
+  const stageMatches = matches.filter((m) => !!m.team_a_id && !!m.team_b_id && groupIdForMatch(m) === null);
+  const rounds = Array.from(new Set(stageMatches.map((m) => m.round))).sort((a, b) => a - b);
+  for (const round of rounds) {
+    const roundMatches = stageMatches.filter((m) => m.round === round);
+    const teamIds = new Set<string>();
+    roundMatches.forEach((m) => {
+      if (m.team_a_id) teamIds.add(m.team_a_id);
+      if (m.team_b_id) teamIds.add(m.team_b_id);
+    });
+    sections.push({
+      key: `round-${round}`,
+      label: roundLabel(format === "MANUAL" ? "MANUAL" : "KNOCKOUT", round, roundMatches),
+      teams: teams.filter((t) => teamIds.has(t.id)).map((t) => ({ id: t.id, name: t.name })),
+      matches: roundMatches,
+    });
+  }
+
+  return sections;
 }
 
 // The All/Upcoming/Completed filter and the tournament-stage pills are
@@ -1496,6 +1594,7 @@ const MANUAL_STAGE_PRESETS = ["Round of 16", "Quarter-Final", "Semi-Final", "Fin
 function ManualMatchesPanel({
   gameId,
   teams,
+  pools,
   isHost,
   currentUserId,
   statusFilter,
@@ -1513,6 +1612,12 @@ function ManualMatchesPanel({
 }: {
   gameId: string;
   teams: { id: string; name: string; manualStatus: ManualTeamStatus }[];
+  // The host's own groups (ManualGroupsPanel) — when any exist, adding a
+  // match asks which one it counts toward, same way Pool format's matches
+  // already carry their own pool_id; see computePointsSections, which reads
+  // this directly instead of only ever inferring a match's group from both
+  // teams' own assignment.
+  pools: TournamentPool[];
   isHost: boolean;
   currentUserId?: string;
   statusFilter: MatchStatusFilter;
@@ -1537,6 +1642,10 @@ function ManualMatchesPanel({
   const [targetRound, setTargetRound] = useState<number | null>(null);
   const [newStageName, setNewStageName] = useState("");
   const [editingMatch, setEditingMatch] = useState<TournamentMatch | null>(null);
+  // "unset" (not yet picked) only ever matters while pools exist — see
+  // groupPickRequired below. null is itself a real choice ("No Group",
+  // for a cross-group stage like Semi-Final/Final), not "not chosen yet".
+  const [draftPoolId, setDraftPoolId] = useState<string | null | "unset">("unset");
 
   if (isLoading) return null;
 
@@ -1567,9 +1676,14 @@ function ManualMatchesPanel({
   const finalStageHasMatch = allMatches.some((m) => (m.manual_stage_name ?? "").trim().toLowerCase() === "final");
   const targetStageName = (isNewStage ? newStageName : existingStageName ?? "").trim();
   const finalStageLimitReached = targetStageName.toLowerCase() === "final" && finalStageHasMatch;
+  // Once the host has set groups up at all, every new match must say which
+  // one it's for — including "No Group", for a cross-group stage like
+  // Semi-Final/Final — so it's never silently left unset.
+  const groupPickRequired = pools.length > 0;
+  const groupPicked = !groupPickRequired || draftPoolId !== "unset";
 
   const handleAddMatch = () => {
-    if (!draftTeamA || !draftTeamB) return;
+    if (!draftTeamA || !draftTeamB || !groupPicked) return;
     const stageName = isNewStage ? newStageName.trim() : existingStageName || `Round ${effectiveRound}`;
     if (isNewStage && !stageName) return;
     if (stageName.toLowerCase() === "final" && finalStageHasMatch) {
@@ -1578,11 +1692,19 @@ function ManualMatchesPanel({
     }
     const sortOrder = allMatches.filter((m) => m.round === effectiveRound).length;
     addManualMatch.mutate(
-      { round: effectiveRound, stageName, sortOrder, teamAId: draftTeamA.id, teamBId: draftTeamB.id },
+      {
+        round: effectiveRound,
+        stageName,
+        sortOrder,
+        teamAId: draftTeamA.id,
+        teamBId: draftTeamB.id,
+        poolId: draftPoolId === "unset" ? null : draftPoolId,
+      },
       {
         onSuccess: () => {
           setDraftTeamA(null);
           setDraftTeamB(null);
+          setDraftPoolId("unset");
         },
         onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not add the match.")),
       }
@@ -1701,16 +1823,53 @@ function ManualMatchesPanel({
         </View>
       ) : (
         <>
+          {groupPickRequired && (
+            <View className="mb-3">
+              <Text className="text-ink text-xs font-semibold mb-2">Which group is this match for?</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                {pools.map((pool) => (
+                  <Pressable
+                    key={pool.id}
+                    onPress={() => setDraftPoolId(pool.id)}
+                    className="rounded-full px-3.5 py-2"
+                    style={{
+                      borderWidth: 1.5,
+                      borderColor: draftPoolId === pool.id ? colors.primary : colors.border,
+                      backgroundColor: draftPoolId === pool.id ? colors.primaryLight : colors.surface,
+                    }}
+                  >
+                    <Text className="text-xs font-bold" style={{ color: draftPoolId === pool.id ? colors.primaryDark : colors.muted }} numberOfLines={1}>
+                      {pool.name}
+                    </Text>
+                  </Pressable>
+                ))}
+                <Pressable
+                  onPress={() => setDraftPoolId(null)}
+                  className="rounded-full px-3.5 py-2"
+                  style={{
+                    borderWidth: 1.5,
+                    borderColor: draftPoolId === null ? colors.primary : colors.border,
+                    backgroundColor: draftPoolId === null ? colors.primaryLight : colors.surface,
+                  }}
+                >
+                  <Text className="text-xs font-bold" style={{ color: draftPoolId === null ? colors.primaryDark : colors.muted }}>
+                    No Group
+                  </Text>
+                </Pressable>
+              </ScrollView>
+            </View>
+          )}
+
           <TeamVsTeamPicker teams={pickableTeams} teamA={draftTeamA} teamB={draftTeamB} onPickA={setDraftTeamA} onPickB={setDraftTeamB} />
 
           <Pressable
             onPress={handleAddMatch}
-            disabled={!draftTeamA || !draftTeamB || (isNewStage && !newStageName.trim()) || addManualMatch.isPending}
+            disabled={!draftTeamA || !draftTeamB || !groupPicked || (isNewStage && !newStageName.trim()) || addManualMatch.isPending}
             className="mt-3"
           >
             <GradientFill
               className="flex-row items-center justify-center rounded-full py-3"
-              style={{ gap: 8, opacity: !draftTeamA || !draftTeamB || (isNewStage && !newStageName.trim()) ? 0.5 : 1 }}
+              style={{ gap: 8, opacity: !draftTeamA || !draftTeamB || !groupPicked || (isNewStage && !newStageName.trim()) ? 0.5 : 1 }}
             >
               {addManualMatch.isPending ? (
                 <ActivityIndicator size="small" color="white" />
@@ -2493,6 +2652,7 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
   // the same source every panel below already reads, so they can never
   // drift from what's actually rendered.
   const allMatchesFlat = matches ?? [];
+  const pointsSections = computePointsSections(game.tournament_format ?? "KNOCKOUT", pools ?? [], approvedTeamsFull, allMatchesFlat);
   // Manual format only — a team already paired into a match that's scoring/
   // finished can no longer be moved between groups (or removed from one),
   // see enforce_pool_assignment and ManualGroupsPanel.
@@ -2902,29 +3062,23 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
       >
         {activeTab === "POINTS" ? (
-          isPoolFormat ? (
-            (pools ?? []).map((pool) => {
-              const teamsInPool = approvedTeamsFull
-                .filter((t) => t.pool_id === pool.id)
-                .map((t) => ({ id: t.id, name: t.name }));
-              const poolMatches = allMatchesFlat.filter((m) => m.pool_id === pool.id);
-              return (
-                <StandingsPanel
-                  key={pool.id}
-                  teams={teamsInPool}
-                  matches={poolMatches}
-                  label={`${pool.name} Standings`}
-                  nrrByTeam={nrrByTeam}
-                  showNRR={isCricketSport}
-                />
-              );
-            })
-          ) : game.tournament_format === "LEAGUE" || game.tournament_format === "MANUAL" ? (
-            <StandingsPanel teams={approvedTeams} matches={allMatchesFlat} nrrByTeam={nrrByTeam} showNRR={isCricketSport} />
+          pointsSections.length > 0 ? (
+            pointsSections.map((s) => (
+              <StandingsPanel
+                key={s.key}
+                teams={s.teams}
+                matches={s.matches}
+                label={s.label}
+                nrrByTeam={nrrByTeam}
+                showNRR={isCricketSport}
+              />
+            ))
           ) : (
             <View className="items-center mt-16 px-6">
               <Text className="text-muted text-sm text-center">
-                A points table only applies to a league or group stage — Knockout advances by result alone.
+                {isPoolFormat
+                  ? "No groups have been created yet."
+                  : "The points table will show up once matches are generated."}
               </Text>
             </View>
           )
@@ -3003,6 +3157,7 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
                 <ManualMatchesPanel
                   gameId={game.id}
                   teams={manualTeams}
+                  pools={pools ?? []}
                   isHost={isHost}
                   currentUserId={userId}
                   statusFilter={statusFilter}

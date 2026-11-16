@@ -217,8 +217,8 @@ export function useGeneratePoolMatches(gameId: string) {
 export function useAddManualMatch(gameId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (params: { round: number; stageName: string; sortOrder: number; teamAId: string; teamBId: string }) =>
-      addManualMatch(gameId, params.round, params.stageName, params.sortOrder, params.teamAId, params.teamBId),
+    mutationFn: (params: { round: number; stageName: string; sortOrder: number; teamAId: string; teamBId: string; poolId?: string | null }) =>
+      addManualMatch(gameId, params.round, params.stageName, params.sortOrder, params.teamAId, params.teamBId, params.poolId ?? null),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["tournamentMatches", gameId] }),
   });
 }

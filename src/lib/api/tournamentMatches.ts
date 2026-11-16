@@ -182,12 +182,19 @@ export async function addManualMatch(
   stageName: string,
   sortOrder: number,
   teamAId: string,
-  teamBId: string
+  teamBId: string,
+  // Which group this match counts toward, when the host has set groups up
+  // (ManualGroupsPanel) and picked one for this match — null for a stage
+  // that isn't a group-stage one (e.g. a Semi-Final/Final). Lets the Points
+  // tab's group-wise standings (computePointsSections) key off this match's
+  // own pool_id directly, same as Pool format already does, instead of only
+  // ever inferring it from both teams' own group assignment.
+  poolId: string | null = null
 ): Promise<void> {
   const { error } = await supabase.from("tournament_matches").insert({
     game_id: gameId,
     round,
-    pool_id: null,
+    pool_id: poolId,
     manual_stage_name: stageName,
     team_a_id: teamAId,
     team_b_id: teamBId,

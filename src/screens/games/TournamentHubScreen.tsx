@@ -56,6 +56,7 @@ import {
   MatchNetRunRates,
   StandingsPanel,
   formatMatchSchedule,
+  computePointsSections,
 } from "./TournamentMatchesScreen";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 
@@ -571,49 +572,47 @@ function TournamentPointsTab({ gameId }: { gameId: string }) {
   const { game } = core;
   if (!game) return null;
 
-  if (game.tournament_format === "KNOCKOUT") {
-    return <EmptyNote text="A points table doesn't apply to a Knockout tournament." />;
-  }
-
   const teams = (core.teamsData ?? [])
     .filter((t) => t.status !== "REJECTED")
-    .map((t) => ({ id: t.id, name: displayTeamName(t), poolId: t.pool_id }));
-  const isPoolFormat = game.tournament_format === "POOL";
+    .map((t) => ({ id: t.id, name: displayTeamName(t), pool_id: t.pool_id }));
   const showNRR = core.isCricketSport;
+  // One section per group, then one per stage beyond the group stage
+  // (semifinal, final, ...) as those get generated/added — see
+  // computePointsSections. A format with no groups at all (League, or a
+  // Manual tournament that never set up groups) still comes back as a
+  // single "all teams" section, same as before this existed.
+  const sections = computePointsSections(game.tournament_format ?? "KNOCKOUT", core.pools, teams, core.matches);
+
+  if (sections.length === 0) {
+    return (
+      <EmptyNote
+        text={
+          game.tournament_format === "POOL"
+            ? "No groups have been created yet."
+            : "The points table will show up once matches are generated."
+        }
+      />
+    );
+  }
 
   const shareStandings = (label: string, teamIds: string[]) => {
     const rows = teamIds.map((id) => teams.find((t) => t.id === id)?.name ?? "").filter(Boolean);
     Share.share({ message: `${label}\n${rows.join("\n")}` }).catch(() => {});
   };
 
-  if (isPoolFormat) {
-    if (core.pools.length === 0) return <EmptyNote text="No groups have been created yet." />;
-    return (
-      <ScrollView style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ paddingVertical: 8, paddingBottom: 40 }}>
-        {core.pools.map((p) => (
-          <StandingsPanel
-            key={p.id}
-            label={p.name}
-            teams={teams.filter((t) => t.poolId === p.id)}
-            matches={core.matches.filter((m) => m.pool_id === p.id)}
-            nrrByTeam={core.nrrByTeam}
-            showNRR={showNRR}
-            onShare={() => shareStandings(p.name, teams.filter((t) => t.poolId === p.id).map((t) => t.id))}
-          />
-        ))}
-      </ScrollView>
-    );
-  }
-
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ paddingVertical: 8, paddingBottom: 40 }}>
-      <StandingsPanel
-        teams={teams}
-        matches={core.matches}
-        nrrByTeam={core.nrrByTeam}
-        showNRR={showNRR}
-        onShare={() => shareStandings(game.title, teams.map((t) => t.id))}
-      />
+      {sections.map((s) => (
+        <StandingsPanel
+          key={s.key}
+          label={s.label}
+          teams={s.teams}
+          matches={s.matches}
+          nrrByTeam={core.nrrByTeam}
+          showNRR={showNRR}
+          onShare={() => shareStandings(s.label, s.teams.map((t) => t.id))}
+        />
+      ))}
     </ScrollView>
   );
 }
