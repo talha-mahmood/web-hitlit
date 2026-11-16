@@ -29,6 +29,7 @@
 // mode too; nothing about the visual result in light mode changes.
 import { useState } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal, TextInput, Share } from "react-native";
+import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -227,6 +228,7 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   const toggleFavorite = useToggleFavoriteGame();
   const { data: stats } = useTournamentCricketStats(gameId, core.matches);
   const handleMatchPress = useMatchPress(gameId, core.isCricketSport);
+  const [codeCopied, setCodeCopied] = useState(false);
 
   if (core.isLoading) return <HubLoading />;
   const { game } = core;
@@ -261,6 +263,13 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
 
   const handleShare = () => {
     Share.share({ message: `${game.title}${locationLine ? ` at ${locationLine}` : ""} — ${dateRange}` }).catch(() => {});
+  };
+
+  const handleCopyCode = async () => {
+    if (!game.game_code) return;
+    await Clipboard.setStringAsync(game.game_code);
+    setCodeCopied(true);
+    setTimeout(() => setCodeCopied(false), 1500);
   };
 
   return (
@@ -311,7 +320,20 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
             <Text className="font-extrabold" style={{ color: colors.ink, fontSize: 19 }} numberOfLines={2}>{game.title}</Text>
             {locationLine && <Text className="mt-1" style={{ color: colors.muted, fontSize: 13 }} numberOfLines={1}>{locationLine}</Text>}
             <Text className="mt-0.5" style={{ color: colors.muted, fontSize: 13 }}>{dateRange}</Text>
-            {!!game.game_code && <Text className="mt-0.5" style={{ color: colors.muted, fontSize: 12 }}>Tour ID: {game.game_code}</Text>}
+            {!!game.game_code && (
+              <View className="flex-row items-center mt-0.5" style={{ gap: 6 }}>
+                <Text style={{ color: colors.muted, fontSize: 12 }}>Tour ID: {game.game_code}</Text>
+                <Pressable
+                  onPress={handleCopyCode}
+                  hitSlop={8}
+                  className="flex-row items-center px-2 py-1 rounded-lg bg-surface"
+                  style={{ gap: 4, borderWidth: 1, borderColor: colors.border }}
+                >
+                  <Ionicons name={codeCopied ? "checkmark" : "copy-outline"} size={12} color={codeCopied ? colors.primary : colors.muted} />
+                  <Text className={`text-xs font-medium ${codeCopied ? "text-primary" : "text-muted"}`}>{codeCopied ? "Copied" : "Copy"}</Text>
+                </Pressable>
+              </View>
+            )}
             <Text className="mt-0.5" style={{ color: colors.muted, fontSize: 13 }}>{timeLine}</Text>
             <View className="flex-row flex-wrap mt-2" style={{ gap: 8 }}>
               <View style={{ backgroundColor: skillPillColor, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
