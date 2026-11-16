@@ -313,24 +313,23 @@ function TbdMatchRow({ matchNumber }: { matchNumber: number }) {
   return (
     <View
       className="rounded-2xl px-3 py-2.5"
-      style={{ backgroundColor: colors.surface, ...cardShadow, opacity: 0.65 }}
+      style={{ backgroundColor: colors.background, ...cardShadow, opacity: 0.65 }}
     >
       <View className="flex-row items-center justify-between mb-1.5">
         <Text className="text-muted text-xs font-bold">Match {matchNumber}</Text>
         <StatusPill completed={false} />
       </View>
+      <View className="flex-row items-center mb-2" style={{ gap: 10 }}>
+        <View style={{ width: 30, height: 30 }} />
+        <Text className="flex-1 font-bold" style={{ color: colors.muted, fontSize: 14 }} numberOfLines={1}>
+          TBD
+        </Text>
+      </View>
       <View className="flex-row items-center" style={{ gap: 10 }}>
-        <View style={{ width: 28 }} />
-        <Text className="text-muted text-sm font-medium flex-1" numberOfLines={1}>
+        <View style={{ width: 30, height: 30 }} />
+        <Text className="flex-1 font-bold" style={{ color: colors.muted, fontSize: 14 }} numberOfLines={1}>
           TBD
         </Text>
-        <View className="items-center justify-center rounded-full bg-gray-200" style={{ width: 32, height: 32 }}>
-          <Text className="text-muted text-xs font-bold">VS</Text>
-        </View>
-        <Text className="text-muted text-sm font-medium flex-1 text-right" numberOfLines={1}>
-          TBD
-        </Text>
-        <View style={{ width: 28 }} />
       </View>
     </View>
   );
@@ -446,7 +445,7 @@ function MatchRow({
     return (
       <View
         className="rounded-2xl px-3 py-2.5"
-        style={{ backgroundColor: colors.surface, ...cardShadow }}
+        style={{ backgroundColor: colors.background, ...cardShadow }}
       >
         <View className="flex-row items-center justify-between mb-1.5">
           <Text className="text-muted text-xs font-bold">
@@ -456,14 +455,13 @@ function MatchRow({
           </Text>
           <StatusPill completed />
         </View>
+        <View className="flex-row items-center mb-2" style={{ gap: 10 }}>
+          <TeamIdentityIcon team={match.team_a} size={30} />
+          <Text className="flex-1 font-bold" style={{ color: colors.ink, fontSize: 14 }} numberOfLines={1}>{teamAName}</Text>
+        </View>
         <View className="flex-row items-center" style={{ gap: 10 }}>
-          <TeamIdentityIcon team={match.team_a} />
-          <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>{teamAName}</Text>
-          <View className="items-center justify-center rounded-full bg-gray-200" style={{ width: 32, height: 32 }}>
-            <Text className="text-muted text-xs font-bold">VS</Text>
-          </View>
-          <Text className="text-ink text-sm font-medium flex-1 text-right" numberOfLines={1}>{teamBName}</Text>
-          <TeamIdentityIcon team={match.team_b} />
+          <TeamIdentityIcon team={match.team_b} size={30} />
+          <Text className="flex-1 font-bold" style={{ color: colors.ink, fontSize: 14 }} numberOfLines={1}>{teamBName}</Text>
         </View>
         <Text className="text-primary text-xs font-semibold mt-1.5">{resultLabel}</Text>
         {match.cricket_match_id && !match.manual_score && (
@@ -492,7 +490,7 @@ function MatchRow({
   return (
     <View
       className="rounded-2xl px-3 py-2.5"
-      style={{ backgroundColor: colors.surface, ...cardShadow }}
+      style={{ backgroundColor: colors.background, ...cardShadow }}
     >
       <View className="flex-row items-center justify-between mb-1.5">
         <Text
@@ -530,17 +528,13 @@ function MatchRow({
       ) : (
         <Text className="text-muted text-xs mb-1.5">Not scheduled yet</Text>
       )}
+      <View className="flex-row items-center mb-2" style={{ gap: 10 }}>
+        <TeamIdentityIcon team={match.team_a} size={30} />
+        <Text className="flex-1 font-bold" style={{ color: colors.ink, fontSize: 14 }} numberOfLines={1}>{teamAName}</Text>
+      </View>
       <View className="flex-row items-center" style={{ gap: 10 }}>
-        <TeamIdentityIcon team={match.team_a} />
-        <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>{teamAName}</Text>
-        <View
-          className="items-center justify-center rounded-full bg-gray-200"
-          style={{ width: 32, height: 32 }}
-        >
-          <Text className="text-muted text-xs font-bold">VS</Text>
-        </View>
-        <Text className="text-ink text-sm font-medium flex-1 text-right" numberOfLines={1}>{teamBName}</Text>
-        <TeamIdentityIcon team={match.team_b} />
+        <TeamIdentityIcon team={match.team_b} size={30} />
+        <Text className="flex-1 font-bold" style={{ color: colors.ink, fontSize: 14 }} numberOfLines={1}>{teamBName}</Text>
       </View>
       {match.cricket_match_id && !match.manual_score && <MatchRunRates cricketMatchId={match.cricket_match_id} />}
       <LinkedMatchScoreDetails match={match} />
