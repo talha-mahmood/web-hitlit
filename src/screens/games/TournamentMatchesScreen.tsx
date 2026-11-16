@@ -114,7 +114,7 @@ function TeamStatusIcon({ status }: { status: Database["public"]["Enums"]["tourn
 // team), since that team genuinely *is* that squad; shows that squad's own
 // name/sport/icon exactly as its own listing card does, not a reconstructed
 // lookalike. Otherwise it's just a decorative per-team icon with nothing to open.
-function TeamIdentityIcon({ team, size = 28 }: { team: { id: string; name: string; squad: SquadVisual | null } | null; size?: number }) {
+export function TeamIdentityIcon({ team, size = 28 }: { team: { id: string; name: string; squad: SquadVisual | null } | null; size?: number }) {
   const navigation = useNavigation<Nav>();
   if (!team) return <View style={{ width: size, height: size }} />;
   const squad = team.squad;
@@ -180,7 +180,7 @@ function FixturesPanel({
 // same ball-by-ball log Live Scoring does and sums it directly (just total
 // runs/legal balls, not the full batting/bowling breakdown) since that's
 // all a run rate needs.
-function MatchRunRates({ cricketMatchId }: { cricketMatchId: string }) {
+export function MatchRunRates({ cricketMatchId }: { cricketMatchId: string }) {
   const { data: cricketMatch } = useCricketMatch(cricketMatchId);
   if (!cricketMatch) return null;
 
@@ -216,7 +216,7 @@ function MatchRunRates({ cricketMatchId }: { cricketMatchId: string }) {
 // matters at that point is each team's NET run rate across the whole
 // tournament stage (the same figure already shown in Standings), reusing
 // the already-computed nrrByTeam map rather than deriving anything new.
-function MatchNetRunRates({
+export function MatchNetRunRates({
   teamAId,
   teamBId,
   teamAName,
@@ -249,7 +249,7 @@ function MatchNetRunRates({
 
 // "Oct 15 · 9:00 AM" — same short style used for chat timestamps elsewhere
 // in the app, just date+time together since a match card needs both.
-function formatMatchSchedule(iso: string): string {
+export function formatMatchSchedule(iso: string): string {
   const d = new Date(iso);
   const date = d.toLocaleDateString("en-PK", { month: "short", day: "numeric" });
   const time = d.toLocaleTimeString("en-PK", { hour: "numeric", minute: "2-digit", hour12: true });
@@ -261,7 +261,7 @@ function formatMatchSchedule(iso: string): string {
 // IN_PROGRESS — see liveCricketMatchIds), or Upcoming (muted) — independent
 // of the ready-to-score pill, which is about who can act on the match right
 // now, not its status.
-function StatusPill({ completed, live }: { completed: boolean; live?: boolean }) {
+export function StatusPill({ completed, live }: { completed: boolean; live?: boolean }) {
   const label = completed ? "Completed" : live ? "Live" : "Upcoming";
   const color = completed ? colors.primaryDark : live ? "#DC2626" : "#2563EB";
   const bg = completed ? colors.primaryLight : live ? colors.dangerLight : colors.infoLight;
@@ -1827,12 +1827,13 @@ function ManualMatchesPanel({
   );
 }
 
-function StandingsPanel({
+export function StandingsPanel({
   teams,
   matches,
   label = "Standings",
   nrrByTeam,
   showNRR,
+  onShare,
 }: {
   teams: { id: string; name: string }[];
   matches: TournamentMatch[];
@@ -1841,13 +1842,31 @@ function StandingsPanel({
   // NRR only exists for cricket (see useTournamentNRR) — other sports just
   // show Team/P/W/D/L/Pts, same as before.
   showNRR?: boolean;
+  // Optional — only the Tournament Hub's Points tab passes this (a small
+  // "Share" pill next to the group's title); the Dashboard tab's own
+  // Standings/Points usage never does, so this is purely additive and
+  // changes nothing about how it renders there.
+  onShare?: () => void;
 }) {
   const standings = rankStandings(teams, matches, nrrByTeam);
   if (standings.length === 0 || standings.every((s) => s.played === 0)) return null;
 
   return (
     <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-      <CardHeader icon="stats-chart-outline" title={label} />
+      <View className="flex-row items-center">
+        <View className="flex-1">
+          <CardHeader icon="stats-chart-outline" title={label} />
+        </View>
+        {onShare && (
+          <Pressable
+            onPress={onShare}
+            className="rounded-full px-3 py-1.5 mb-3"
+            style={{ backgroundColor: colors.primaryLight }}
+          >
+            <Text className="text-xs font-bold" style={{ color: colors.primaryDark }}>Share</Text>
+          </Pressable>
+        )}
+      </View>
       <View className="flex-row items-center pb-2 border-b border-border">
         <Text className="text-muted text-xs font-semibold flex-1">Team</Text>
         <Text className="text-muted text-xs font-semibold" style={{ width: 28, textAlign: "center" }}>P</Text>
@@ -2369,16 +2388,21 @@ function PoolPlayoffPanel({
 
 // ── screen ────────────────────────────────────────────────────────────────────
 
-export default function TournamentMatchesScreen() {
-  const { params } = useRoute<Route>();
+// The Tournament Hub screen's "Dashboard" tab — this is the screen's full
+// original body (header, stat row, status/stage filters, Matches/Points
+// sub-tabs, every host control) extracted unchanged behind a `gameId` prop
+// instead of reading it off useRoute directly, so TournamentHubScreen.tsx
+// can render it as one of its tabs. See the thin TournamentMatchesScreen
+// default export below for the route-params entry point this used to be.
+export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; embedded?: boolean }) {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
 
-  const { data: game, isLoading: gameLoading, refetch: refetchGame, isRefetching: gameRefetching } = useGameDetail(params.gameId);
-  const { data: teamsData, isLoading: teamsLoading, refetch: refetchTeams, isRefetching: teamsRefetching } = useTournamentTeams(params.gameId);
-  const { data: matches, refetch: refetchMatches, isRefetching: matchesRefetching } = useTournamentMatches(params.gameId);
-  const { data: nrrByTeam } = useTournamentNRR(params.gameId, matches);
+  const { data: game, isLoading: gameLoading, refetch: refetchGame, isRefetching: gameRefetching } = useGameDetail(gameId);
+  const { data: teamsData, isLoading: teamsLoading, refetch: refetchTeams, isRefetching: teamsRefetching } = useTournamentTeams(gameId);
+  const { data: matches, refetch: refetchMatches, isRefetching: matchesRefetching } = useTournamentMatches(gameId);
+  const { data: nrrByTeam } = useTournamentNRR(gameId, matches);
   const linkedCricketMatchIds = (matches ?? []).filter((m) => m.cricket_match_id).map((m) => m.cricket_match_id as string);
   const { data: liveCricketMatchesRaw } = useLiveCricketMatches(linkedCricketMatchIds);
   // Safety net on top of useLiveCricketMatches' own cricket_matches realtime
@@ -2399,7 +2423,7 @@ export default function TournamentMatchesScreen() {
   // StatusPill show "Live" without every MatchRow needing the full
   // LiveCricketMatchSummary objects.
   const liveCricketMatchIds = new Set(liveCricketMatches.map((lm) => lm.id));
-  const { data: pools, refetch: refetchPools, isRefetching: poolsRefetching } = useTournamentPools(params.gameId);
+  const { data: pools, refetch: refetchPools, isRefetching: poolsRefetching } = useTournamentPools(gameId);
   // Every query here already has its own realtime subscription, so this is
   // a manual "just in case" fallback more than something load-bearing.
   const isRefreshing = gameRefetching || teamsRefetching || matchesRefetching || poolsRefetching;
@@ -2409,8 +2433,8 @@ export default function TournamentMatchesScreen() {
     refetchMatches();
     refetchPools();
   };
-  const setMatchScorer = useSetMatchScorer(params.gameId);
-  const updateMatchSchedule = useUpdateMatchSchedule(params.gameId);
+  const setMatchScorer = useSetMatchScorer(gameId);
+  const updateMatchSchedule = useUpdateMatchSchedule(gameId);
   const [scorerModalMatchId, setScorerModalMatchId] = useState<string | null>(null);
   const [scheduleModalMatchId, setScheduleModalMatchId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"MATCHES" | "POINTS">("MATCHES");
@@ -2607,7 +2631,7 @@ export default function TournamentMatchesScreen() {
     );
     return {
       tournamentMatchId: match.id,
-      gameId: params.gameId,
+      gameId: gameId,
       teamAName: match.team_a.name,
       teamBName: match.team_b.name,
       teamAPlayers: rawTeamAPlayers.map((p, i) => ({ ...p, name: teamANames[i] })),
@@ -2692,39 +2716,46 @@ export default function TournamentMatchesScreen() {
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background, position: "relative" }}>
-      {/* Compact tournament header with the existing back action and summary. */}
-      <View
-        style={{
-          paddingTop: insets.top + 8,
-          paddingBottom: 12,
-          paddingHorizontal: 16,
-          backgroundColor: colors.background,
-        }}
-      >
-        <View className="flex-row items-center" style={{ gap: 10 }}>
-          <Pressable onPress={() => navigation.goBack()} hitSlop={8}>
-            <Ionicons name="arrow-back" size={22} color={colors.ink} />
-          </Pressable>
-          <View className="flex-1">
-            <Text className="text-muted" style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.5 }}>
-              TOURNAMENT DASHBOARD
-            </Text>
-            <Text className="text-ink font-extrabold" style={{ fontSize: 22 }} numberOfLines={1}>
-              {game.title}
-            </Text>
-            <View className="flex-row items-center mt-1.5 flex-wrap" style={{ gap: 8 }}>
-              <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: colors.surfaceOverlay }}>
-                <Text className="text-ink text-xs font-semibold">
-                  {game.tournament_format ? TOURNAMENT_FORMAT_LABEL[game.tournament_format] : "—"}
+      {/* Compact tournament header with the existing back action and
+          summary — skipped when embedded as the Tournament Hub's Dashboard
+          tab, since the Hub's own persistent header already provides back
+          navigation and this would otherwise duplicate it. Nothing else on
+          this tab changes: the stat row and Matches/Points sub-tabs below
+          render exactly as they always have, embedded or not. */}
+      {!embedded && (
+        <View
+          style={{
+            paddingTop: insets.top + 8,
+            paddingBottom: 12,
+            paddingHorizontal: 16,
+            backgroundColor: colors.background,
+          }}
+        >
+          <View className="flex-row items-center" style={{ gap: 10 }}>
+            <Pressable onPress={() => navigation.goBack()} hitSlop={8}>
+              <Ionicons name="arrow-back" size={22} color={colors.ink} />
+            </Pressable>
+            <View className="flex-1">
+              <Text className="text-muted" style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.5 }}>
+                TOURNAMENT DASHBOARD
+              </Text>
+              <Text className="text-ink font-extrabold" style={{ fontSize: 22 }} numberOfLines={1}>
+                {game.title}
+              </Text>
+              <View className="flex-row items-center mt-1.5 flex-wrap" style={{ gap: 8 }}>
+                <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: colors.surfaceOverlay }}>
+                  <Text className="text-ink text-xs font-semibold">
+                    {game.tournament_format ? TOURNAMENT_FORMAT_LABEL[game.tournament_format] : "—"}
+                  </Text>
+                </View>
+                <Text className="text-muted text-xs">
+                  {approvedTeamsFull.length} teams · {totalMatchesCount} matches
                 </Text>
               </View>
-              <Text className="text-muted text-xs">
-                {approvedTeamsFull.length} teams · {totalMatchesCount} matches
-              </Text>
             </View>
           </View>
         </View>
-      </View>
+      )}
 
       {/* Stat row */}
       <View className="flex-row items-center px-4 py-4" style={{ gap: 12 }}>
@@ -3034,4 +3065,14 @@ export default function TournamentMatchesScreen() {
       />
     </View>
   );
+}
+
+// Kept as the route-level entry point in case anything still imports this
+// screen directly (nothing currently does — every navigator now points at
+// TournamentHubScreen instead, see that file) — a 1-line wrapper around the
+// extracted body above, reading gameId off the route the same way this
+// screen always has.
+export default function TournamentMatchesScreen() {
+  const { params } = useRoute<Route>();
+  return <TournamentDashboardTab gameId={params.gameId} />;
 }
