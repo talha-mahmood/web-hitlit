@@ -695,11 +695,13 @@ function InfoTab({ match }: { match: CricketMatchDetail }) {
         {rows.map((r, i) => (
           <View
             key={r.label}
-            className="flex-row items-center justify-between py-2.5"
+            className="flex-row items-center py-2.5"
             style={i > 0 ? { borderTopWidth: 1, borderTopColor: colors.border } : undefined}
           >
             <Text className="text-muted text-sm">{r.label}</Text>
-            <Text className="text-ink text-sm font-semibold" numberOfLines={1}>{r.value}</Text>
+            <Text className="text-ink text-sm font-semibold" style={{ flex: 1, marginLeft: 12, textAlign: "right" }} numberOfLines={1}>
+              {r.value}
+            </Text>
           </View>
         ))}
       </View>
