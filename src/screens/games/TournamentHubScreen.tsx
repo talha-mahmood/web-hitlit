@@ -67,7 +67,7 @@ import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 type Route = RouteProp<GamesStackParamList, "TournamentMatches">;
 type Nav = NativeStackNavigationProp<GamesStackParamList, "TournamentMatches">;
 
-const HUB_TABS = ["HOME", "JOIN", "TEAMS", "MATCHES", "POINTS", "STATISTICS", "DASHBOARD"] as const;
+const HUB_TABS = ["HOME", "JOIN", "MANAGE", "TEAMS", "MATCHES", "POINTS", "STATISTICS"] as const;
 type HubTab = (typeof HUB_TABS)[number];
 
 // ── shared pieces ───────────────────────────────────────────────────────────
@@ -908,7 +908,7 @@ export default function TournamentHubScreen() {
         {activeTab === "MATCHES" && <TournamentMatchesTab gameId={gameId} />}
         {activeTab === "POINTS" && <TournamentPointsTab gameId={gameId} />}
         {activeTab === "STATISTICS" && <TournamentStatisticsTab gameId={gameId} />}
-        {activeTab === "DASHBOARD" && <TournamentDashboardTab gameId={gameId} embedded />}
+        {activeTab === "MANAGE" && <TournamentDashboardTab gameId={gameId} embedded />}
       </View>
     </View>
   );
