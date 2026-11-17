@@ -77,7 +77,7 @@ export default function PlayerSportTournaments({ sport, fullName }: { sport: Gen
           subtitleIcon="calendar-outline"
           pillLabel="Tournament"
           sportName={cfg.dbSportNames[0]}
-          onPress={() => navigation.navigate("GameDetail", { gameId: t.gameId })}
+          onPress={() => navigation.navigate("TournamentMatches", { gameId: t.gameId })}
         />
       ))}
     </View>

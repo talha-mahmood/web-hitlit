@@ -30,6 +30,7 @@ export type SquadsStackParamList = {
   // already carries these, so opening one from the Squads tab never jumps
   // the bottom tab bar's highlight over to Games.
   GameDetail: { gameId: string };
+  TournamentMatches: { gameId: string };
   LiveScoring: { matchId: string };
   FullScorecard: { matchId: string };
   PadelLiveScoring: { matchId: string };

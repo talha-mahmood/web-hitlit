@@ -14,6 +14,7 @@ import type { SquadListItem } from "../../lib/api/squads";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import { useAuthStore } from "../../store/authStore";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { supabase } from "../../lib/supabase";
 
 type Route = RouteProp<GamesStackParamList, "AddTeam">;
 type Nav = NativeStackNavigationProp<GamesStackParamList, "AddTeam">;
@@ -101,9 +102,14 @@ export default function AddTeamScreen() {
     squadFillTeam.mutate(
       { teamId: params.teamId, squadId: squad.id, memberUserIds, teamName: squad.name },
       {
-        onSuccess: () => {
+        onSuccess: async () => {
           Alert.alert("Team Added", `"${squad.name}" has been added to this match.`);
-          navigation.navigate("GameDetail", { gameId: params.gameId });
+          const { data: gameRow } = await supabase.from("games").select("game_type").eq("id", params.gameId).single();
+          if (gameRow?.game_type === "TOURNAMENT") {
+            navigation.navigate("TournamentMatches", { gameId: params.gameId });
+          } else {
+            navigation.navigate("GameDetail", { gameId: params.gameId });
+          }
         },
         onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not register this team.")),
       }

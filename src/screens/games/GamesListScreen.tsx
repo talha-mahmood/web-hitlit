@@ -885,7 +885,11 @@ export default function GamesListScreen() {
               game={item}
               currentUserId={userId}
               index={index}
-              onPress={() => navigation.navigate("GameDetail", { gameId: item.id })}
+              onPress={() =>
+                item.game_type === "TOURNAMENT"
+                  ? navigation.navigate("TournamentMatches", { gameId: item.id })
+                  : navigation.navigate("GameDetail", { gameId: item.id })
+              }
               onJoinPress={() => setJoinTargetGame(item)}
               onTeamJoinPress={() => setTeamJoinTargetGame(item)}
             />

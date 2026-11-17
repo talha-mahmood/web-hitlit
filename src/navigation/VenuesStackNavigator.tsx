@@ -18,6 +18,7 @@ export type VenuesStackParamList = {
   // inside Home/Community/Profile/GamesStackNavigator (which all register a
   // real GameDetail screen), never while browsing venues from this tab.
   GameDetail: { gameId: string };
+  TournamentMatches: { gameId: string };
 };
 
 const Stack = createNativeStackNavigator<VenuesStackParamList>();

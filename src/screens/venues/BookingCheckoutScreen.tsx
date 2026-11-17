@@ -5,6 +5,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useCreateBooking } from "../../hooks/useBookings";
 import { useLinkGameBooking } from "../../hooks/useGames";
+import { supabase } from "../../lib/supabase";
 import { useAuthStore } from "../../store/authStore";
 import { getSportIcon } from "../../lib/sportIcons";
 import { colors, cardShadow, primaryButtonShadow } from "../../constants/theme";
@@ -83,14 +84,22 @@ export default function BookingCheckoutScreen() {
         gameId: forGameId,
       });
 
-      // Launched from a tournament's "Book Venue" button — link the booking
-      // back to that game and return straight to its detail screen (where
-      // the button now reads "Venue Booked") instead of the normal
-      // standalone confirmation screen.
+      // Launched from a team-based game/tournament's "Book Venue" button —
+      // link the booking back to that game and return straight to its
+      // details (tournaments go to the Tournament Hub, regular games to
+      // GameDetail) instead of the normal standalone confirmation screen.
       if (forGameId) {
         await linkGameBooking.mutateAsync({ gameId: forGameId, bookingId: bookings[0].id });
-        Alert.alert("Venue Booked", "Your venue has been booked for this tournament.", [
-          { text: "OK", onPress: () => navigation.navigate("GameDetail", { gameId: forGameId }) },
+        const { data: gameRow } = await supabase.from("games").select("game_type").eq("id", forGameId).single();
+        const isTournamentGame = gameRow?.game_type === "TOURNAMENT";
+        Alert.alert("Venue Booked", `Your venue has been booked for this ${isTournamentGame ? "tournament" : "game"}.`, [
+          {
+            text: "OK",
+            onPress: () =>
+              isTournamentGame
+                ? navigation.navigate("TournamentMatches", { gameId: forGameId })
+                : navigation.navigate("GameDetail", { gameId: forGameId }),
+          },
         ]);
         return;
       }

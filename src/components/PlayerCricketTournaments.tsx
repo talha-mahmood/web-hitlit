@@ -83,7 +83,7 @@ export default function PlayerCricketTournaments({ fullName, sportId }: { fullNa
           subtitleIcon="calendar-outline"
           pillLabel="Tournament"
           sportName="cricket"
-          onPress={() => navigation.navigate("GameDetail", { gameId: t.gameId })}
+          onPress={() => navigation.navigate("TournamentMatches", { gameId: t.gameId })}
         />
       ))}
     </View>

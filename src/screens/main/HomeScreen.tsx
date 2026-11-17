@@ -545,7 +545,7 @@ export default function HomeScreen() {
             <HomeGameRowCard
               game={item}
               distanceKm={km}
-              onPress={() => navigation.navigate("GameDetail", { gameId: item.id })}
+              onPress={() => navigation.navigate("TournamentMatches", { gameId: item.id })}
             />
           )}
           onSeeAll={() => navigation.navigate("GamesList", { gameType: "TOURNAMENT" })}

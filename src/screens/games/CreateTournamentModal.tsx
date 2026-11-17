@@ -272,7 +272,7 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
         season: null,
       });
 
-      navigation.replace("GameDetail", { gameId: game.id });
+      navigation.replace("TournamentMatches", { gameId: game.id });
       navigatedAway = true;
       onClose();
 

@@ -59,8 +59,10 @@ export default function MentionText({
           navigation.navigate("PlayerProfile", { userId: mention.entityId });
           return;
         case "game":
-        case "tournament":
           navigation.navigate("GameDetail", { gameId: mention.entityId });
+          return;
+        case "tournament":
+          navigation.navigate("TournamentMatches", { gameId: mention.entityId });
           return;
         case "squad":
           navigation.navigate("SquadDetail", { squadId: mention.entityId });
