@@ -4,6 +4,7 @@ import Animated, { useSharedValue, useAnimatedStyle, withTiming, withSequence, E
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, cardShadow, primaryButtonShadow } from "../../constants/theme";
 import { useAuthStore } from "../../store/authStore";
@@ -304,6 +305,7 @@ export default function NewMatchScreen() {
   const teamFixture = params?.teamFixture;
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
+  const qc = useQueryClient();
   const createMatch = useCreateCricketMatch();
   const linkCricketMatch = useLinkCricketMatch(prefill?.gameId ?? "");
 
@@ -388,7 +390,12 @@ export default function NewMatchScreen() {
         sportId: prefill?.sportId ?? teamFixture?.sportId ?? cricketSportId,
       },
       {
-        onSuccess: async ({ matchId }) => {
+        onSuccess: async ({ matchId, matchDetail }) => {
+          // The match we just created, already in hand — seed LiveScoring's
+          // own cache with it so it renders instantly instead of a spinner;
+          // the database re-fetch that follows (staleTime: 0) just confirms
+          // the exact same thing moments later.
+          qc.setQueryData(["cricketMatch", matchId], matchDetail);
           try {
             if (prefill) await linkCricketMatch.mutateAsync({ matchId: prefill.tournamentMatchId, cricketMatchId: matchId });
             if (teamFixture) await linkTeamFixtureScorecard(teamFixture.fixtureId, matchId, "cricket_matches");

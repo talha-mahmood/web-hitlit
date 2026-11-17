@@ -31,7 +31,7 @@ export type SquadsStackParamList = {
   // the bottom tab bar's highlight over to Games.
   GameDetail: { gameId: string };
   TournamentMatches: { gameId: string };
-  LiveScoring: { matchId: string };
+  LiveScoring: { matchId: string; teamAName?: string; teamBName?: string };
   FullScorecard: { matchId: string };
   PadelLiveScoring: { matchId: string };
   TennisLiveScoring: { matchId: string };

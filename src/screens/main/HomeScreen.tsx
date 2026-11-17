@@ -19,6 +19,8 @@ import { useDeviceLocation } from "../../hooks/useDeviceLocation";
 import { distanceKm, formatDistanceKm } from "../../lib/distance";
 import { isVenueBoosted, type VenueListItem } from "../../lib/api/venues";
 import type { GameListItem } from "../../lib/api/games";
+import { toPlaceholderGameDetail } from "../../lib/api/games";
+import { useQueryClient } from "@tanstack/react-query";
 import type { SquadListItem } from "../../lib/api/squads";
 import type { EventListItem } from "../../lib/api/events";
 import VenueCard from "../../components/VenueCard";
@@ -143,6 +145,7 @@ function NearbySection<T>({
 
 export default function HomeScreen() {
   const navigation = useNavigation<HomeScreenNavigationProp>();
+  const qc = useQueryClient();
   const profile = useProfileStore((s) => s.profile);
   const userId = useAuthStore((s) => s.session?.user.id);
   const isFocused = useIsFocused();
@@ -545,7 +548,14 @@ export default function HomeScreen() {
             <HomeGameRowCard
               game={item}
               distanceKm={km}
-              onPress={() => navigation.navigate("TournamentMatches", { gameId: item.id })}
+              onPress={() => {
+                // Seed the Hub's own query with what this card already has,
+                // so it renders instantly instead of a spinner; invalidate
+                // so the real fetch still runs right behind it.
+                qc.setQueryData(["game", item.id], toPlaceholderGameDetail(item));
+                qc.invalidateQueries({ queryKey: ["game", item.id] });
+                navigation.navigate("TournamentMatches", { gameId: item.id });
+              }}
             />
           )}
           onSeeAll={() => navigation.navigate("GamesList", { gameType: "TOURNAMENT" })}

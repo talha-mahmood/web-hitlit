@@ -9,7 +9,7 @@ import { useState, useEffect, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useGames, useJoinGame } from "../../hooks/useGames";
-import { hasGameEnded, isGameLive } from "../../lib/api/games";
+import { hasGameEnded, isGameLive, toPlaceholderGameDetail } from "../../lib/api/games";
 import { useRequestToJoinTeam } from "../../hooks/useTournamentTeams";
 import { useSports } from "../../hooks/useSports";
 import FieldInput from "../../components/FieldInput";
@@ -885,11 +885,19 @@ export default function GamesListScreen() {
               game={item}
               currentUserId={userId}
               index={index}
-              onPress={() =>
-                item.game_type === "TOURNAMENT"
-                  ? navigation.navigate("TournamentMatches", { gameId: item.id })
-                  : navigation.navigate("GameDetail", { gameId: item.id })
-              }
+              onPress={() => {
+                if (item.game_type === "TOURNAMENT") {
+                  // Seed the Hub's own query with what this card already has
+                  // in memory so it renders instantly instead of a spinner,
+                  // then invalidate so the real fetch still runs right
+                  // behind it and fills in whatever this card didn't have.
+                  qc.setQueryData(["game", item.id], toPlaceholderGameDetail(item));
+                  qc.invalidateQueries({ queryKey: ["game", item.id] });
+                  navigation.navigate("TournamentMatches", { gameId: item.id });
+                } else {
+                  navigation.navigate("GameDetail", { gameId: item.id });
+                }
+              }}
               onJoinPress={() => setJoinTargetGame(item)}
               onTeamJoinPress={() => setTeamJoinTargetGame(item)}
             />

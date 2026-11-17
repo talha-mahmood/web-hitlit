@@ -2679,7 +2679,11 @@ export function TournamentScoringTab({ gameId }: { gameId: string }) {
 
   const handleWatchScorecard = (match: TournamentMatch) => {
     if (isCricketSport && match.cricket_match_id) {
-      navigation.navigate("LiveScoring", { matchId: match.cricket_match_id });
+      navigation.navigate("LiveScoring", {
+        matchId: match.cricket_match_id,
+        teamAName: match.team_a?.name,
+        teamBName: match.team_b?.name,
+      });
     }
   };
 
@@ -2715,7 +2719,7 @@ export function TournamentScoringTab({ gameId }: { gameId: string }) {
     if (!prefill) return;
 
     if (isCricketSport) {
-      if (match.cricket_match_id) navigation.navigate("LiveScoring", { matchId: match.cricket_match_id });
+      if (match.cricket_match_id) navigation.navigate("LiveScoring", { matchId: match.cricket_match_id, teamAName: match.team_a?.name, teamBName: match.team_b?.name });
       else navigation.navigate("NewMatch", { prefill });
       return;
     }
@@ -2912,7 +2916,11 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
   // is what actually makes this read-only for everyone but the scorer).
   const handleWatchScorecard = (match: TournamentMatch) => {
     if (isCricketSport && match.cricket_match_id) {
-      navigation.navigate("LiveScoring", { matchId: match.cricket_match_id });
+      navigation.navigate("LiveScoring", {
+        matchId: match.cricket_match_id,
+        teamAName: match.team_a?.name,
+        teamBName: match.team_b?.name,
+      });
     }
   };
 
@@ -3056,7 +3064,7 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
     if (!prefill) return;
 
     if (isCricketSport) {
-      if (match.cricket_match_id) navigation.navigate("LiveScoring", { matchId: match.cricket_match_id });
+      if (match.cricket_match_id) navigation.navigate("LiveScoring", { matchId: match.cricket_match_id, teamAName: match.team_a?.name, teamBName: match.team_b?.name });
       else navigation.navigate("NewMatch", { prefill });
       return;
     }

@@ -29,7 +29,7 @@ export type ScorecardStackParamList = {
   ScorecardHome: undefined;
   CricketHome: undefined;
   NewMatch: { prefill?: ScorecardPrefill; teamFixture?: TeamFixturePrefill } | undefined;
-  LiveScoring: { matchId: string };
+  LiveScoring: { matchId: string; teamAName?: string; teamBName?: string };
   FullScorecard: { matchId: string };
   PadelHome: undefined;
   PadelNewMatch: { prefill?: ScorecardPrefill; teamFixture?: TeamFixturePrefill } | undefined;

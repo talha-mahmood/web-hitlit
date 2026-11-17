@@ -49,6 +49,22 @@ export type GameDetail = GameRow & {
   })[];
 };
 
+// Builds a GameDetail-shaped stand-in from a list row already in memory
+// (a card the host tapped), so a detail/hub screen can render its header
+// immediately off this instead of a loading spinner — the real fetch
+// (same ["game", gameId] query key) still runs in the background and
+// replaces it moments later. Only used for the one-time seed right before
+// navigating; `game_players`/`hosts` aren't populated (the screens that
+// seed this don't show them before the real fetch lands anyway).
+export function toPlaceholderGameDetail(item: GameListItem): GameDetail {
+  const { tournament_teams: _tournamentTeams, ...gameRow } = item;
+  return {
+    ...gameRow,
+    hosts: item.profiles ? [item.profiles] : [],
+    game_players: [],
+  };
+}
+
 export type CreateGameParams = {
   creatorId: string;
   title: string;

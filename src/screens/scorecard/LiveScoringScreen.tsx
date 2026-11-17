@@ -1563,6 +1563,31 @@ export default function LiveScoringScreen() {
   const excludeForNextBatsman = otherEndBatsman ? [...outBatsmen, otherEndBatsman] : outBatsmen;
 
   if (isLoading || !match) {
+    // The match card the host tapped already knows the two team names —
+    // show that immediately instead of a bare spinner while the real
+    // ball-by-ball scorecard loads in behind it, same "card first, real
+    // data fills in after" pattern the Tournament Hub uses for its own
+    // header (score/overs genuinely aren't known yet, so only what the
+    // card already had is shown, nothing fabricated).
+    if (params.teamAName || params.teamBName) {
+      return (
+        <View className="flex-1 items-center justify-center bg-surface px-6">
+          <View className="w-full rounded-2xl p-5 bg-surface" style={{ ...cardShadow, maxWidth: 360 }}>
+            <Text className="text-center font-bold text-base text-ink" numberOfLines={1}>
+              {params.teamAName ?? "Team A"}
+            </Text>
+            <Text className="text-center text-xs text-muted my-1">vs</Text>
+            <Text className="text-center font-bold text-base text-ink" numberOfLines={1}>
+              {params.teamBName ?? "Team B"}
+            </Text>
+            <View className="flex-row items-center justify-center mt-4" style={{ gap: 8 }}>
+              <ActivityIndicator size="small" color={colors.primary} />
+              <Text className="text-xs text-muted">Loading scorecard…</Text>
+            </View>
+          </View>
+        </View>
+      );
+    }
     return (
       <View className="flex-1 items-center justify-center bg-surface">
         <ActivityIndicator color={colors.primary} />

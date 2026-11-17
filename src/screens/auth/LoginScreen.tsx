@@ -1,17 +1,18 @@
 import { useState } from "react";
-import { View, Text, Pressable, ActivityIndicator, Alert, Platform, Modal, ScrollView } from "react-native";
+import { View, Text, Pressable, Alert, Platform, Modal, ScrollView } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import * as AppleAuthentication from "expo-apple-authentication";
 import type { Session } from "@supabase/supabase-js";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { signInWithGoogle } from "../../lib/googleAuth";
+import { pickGoogleAccount, completeGoogleSignIn } from "../../lib/googleAuth";
 import { signInWithApple } from "../../lib/appleAuth";
 import GoogleIcon from "../../components/GoogleIcon";
 import GradientFill from "../../components/GradientFill";
 import TermsContent from "../../components/TermsContent";
 import { colors, heroShadow } from "../../constants/theme";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import SplashScreen from "../SplashScreen";
 
 // The terms/EULA are reachable here (for App Store guideline 1.2's "EULA
 // available during the registration process") but NOT gated on a checkbox —
@@ -23,7 +24,16 @@ import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const [isSigningIn, setIsSigningIn] = useState(false);
+  // While the native account picker itself is up — just disables the
+  // button (same as before), no splash yet since there's nothing loading.
+  const [isGooglePickerOpen, setIsGooglePickerOpen] = useState(false);
+  // Once an account is actually picked — now the real loading step (token
+  // exchange, Supabase session), so this one takes the whole screen over
+  // with the app's splash instead of a spinner on the card. Apple's button
+  // keeps its existing dim-while-busy treatment, unchanged.
+  const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
+  const anySigningIn = isSigningIn || isGooglePickerOpen || isGoogleSigningIn;
 
   const handleSignIn = async (signIn: () => Promise<Session | null>) => {
     setIsSigningIn(true);
@@ -42,6 +52,33 @@ export default function LoginScreen() {
       setIsSigningIn(false);
     }
   };
+
+  const handleGoogleSignIn = async () => {
+    setIsGooglePickerOpen(true);
+    try {
+      // The native account picker shows itself (and blocks here) regardless
+      // of what's rendered underneath — stay on the normal card through
+      // this step, same as before. Only once an account is actually picked
+      // does the rest (token exchange, Supabase session) take over the
+      // screen with the splash.
+      const picked = await pickGoogleAccount();
+      if (!picked) return; // user dismissed the picker — stay on the card
+      setIsGoogleSigningIn(true);
+      await completeGoogleSignIn(picked.idToken);
+    } catch (err) {
+      Alert.alert(
+        "Sign-in failed",
+        getFriendlyErrorMessage(err, "Something went wrong. Please try again.")
+      );
+    } finally {
+      setIsGooglePickerOpen(false);
+      setIsGoogleSigningIn(false);
+    }
+  };
+
+  if (isGoogleSigningIn) {
+    return <SplashScreen />;
+  }
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.surface }}>
@@ -74,29 +111,23 @@ export default function LoginScreen() {
           </Text>
 
           <Pressable
-            onPress={() => handleSignIn(signInWithGoogle)}
-            disabled={isSigningIn}
+            onPress={handleGoogleSignIn}
+            disabled={anySigningIn}
             className="w-full active:opacity-90"
-            style={{ opacity: isSigningIn ? 0.5 : 1 }}
+            style={{ opacity: anySigningIn ? 0.5 : 1 }}
           >
             <GradientFill className="flex-row items-center justify-center gap-3 rounded-2xl py-3.5 mt-8">
-              {isSigningIn ? (
-                <ActivityIndicator color="white" />
-              ) : (
-                <>
-                  <View className="bg-surface rounded-full items-center justify-center" style={{ width: 26, height: 26 }}>
-                    <GoogleIcon size={16} />
-                  </View>
-                  <Text className="text-jazba-white font-semibold text-base">Sign In with Google</Text>
-                </>
-              )}
+              <View className="bg-surface rounded-full items-center justify-center" style={{ width: 26, height: 26 }}>
+                <GoogleIcon size={16} />
+              </View>
+              <Text className="text-jazba-white font-semibold text-base">Sign In with Google</Text>
             </GradientFill>
           </Pressable>
 
           {Platform.OS === "ios" && (
             <View
-              pointerEvents={isSigningIn ? "none" : "auto"}
-              style={{ width: "100%", opacity: isSigningIn ? 0.5 : 1 }}
+              pointerEvents={anySigningIn ? "none" : "auto"}
+              style={{ width: "100%", opacity: anySigningIn ? 0.5 : 1 }}
             >
               <AppleAuthentication.AppleAuthenticationButton
                 buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}

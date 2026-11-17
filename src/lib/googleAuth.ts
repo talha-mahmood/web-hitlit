@@ -12,11 +12,14 @@ GoogleSignin.configure({
 });
 
 /**
- * Opens the native Android/iOS Google account picker, exchanges the resulting
- * ID token for a Supabase session. No WebBrowser or redirect URL involved.
- * Returns null if the user dismisses the picker.
+ * Opens the native Android/iOS Google account picker and returns its ID
+ * token. Split out from the Supabase exchange below so the caller can show
+ * a splash/loading state only once an account is actually picked, not
+ * while the native picker itself is still up — there's nothing to show a
+ * loading state for during that part. Returns null if the user dismisses
+ * the picker (not an error).
  */
-export async function signInWithGoogle() {
+export async function pickGoogleAccount(): Promise<{ idToken: string } | null> {
   await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
   const response = await GoogleSignin.signIn();
 
@@ -26,7 +29,11 @@ export async function signInWithGoogle() {
 
   const idToken = response.data.idToken;
   if (!idToken) throw new Error("Google sign-in did not return an ID token.");
+  return { idToken };
+}
 
+/** Exchanges a Google ID token (from pickGoogleAccount) for a Supabase session. */
+export async function completeGoogleSignIn(idToken: string) {
   const { data, error } = await supabase.auth.signInWithIdToken({
     provider: "google",
     token: idToken,

@@ -273,9 +273,13 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   const [levelPickerVisible, setLevelPickerVisible] = useState(false);
   const [genderPickerVisible, setGenderPickerVisible] = useState(false);
 
-  if (core.coreLoading) return <HubLoading />;
+  // Only waits on the game itself, not teams — when it arrived via a
+  // seeded placeholder (see toPlaceholderGameDetail) this renders the hero
+  // instantly instead of a spinner, same "card first, real data fills in
+  // after" pattern ProfileScreen uses with its own store-backed header.
+  // approvedTeams below already falls back to [] while teams are loading.
+  if (!core.game) return <HubLoading />;
   const { game } = core;
-  if (!game) return null;
 
   // Same host/co-host check the top-level screen uses to gate the
   // Manage/Scoring tab split — only a host can fill in "Set Location"/"Set

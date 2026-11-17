@@ -78,7 +78,7 @@ export type ProfileStackParamList = {
   BookingConfirmation: BookingConfirmationParams;
   ManualScore: ManualScoreParams;
   NewMatch: { prefill?: ScorecardPrefill } | undefined;
-  LiveScoring: { matchId: string };
+  LiveScoring: { matchId: string; teamAName?: string; teamBName?: string };
   FullScorecard: { matchId: string };
   PadelNewMatch: { prefill?: ScorecardPrefill } | undefined;
   PadelLiveScoring: { matchId: string };
