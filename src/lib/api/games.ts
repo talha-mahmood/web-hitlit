@@ -118,6 +118,8 @@ export type UpdateGameParams = {
   endDate: string | null;
   // Optional/tri-state like iconUrl — undefined leaves the season untouched.
   season?: string | null;
+  // Optional/tri-state like iconUrl — undefined leaves daily hours untouched.
+  dailyHours?: number | null;
 };
 
 const LIST_SELECT =
@@ -357,6 +359,7 @@ export async function updateGame(params: UpdateGameParams): Promise<GameRow> {
       players_per_team: params.playersPerTeam,
       pay_and_join: params.entryFee > 0,
       season: params.season,
+      daily_hours: params.dailyHours,
     })
     .eq("id", params.gameId)
     .select()

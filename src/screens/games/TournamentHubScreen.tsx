@@ -47,6 +47,8 @@ import { useAuthStore } from "../../store/authStore";
 import { colors, cardShadow } from "../../constants/theme";
 import { getSportIcon } from "../../lib/sportIcons";
 import { GAME_SKILL_COLORS } from "../../lib/badgeColors";
+import { TIME_SLOTS, addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
+import type { Database } from "../../types/database.types";
 import { isCricketFamily } from "../../lib/api/sports";
 import { soloAwareTeamName, type TournamentMatch, type SquadVisual } from "../../lib/api/tournamentMatches";
 import { LinkedMatchScoreDetails } from "../../components/MatchScoreDetails";
@@ -265,8 +267,11 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   const [codeCopied, setCodeCopied] = useState(false);
   const updateGame = useUpdateGame();
   const [locationModalVisible, setLocationModalVisible] = useState(false);
-  const [seasonModalVisible, setSeasonModalVisible] = useState(false);
-  const [seasonDraft, setSeasonDraft] = useState("");
+  const [timePickerVisible, setTimePickerVisible] = useState(false);
+  const [draftStartTime, setDraftStartTime] = useState("09:00");
+  const [draftHoursPerDay, setDraftHoursPerDay] = useState(2);
+  const [levelPickerVisible, setLevelPickerVisible] = useState(false);
+  const [genderPickerVisible, setGenderPickerVisible] = useState(false);
 
   if (core.coreLoading) return <HubLoading />;
   const { game } = core;
@@ -306,9 +311,34 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
     });
   };
 
-  const handleSaveSeason = () => {
-    updateGame.mutate({ ...buildUpdateBase(), season: seasonDraft.trim() || null });
-    setSeasonModalVisible(false);
+  const handleSaveTime = () => {
+    // Mirrors the exact single-day/multi-day end-time convention the
+    // tournament was created with (CreateTournamentModal.tsx) — a single-
+    // day event's end_time is start + hours/day; a multi-day event's own
+    // end_time stays fixed at 23:59:59 on its last day regardless, since
+    // daily_hours there just describes each day's recurring window.
+    const isMultiDay = !!game.end_date && game.end_date !== game.game_date;
+    const dayEnd = addMinutesWithOverflow(draftStartTime, draftHoursPerDay * 60);
+    const endDateValue = isMultiDay ? game.end_date : dayEnd.daysOverflow > 0 ? addDays(game.game_date, dayEnd.daysOverflow) : null;
+    const endTimeValue = isMultiDay ? "23:59:59" : `${dayEnd.time}:00`;
+    updateGame.mutate({
+      ...buildUpdateBase(),
+      startTime: `${draftStartTime}:00`,
+      endTime: endTimeValue,
+      endDate: endDateValue,
+      dailyHours: draftHoursPerDay,
+    });
+    setTimePickerVisible(false);
+  };
+
+  const handleSaveLevel = (level: Database["public"]["Enums"]["game_skill_level_type"]) => {
+    updateGame.mutate({ ...buildUpdateBase(), skillLevel: level });
+    setLevelPickerVisible(false);
+  };
+
+  const handleSaveGender = (gender: Database["public"]["Enums"]["game_gender_type"]) => {
+    updateGame.mutate({ ...buildUpdateBase(), gender });
+    setGenderPickerVisible(false);
   };
 
   const isFavorite = !!favoriteIds?.has(gameId);
@@ -319,11 +349,18 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
       ? `${formatDateOnly(game.game_date)} – ${formatDateOnly(game.end_date)}`
       : formatDateOnly(game.game_date);
   const locationLine = game.venues?.name ?? game.custom_venue_name ?? null;
+  // daily_hours stays null until a host actually goes through "Select
+  // Time" — the simplified Create Tournament popup never collects a real
+  // daily time, just a silent default, so there's no real value to show
+  // here until the host deliberately sets one.
+  const timeNotSet = game.daily_hours == null;
   const timeLine = `${formatTime(game.game_date, game.start_time)} – ${formatTime(game.game_date, game.end_time)}`;
-  const skillLabel = !game.skill_level ? "Any Level" : game.skill_level === "BEGINNER" ? "Beginner" : game.skill_level === "INTERMEDIATE" ? "Intermediate" : game.skill_level === "ADVANCED" ? "Advanced" : "Pro";
-  const skillPillColor = game.skill_level ? GAME_SKILL_COLORS[game.skill_level] : colors.muted;
-  const genderLabel = game.gender === "male" ? "Male Only" : game.gender === "female" ? "Female Only" : "Everyone";
-  const genderPillColor = game.gender === "male" ? "#2563EB" : game.gender === "female" ? "#EC4899" : colors.primary;
+  const skillLabel = !game.skill_level ? "Select Level" : game.skill_level === "BEGINNER" ? "Beginner" : game.skill_level === "INTERMEDIATE" ? "Intermediate" : game.skill_level === "ADVANCED" ? "Advanced" : "Pro";
+  const skillPillColor = game.skill_level ? GAME_SKILL_COLORS[game.skill_level] : isHost ? colors.primary : colors.muted;
+  // "mixed" is the create popup's own silent default (it never offers a
+  // gender choice) — same "never actually chosen yet" reasoning as above.
+  const genderLabel = game.gender === "male" ? "Male Only" : game.gender === "female" ? "Female Only" : "Select Gender";
+  const genderPillColor = game.gender === "male" ? "#2563EB" : game.gender === "female" ? "#EC4899" : isHost ? colors.primary : colors.muted;
   // Same status GameDetailScreen's own hero banner shows for this tournament
   // — kept in sync here too, not just on its detail page.
   const isCancelled = game.status === "CANCELLED";
@@ -415,18 +452,6 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
                 {locationLine ?? "Set Location"}
               </Text>
             </Pressable>
-            <Pressable
-              disabled={!isHost}
-              onPress={() => {
-                setSeasonDraft(game.season ?? String(new Date().getFullYear()));
-                setSeasonModalVisible(true);
-              }}
-              className="self-start"
-            >
-              <Text className="mt-0.5" style={{ color: game.season ? colors.muted : isHost ? colors.primary : colors.muted, fontSize: 13 }}>
-                {game.season ? `Season ${game.season}` : "Set Season"}
-              </Text>
-            </Pressable>
             <Text className="mt-0.5" style={{ color: colors.muted, fontSize: 13 }}>{dateRange}</Text>
             {!!game.game_code && (
               <View className="flex-row items-center mt-0.5" style={{ gap: 6 }}>
@@ -442,14 +467,26 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
                 </Pressable>
               </View>
             )}
-            <Text className="mt-0.5" style={{ color: colors.muted, fontSize: 13 }}>{timeLine}</Text>
+            <Pressable
+              disabled={!isHost}
+              onPress={() => {
+                setDraftStartTime(game.start_time.slice(0, 5));
+                setDraftHoursPerDay(game.daily_hours ?? 2);
+                setTimePickerVisible(true);
+              }}
+              className="self-start"
+            >
+              <Text className="mt-0.5" style={{ color: timeNotSet ? (isHost ? colors.primary : colors.muted) : colors.muted, fontSize: 13 }}>
+                {timeNotSet ? "Select Time" : timeLine}
+              </Text>
+            </Pressable>
             <View className="flex-row flex-wrap mt-2" style={{ gap: 8 }}>
-              <View style={{ backgroundColor: skillPillColor, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+              <Pressable disabled={!isHost} onPress={() => setLevelPickerVisible(true)} style={{ backgroundColor: skillPillColor, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
                 <Text className="font-bold" style={{ color: "white", fontSize: 11 }}>{skillLabel}</Text>
-              </View>
-              <View style={{ backgroundColor: genderPillColor, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+              </Pressable>
+              <Pressable disabled={!isHost} onPress={() => setGenderPickerVisible(true)} style={{ backgroundColor: genderPillColor, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
                 <Text className="font-bold" style={{ color: "white", fontSize: 11 }}>{genderLabel}</Text>
-              </View>
+              </Pressable>
               {game.entry_fee > 0 && (
                 <View style={{ backgroundColor: colors.background, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
                   <Text className="font-bold" style={{ color: colors.ink, fontSize: 11 }}>Entry Fee ₹{game.entry_fee} / team</Text>
@@ -570,28 +607,97 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
       onConfirm={handleConfirmLocation}
     />
 
-    <Modal visible={seasonModalVisible} animationType="fade" transparent onRequestClose={() => setSeasonModalVisible(false)}>
+    <Modal visible={timePickerVisible} animationType="fade" transparent onRequestClose={() => setTimePickerVisible(false)}>
       <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: "rgba(0,0,0,0.45)" }}>
         <View className="w-full rounded-3xl p-5" style={{ backgroundColor: colors.surface, maxWidth: 380, ...cardShadow }}>
-          <Text className="font-extrabold mb-3" style={{ color: colors.ink, fontSize: 18 }}>Season / Year</Text>
-          <TextInput
-            value={seasonDraft}
-            onChangeText={setSeasonDraft}
-            placeholder="e.g. 2026"
-            placeholderTextColor={colors.muted}
-            keyboardType="number-pad"
-            maxLength={9}
-            className="rounded-2xl px-4 text-ink"
-            style={{ borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.background, height: 48, fontSize: 15 }}
-          />
+          <Text className="font-extrabold mb-3" style={{ color: colors.ink, fontSize: 18 }}>Select Time</Text>
+          <Text className="font-semibold mb-2" style={{ color: colors.muted, fontSize: 12 }}>Start Time</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+            {TIME_SLOTS.map((slot) => {
+              const selected = draftStartTime === slot.value;
+              return (
+                <Pressable
+                  key={slot.value}
+                  onPress={() => setDraftStartTime(slot.value)}
+                  className="rounded-xl px-3 py-2"
+                  style={{ borderWidth: 1.5, borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primaryLight : colors.surface }}
+                >
+                  <Text className="text-xs font-semibold" style={{ color: selected ? colors.primaryDark : colors.ink }}>{slot.label}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          <Text className="font-semibold mb-2 mt-4" style={{ color: colors.muted, fontSize: 12 }}>Hours per Day</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+            {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => {
+              const selected = draftHoursPerDay === n;
+              return (
+                <Pressable
+                  key={n}
+                  onPress={() => setDraftHoursPerDay(n)}
+                  className="rounded-xl px-3.5 py-2 items-center"
+                  style={{ borderWidth: 1.5, borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primaryLight : colors.surface, minWidth: 40 }}
+                >
+                  <Text className="text-xs font-semibold" style={{ color: selected ? colors.primaryDark : colors.ink }}>{n}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
           <View className="flex-row justify-end mt-4" style={{ gap: 20 }}>
-            <Pressable onPress={() => setSeasonModalVisible(false)} hitSlop={8}>
+            <Pressable onPress={() => setTimePickerVisible(false)} hitSlop={8}>
               <Text className="font-bold text-sm" style={{ color: colors.muted }}>Cancel</Text>
             </Pressable>
-            <Pressable onPress={handleSaveSeason} hitSlop={8}>
+            <Pressable onPress={handleSaveTime} hitSlop={8}>
               <Text className="font-bold text-sm" style={{ color: colors.primary }}>Save</Text>
             </Pressable>
           </View>
+        </View>
+      </View>
+    </Modal>
+
+    <Modal visible={levelPickerVisible} animationType="fade" transparent onRequestClose={() => setLevelPickerVisible(false)}>
+      <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: "rgba(0,0,0,0.45)" }}>
+        <View className="w-full rounded-3xl p-5" style={{ backgroundColor: colors.surface, maxWidth: 380, ...cardShadow }}>
+          <Text className="font-extrabold mb-3" style={{ color: colors.ink, fontSize: 18 }}>Select Level</Text>
+          <View style={{ gap: 10 }}>
+            {(["BEGINNER", "INTERMEDIATE", "ADVANCED", "PRO"] as const).map((level) => (
+              <Pressable
+                key={level}
+                onPress={() => handleSaveLevel(level)}
+                className="rounded-xl px-4 py-3"
+                style={{ backgroundColor: GAME_SKILL_COLORS[level] }}
+              >
+                <Text className="font-bold text-sm" style={{ color: "white" }}>
+                  {level.charAt(0) + level.slice(1).toLowerCase()}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Pressable onPress={() => setLevelPickerVisible(false)} hitSlop={8} className="self-end mt-4">
+            <Text className="font-bold text-sm" style={{ color: colors.muted }}>Cancel</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+
+    <Modal visible={genderPickerVisible} animationType="fade" transparent onRequestClose={() => setGenderPickerVisible(false)}>
+      <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: "rgba(0,0,0,0.45)" }}>
+        <View className="w-full rounded-3xl p-5" style={{ backgroundColor: colors.surface, maxWidth: 380, ...cardShadow }}>
+          <Text className="font-extrabold mb-3" style={{ color: colors.ink, fontSize: 18 }}>Select Gender</Text>
+          <View style={{ gap: 10 }}>
+            <Pressable onPress={() => handleSaveGender("mixed")} className="rounded-xl px-4 py-3" style={{ backgroundColor: colors.primary }}>
+              <Text className="font-bold text-sm" style={{ color: "white" }}>Everyone</Text>
+            </Pressable>
+            <Pressable onPress={() => handleSaveGender("male")} className="rounded-xl px-4 py-3" style={{ backgroundColor: "#2563EB" }}>
+              <Text className="font-bold text-sm" style={{ color: "white" }}>Male Only</Text>
+            </Pressable>
+            <Pressable onPress={() => handleSaveGender("female")} className="rounded-xl px-4 py-3" style={{ backgroundColor: "#EC4899" }}>
+              <Text className="font-bold text-sm" style={{ color: "white" }}>Female Only</Text>
+            </Pressable>
+          </View>
+          <Pressable onPress={() => setGenderPickerVisible(false)} hitSlop={8} className="self-end mt-4">
+            <Text className="font-bold text-sm" style={{ color: colors.muted }}>Cancel</Text>
+          </Pressable>
         </View>
       </View>
     </Modal>
