@@ -368,7 +368,7 @@ function BracketPreviewRounds({ rounds }: { rounds: { label: string; matchCount:
   );
 }
 
-function MatchRow({
+export function MatchRow({
   match,
   matchNumber,
   isEligible,
@@ -2563,6 +2563,212 @@ function PoolPlayoffPanel({
         </View>
       )}
     </View>
+  );
+}
+
+// The Tournament Hub screen's "Scoring" tab — what every non-host member
+// sees in the tab slot that shows "Manage" for the host/co-hosts (that
+// still renders the full TournamentDashboardTab below). Unlike the
+// read-only Matches tab (HubMatchCard, TournamentHubScreen.tsx), this one
+// is scored off MatchRow — the same card the host's own Dashboard uses —
+// so a member who's been assigned as this match's scorer (useSetMatchScorer,
+// host-only) sees the exact same "Go To Scorecard"/"Enter Score Manually"
+// buttons the host would, while everyone else just gets a "Watch Live"/
+// "View Scorecard" button. Only matches that already have (or had) a
+// scorecard are listed — a match with no scorer/scorecard yet has nothing
+// for a non-host member to do here; that's still entirely the host's setup
+// job on the Manage tab.
+export function TournamentScoringTab({ gameId }: { gameId: string }) {
+  const navigation = useNavigation<Nav>();
+  const userId = useAuthStore((s) => s.session?.user.id);
+  const { data: game, isLoading: gameLoading } = useGameDetail(gameId);
+  const { data: teamsData, isLoading: teamsLoading } = useTournamentTeams(gameId);
+  const { data: matches, isLoading: matchesLoading } = useTournamentMatches(gameId);
+  const { data: nrrByTeam } = useTournamentNRR(gameId, matches);
+  const linkedCricketMatchIds = (matches ?? []).filter((m) => m.cricket_match_id).map((m) => m.cricket_match_id as string);
+  const { data: liveCricketMatchesRaw } = useLiveCricketMatches(linkedCricketMatchIds);
+  const completedCricketMatchIds = new Set(
+    (matches ?? []).filter((m) => m.status === "COMPLETED" && m.cricket_match_id).map((m) => m.cricket_match_id as string)
+  );
+  const liveCricketMatchIds = new Set(
+    (liveCricketMatchesRaw ?? []).filter((lm) => !completedCricketMatchIds.has(lm.id)).map((lm) => lm.id)
+  );
+
+  if (gameLoading || teamsLoading || matchesLoading || !game) {
+    return (
+      <View className="flex-1 items-center justify-center" style={{ backgroundColor: colors.surface }}>
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
+
+  const teams = (teamsData ?? []).map((t) => ({
+    ...t,
+    name: soloAwareTeamName(
+      t.name,
+      t.tournament_team_members.map((m) => ({ status: m.status, full_name: m.profiles?.full_name }))
+    ),
+  }));
+  const teamStatusById = new Map(teams.map((t) => [t.id, t.status]));
+
+  const sportName = (game.sports?.name ?? "").trim().toLowerCase();
+  const isCricketSport = isCricketFamily(sportName);
+
+  // Same "has a scorecard" definition the Home tab's own Recent Matches
+  // section already uses — completed (any sport), or a cricket match
+  // that's live right now.
+  const scoringMatches = (matches ?? [])
+    .filter((m) => m.status === "COMPLETED" || !!m.cricket_match_id)
+    .slice()
+    .sort((a, b) => a.round - b.round || a.sort_order - b.sort_order);
+
+  if (scoringMatches.length === 0) {
+    return (
+      <View className="items-center px-6" style={{ paddingTop: 48, backgroundColor: colors.surface, flex: 1 }}>
+        <Text className="text-center" style={{ color: colors.muted, fontSize: 13 }}>
+          Live and completed scorecards will show up here once matches get underway.
+        </Text>
+      </View>
+    );
+  }
+
+  const rosterByTeamId = new Map<string, ScorecardPrefillPlayer[]>();
+  for (const t of teams) {
+    rosterByTeamId.set(
+      t.id,
+      t.tournament_team_members
+        .filter((m) => m.status === "JOINED")
+        .map((m) => ({ name: m.profiles?.full_name ?? m.manual_name ?? "Player", userId: m.user_id }))
+    );
+  }
+
+  const buildPrefill = (match: TournamentMatch): ScorecardPrefill | null => {
+    if (!match.team_a || !match.team_b) return null;
+    const rawTeamAPlayers = rosterByTeamId.get(match.team_a.id) ?? [];
+    const rawTeamBPlayers = rosterByTeamId.get(match.team_b.id) ?? [];
+    const { teamANames, teamBNames } = disambiguateRoster(
+      rawTeamAPlayers.map((p) => ({ name: p.name, sourceId: p.userId })),
+      rawTeamBPlayers.map((p) => ({ name: p.name, sourceId: p.userId }))
+    );
+    return {
+      tournamentMatchId: match.id,
+      gameId: gameId,
+      teamAName: match.team_a.name,
+      teamBName: match.team_b.name,
+      teamAPlayers: rawTeamAPlayers.map((p, i) => ({ ...p, name: teamANames[i] })),
+      teamBPlayers: rawTeamBPlayers.map((p, i) => ({ ...p, name: teamBNames[i] })),
+      venue: game.venues?.name ?? game.custom_venue_name ?? undefined,
+      sportId: game.sports?.id,
+    };
+  };
+
+  const teamsReadyToScore = (match: TournamentMatch): boolean =>
+    !!match.team_a &&
+    !!match.team_b &&
+    teamStatusById.get(match.team_a.id) === "APPROVED" &&
+    teamStatusById.get(match.team_b.id) === "APPROVED";
+
+  const requireTeamsReady = (match: TournamentMatch): boolean => {
+    if (teamsReadyToScore(match)) return true;
+    Alert.alert(
+      "Complete the team members",
+      "Both teams in this match need their full roster filled and approved before scoring can continue."
+    );
+    return false;
+  };
+
+  const handleWatchScorecard = (match: TournamentMatch) => {
+    if (isCricketSport && match.cricket_match_id) {
+      navigation.navigate("LiveScoring", { matchId: match.cricket_match_id });
+    }
+  };
+
+  const handleViewMatchDetails = (match: TournamentMatch) => {
+    const bothTeamsReady =
+      !!match.team_a &&
+      !!match.team_b &&
+      teamStatusById.get(match.team_a.id) === "APPROVED" &&
+      teamStatusById.get(match.team_b.id) === "APPROVED";
+    const reason = !match.team_a || !match.team_b
+      ? "Waiting for both teams to be decided."
+      : !bothTeamsReady
+        ? "Waiting for both teams' rosters to be filled and approved."
+        : "Waiting for a scorer to be assigned.";
+    Alert.alert(
+      `${match.team_a?.name ?? "TBD"} vs ${match.team_b?.name ?? "Bye"}`,
+      [match.scheduled_at ? formatMatchSchedule(match.scheduled_at) : "Not scheduled yet", reason].join("\n")
+    );
+  };
+
+  const handleEnterScoreManually = (match: TournamentMatch) => {
+    if (!requireTeamsReady(match)) return;
+    const prefill = buildPrefill(match);
+    const manualSport = manualSportForName(sportName);
+    if (!prefill || !manualSport) return;
+    const allowDraw = !!match.pool_id || (game.tournament_format === "LEAGUE" && match.round === 1);
+    navigation.navigate("ManualScore", { sport: manualSport, allowDraw, prefill });
+  };
+
+  const handleGoToScorecard = (match: TournamentMatch) => {
+    if (!requireTeamsReady(match)) return;
+    const prefill = buildPrefill(match);
+    if (!prefill) return;
+
+    if (isCricketSport) {
+      if (match.cricket_match_id) navigation.navigate("LiveScoring", { matchId: match.cricket_match_id });
+      else navigation.navigate("NewMatch", { prefill });
+      return;
+    }
+
+    switch (sportName) {
+      case "padel":
+        if (match.padel_match_id) navigation.navigate("PadelLiveScoring", { matchId: match.padel_match_id });
+        else navigation.navigate("PadelNewMatch", { prefill });
+        return;
+      case "tennis":
+        if (match.tennis_match_id) navigation.navigate("TennisLiveScoring", { matchId: match.tennis_match_id });
+        else navigation.navigate("TennisNewMatch", { prefill });
+        return;
+      case "badminton":
+        if (match.badminton_match_id) navigation.navigate("BadmintonLiveScoring", { matchId: match.badminton_match_id });
+        else navigation.navigate("BadmintonNewMatch", { prefill });
+        return;
+      case "pickleball":
+        if (match.pickleball_match_id) navigation.navigate("PickleballLiveScoring", { matchId: match.pickleball_match_id });
+        else navigation.navigate("PickleballNewMatch", { prefill });
+        return;
+      case "table tennis":
+        if (match.table_tennis_match_id) navigation.navigate("TableTennisLiveScoring", { matchId: match.table_tennis_match_id });
+        else navigation.navigate("TableTennisNewMatch", { prefill });
+        return;
+      case "football":
+        if (match.football_match_id) navigation.navigate("FootballLiveScoring", { matchId: match.football_match_id });
+        else navigation.navigate("FootballNewMatch", { prefill });
+        return;
+    }
+  };
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}>
+      {scoringMatches.map((m, idx) => (
+        <MatchRow
+          key={m.id}
+          match={m}
+          matchNumber={idx + 1}
+          isEligible={!!m.team_a && !!m.team_b}
+          isHost={false}
+          isAssignedScorer={!!userId && !!m.scorer_user_id && m.scorer_user_id === userId}
+          teamAStatus={m.team_a ? teamStatusById.get(m.team_a.id) : undefined}
+          teamBStatus={m.team_b ? teamStatusById.get(m.team_b.id) : undefined}
+          nrrByTeam={nrrByTeam}
+          liveCricketMatchIds={liveCricketMatchIds}
+          onGoToScorecard={() => handleGoToScorecard(m)}
+          onEnterScoreManually={() => handleEnterScoreManually(m)}
+          onViewDetails={() => handleViewMatchDetails(m)}
+          onWatchScorecard={() => handleWatchScorecard(m)}
+        />
+      ))}
+    </ScrollView>
   );
 }
 

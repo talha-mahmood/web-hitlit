@@ -54,6 +54,7 @@ import ChatIcon from "../../components/ChatIcon";
 import TournamentTeamsSection from "./TournamentTeamsSection";
 import {
   TournamentDashboardTab,
+  TournamentScoringTab,
   StatusPill,
   TeamIdentityIcon,
   MatchRunRates,
@@ -72,7 +73,17 @@ type HubTab = (typeof HUB_TABS)[number];
 
 // ── shared pieces ───────────────────────────────────────────────────────────
 
-function HubTabBar({ active, onChange }: { active: HubTab; onChange: (t: HubTab) => void }) {
+// "MANAGE" is only the host/co-hosts' own tab (host controls — groups, add
+// match, assign scorer, schedule time/venue; see TournamentDashboardTab).
+// Everyone else sees the exact same tab slot labeled "SCORING" instead,
+// leading to TournamentScoringTab — a non-host member has no setup
+// controls to use there, just live/completed scorecards to watch or, if
+// the host picked them as a match's scorer, to actually score.
+function hubTabLabel(t: HubTab, isHost: boolean): string {
+  return t === "MANAGE" && !isHost ? "SCORING" : t;
+}
+
+function HubTabBar({ active, onChange, isHost }: { active: HubTab; onChange: (t: HubTab) => void; isHost: boolean }) {
   return (
     <View style={{ backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12 }}>
@@ -81,7 +92,7 @@ function HubTabBar({ active, onChange }: { active: HubTab; onChange: (t: HubTab)
           return (
             <Pressable key={t} onPress={() => onChange(t)} style={{ paddingHorizontal: 10, paddingTop: 12, paddingBottom: 10 }}>
               <Text style={{ fontSize: 12, fontWeight: isActive ? "800" : "600", color: isActive ? colors.ink : colors.muted, letterSpacing: 0.3 }}>
-                {t}
+                {hubTabLabel(t, isHost)}
               </Text>
               <View style={{ height: 2.5, marginTop: 8, borderRadius: 2, backgroundColor: isActive ? colors.ink : "transparent" }} />
             </Pressable>
@@ -900,7 +911,7 @@ export default function TournamentHubScreen() {
           </Pressable>
         )}
       </View>
-      <HubTabBar active={activeTab} onChange={setActiveTab} />
+      <HubTabBar active={activeTab} onChange={setActiveTab} isHost={isHost} />
       <View style={{ flex: 1 }}>
         {activeTab === "HOME" && <TournamentHomeTab gameId={gameId} />}
         {activeTab === "JOIN" && <TournamentJoinTab gameId={gameId} />}
@@ -908,7 +919,7 @@ export default function TournamentHubScreen() {
         {activeTab === "MATCHES" && <TournamentMatchesTab gameId={gameId} />}
         {activeTab === "POINTS" && <TournamentPointsTab gameId={gameId} />}
         {activeTab === "STATISTICS" && <TournamentStatisticsTab gameId={gameId} />}
-        {activeTab === "MANAGE" && <TournamentDashboardTab gameId={gameId} embedded />}
+        {activeTab === "MANAGE" && (isHost ? <TournamentDashboardTab gameId={gameId} embedded /> : <TournamentScoringTab gameId={gameId} />)}
       </View>
     </View>
   );
