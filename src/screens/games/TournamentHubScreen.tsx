@@ -275,11 +275,15 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
       ? `${formatDateOnly(game.game_date)} – ${formatDateOnly(game.end_date)}`
       : formatDateOnly(game.game_date);
   const locationLine = game.venues?.name ?? game.custom_venue_name ?? null;
-  const timeLine = formatTime(game.game_date, game.start_time);
+  const timeLine = `${formatTime(game.game_date, game.start_time)} – ${formatTime(game.game_date, game.end_time)}`;
   const skillLabel = !game.skill_level ? "Any Level" : game.skill_level === "BEGINNER" ? "Beginner" : game.skill_level === "INTERMEDIATE" ? "Intermediate" : game.skill_level === "ADVANCED" ? "Advanced" : "Pro";
   const skillPillColor = game.skill_level ? GAME_SKILL_COLORS[game.skill_level] : colors.muted;
   const genderLabel = game.gender === "male" ? "Male Only" : game.gender === "female" ? "Female Only" : "Everyone";
   const genderPillColor = game.gender === "male" ? "#2563EB" : game.gender === "female" ? "#EC4899" : colors.primary;
+  // Same status GameDetailScreen's own hero banner shows for this tournament
+  // — kept in sync here too, not just on its detail page.
+  const isCancelled = game.status === "CANCELLED";
+  const hasEnded = new Date(`${game.end_date ?? game.game_date}T${game.end_time}+05:00`).getTime() < Date.now();
 
   const approvedTeams = (core.teamsData ?? []).filter((t) => t.status !== "REJECTED");
   const recentMatches = core.matches
@@ -338,6 +342,16 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
           {game.entry_fee > 0 && (
             <View style={{ backgroundColor: "rgba(255,255,255,0.18)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
               <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>Entry Fee ₹{game.entry_fee}</Text>
+            </View>
+          )}
+          {isCancelled && (
+            <View style={{ backgroundColor: "#DC2626", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
+              <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>Cancelled</Text>
+            </View>
+          )}
+          {!isCancelled && hasEnded && (
+            <View style={{ backgroundColor: "rgba(0,0,0,0.28)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
+              <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>Ended</Text>
             </View>
           )}
         </View>
