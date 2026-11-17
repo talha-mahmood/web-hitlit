@@ -37,6 +37,7 @@ import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import GradientFill from "../../components/GradientFill";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import CreateTournamentModal from "./CreateTournamentModal";
+import CreateGameModal from "./CreateGameModal";
 
 type Nav = NativeStackNavigationProp<GamesStackParamList, "GamesList">;
 type GamesListRoute = RouteProp<GamesStackParamList, "GamesList">;
@@ -408,11 +409,12 @@ export default function GamesListScreen() {
   const [showTournaments, setShowTournaments] = useState(gameType === "TOURNAMENT");
   const isTournamentList = showTournaments;
   const [createTournamentModalVisible, setCreateTournamentModalVisible] = useState(false);
+  const [createGameModalVisible, setCreateGameModalVisible] = useState(false);
   const handleCreatePress = () => {
     if (isTournamentList) {
       setCreateTournamentModalVisible(true);
     } else {
-      navigation.navigate("CreateGame", gameType ? { gameType } : undefined);
+      setCreateGameModalVisible(true);
     }
   };
 
@@ -886,7 +888,12 @@ export default function GamesListScreen() {
               currentUserId={userId}
               index={index}
               onPress={() => {
-                if (item.game_type === "TOURNAMENT") {
+                // Any team-based game (a real tournament, or a regular game
+                // created with the team-join flow — every new one is) opens
+                // into the Hub, same tabs either way; only an old-style flat
+                // player-list game still has its own GameDetail page, since
+                // the Hub has no fallback UI for that legacy shape.
+                if (item.number_of_teams != null) {
                   // Seed the Hub's own query with what this card already has
                   // in memory so it renders instantly instead of a spinner,
                   // then invalidate so the real fetch still runs right
@@ -908,6 +915,11 @@ export default function GamesListScreen() {
       <CreateTournamentModal
         visible={createTournamentModalVisible}
         onClose={() => setCreateTournamentModalVisible(false)}
+      />
+
+      <CreateGameModal
+        visible={createGameModalVisible}
+        onClose={() => setCreateGameModalVisible(false)}
       />
 
       <JoinRequestModal

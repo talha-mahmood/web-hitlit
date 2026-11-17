@@ -28,15 +28,30 @@
 // in) rather than literal hex, purely so the screen stays readable in dark
 // mode too; nothing about the visual result in light mode changes.
 import { useState } from "react";
-import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal, TextInput, Share } from "react-native";
+import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal, TextInput, Share, Alert } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useGameDetail, useFavoriteGameIds, useToggleFavoriteGame, useUpdateGame } from "../../hooks/useGames";
+import {
+  useGameDetail,
+  useFavoriteGameIds,
+  useToggleFavoriteGame,
+  useUpdateGame,
+  useCancelGame,
+  useApprovePlayer,
+  useRejectPlayer,
+  useAddManualGamePlayer,
+} from "../../hooks/useGames";
+import { useCreateGameInvite } from "../../hooks/useInvites";
+import { useSendGameSquadInvite, useGameSquadInvitesForGame } from "../../hooks/useSquadTeamFill";
 import LocationChoiceModal, { type LocationChoiceResult } from "../../components/LocationChoiceModal";
+import InviteUsersModal from "../../components/InviteUsersModal";
+import AddManualMemberModal from "../../components/AddManualMemberModal";
+import InviteSquadModal from "../../components/InviteSquadModal";
+import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { useGameChatUnreadCount } from "../../hooks/useGameMessages";
 import { useTournamentTeams } from "../../hooks/useTournamentTeams";
 import { useTournamentMatches, useTournamentNRR, useLiveCricketMatches } from "../../hooks/useTournamentMatches";
@@ -44,7 +59,8 @@ import { useTournamentPools } from "../../hooks/useTournamentPools";
 import { useTournamentCricketStats } from "../../hooks/useTournamentCricketStats";
 import type { TournamentPlayerRow } from "../../lib/tournamentCricketStats";
 import { useAuthStore } from "../../store/authStore";
-import { colors, cardShadow } from "../../constants/theme";
+import { colors, cardShadow, primaryButtonShadow } from "../../constants/theme";
+import GradientFill from "../../components/GradientFill";
 import { getSportIcon } from "../../lib/sportIcons";
 import { GAME_SKILL_COLORS } from "../../lib/badgeColors";
 import { TIME_SLOTS, addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
@@ -76,26 +92,42 @@ type HubTab = (typeof HUB_TABS)[number];
 
 // ── shared pieces ───────────────────────────────────────────────────────────
 
-// "MANAGE" is only the host/co-hosts' own tab (host controls — groups, add
-// match, assign scorer, schedule time/venue; see TournamentDashboardTab).
-// Everyone else sees the exact same tab slot labeled "SCORING" instead,
-// leading to TournamentScoringTab — a non-host member has no setup
-// controls to use there, just live/completed scorecards to watch or, if
-// the host picked them as a match's scorer, to actually score.
-function hubTabLabel(t: HubTab, isHost: boolean): string {
-  return t === "MANAGE" && !isHost ? "SCORING" : t;
+// "MANAGE" is only the host/co-hosts' own tab (host controls — for a real
+// tournament: groups, add match, assign scorer, schedule time/venue, see
+// TournamentDashboardTab; for a regular team-based game: Cancel/Book Venue
+// and the legacy invite controls, see GameManageTab). A tournament's
+// non-host still sees the same tab slot labeled "SCORING" instead, leading
+// to TournamentScoringTab — a non-host member has no setup controls to use
+// there, just live/completed scorecards to watch or, if the host picked
+// them as a match's scorer, to actually score. A regular game has no such
+// non-host content for this slot, so its tab list omits MANAGE entirely
+// for non-hosts instead of relabeling it (see visibleTabs below).
+function hubTabLabel(t: HubTab, isHost: boolean, isTournament: boolean): string {
+  return t === "MANAGE" && !isHost && isTournament ? "SCORING" : t;
 }
 
-function HubTabBar({ active, onChange, isHost }: { active: HubTab; onChange: (t: HubTab) => void; isHost: boolean }) {
+function HubTabBar({
+  tabs,
+  active,
+  onChange,
+  isHost,
+  isTournament,
+}: {
+  tabs: readonly HubTab[];
+  active: HubTab;
+  onChange: (t: HubTab) => void;
+  isHost: boolean;
+  isTournament: boolean;
+}) {
   return (
     <View style={{ backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12 }}>
-        {HUB_TABS.map((t) => {
+        {tabs.map((t) => {
           const isActive = t === active;
           return (
             <Pressable key={t} onPress={() => onChange(t)} style={{ paddingHorizontal: 10, paddingTop: 12, paddingBottom: 10 }}>
               <Text style={{ fontSize: 12, fontWeight: isActive ? "800" : "600", color: isActive ? colors.ink : colors.muted, letterSpacing: 0.3 }}>
-                {hubTabLabel(t, isHost)}
+                {hubTabLabel(t, isHost, isTournament)}
               </Text>
               <View style={{ height: 2.5, marginTop: 8, borderRadius: 2, backgroundColor: isActive ? colors.ink : "transparent" }} />
             </Pressable>
@@ -1077,6 +1109,214 @@ function TournamentStatisticsTab({ gameId }: { gameId: string }) {
   );
 }
 
+// ── MANAGE (regular game only) ───────────────────────────────────────────────
+
+// A regular team-based game's own host controls — Cancel/Book Venue, plus
+// the legacy flat-player-list invite controls (host-only, no-op for a
+// team-based game created after that flow's default changed, since every
+// team's own invite/add-manually controls already live inline on its card
+// in the Home/Join tabs' TournamentTeamsSection instead). Host-only; this
+// tab is never shown to anyone else (see visibleTabs in the screen below).
+function GameManageTab({ gameId }: { gameId: string }) {
+  const navigation = useNavigation<Nav>();
+  const userId = useAuthStore((s) => s.session?.user.id);
+  const { data: game, isLoading } = useGameDetail(gameId);
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [showAddManualPlayer, setShowAddManualPlayer] = useState(false);
+  const [addingManualPlayer, setAddingManualPlayer] = useState(false);
+  const [showInviteSquadModal, setShowInviteSquadModal] = useState(false);
+  const cancelGame = useCancelGame();
+  const approvePlayer = useApprovePlayer(gameId);
+  const addManualPlayer = useAddManualGamePlayer(gameId);
+  const rejectPlayer = useRejectPlayer(gameId);
+  const sendSquadInvite = useSendGameSquadInvite(gameId);
+  const { data: squadInvites } = useGameSquadInvitesForGame(gameId);
+  const createInvite = useCreateGameInvite(gameId);
+
+  if (isLoading || !game) return <HubLoading />;
+
+  const isTeamBased = game.number_of_teams != null;
+  const hostIds = [...new Set([game.creator_id, ...(game.co_host_ids ?? [])])];
+  const pendingRequests = game.game_players.filter((p) => p.status === "PENDING");
+  const joinedPlayers = game.game_players.filter((p) => p.status === "JOINED");
+  const emptySlots = Math.max(0, game.max_players - joinedPlayers.length);
+  const isFull = game.status === "FULL" || joinedPlayers.length >= game.max_players;
+  const hasEnded = new Date(`${game.end_date ?? game.game_date}T${game.end_time}+05:00`).getTime() < Date.now();
+  const isOpen = (game.status === "OPEN" || game.status === "FULL") && !hasEnded;
+  const isCancelled = game.status === "CANCELLED";
+  const hasLinkedVenue = !!game.venue_id;
+  const hasCustomVenue = !!game.custom_venue_name;
+  const isVenueBooked = hasLinkedVenue ? !!game.booking_id || game.venue_contacted : hasCustomVenue;
+  const showBookVenue = isTeamBased && (hasLinkedVenue || hasCustomVenue);
+  const isApprovingOrRejecting = approvePlayer.isPending || rejectPlayer.isPending;
+
+  const handleApprove = (gamePlayerId: string, name: string | null) => {
+    approvePlayer.mutate(gamePlayerId, { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, `Could not approve ${name ?? "player"}.`)) });
+  };
+
+  const handleReject = (gamePlayerId: string, name: string | null) => {
+    Alert.alert("Reject Request", `Reject ${name ?? "this player"}'s request to join?`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Reject", style: "destructive", onPress: () => rejectPlayer.mutate(gamePlayerId, { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not reject request.")) }) },
+    ]);
+  };
+
+  const handleCancel = () => {
+    Alert.alert("Cancel Game", "This will cancel the game for all players. This cannot be undone.", [
+      { text: "Keep", style: "cancel" },
+      {
+        text: "Cancel Game",
+        style: "destructive",
+        onPress: () => cancelGame.mutate(game.id, { onSuccess: () => navigation.goBack(), onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not cancel.")) }),
+      },
+    ]);
+  };
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 16 }}>
+      {isOpen && (showBookVenue || !isVenueBooked) && (
+        <View>
+          {cancelGame.isPending ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : (
+            <>
+              {showBookVenue && (
+                <Pressable
+                  onPress={() => {
+                    if (isVenueBooked) return;
+                    navigation.navigate("VenueDetail", { venueId: game.venue_id!, forGameId: game.id });
+                  }}
+                  disabled={isVenueBooked}
+                  className="mb-3"
+                  style={isVenueBooked ? undefined : primaryButtonShadow}
+                >
+                  {isVenueBooked ? (
+                    <View className="rounded-xl py-4 items-center bg-gray-100">
+                      <Text className="font-semibold text-base text-muted">Venue Booked</Text>
+                    </View>
+                  ) : (
+                    <GradientFill className="rounded-xl py-4 items-center">
+                      <Text className="font-semibold text-base text-jazba-white">Book Venue</Text>
+                    </GradientFill>
+                  )}
+                </Pressable>
+              )}
+              {!isVenueBooked && (
+                <Pressable onPress={handleCancel} className="border border-danger rounded-xl py-4 items-center">
+                  <Text className="text-danger font-semibold">Cancel This Game</Text>
+                </Pressable>
+              )}
+            </>
+          )}
+        </View>
+      )}
+
+      {!isTeamBased && (
+        <View>
+          <Text className="text-ink font-semibold text-sm mb-3">Invite &amp; Manage Players</Text>
+          <View style={{ gap: 10 }}>
+            <Pressable onPress={() => setShowInviteModal(true)} className="flex-row items-center border border-border rounded-xl px-4 py-3" style={{ gap: 10 }}>
+              <Ionicons name="person-add-outline" size={18} color={colors.primaryDark} />
+              <Text className="text-ink font-semibold text-sm">Invite Players</Text>
+            </Pressable>
+            <Pressable onPress={() => setShowInviteSquadModal(true)} className="flex-row items-center border border-border rounded-xl px-4 py-3" style={{ gap: 10 }}>
+              <Ionicons name="people-outline" size={18} color={colors.primaryDark} />
+              <Text className="text-ink font-semibold text-sm">Invite a Squad</Text>
+            </Pressable>
+            {emptySlots > 0 && !isCancelled && !hasEnded && (
+              <Pressable onPress={() => setShowAddManualPlayer(true)} className="flex-row items-center border border-border rounded-xl px-4 py-3" style={{ gap: 10 }}>
+                <Ionicons name="person-outline" size={18} color={colors.primaryDark} />
+                <Text className="text-ink font-semibold text-sm">Add Player Manually</Text>
+              </Pressable>
+            )}
+          </View>
+
+          {pendingRequests.length > 0 && (
+            <View className="mt-5">
+              <Text className="text-ink font-semibold text-sm mb-1">Join Requests ({pendingRequests.length})</Text>
+              <Text className="text-muted text-xs mb-2">Approve players before they're added to the game.</Text>
+              {pendingRequests.map((p) => (
+                <View key={p.id} className="py-3 border-b border-border">
+                  <View className="flex-row items-center" style={{ gap: 12 }}>
+                    <View className="flex-1">
+                      <Text className="text-ink font-medium text-sm" numberOfLines={1}>{p.profiles?.full_name ?? "Player"}</Text>
+                    </View>
+                    <Pressable onPress={() => handleReject(p.id, p.profiles?.full_name ?? null)} disabled={isApprovingOrRejecting} className="border border-border rounded-lg px-3 py-1.5">
+                      <Text className="text-muted text-xs font-semibold">Reject</Text>
+                    </Pressable>
+                    <Pressable onPress={() => handleApprove(p.id, p.profiles?.full_name ?? null)} disabled={isApprovingOrRejecting || isFull || isCancelled || hasEnded}>
+                      <GradientFill className="rounded-lg px-3 py-1.5">
+                        <Text className="text-jazba-white text-xs font-semibold">Approve</Text>
+                      </GradientFill>
+                    </Pressable>
+                  </View>
+                </View>
+              ))}
+              {isFull && <Text className="text-orange-600 text-xs mt-2">Game is full — reject remaining requests or remove a player to approve more.</Text>}
+            </View>
+          )}
+        </View>
+      )}
+
+      {isTeamBased && (
+        <Text className="text-muted text-xs text-center px-4">Invite players or fill slots from each team's card on the Home or Join tab.</Text>
+      )}
+
+      <InviteUsersModal
+        visible={showInviteModal}
+        onClose={() => setShowInviteModal(false)}
+        title={`Invite Players · ${game.title}`}
+        excludeIds={[...hostIds, ...game.game_players.map((p) => p.user_id).filter((id): id is string => !!id)]}
+        onInvite={async (user) => {
+          if (!userId) return;
+          await createInvite.mutateAsync({ invitedUserId: user.id, invitedBy: userId });
+        }}
+      />
+
+      <AddManualMemberModal
+        visible={showAddManualPlayer}
+        onClose={() => setShowAddManualPlayer(false)}
+        submitting={addingManualPlayer}
+        maxPlayers={emptySlots}
+        onSubmit={async (names) => {
+          setAddingManualPlayer(true);
+          let addedCount = 0;
+          try {
+            for (const name of names) {
+              await addManualPlayer.mutateAsync(name);
+              addedCount++;
+            }
+            setShowAddManualPlayer(false);
+          } catch (err) {
+            if (addedCount > 0) {
+              Alert.alert("Some Players Weren't Added", `Added ${addedCount} of ${names.length} player(s). ${getFriendlyErrorMessage(err, "Could not add the rest.")}`);
+              setShowAddManualPlayer(false);
+            } else {
+              Alert.alert("Error", getFriendlyErrorMessage(err, "Could not add the player(s)."));
+            }
+          } finally {
+            setAddingManualPlayer(false);
+          }
+        }}
+      />
+
+      <InviteSquadModal
+        visible={showInviteSquadModal}
+        onClose={() => setShowInviteSquadModal(false)}
+        submitting={sendSquadInvite.isPending}
+        alreadyInvitedSquadIds={(squadInvites ?? []).map((i) => i.squad_id)}
+        onInvite={(squadId, squadName) => {
+          if (!userId) return;
+          sendSquadInvite.mutate(
+            { squadId, invitedBy: userId },
+            { onSuccess: () => Alert.alert("Invited", `Invite sent to "${squadName}".`), onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send invite.")) }
+          );
+        }}
+      />
+    </ScrollView>
+  );
+}
+
 // ── screen ───────────────────────────────────────────────────────────────────
 
 export default function TournamentHubScreen() {
@@ -1100,6 +1340,12 @@ export default function TournamentHubScreen() {
       (t) => t.status === "APPROVED" && t.tournament_team_members.some((m) => m.user_id === userId && m.status === "JOINED")
     );
   const canOpenChat = isHost || isApprovedParticipant;
+  const isTournament = game?.game_type === "TOURNAMENT";
+  // A regular team-based game has no non-host content for the MANAGE slot
+  // (no scoring-assignment setup to watch, unlike a tournament's Scoring
+  // tab) — its tab list just omits MANAGE entirely for everyone but the
+  // host, rather than relabeling it.
+  const visibleTabs: readonly HubTab[] = !isTournament && !isHost ? HUB_TABS.filter((t) => t !== "MANAGE") : HUB_TABS;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surface }}>
@@ -1111,7 +1357,7 @@ export default function TournamentHubScreen() {
           <Ionicons name="arrow-back" size={22} color={colors.ink} />
         </Pressable>
         <Text className="font-extrabold flex-1 text-center" style={{ color: colors.ink, fontSize: 17, marginRight: canOpenChat ? 0 : 22 }}>
-          Tournament
+          {isTournament ? "Tournament" : "Game"}
         </Text>
         {canOpenChat && (
           <Pressable
@@ -1119,7 +1365,7 @@ export default function TournamentHubScreen() {
               navigation.navigate("GameChat", {
                 gameId,
                 gameTitle: game?.title,
-                isTournament: true,
+                isTournament,
                 sportName: game?.sports?.name,
               })
             }
@@ -1130,7 +1376,7 @@ export default function TournamentHubScreen() {
           </Pressable>
         )}
       </View>
-      <HubTabBar active={activeTab} onChange={setActiveTab} isHost={isHost} />
+      <HubTabBar tabs={visibleTabs} active={activeTab} onChange={setActiveTab} isHost={isHost} isTournament={isTournament} />
       <View style={{ flex: 1 }}>
         {activeTab === "HOME" && <TournamentHomeTab gameId={gameId} />}
         {activeTab === "JOIN" && <TournamentJoinTab gameId={gameId} />}
@@ -1138,7 +1384,14 @@ export default function TournamentHubScreen() {
         {activeTab === "MATCHES" && <TournamentMatchesTab gameId={gameId} />}
         {activeTab === "POINTS" && <TournamentPointsTab gameId={gameId} />}
         {activeTab === "STATISTICS" && <TournamentStatisticsTab gameId={gameId} />}
-        {activeTab === "MANAGE" && (isHost ? <TournamentDashboardTab gameId={gameId} embedded /> : <TournamentScoringTab gameId={gameId} />)}
+        {activeTab === "MANAGE" &&
+          (isTournament
+            ? isHost
+              ? <TournamentDashboardTab gameId={gameId} embedded />
+              : <TournamentScoringTab gameId={gameId} />
+            : isHost
+              ? <GameManageTab gameId={gameId} />
+              : null)}
       </View>
     </View>
   );

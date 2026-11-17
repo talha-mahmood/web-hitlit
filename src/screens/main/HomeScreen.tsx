@@ -529,7 +529,17 @@ export default function HomeScreen() {
             <HomeGameRowCard
               game={item}
               distanceKm={km}
-              onPress={() => navigation.navigate("GameDetail", { gameId: item.id })}
+              onPress={() => {
+                // Same team-based-or-not split GamesListScreen uses — every
+                // new regular game is team-based, so this is the common case.
+                if (item.number_of_teams != null) {
+                  qc.setQueryData(["game", item.id], toPlaceholderGameDetail(item));
+                  qc.invalidateQueries({ queryKey: ["game", item.id] });
+                  navigation.navigate("TournamentMatches", { gameId: item.id });
+                } else {
+                  navigation.navigate("GameDetail", { gameId: item.id });
+                }
+              }}
             />
           )}
           onSeeAll={() => navigation.navigate("GamesList", undefined)}
