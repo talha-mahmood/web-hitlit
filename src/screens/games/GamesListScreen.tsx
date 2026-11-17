@@ -36,6 +36,7 @@ import { distanceKm } from "../../lib/distance";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import GradientFill from "../../components/GradientFill";
 import { SkeletonCardRows } from "../../components/Skeleton";
+import CreateTournamentModal from "./CreateTournamentModal";
 
 type Nav = NativeStackNavigationProp<GamesStackParamList, "GamesList">;
 type GamesListRoute = RouteProp<GamesStackParamList, "GamesList">;
@@ -406,6 +407,14 @@ export default function GamesListScreen() {
   // Tournaments") just starts the toggle on; the user can still flip it.
   const [showTournaments, setShowTournaments] = useState(gameType === "TOURNAMENT");
   const isTournamentList = showTournaments;
+  const [createTournamentModalVisible, setCreateTournamentModalVisible] = useState(false);
+  const handleCreatePress = () => {
+    if (isTournamentList) {
+      setCreateTournamentModalVisible(true);
+    } else {
+      navigation.navigate("CreateGame", gameType ? { gameType } : undefined);
+    }
+  };
 
   // navigation.navigate() re-focuses this screen (already mounted in the
   // stack) instead of remounting it, so a new sportId param wouldn't
@@ -565,7 +574,7 @@ export default function GamesListScreen() {
             </View>
           </View>
           <Pressable
-            onPress={() => navigation.navigate("CreateGame", gameType ? { gameType } : undefined)}
+            onPress={handleCreatePress}
             className="flex-row items-center bg-surface rounded-full px-3.5 py-2"
             style={{ gap: 4, ...cardShadow }}
           >
@@ -861,10 +870,7 @@ export default function GamesListScreen() {
                 <Text className="text-muted text-sm text-center px-8">
                   Be the first to create a {isTournamentList ? "tournament" : "game"} and invite players to join!
                 </Text>
-                <Pressable
-                  onPress={() => navigation.navigate("CreateGame", gameType ? { gameType } : undefined)}
-                  className="mt-2"
-                >
+                <Pressable onPress={handleCreatePress} className="mt-2">
                   <GradientFill className="rounded-xl px-6 py-3">
                     <Text className="text-jazba-white font-semibold">
                       Create a {isTournamentList ? "Tournament" : "Game"}
@@ -886,6 +892,11 @@ export default function GamesListScreen() {
           )}
         />
       )}
+
+      <CreateTournamentModal
+        visible={createTournamentModalVisible}
+        onClose={() => setCreateTournamentModalVisible(false)}
+      />
 
       <JoinRequestModal
         visible={!!joinTargetGame}

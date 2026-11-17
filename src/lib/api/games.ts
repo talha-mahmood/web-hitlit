@@ -83,6 +83,10 @@ export type CreateGameParams = {
   // 2, uniform across all groups) — read back by PoolPlayoffPanel once the
   // group stage finishes.
   poolQualifiersPerGroup: number | null;
+  // Tournament-only free-text season/year label (e.g. "2026") — purely
+  // informational, not tied to game_date's actual year. Optional/tri-state
+  // like iconUrl on UpdateGameParams — omitted callers just leave it null.
+  season?: string | null;
 };
 
 // Sport is intentionally excluded — changing it post-creation would strand
@@ -96,6 +100,10 @@ export type UpdateGameParams = {
   title: string;
   venueId: string | null;
   customVenueName: string | null;
+  // Optional/tri-state like iconUrl — undefined leaves the pin untouched
+  // (existing callers that don't manage the map pin don't need to pass it).
+  customVenueLat?: number | null;
+  customVenueLng?: number | null;
   gameDate: string;
   startTime: string;
   endTime: string;
@@ -108,6 +116,8 @@ export type UpdateGameParams = {
   numberOfTeams: number | null;
   playersPerTeam: number | null;
   endDate: string | null;
+  // Optional/tri-state like iconUrl — undefined leaves the season untouched.
+  season?: string | null;
 };
 
 const LIST_SELECT =
@@ -299,6 +309,7 @@ export async function createGame(params: CreateGameParams): Promise<GameRow> {
       tournament_format: params.tournamentFormat,
       daily_hours: params.dailyHours,
       pool_qualifiers_per_group: params.poolQualifiersPerGroup,
+      season: params.season ?? null,
       bring_equipment: false,
       cost_shared: false,
       pay_and_join: params.entryFee > 0,
@@ -330,6 +341,8 @@ export async function updateGame(params: UpdateGameParams): Promise<GameRow> {
       title: params.title,
       venue_id: params.venueId,
       custom_venue_name: params.customVenueName,
+      custom_venue_lat: params.customVenueLat,
+      custom_venue_lng: params.customVenueLng,
       game_date: params.gameDate,
       end_date: params.endDate,
       start_time: params.startTime,
@@ -343,6 +356,7 @@ export async function updateGame(params: UpdateGameParams): Promise<GameRow> {
       number_of_teams: params.numberOfTeams,
       players_per_team: params.playersPerTeam,
       pay_and_join: params.entryFee > 0,
+      season: params.season,
     })
     .eq("id", params.gameId)
     .select()

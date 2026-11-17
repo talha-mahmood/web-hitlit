@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, RefreshControl } from "react-native";
+import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, RefreshControl, Modal, TextInput } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -7,7 +7,8 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Clipboard from "expo-clipboard";
-import { useGameDetail, useJoinGame, useLeaveGame, useCancelGame, useApprovePlayer, useRejectPlayer, useRemovePlayer, useAddManualGamePlayer } from "../../hooks/useGames";
+import { useGameDetail, useJoinGame, useLeaveGame, useCancelGame, useApprovePlayer, useRejectPlayer, useRemovePlayer, useAddManualGamePlayer, useUpdateGame } from "../../hooks/useGames";
+import LocationChoiceModal, { type LocationChoiceResult } from "../../components/LocationChoiceModal";
 import { useGameChatUnreadCount } from "../../hooks/useGameMessages";
 import { useTournamentTeams } from "../../hooks/useTournamentTeams";
 import {
@@ -89,6 +90,8 @@ function InfoRow({
   pillColor,
   badge,
   divider = true,
+  onPress,
+  valueColor,
 }: {
   icon: React.ComponentProps<typeof Ionicons>["name"];
   label: string;
@@ -104,9 +107,15 @@ function InfoRow({
   // Thin separator under the row — every row has one except the last in a
   // given section (pass divider={false} there).
   divider?: boolean;
+  // Makes the whole row tappable (e.g. a host filling in "Set Location").
+  onPress?: () => void;
+  // Overrides the plain-text value's color — used for a "Set X" placeholder.
+  valueColor?: string;
 }) {
   return (
-    <View
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
       className="flex-row items-center py-3"
       style={{ gap: 12, borderBottomWidth: divider ? 1 : 0, borderBottomColor: colors.border }}
     >
@@ -160,11 +169,13 @@ function InfoRow({
             </View>
           )
         ) : (
-          <Text className="text-ink text-sm font-medium mt-0.5">{value}</Text>
+          <Text className="text-ink text-sm font-medium mt-0.5" style={valueColor ? { color: valueColor } : undefined}>
+            {value}
+          </Text>
         )}
       </View>
       {action}
-    </View>
+    </Pressable>
   );
 }
 
@@ -282,6 +293,10 @@ export default function GameDetailScreen() {
   const [addingManualPlayer, setAddingManualPlayer] = useState(false);
   const [showInviteSquadModal, setShowInviteSquadModal] = useState(false);
   const [detailsExpanded, setDetailsExpanded] = useState(false);
+  const [locationModalVisible, setLocationModalVisible] = useState(false);
+  const [seasonModalVisible, setSeasonModalVisible] = useState(false);
+  const [seasonDraft, setSeasonDraft] = useState("");
+  const updateGame = useUpdateGame();
 
   const squadFillSlots = useSquadFillGameSlots(params.gameId);
   const sendSquadInvite = useSendGameSquadInvite(params.gameId);
@@ -550,6 +565,43 @@ export default function GameDetailScreen() {
     setTimeout(() => setCodeCopied(false), 1500);
   };
 
+  // Shared base for a "Set Location"/"Set Season" edit — UpdateGameParams
+  // requires every field, so an edit here just carries the game's current
+  // values through unchanged except for the one field being set.
+  const buildUpdateBase = () => ({
+    gameId: game.id,
+    title: game.title,
+    venueId: game.venue_id,
+    customVenueName: game.custom_venue_name,
+    gameDate: game.game_date,
+    startTime: game.start_time,
+    endTime: game.end_time,
+    maxPlayers: game.max_players,
+    skillLevel: game.skill_level,
+    visibility: game.visibility,
+    gender: game.gender,
+    description: game.description ?? "",
+    entryFee: game.entry_fee,
+    numberOfTeams: game.number_of_teams,
+    playersPerTeam: game.players_per_team,
+    endDate: game.end_date,
+  });
+
+  const handleConfirmLocation = (result: LocationChoiceResult) => {
+    updateGame.mutate({
+      ...buildUpdateBase(),
+      venueId: result.kind === "venue" ? result.venueId : null,
+      customVenueName: result.kind === "manual" ? result.name : null,
+      customVenueLat: result.kind === "manual" ? result.lat : null,
+      customVenueLng: result.kind === "manual" ? result.lng : null,
+    });
+  };
+
+  const handleSaveSeason = () => {
+    updateGame.mutate({ ...buildUpdateBase(), season: seasonDraft.trim() || null });
+    setSeasonModalVisible(false);
+  };
+
   const isBusy = joinGame.isPending || leaveGame.isPending || cancelGame.isPending;
   const isApprovingOrRejecting = approvePlayer.isPending || rejectPlayer.isPending || removePlayer.isPending;
 
@@ -802,7 +854,40 @@ export default function GameDetailScreen() {
                   <InfoRow icon="time-outline" label="Time" value={`${formatTime(game.game_date, game.start_time)} – ${formatTime(game.game_date, game.end_time)}`} />
                 </>
               )}
-              {(game.venues || game.custom_venue_name) && <InfoRow icon="location-outline" label="Venue" value={game.venues ? `${game.venues.name}${game.venues.city ? `, ${game.venues.city}` : ""}` : (game.custom_venue_name as string)} />}
+              {game.venues || game.custom_venue_name ? (
+                <InfoRow
+                  icon="location-outline"
+                  label="Venue"
+                  value={game.venues ? `${game.venues.name}${game.venues.city ? `, ${game.venues.city}` : ""}` : (game.custom_venue_name as string)}
+                  onPress={isTournament && isCreator ? () => setLocationModalVisible(true) : undefined}
+                />
+              ) : (
+                isTournament && (
+                  <InfoRow
+                    icon="location-outline"
+                    label="Venue"
+                    value="Set Location"
+                    valueColor={isCreator ? colors.primary : colors.muted}
+                    onPress={isCreator ? () => setLocationModalVisible(true) : undefined}
+                  />
+                )
+              )}
+              {isTournament && (
+                <InfoRow
+                  icon="calendar-number-outline"
+                  label="Season"
+                  value={game.season ? `Season ${game.season}` : "Set Season"}
+                  valueColor={game.season ? undefined : isCreator ? colors.primary : colors.muted}
+                  onPress={
+                    isCreator
+                      ? () => {
+                          setSeasonDraft(game.season ?? String(new Date().getFullYear()));
+                          setSeasonModalVisible(true);
+                        }
+                      : undefined
+                  }
+                />
+              )}
               <InfoRow icon="speedometer-outline" label="Skill Level" value={skillLabel} pillColor={skillPillColor} />
               <InfoRow icon="people-outline" label="Open To" value={genderLabel} pillColor={genderPillColor} />
               {!isTeamBased && <InfoRow icon="person-outline" label="Team Size" value={`${Math.floor(game.max_players / 2)} players per team (2 teams)`} />}
@@ -1004,6 +1089,39 @@ export default function GameDetailScreen() {
       )}
 
       <JoinRequestModal visible={showJoinModal} onClose={() => setShowJoinModal(false)} onSubmit={handleSubmitJoinRequest} submitting={joinGame.isPending} title="Request to Join" subtitle={game.entry_fee > 0 ? `Entry fee: Rs ${game.entry_fee.toLocaleString()} (pay at the venue). The host must approve your request before you're added.` : "The host must approve your request before you're added."} />
+
+      <LocationChoiceModal
+        visible={locationModalVisible}
+        onClose={() => setLocationModalVisible(false)}
+        sportId={game.sport_id}
+        onConfirm={handleConfirmLocation}
+      />
+
+      <Modal visible={seasonModalVisible} animationType="fade" transparent onRequestClose={() => setSeasonModalVisible(false)}>
+        <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: "rgba(0,0,0,0.45)" }}>
+          <View className="w-full rounded-3xl p-5 bg-surface" style={{ maxWidth: 380, ...cardShadow }}>
+            <Text className="text-ink font-extrabold mb-3" style={{ fontSize: 18 }}>Season / Year</Text>
+            <TextInput
+              value={seasonDraft}
+              onChangeText={setSeasonDraft}
+              placeholder="e.g. 2026"
+              placeholderTextColor={colors.muted}
+              keyboardType="number-pad"
+              maxLength={9}
+              className="rounded-2xl px-4 text-ink"
+              style={{ borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.background, height: 48, fontSize: 15 }}
+            />
+            <View className="flex-row justify-end mt-4" style={{ gap: 20 }}>
+              <Pressable onPress={() => setSeasonModalVisible(false)} hitSlop={8}>
+                <Text className="text-muted font-bold text-sm">Cancel</Text>
+              </Pressable>
+              <Pressable onPress={handleSaveSeason} hitSlop={8}>
+                <Text className="text-primary font-bold text-sm">Save</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {!isTeamBased && (
         <InviteUsersModal

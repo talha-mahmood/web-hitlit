@@ -35,7 +35,8 @@ import { useNavigation, useRoute, type RouteProp } from "@react-navigation/nativ
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useGameDetail, useFavoriteGameIds, useToggleFavoriteGame } from "../../hooks/useGames";
+import { useGameDetail, useFavoriteGameIds, useToggleFavoriteGame, useUpdateGame } from "../../hooks/useGames";
+import LocationChoiceModal, { type LocationChoiceResult } from "../../components/LocationChoiceModal";
 import { useGameChatUnreadCount } from "../../hooks/useGameMessages";
 import { useTournamentTeams } from "../../hooks/useTournamentTeams";
 import { useTournamentMatches, useTournamentNRR, useLiveCricketMatches } from "../../hooks/useTournamentMatches";
@@ -262,10 +263,53 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   const { data: stats } = useTournamentCricketStats(gameId, core.matches);
   const handleMatchPress = useMatchPress(gameId, core.isCricketSport);
   const [codeCopied, setCodeCopied] = useState(false);
+  const updateGame = useUpdateGame();
+  const [locationModalVisible, setLocationModalVisible] = useState(false);
+  const [seasonModalVisible, setSeasonModalVisible] = useState(false);
+  const [seasonDraft, setSeasonDraft] = useState("");
 
   if (core.coreLoading) return <HubLoading />;
   const { game } = core;
   if (!game) return null;
+
+  // Same host/co-host check the top-level screen uses to gate the
+  // Manage/Scoring tab split — only a host can fill in "Set Location"/"Set
+  // Season" (everyone else just sees the same placeholder text, inert).
+  const isHost = !!userId && (game.creator_id === userId || (game.co_host_ids ?? []).includes(userId));
+
+  const buildUpdateBase = () => ({
+    gameId: game.id,
+    title: game.title,
+    venueId: game.venue_id,
+    customVenueName: game.custom_venue_name,
+    gameDate: game.game_date,
+    startTime: game.start_time,
+    endTime: game.end_time,
+    maxPlayers: game.max_players,
+    skillLevel: game.skill_level,
+    visibility: game.visibility,
+    gender: game.gender,
+    description: game.description ?? "",
+    entryFee: game.entry_fee,
+    numberOfTeams: game.number_of_teams,
+    playersPerTeam: game.players_per_team,
+    endDate: game.end_date,
+  });
+
+  const handleConfirmLocation = (result: LocationChoiceResult) => {
+    updateGame.mutate({
+      ...buildUpdateBase(),
+      venueId: result.kind === "venue" ? result.venueId : null,
+      customVenueName: result.kind === "manual" ? result.name : null,
+      customVenueLat: result.kind === "manual" ? result.lat : null,
+      customVenueLng: result.kind === "manual" ? result.lng : null,
+    });
+  };
+
+  const handleSaveSeason = () => {
+    updateGame.mutate({ ...buildUpdateBase(), season: seasonDraft.trim() || null });
+    setSeasonModalVisible(false);
+  };
 
   const isFavorite = !!favoriteIds?.has(gameId);
   const sportIconInfo = game.sports?.name ? getSportIcon(game.sports.name) : null;
@@ -310,6 +354,7 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   };
 
   return (
+    <>
     <ScrollView style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ paddingBottom: 40 }}>
       <LinearGradient
         colors={["#07301D", colors.primaryDark, "#18C66A"]}
@@ -365,7 +410,23 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
         <View className="flex-row items-start justify-between">
           <View className="flex-1 pr-3">
             <Text className="font-extrabold" style={{ color: colors.ink, fontSize: 19 }} numberOfLines={2}>{game.title}</Text>
-            {locationLine && <Text className="mt-1" style={{ color: colors.muted, fontSize: 13 }} numberOfLines={1}>{locationLine}</Text>}
+            <Pressable disabled={!isHost} onPress={() => setLocationModalVisible(true)} className="self-start">
+              <Text className="mt-1" style={{ color: locationLine ? colors.muted : isHost ? colors.primary : colors.muted, fontSize: 13 }} numberOfLines={1}>
+                {locationLine ?? "Set Location"}
+              </Text>
+            </Pressable>
+            <Pressable
+              disabled={!isHost}
+              onPress={() => {
+                setSeasonDraft(game.season ?? String(new Date().getFullYear()));
+                setSeasonModalVisible(true);
+              }}
+              className="self-start"
+            >
+              <Text className="mt-0.5" style={{ color: game.season ? colors.muted : isHost ? colors.primary : colors.muted, fontSize: 13 }}>
+                {game.season ? `Season ${game.season}` : "Set Season"}
+              </Text>
+            </Pressable>
             <Text className="mt-0.5" style={{ color: colors.muted, fontSize: 13 }}>{dateRange}</Text>
             {!!game.game_code && (
               <View className="flex-row items-center mt-0.5" style={{ gap: 6 }}>
@@ -501,6 +562,40 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
         </>
       )}
     </ScrollView>
+
+    <LocationChoiceModal
+      visible={locationModalVisible}
+      onClose={() => setLocationModalVisible(false)}
+      sportId={game.sport_id}
+      onConfirm={handleConfirmLocation}
+    />
+
+    <Modal visible={seasonModalVisible} animationType="fade" transparent onRequestClose={() => setSeasonModalVisible(false)}>
+      <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: "rgba(0,0,0,0.45)" }}>
+        <View className="w-full rounded-3xl p-5" style={{ backgroundColor: colors.surface, maxWidth: 380, ...cardShadow }}>
+          <Text className="font-extrabold mb-3" style={{ color: colors.ink, fontSize: 18 }}>Season / Year</Text>
+          <TextInput
+            value={seasonDraft}
+            onChangeText={setSeasonDraft}
+            placeholder="e.g. 2026"
+            placeholderTextColor={colors.muted}
+            keyboardType="number-pad"
+            maxLength={9}
+            className="rounded-2xl px-4 text-ink"
+            style={{ borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.background, height: 48, fontSize: 15 }}
+          />
+          <View className="flex-row justify-end mt-4" style={{ gap: 20 }}>
+            <Pressable onPress={() => setSeasonModalVisible(false)} hitSlop={8}>
+              <Text className="font-bold text-sm" style={{ color: colors.muted }}>Cancel</Text>
+            </Pressable>
+            <Pressable onPress={handleSaveSeason} hitSlop={8}>
+              <Text className="font-bold text-sm" style={{ color: colors.primary }}>Save</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+    </>
   );
 }
 
