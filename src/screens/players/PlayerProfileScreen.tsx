@@ -508,11 +508,6 @@ export default function PlayerProfileScreen() {
                     <Text className="font-extrabold text-jazba-white" style={{ fontSize: 19 }} numberOfLines={1}>
                       {player?.fullName ?? "Player"}
                     </Text>
-                    {player?.userCode ? (
-                      <Text className="text-xs mt-1" style={{ color: "rgba(255,255,255,0.75)" }} numberOfLines={1}>
-                        ID: {player.userCode}
-                      </Text>
-                    ) : null}
                     <Text className="text-xs mt-1" style={{ color: "rgba(255,255,255,0.75)" }}>Play Together, Stay Active</Text>
                   </View>
                 </View>
