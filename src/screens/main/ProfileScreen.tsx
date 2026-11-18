@@ -311,6 +311,21 @@ export default function ProfileScreen() {
         </Pressable>
       </View>
 
+      {/* Sport filter card — kept reachable from every tab (not just Player
+          Profile), since changing it is what decides which other tabs even
+          show; same "All Sports ⌄" pill PlayerProfileScreen's own top row
+          uses. */}
+      <View className="px-4 pb-3">
+        <Pressable onPress={() => setSportSheetOpen(true)} className="self-start">
+          <GradientFill className="flex-row items-center rounded-full px-3 py-1.5" style={{ gap: 5 }}>
+            <Text className="text-xs font-bold text-jazba-white" numberOfLines={1}>
+              {filterSportName ?? "All Sports"}
+            </Text>
+            <Ionicons name="chevron-down" size={13} color="white" />
+          </GradientFill>
+        </Pressable>
+      </View>
+
       {hasActiveSportData && (
         <ProfileTabBar
           tabs={[
@@ -473,7 +488,6 @@ export default function ProfileScreen() {
             sportsPlayed={sportsPlayed}
             onSelectSport={handleSelectSportCard}
             hideSportsFilter
-            onOpenSportFilter={() => setSportSheetOpen(true)}
           />
         )}
 
