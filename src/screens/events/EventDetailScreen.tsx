@@ -3,7 +3,7 @@
 // rather than relabeled, since there's no non-host alternative content for
 // that slot). Route name/params are unchanged ("EventDetail", { eventId }).
 import { useState } from "react";
-import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, RefreshControl, Modal } from "react-native";
+import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, RefreshControl, Modal, Switch } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -485,6 +485,51 @@ function EventHomeTab({ eventId }: { eventId: string }) {
 
 // ── MANAGE ───────────────────────────────────────────────────────────────────
 
+// A danger-tinted action row — icon chip, title/subtitle, a trailing control
+// (switch or chevron) — used for both "Block New Join Requests" and "Delete
+// This Event" on the Manage tab, matching the same card style a Squad/Team's
+// own Manage tab uses.
+function ManageActionRow({
+  icon,
+  title,
+  subtitle,
+  right,
+  onPress,
+  disabled,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  subtitle: string;
+  right: React.ReactNode;
+  onPress?: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      className="flex-row items-center border border-border rounded-2xl px-4 py-3.5"
+      style={{ gap: 12, backgroundColor: colors.surface }}
+    >
+      <View
+        className="items-center justify-center rounded-xl"
+        style={{ width: 44, height: 44, backgroundColor: colors.dangerLight }}
+      >
+        <Ionicons name={icon} size={20} color={colors.danger} />
+      </View>
+      <View className="flex-1">
+        <Text className="text-ink font-bold text-base" numberOfLines={1}>
+          {title}
+        </Text>
+        <Text className="text-muted text-xs mt-0.5" numberOfLines={2}>
+          {subtitle}
+        </Text>
+      </View>
+      {right}
+    </Pressable>
+  );
+}
+
 function EventManageTab({ eventId }: { eventId: string }) {
   const navigation = useNavigation<Nav>();
   const core = useEventCore(eventId);
@@ -575,19 +620,37 @@ function EventManageTab({ eventId }: { eventId: string }) {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 16 }}>
-      <Pressable
-        onPress={handleToggleJoinBlocked}
+      <ManageActionRow
+        icon="person-remove-outline"
+        title="Block New Join Requests"
+        subtitle="Prevent new users from requesting to join"
         disabled={setJoinBlocked.isPending}
-        className="flex-row items-center border border-border rounded-xl px-4 py-3"
-        style={{ gap: 10 }}
-      >
-        {setJoinBlocked.isPending ? (
-          <ActivityIndicator size="small" color={colors.primary} />
-        ) : (
-          <Ionicons name="ban-outline" size={18} color={event.join_requests_blocked ? colors.primaryDark : colors.danger} />
-        )}
-        <Text className="text-ink font-semibold text-sm">{event.join_requests_blocked ? "Unblock New Join Requests" : "Block New Join Requests"}</Text>
-      </Pressable>
+        right={
+          setJoinBlocked.isPending ? (
+            <ActivityIndicator size="small" color={colors.danger} />
+          ) : (
+            <Switch
+              value={event.join_requests_blocked}
+              onValueChange={handleToggleJoinBlocked}
+              disabled={setJoinBlocked.isPending}
+              trackColor={{ false: colors.border, true: colors.primary }}
+              thumbColor="white"
+            />
+          )
+        }
+      />
+
+      {disbandEvent.isPending ? (
+        <ActivityIndicator color={colors.primary} />
+      ) : (
+        <ManageActionRow
+          icon="trash-outline"
+          title="Delete This Event"
+          subtitle="Permanently delete this event"
+          onPress={handleDisband}
+          right={<Ionicons name="chevron-forward" size={18} color={colors.muted} />}
+        />
+      )}
 
       {pendingRequests.length > 0 && (
         <View>
@@ -627,14 +690,6 @@ function EventManageTab({ eventId }: { eventId: string }) {
           })}
         </View>
       </View>
-
-      {disbandEvent.isPending ? (
-        <ActivityIndicator color={colors.primary} />
-      ) : (
-        <Pressable onPress={handleDisband} className="border border-danger rounded-xl py-4 items-center">
-          <Text className="text-danger font-semibold">Delete This Event</Text>
-        </Pressable>
-      )}
     </ScrollView>
   );
 }
