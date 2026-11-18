@@ -56,7 +56,7 @@ export type ProfileStackParamList = {
   EditGame: { gameId: string };
   TournamentMatches: { gameId: string };
   TournamentTeamDetail: { gameId: string; teamId: string };
-  SquadDetail: { squadId: string };
+  SquadDetail: { squadId: string; initialTab?: "manage" };
   SquadChat: { squadId: string; squadName?: string };
   EditSquad: { squadId: string };
   // Reachable by tapping any member's avatar in a group/game/chat screen

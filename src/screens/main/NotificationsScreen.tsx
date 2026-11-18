@@ -249,7 +249,12 @@ export default function NotificationsScreen() {
   // Shared by tapping the card itself and by approving an invite from it —
   // both land the user on whatever the notification is actually about.
   const navigateToTarget = (n: NotificationRow) => {
-    const target = resolveNotificationTarget(n.data);
+    // n.data (the jsonb column) never carries its own "type" — that's a
+    // separate column on the row — so it's merged in here the same way
+    // send_push_for_notification does for an OS push's payload, otherwise
+    // resolveNotificationTarget can't tell a join request apart from any
+    // other notification pointing at the same squad/game/event.
+    const target = resolveNotificationTarget({ ...(n.data as object ?? {}), type: n.type });
     if (!target) return;
 
     switch (target.screen) {

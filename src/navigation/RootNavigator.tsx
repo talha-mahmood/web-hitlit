@@ -83,7 +83,9 @@ async function openNotificationDestination(payload: unknown, isAdminSide: boolea
     if (notificationId) {
       try {
         const row = await fetchNotificationById(notificationId);
-        target = resolveNotificationTarget(row?.data, { isAdmin: isAdminSide });
+        // row.data never carries its own "type" (separate DB column) —
+        // merge it in, same as NotificationsScreen's in-app tap handler.
+        target = row ? resolveNotificationTarget({ ...(row.data as object ?? {}), type: row.type }, { isAdmin: isAdminSide }) : undefined;
       } catch {
         // If the record cannot be fetched, the existing inbox fallback below
         // still gives the user access to their notification.

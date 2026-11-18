@@ -13,7 +13,7 @@ export type NotificationTarget =
   | { screen: "DirectChat"; params: { friendshipId: string } }
   | { screen: "GameDetail"; params: { gameId: string } }
   | { screen: "TournamentMatches"; params: { gameId: string } }
-  | { screen: "SquadDetail"; params: { squadId: string } }
+  | { screen: "SquadDetail"; params: { squadId: string; initialTab?: "manage" } }
   | { screen: "CommentThread"; params: { rootId: string; highlightId?: string } }
   | { screen: "EventDetail"; params: { eventId: string } }
   | { screen: "VenueDetail"; params: { venueId: string } }
@@ -90,7 +90,14 @@ export function resolveNotificationTarget(
   if (gameId) return { screen: "GameDetail", params: { gameId } };
 
   const squadId = stringValue(data, "squadId", "squad_id");
-  if (squadId) return { screen: "SquadDetail", params: { squadId } };
+  if (squadId) {
+    // A join request is the one case the recipient (the squad/team/club's
+    // own host) needs to act on, not just view — send them straight to
+    // Manage instead of the Home tab they'd otherwise switch over from.
+    // ("team_join_request" is a separate, unrelated notification type tied
+    // to tournament_teams/gameId, not squadId — see notify_team_member_events.)
+    return { screen: "SquadDetail", params: { squadId, ...(category === "squad_join_request" ? { initialTab: "manage" as const } : {}) } };
+  }
 
   const commentId = stringValue(data, "commentId", "comment_id", "rootId", "root_id");
   if (commentId) {

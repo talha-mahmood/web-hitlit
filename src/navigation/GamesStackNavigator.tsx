@@ -51,7 +51,7 @@ export type GamesStackParamList = {
   TournamentTeamDetail: { gameId: string; teamId: string };
   AddTeam: AddTeamParams;
   CreateSquad: CreateSquadRouteParams;
-  SquadDetail: { squadId: string };
+  SquadDetail: { squadId: string; initialTab?: "manage" };
   VenueDetail: { venueId: string; forGameId?: string };
   SlotPicker: SlotPickerParams;
   BookingCheckout: BookingCheckoutParams;

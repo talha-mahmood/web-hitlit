@@ -110,7 +110,7 @@ export type HomeStackParamList = {
   // "Teams near you" row — same pattern, locked to team-type squads.
   ExploreTeams: undefined;
   CreateSquad: CreateSquadRouteParams;
-  SquadDetail: { squadId: string };
+  SquadDetail: { squadId: string; initialTab?: "manage" };
   SquadChat: { squadId: string; squadName?: string };
   EditSquad: { squadId: string };
   // Events, same reasoning — reachable from the Home screen's "Events near

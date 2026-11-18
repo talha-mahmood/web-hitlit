@@ -215,7 +215,9 @@ export default function SquadDetailScreen() {
   const [showJoinModal, setShowJoinModal] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showAddByIdModal, setShowAddByIdModal] = useState(false);
-  const [teamTab, setTeamTab] = useState<SquadTeamTab>("detail");
+  // A join-request notification sends the host straight to Manage instead
+  // of defaulting to Home — see notificationTarget.ts.
+  const [teamTab, setTeamTab] = useState<SquadTeamTab>(params.initialTab === "manage" ? "manage" : "detail");
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [confirmingLocation, setConfirmingLocation] = useState(false);
   const [levelPickerVisible, setLevelPickerVisible] = useState(false);
@@ -275,6 +277,10 @@ export default function SquadDetailScreen() {
   // ACTIVE squad_members row with role='host'.
   const isHost = myMemberRecord?.role === "host";
   const canManage = isOwner || isHost;
+  // Guards the notification-driven initialTab="manage" case: if whoever
+  // opened this link isn't actually a host/owner, fall back to Home instead
+  // of rendering nothing (Manage's own content is canManage-gated below).
+  const effectiveTeamTab = teamTab === "manage" && !canManage ? "detail" : teamTab;
 
   const buildUpdateBase = () => ({
     squadId: squad.id,
@@ -597,7 +603,7 @@ export default function SquadDetailScreen() {
         fullTeamTabs={isTeamGroup}
       />
 
-      {teamTab === "detail" && (
+      {effectiveTeamTab === "detail" && (
       <>
       <ScrollView
         className="flex-1"
@@ -851,7 +857,7 @@ export default function SquadDetailScreen() {
       {/* MANAGE — host/co-host only, same section split Event's own
           EventManageTab uses: block toggle, invites, join requests, member
           management, delete. */}
-      {teamTab === "manage" && canManage && (
+      {effectiveTeamTab === "manage" && canManage && (
         <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 16 }}>
           <Pressable
             onPress={handleToggleJoinBlocked}
@@ -957,7 +963,7 @@ export default function SquadDetailScreen() {
         </ScrollView>
       )}
 
-      {isTeamGroup && teamTab !== "detail" && teamTab !== "manage" && (
+      {isTeamGroup && effectiveTeamTab !== "detail" && effectiveTeamTab !== "manage" && (
         <ScrollView className="flex-1" contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
           {teamTab === "overview" && <SquadTeamOverview squad={squad} />}
           {teamTab === "players" && <SquadTeamPlayers squad={squad} isCricket={teamSportKind === "cricket"} />}
