@@ -3,7 +3,7 @@ import { Alert, AppState, Appearance, Platform, View } from "react-native";
 import { vars } from "nativewind";
 import * as SystemUI from "expo-system-ui";
 import * as NavigationBar from "expo-navigation-bar";
-import { NavigationContainer, DefaultTheme, createNavigationContainerRef, type ParamListBase } from "@react-navigation/native";
+import { NavigationContainer, DefaultTheme, createNavigationContainerRef, type ParamListBase, type NavigationAction } from "@react-navigation/native";
 import { useQueryClient } from "@tanstack/react-query";
 import * as Notifications from "expo-notifications";
 import * as Linking from "expo-linking";
@@ -28,6 +28,54 @@ import { resolveNotificationRecordId, resolveNotificationTarget } from "../lib/n
 
 const navigationRef = createNavigationContainerRef<ParamListBase>();
 
+// A notification can be the very first thing that ever navigates into a
+// given bottom tab (cold start, or the tab simply hasn't been opened yet
+// this session) — in that case the tab's own nested stack has no state at
+// all, and asking for a specific nested screen in the same `navigate` call
+// creates that stack containing *only* the requested screen, with nothing
+// beneath it. The back button (or Android's hardware back) then has
+// nothing left to pop, and React Navigation throws "The action 'GO_BACK'
+// was not handled by any navigator". Seeding the tab with its own default
+// screen first (a no-op if it already has state) guarantees there's
+// always a root underneath whatever the notification opens.
+// Exported so any screen that navigates straight into another bottom tab's
+// nested screen (e.g. NotificationsScreen jumping into Community >
+// SquadDetail) can reuse the same seeding guard — the same "GO_BACK not
+// handled" failure happens from in-app navigation, not just OS push taps,
+// whenever the target tab hasn't been visited yet this session.
+export function navigateIntoTab(tab: string, screen: string, params?: unknown) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const navigate: (name: string, params?: unknown) => void = (navigationRef as any).navigate;
+  if (navigationRef.isReady()) {
+    const tabRoute = navigationRef.getRootState()?.routes.find((r) => r.name === tab);
+    if (tabRoute && !tabRoute.state) {
+      navigate(tab, undefined);
+    }
+  }
+  navigate(tab, { screen, params });
+}
+
+// Final safety net, independent of every individual navigate call site
+// above: whatever screen the user is on, a GO_BACK (or hardware-back POP)
+// that no navigator could handle means that screen's tab stack has no
+// history beneath it — the tab navigator's own `backBehavior="none"`
+// (MainTabNavigator.tsx) deliberately never falls back to a previous tab
+// either, so without this the action is simply dropped (dev builds surface
+// that as the "GO_BACK was not handled by any navigator" warning; a
+// release build fails just as silently, the button just does nothing).
+// Landing on the Home tab's own feed is always a safe, known-good place.
+function handleUnhandledAction(action: NavigationAction) {
+  if (action.type !== "GO_BACK" && action.type !== "POP") return;
+  if (!navigationRef.isReady()) return;
+  // The root content tree switches entirely (regular user vs admin vs
+  // superadmin) rather than nesting those alongside each other, so "Home"
+  // only exists for a regular signed-in user — never attempt it from the
+  // admin/superadmin trees, which have their own separate screens.
+  const hasHomeTab = navigationRef.getRootState()?.routeNames.includes("Home");
+  if (!hasHomeTab) return;
+  navigateIntoTab("Home", "HomeFeed");
+}
+
 async function openNotificationDestination(payload: unknown, isAdminSide: boolean): Promise<boolean> {
   let target = resolveNotificationTarget(payload, { isAdmin: isAdminSide });
   if (!target) {
@@ -46,49 +94,49 @@ async function openNotificationDestination(payload: unknown, isAdminSide: boolea
 
   switch (target.screen) {
     case "CommentThread":
-      navigationRef.navigate("Community", { screen: "CommentThread", params: target.params });
+      navigateIntoTab("Community", "CommentThread", target.params);
       return true;
     case "GameChat":
-      navigationRef.navigate("Home", { screen: "GameChat", params: target.params });
+      navigateIntoTab("Home", "GameChat", target.params);
       return true;
     case "TeamChat":
-      navigationRef.navigate("Home", { screen: "TeamChat", params: target.params });
+      navigateIntoTab("Home", "TeamChat", target.params);
       return true;
     case "SquadChat":
-      navigationRef.navigate("Home", { screen: "SquadChat", params: target.params });
+      navigateIntoTab("Home", "SquadChat", target.params);
       return true;
     case "EventChat":
-      navigationRef.navigate("Home", { screen: "EventChat", params: target.params });
+      navigateIntoTab("Home", "EventChat", target.params);
       return true;
     case "DirectChat":
-      navigationRef.navigate("Home", { screen: "DirectChat", params: target.params });
+      navigateIntoTab("Home", "DirectChat", target.params);
       return true;
     case "PlayerProfile":
-      navigationRef.navigate("Home", { screen: "PlayerProfile", params: target.params });
+      navigateIntoTab("Home", "PlayerProfile", target.params);
       return true;
     case "VenueBookings":
       navigationRef.navigate("VenueBookings", target.params);
       return true;
     case "VenueDetail":
-      navigationRef.navigate("Home", { screen: "VenueDetail", params: target.params });
+      navigateIntoTab("Home", "VenueDetail", target.params);
       return true;
     case "GameDetail":
-      navigationRef.navigate("Home", { screen: "GameDetail", params: target.params });
+      navigateIntoTab("Home", "GameDetail", target.params);
       return true;
     case "TournamentMatches":
-      navigationRef.navigate("Home", { screen: "TournamentMatches", params: target.params });
+      navigateIntoTab("Home", "TournamentMatches", target.params);
       return true;
     case "SquadDetail":
-      navigationRef.navigate("Home", { screen: "SquadDetail", params: target.params });
+      navigateIntoTab("Home", "SquadDetail", target.params);
       return true;
     case "EventDetail":
-      navigationRef.navigate("Home", { screen: "EventDetail", params: target.params });
+      navigateIntoTab("Home", "EventDetail", target.params);
       return true;
     case "TeamChallengeDetails":
-      navigationRef.navigate("Home", { screen: "TeamChallengeDetails", params: target.params });
+      navigateIntoTab("Home", "TeamChallengeDetails", target.params);
       return true;
     case "TeamFixtureDetails":
-      navigationRef.navigate("Home", { screen: "TeamFixtureDetails", params: target.params });
+      navigateIntoTab("Home", "TeamFixtureDetails", target.params);
       return true;
   }
 }
@@ -191,7 +239,7 @@ export default function RootNavigator() {
     const data = notification.request.content.data;
     if (await openNotificationDestination(data, isAdminSide)) return;
     if (isAdminSide) navigationRef.navigate("AdminNotifications");
-    else navigationRef.navigate("Home", { screen: "Notifications" });
+    else navigateIntoTab("Home", "Notifications");
   }, [profile?.type]);
   useEffect(() => {
     if (!isOnline) return;
@@ -289,7 +337,7 @@ export default function RootNavigator() {
       void openNotificationDestination(data, isAdminSide).then((opened) => {
         if (opened) return;
         if (isAdminSide) navigationRef.navigate("AdminNotifications");
-        else navigationRef.navigate("Home", { screen: "Notifications" });
+        else navigateIntoTab("Home", "Notifications");
       });
     };
     open();
@@ -317,7 +365,7 @@ export default function RootNavigator() {
           retry = setTimeout(open, 300);
           return;
         }
-        navigationRef.navigate("Community", { screen: "CommentThread", params: { rootId, highlightId } });
+        navigateIntoTab("Community", "CommentThread", { rootId, highlightId });
       };
       open();
       return () => {
@@ -407,7 +455,7 @@ export default function RootNavigator() {
         }),
       ]}
     >
-      <NavigationContainer ref={navigationRef} theme={navigationTheme}>{content}</NavigationContainer>
+      <NavigationContainer ref={navigationRef} theme={navigationTheme} onUnhandledAction={handleUnhandledAction}>{content}</NavigationContainer>
       <InAppNotificationBanner
         notification={foregroundNotifications[0] ?? null}
         onDismiss={handleForegroundNotificationDismiss}

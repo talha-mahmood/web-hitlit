@@ -30,6 +30,7 @@ import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { resolveNotificationTarget } from "../../lib/notificationTarget";
 import GradientFill from "../../components/GradientFill";
 import { SkeletonCardRows } from "../../components/Skeleton";
+import { navigateIntoTab } from "../../navigation/RootNavigator";
 
 type Nav = CompositeNavigationProp<
   NativeStackNavigationProp<HomeStackParamList, "Notifications">,
@@ -253,7 +254,7 @@ export default function NotificationsScreen() {
 
     switch (target.screen) {
       case "CommentThread":
-        navigation.navigate("Community", { screen: "CommentThread", params: target.params });
+        navigateIntoTab("Community", "CommentThread", target.params);
         break;
       case "GameChat":
         navigation.navigate("GameChat", target.params);
@@ -274,7 +275,7 @@ export default function NotificationsScreen() {
         navigation.navigate("PlayerProfile", target.params);
         break;
       case "SquadDetail":
-        navigation.navigate("Community", { screen: "SquadDetail", params: target.params });
+        navigateIntoTab("Community", "SquadDetail", target.params);
         break;
       case "GameDetail":
         navigation.navigate("GameDetail", target.params);

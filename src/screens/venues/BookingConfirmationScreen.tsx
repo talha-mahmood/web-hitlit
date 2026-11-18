@@ -2,13 +2,13 @@ import { useState } from "react";
 import { View, Text, Pressable, ScrollView } from "react-native";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { CommonActions } from "@react-navigation/native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import { getSportIcon } from "../../lib/sportIcons";
 import { colors, heroShadow, primaryButtonShadow } from "../../constants/theme";
 import GradientFill from "../../components/GradientFill";
 import type { VenuesStackParamList } from "../../navigation/VenuesStackNavigator";
+import { navigateIntoTab } from "../../navigation/RootNavigator";
 
 type ConfirmRoute = RouteProp<VenuesStackParamList, "BookingConfirmation">;
 type ConfirmNav = NativeStackNavigationProp<VenuesStackParamList, "BookingConfirmation">;
@@ -70,10 +70,10 @@ export default function BookingConfirmationScreen() {
   const sportIconInfo = getSportIcon(params.sportName ?? "");
 
   const goToMyBookings = () => {
-    // Navigate to the Profile tab → MyBookings nested screen
-    navigation.dispatch(
-      CommonActions.navigate({ name: "Profile", params: { screen: "MyBookings" } })
-    );
+    // Profile tab's own MyBookings screen — seeded so there's always a
+    // root beneath it if this is the first time Profile is opened this
+    // session (otherwise its back button has nothing to pop to).
+    navigateIntoTab("Profile", "MyBookings");
   };
 
   const handleCopyReference = async () => {
