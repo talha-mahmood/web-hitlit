@@ -1,6 +1,7 @@
 import { View, Text } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { cardShadow } from "../constants/theme";
+import { Ionicons } from "@expo/vector-icons";
+import { colors, cardShadow } from "../constants/theme";
 import { aggregateGeneric, SPORT_CONFIGS, type GenericSport } from "../lib/genericSportStats";
 import { usePlayerGenericFigures } from "./PlayerSportOverview";
 import { SkeletonCardRows } from "./Skeleton";
@@ -27,7 +28,14 @@ export default function PlayerSportInsights({ sport, fullName }: { sport: Generi
   const cfg = SPORT_CONFIGS[sport];
 
   if (isLoading) return <View className="mt-4"><SkeletonCardRows count={2} /></View>;
-  if (!figures || figures.length === 0) return null;
+  if (!figures || figures.length === 0) {
+    return (
+      <View className="items-center py-10">
+        <Ionicons name="stats-chart-outline" size={32} color={colors.muted} />
+        <Text className="text-muted text-sm mt-2">No data yet</Text>
+      </View>
+    );
+  }
 
   const t = aggregateGeneric(figures);
   const slices = [

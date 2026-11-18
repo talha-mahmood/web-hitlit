@@ -21,7 +21,7 @@ import PlayerStatCards from "../../components/PlayerStatCards";
 import JerseyNumberCard from "../../components/JerseyNumberCard";
 import SelectSportModal from "../../components/SelectSportModal";
 import { useSports } from "../../hooks/useSports";
-import { getSportIcon } from "../../lib/sportIcons";
+import { sportChartColor } from "../../lib/sportIcons";
 import PlayerCricketOverview from "../../components/PlayerCricketOverview";
 import PlayerCricketStatistics from "../../components/PlayerCricketStatistics";
 import PlayerCricketMatches from "../../components/PlayerCricketMatches";
@@ -273,10 +273,10 @@ export default function ProfileScreen() {
   const rating = computeRankingRating(stats);
   const ratingTier = getRatingTierInfo(rating);
 
-  const sportSegments = (stats?.sportBreakdown ?? []).map((s) => ({
+  const sportSegments = (stats?.sportBreakdown ?? []).map((s, i) => ({
     label: s.sportName,
     value: s.count,
-    color: getSportIcon(s.sportName).fg,
+    color: sportChartColor(i),
   }));
 
   const regularGamesPlayed = stats?.regularGamesPlayedTotal ?? 0;

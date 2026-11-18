@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { View, Text, Pressable } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../constants/theme";
 import {
   statisticsByFormat,
@@ -123,7 +124,14 @@ export default function PlayerCricketStatistics({ fullName, sportId }: { fullNam
   const [subTab, setSubTab] = useState<SubTab>("BAT");
 
   if (isLoading) return <View className="mt-4"><SkeletonCardRows count={3} /></View>;
-  if (!figures || figures.length === 0) return null;
+  if (!figures || figures.length === 0) {
+    return (
+      <View className="items-center py-10">
+        <Ionicons name="stats-chart-outline" size={32} color={colors.muted} />
+        <Text className="text-muted text-sm mt-2">No data yet</Text>
+      </View>
+    );
+  }
 
   const stats = statisticsByFormat(figures);
 

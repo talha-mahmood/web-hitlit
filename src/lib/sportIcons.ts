@@ -33,3 +33,15 @@ const DEFAULT_ICON: SportIconInfo = { icon: "trophy-outline", bg: "#142533", fg:
 export function getSportIcon(sportName: string): SportIconInfo {
   return SPORT_ICON_MAP[sportName.trim().toLowerCase()] ?? DEFAULT_ICON;
 }
+
+// A multi-category palette for charts that plot several sports side by
+// side (e.g. the "Sports Played" donut on a player's profile) —
+// getSportIcon's own fg color groups sports by shared icon family (Tape
+// Ball/Badminton, Football/Futsal/Pickleball/Table Tennis, etc.), so two
+// different sports appearing in the same chart can land on the same color;
+// this stays distinct purely by position instead.
+const SPORT_CHART_PALETTE = ["#18C66A", "#FBBF24", "#38BDF8", "#FB923C", "#C084FC", "#FB7185", "#4F46E5", "#DB2777"];
+
+export function sportChartColor(index: number): string {
+  return SPORT_CHART_PALETTE[index % SPORT_CHART_PALETTE.length];
+}

@@ -23,7 +23,7 @@ import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { useAuthStore } from "../../store/authStore";
 import { useSports } from "../../hooks/useSports";
 import { computeRating, computeRankingRating, getRatingTierInfo } from "../../lib/playerRating";
-import { getSportIcon } from "../../lib/sportIcons";
+import { sportChartColor } from "../../lib/sportIcons";
 import { colors, cardShadow } from "../../constants/theme";
 import GradientFill from "../../components/GradientFill";
 import SelectSportModal from "../../components/SelectSportModal";
@@ -561,10 +561,10 @@ export default function PlayerProfileScreen() {
                     regularGamesPlayed: player.regularGamesPlayed,
                     matchesWon,
                     matchesPlayed,
-                    sportSegments: player.sportBreakdown.map((sp) => ({
+                    sportSegments: player.sportBreakdown.map((sp, i) => ({
                       label: sp.sportName,
                       value: sp.count,
-                      color: getSportIcon(sp.sportName).fg,
+                      color: sportChartColor(i),
                     })),
                     totals: { runs: player.totalRuns, wickets: player.totalWickets, goals: player.totalGoals },
                   }}
