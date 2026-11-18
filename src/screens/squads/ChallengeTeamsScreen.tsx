@@ -129,6 +129,13 @@ export default function ChallengeTeamsScreen() {
           <Ionicons name="arrow-back" size={21} color={colors.ink} />
         </Pressable>
         <Text className="text-ink text-center font-extrabold" numberOfLines={1} style={{ fontSize: 20 }}>Challenge a Team</Text>
+        <Pressable
+          onPress={() => navigation.navigate("CreateSquad", { presetType: "team", lockType: true })}
+          accessibilityLabel="Create Team"
+          className="absolute right-4 h-10 w-10 items-center justify-center rounded-full border border-border bg-surfaceRaised"
+        >
+          <Ionicons name="add" size={22} color={colors.ink} />
+        </Pressable>
       </View>
 
       <View className="flex-row items-center justify-between px-4 pb-2 pt-2">
@@ -203,7 +210,11 @@ export default function ChallengeTeamsScreen() {
         renderItem={({ item: { team, km } }) => {
           const alreadyPending = pendingReceiverIds.has(team.id);
           return (
-            <View className="mb-1.5 flex-row items-center rounded-2xl border border-border bg-surface px-2 py-1.5" style={{ minHeight: 56, ...cardShadow }}>
+            <Pressable
+              onPress={() => navigation.navigate("SquadDetail", { squadId: team.id })}
+              className="mb-1.5 flex-row items-center rounded-2xl border border-border bg-surface px-2 py-1.5"
+              style={{ minHeight: 56, ...cardShadow }}
+            >
               <GeneratedEntityVisual id={team.id} name={team.name} sport={team.sports?.name} kind="team" imageUrl={team.icon_url} size={36} />
               <View className="ml-2 mr-1.5 flex-1 justify-center">
                 <Text className="text-ink font-semibold" numberOfLines={1} style={{ fontSize: 14 }}>{team.name}</Text>
@@ -219,7 +230,7 @@ export default function ChallengeTeamsScreen() {
               ) : (
                 <Pressable onPress={() => startChallenge(team)} className="items-center justify-center rounded-lg px-2.5" style={{ minHeight: 32, backgroundColor: colors.primary }}><Text className="text-white font-bold" style={{ fontSize: 11.5 }}>Challenge</Text></Pressable>
               )}
-            </View>
+            </Pressable>
           );
         }}
       />

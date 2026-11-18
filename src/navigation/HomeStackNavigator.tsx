@@ -103,6 +103,10 @@ export type HomeStackParamList = {
   // rows, hosted here for the same reason tournaments are above — so
   // browsing them never jumps the tab bar's highlight over to Community.
   SquadsList: undefined;
+  // "Clubs near you" row — same SquadsListScreen, locked to club-type
+  // squads only, same pattern CommunityStackNavigator's ExploreTrainingCamps
+  // already uses for training camps.
+  ExploreClubs: undefined;
   CreateSquad: CreateSquadRouteParams;
   SquadDetail: { squadId: string };
   SquadChat: { squadId: string; squadName?: string };
@@ -160,6 +164,9 @@ export default function HomeStackNavigator() {
       <Stack.Screen name="FootballNewMatch" component={FootballNewMatchScreen} />
       <Stack.Screen name="FootballLiveScoring" component={FootballLiveScoringScreen} />
       <Stack.Screen name="SquadsList" component={SquadsListScreen} />
+      <Stack.Screen name="ExploreClubs">
+        {(props) => <SquadsListScreen {...props} lockedGroupType="club" />}
+      </Stack.Screen>
       <Stack.Screen name="CreateSquad" component={CreateSquadScreen} />
       <Stack.Screen name="SquadDetail" component={SquadDetailScreen} />
       <Stack.Screen name="SquadChat" component={SquadChatScreen} />

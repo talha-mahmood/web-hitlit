@@ -235,8 +235,8 @@ export default function HomeScreen() {
     ),
     [nearbySquads, userId]
   );
-  const nearbyGroups = useMemo(
-    () => nearbySquads.filter(({ item }) => item.group_type !== "team" || challengeFormatsForSport(item.sports?.name).length === 0),
+  const nearbyClubs = useMemo(
+    () => nearbySquads.filter(({ item }) => item.group_type === "club"),
     [nearbySquads]
   );
   const nearbyEvents = useMemo(
@@ -496,12 +496,12 @@ export default function HomeScreen() {
         />
 
         <NearbySection
-          title="Squads near you"
+          title="Clubs near you"
           titleIcon="people"
-          data={nearbyGroups}
+          data={nearbyClubs}
           isLoading={squadsLoading}
           emptyIcon="people-outline"
-          emptyLabel="No squads near you yet"
+          emptyLabel="No clubs near you yet"
           keyExtractor={(s: SquadListItem) => s.id}
           renderItem={({ item }) => (
             <View style={{ width: VENUE_CARD_WIDTH }}>
@@ -513,7 +513,7 @@ export default function HomeScreen() {
               />
             </View>
           )}
-          onSeeAll={() => navigation.navigate("SquadsList", undefined)}
+          onSeeAll={() => navigation.navigate("ExploreClubs", undefined)}
         />
 
         <NearbySection

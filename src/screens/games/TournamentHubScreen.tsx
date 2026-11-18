@@ -483,11 +483,15 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
         <View className="flex-row items-start justify-between">
           <View className="flex-1 pr-3">
             <Text className="font-extrabold" style={{ color: colors.ink, fontSize: 19 }} numberOfLines={2}>{game.title}</Text>
-            <Pressable disabled={!isHost} onPress={() => setLocationModalVisible(true)} className="self-start">
-              <Text className="mt-1" style={{ color: locationLine ? colors.muted : isHost ? colors.primary : colors.muted, fontSize: 13 }} numberOfLines={1}>
-                {locationLine ?? "Set Location"}
-              </Text>
-            </Pressable>
+            {/* Host-only placeholder — a member sees nothing at all for a
+                field the host hasn't set yet, not even "Set Location". */}
+            {(locationLine || isHost) && (
+              <Pressable disabled={!isHost} onPress={() => setLocationModalVisible(true)} className="self-start">
+                <Text className="mt-1" style={{ color: locationLine ? colors.muted : colors.primary, fontSize: 13 }} numberOfLines={1}>
+                  {locationLine ?? "Set Location"}
+                </Text>
+              </Pressable>
+            )}
             <Text className="mt-0.5" style={{ color: colors.muted, fontSize: 13 }}>{dateRange}</Text>
             {!!game.game_code && (
               <View className="flex-row items-center mt-0.5" style={{ gap: 6 }}>
@@ -503,26 +507,32 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
                 </Pressable>
               </View>
             )}
-            <Pressable
-              disabled={!isHost}
-              onPress={() => {
-                setDraftStartTime(game.start_time.slice(0, 5));
-                setDraftHoursPerDay(game.daily_hours ?? 2);
-                setTimePickerVisible(true);
-              }}
-              className="self-start"
-            >
-              <Text className="mt-0.5" style={{ color: timeNotSet ? (isHost ? colors.primary : colors.muted) : colors.muted, fontSize: 13 }}>
-                {timeNotSet ? "Select Time" : timeLine}
-              </Text>
-            </Pressable>
+            {(!timeNotSet || isHost) && (
+              <Pressable
+                disabled={!isHost}
+                onPress={() => {
+                  setDraftStartTime(game.start_time.slice(0, 5));
+                  setDraftHoursPerDay(game.daily_hours ?? 2);
+                  setTimePickerVisible(true);
+                }}
+                className="self-start"
+              >
+                <Text className="mt-0.5" style={{ color: timeNotSet ? colors.primary : colors.muted, fontSize: 13 }}>
+                  {timeNotSet ? "Select Time" : timeLine}
+                </Text>
+              </Pressable>
+            )}
             <View className="flex-row flex-wrap mt-2" style={{ gap: 8 }}>
-              <Pressable disabled={!isHost} onPress={() => setLevelPickerVisible(true)} style={{ backgroundColor: skillPillColor, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
-                <Text className="font-bold" style={{ color: "white", fontSize: 11 }}>{skillLabel}</Text>
-              </Pressable>
-              <Pressable disabled={!isHost} onPress={() => setGenderPickerVisible(true)} style={{ backgroundColor: genderPillColor, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
-                <Text className="font-bold" style={{ color: "white", fontSize: 11 }}>{genderLabel}</Text>
-              </Pressable>
+              {(!!game.skill_level || isHost) && (
+                <Pressable disabled={!isHost} onPress={() => setLevelPickerVisible(true)} style={{ backgroundColor: skillPillColor, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+                  <Text className="font-bold" style={{ color: "white", fontSize: 11 }}>{skillLabel}</Text>
+                </Pressable>
+              )}
+              {(game.gender !== "mixed" || isHost) && (
+                <Pressable disabled={!isHost} onPress={() => setGenderPickerVisible(true)} style={{ backgroundColor: genderPillColor, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+                  <Text className="font-bold" style={{ color: "white", fontSize: 11 }}>{genderLabel}</Text>
+                </Pressable>
+              )}
               {game.entry_fee > 0 && (
                 <View style={{ backgroundColor: colors.background, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
                   <Text className="font-bold" style={{ color: colors.ink, fontSize: 11 }}>Entry Fee ₹{game.entry_fee} / team</Text>
