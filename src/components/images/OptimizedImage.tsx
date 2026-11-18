@@ -54,7 +54,13 @@ export default function OptimizedImage({
       source={imageSource as ExpoImageProps["source"]}
       style={style}
       contentFit={fit}
-      cachePolicy={cachePolicy ?? (uri ? "memory-disk" : "none")}
+      // A `require()`'d local asset (sport icons, etc.) has no `uri` — it's
+      // bundled, so there's nothing to fetch, but without a cache policy
+      // expo-image still redecodes the bitmap from scratch on every mount
+      // (visible as a reload flash each time something like the sport
+      // filter sheet reopens). "memory" caches the decoded bitmap after the
+      // first render so later mounts reuse it instantly.
+      cachePolicy={cachePolicy ?? (uri ? "memory-disk" : "memory")}
       transition={transition ?? (uri ? 120 : 0)}
       recyclingKey={uri ?? undefined}
     />
