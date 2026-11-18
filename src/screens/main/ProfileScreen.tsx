@@ -516,7 +516,7 @@ export default function ProfileScreen() {
           }}
         />
 
-        {profile?.jersey_number != null && (activeTab === "profile" || activeTab === "overview") && (
+        {profile?.jersey_number != null && activeTab === "profile" && (
           <JerseyNumberCard number={profile.jersey_number} />
         )}
       </View>

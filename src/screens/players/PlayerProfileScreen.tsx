@@ -581,7 +581,7 @@ export default function PlayerProfileScreen() {
                 />
               )}
 
-              {player.jerseyNumber != null && (activeTab === "profile" || activeTab === "overview") && (
+              {player.jerseyNumber != null && activeTab === "profile" && (
                 <JerseyNumberCard number={player.jerseyNumber} />
               )}
             </View>
