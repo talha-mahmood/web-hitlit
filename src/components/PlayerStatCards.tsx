@@ -6,6 +6,17 @@ import { getSportIcon } from "../lib/sportIcons";
 import { colors, cardShadow } from "../constants/theme";
 import GradientFill from "./GradientFill";
 import { SkeletonBlock } from "./Skeleton";
+import { useThemeStore, getResolvedTheme } from "../store/themeStore";
+
+// Dark theme only — these cards have no border, just a drop shadow, so on a
+// background that's nearly the same shade as the card itself (dark theme's
+// surface vs app colors) they read as invisible. A thin border matches how
+// the "Challenge a Team" cards on Home stay visible in dark mode. Light
+// theme is untouched (white-on-white already works fine via the shadow).
+function useDarkCardBorder() {
+  const isDark = useThemeStore((s) => getResolvedTheme(s) === "dark");
+  return isDark ? { borderWidth: 1, borderColor: colors.border } : null;
+}
 
 // The white stat cards shown on both the Profile screen (your own numbers) and
 // a player's Top Players detail page (theirs): rating, Games Win, the stat
@@ -27,9 +38,10 @@ function StatCard({
   label: string;
   loading?: boolean;
 }) {
+  const darkCardBorder = useDarkCardBorder();
   return (
     <View
-      style={{ width: "31%", borderRadius: 16, padding: 12, backgroundColor: colors.surface, ...cardShadow }}
+      style={{ width: "31%", borderRadius: 16, padding: 12, backgroundColor: colors.surface, ...cardShadow, ...darkCardBorder }}
     >
       <View className="mb-2">
         <View
@@ -112,6 +124,7 @@ export default function PlayerStatCards({
     sportSegments,
     totals,
   } = data;
+  const darkCardBorder = useDarkCardBorder();
   const ratingTier = getRatingTierInfo(rating);
   const winPercentage = matchesPlayed > 0 ? Math.min(100, Math.round((matchesWon / matchesPlayed) * 100)) : 0;
   let winTag: string | null = null;
@@ -127,7 +140,7 @@ export default function PlayerStatCards({
     <>
         {/* Rating card */}
         <View
-          style={{ backgroundColor: colors.surface, ...cardShadow, borderRadius: 16, padding: 16, marginBottom: 24, position: "relative" }}
+          style={{ backgroundColor: colors.surface, ...cardShadow, ...darkCardBorder, borderRadius: 16, padding: 16, marginBottom: 24, position: "relative" }}
         >
           <View style={{ position: "absolute", right: 14, top: 16, alignItems: "flex-end" }}>
             <View className="rounded-full px-3 py-1.5" style={{ backgroundColor: ratingTier.bg }}>
@@ -190,7 +203,7 @@ export default function PlayerStatCards({
                 section on this app; only the numbers swap for skeletons while loading. */}
             <View className="flex-row items-stretch mb-6" style={{ gap: 12 }}>
               <View
-                style={{ flex: 1, backgroundColor: colors.surface, ...cardShadow, borderRadius: 16, padding: 14 }}
+                style={{ flex: 1, backgroundColor: colors.surface, ...cardShadow, ...darkCardBorder, borderRadius: 16, padding: 14 }}
               >
                 <View className="flex-row items-center justify-between mb-2">
                   <View
@@ -228,7 +241,7 @@ export default function PlayerStatCards({
               </View>
 
               <View
-                style={{ flex: 1, backgroundColor: colors.surface, ...cardShadow, borderRadius: 16, padding: 14 }}
+                style={{ flex: 1, backgroundColor: colors.surface, ...cardShadow, ...darkCardBorder, borderRadius: 16, padding: 14 }}
               >
                 <View className="mb-2">
                   <View
@@ -263,7 +276,7 @@ export default function PlayerStatCards({
                 after removing the "Your Activity" card beside it. */}
             <View
               className="mb-6"
-              style={{ backgroundColor: colors.surface, ...cardShadow, borderRadius: 16, padding: 14, position: "relative" }}
+              style={{ backgroundColor: colors.surface, ...cardShadow, ...darkCardBorder, borderRadius: 16, padding: 14, position: "relative" }}
             >
               <View className="flex-row items-center mb-3" style={{ gap: 6 }}>
                 <Ionicons name="pie-chart" size={15} color={colors.primary} />
