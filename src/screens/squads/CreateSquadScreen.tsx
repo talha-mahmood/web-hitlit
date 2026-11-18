@@ -109,7 +109,9 @@ export default function CreateSquadScreen() {
   // once it's the only reason this flow exists, and every other label reads
   // "Training Camp" instead of "Squad" to match.
   const isTrainingCampLocked = lockType && groupType === "training_camp";
-  const noun = isTrainingCampLocked ? "Training Camp" : "Squad";
+  // "Squad" never appears to the user — a group is always either a Team or
+  // a Club (or a Training Camp, locked from elsewhere).
+  const noun = isTrainingCampLocked ? "Training Camp" : groupType === "club" ? "Club" : "Team";
   const [sportId, setSportId] = useState<string | null>(params?.presetSportId ?? null);
   const lockSport = !!params?.lockSport;
   const [name, setName] = useState("");
@@ -219,7 +221,7 @@ export default function CreateSquadScreen() {
 
         {!isTrainingCampLocked && !lockType && (
           <View style={{ marginTop: 18 }}>
-            <FieldLabel label="Squad Type" />
+            <FieldLabel label="Group Type" />
             <View className="flex-row" style={{ gap: 8 }}>
               <CompactChip icon="shirt-outline" iconSet="ion" label="Team" selected={groupType === "team"} onPress={() => setGroupType("team")} />
               <CompactChip icon="people-outline" iconSet="ion" label="Club" selected={groupType === "club"} onPress={() => setGroupType("club")} />

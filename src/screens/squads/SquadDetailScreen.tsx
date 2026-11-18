@@ -251,7 +251,7 @@ export default function SquadDetailScreen() {
   if (error || !squad) {
     return (
       <View className="flex-1 bg-app items-center justify-center px-6">
-        <Text className="text-ink font-semibold text-base mb-2">Squad not found</Text>
+        <Text className="text-ink font-semibold text-base mb-2">Not found</Text>
         <Pressable onPress={() => navigation.goBack()}>
           <Text className="text-primary font-medium">Go back</Text>
         </Pressable>
@@ -344,8 +344,8 @@ export default function SquadDetailScreen() {
     Alert.alert(
       nextBlocked ? "Block New Join Requests?" : "Unblock New Join Requests?",
       nextBlocked
-        ? "No one will be able to request to join this squad until you unblock it."
-        : "Players will be able to request to join this squad again.",
+        ? `No one will be able to request to join this ${nounLower} until you unblock it.`
+        : `Players will be able to request to join this ${nounLower} again.`,
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -367,7 +367,7 @@ export default function SquadDetailScreen() {
 
   const handleLeave = () => {
     if (!userId) return;
-    Alert.alert("Leave Squad", "Are you sure you want to leave?", [
+    Alert.alert(`Leave ${screenLabel}`, "Are you sure you want to leave?", [
       { text: "Stay", style: "cancel" },
       {
         text: "Leave",
@@ -387,7 +387,7 @@ export default function SquadDetailScreen() {
 
   const handleCancelRequest = () => {
     if (!userId) return;
-    Alert.alert("Cancel Request", "Withdraw your request to join this squad?", [
+    Alert.alert("Cancel Request", `Withdraw your request to join this ${nounLower}?`, [
       { text: "Keep Request", style: "cancel" },
       {
         text: "Withdraw",
@@ -445,7 +445,7 @@ export default function SquadDetailScreen() {
   const handleRemove = (squadMemberId: string, name: string | null) => {
     Alert.alert(
       "Remove Member",
-      `Remove ${name ?? "this member"} from the squad? They won't be able to rejoin without sending a new request.`,
+      `Remove ${name ?? "this member"} from the ${nounLower}? They won't be able to rejoin without sending a new request.`,
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -465,10 +465,10 @@ export default function SquadDetailScreen() {
   const handleManageMember = (squadMemberId: string, name: string | null, currentlyHost: boolean) => {
     const label = name ?? "this member";
     Alert.alert(
-      currentlyHost ? "Remove as Host?" : "Make Squad Host?",
+      currentlyHost ? "Remove as Host?" : `Make ${screenLabel} Host?`,
       currentlyHost
         ? `${label} will lose host privileges and go back to being a regular member.`
-        : `${label} will be able to manage members, edit the squad, and everything else a host can do.`,
+        : `${label} will be able to manage members, edit the ${nounLower}, and everything else a host can do.`,
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -499,7 +499,7 @@ export default function SquadDetailScreen() {
   };
 
   const handleDisband = () => {
-    Alert.alert("Disband Squad", "This will permanently disband the squad for everyone. This cannot be undone.", [
+    Alert.alert(`Disband ${screenLabel}`, `This will permanently disband the ${nounLower} for everyone. This cannot be undone.`, [
       { text: "Keep", style: "cancel" },
       {
         text: "Disband",
@@ -564,6 +564,7 @@ export default function SquadDetailScreen() {
   const teamSportKind = isTeamGroup ? classifySportKind(squad.sports?.name) : null;
   const screenLabel =
     squad.group_type === "team" ? "Team" : squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Squad";
+  const nounLower = screenLabel.toLowerCase();
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surface }}>
@@ -685,7 +686,7 @@ export default function SquadDetailScreen() {
               already in the squad — a non-member has nothing to do with it. */}
           {(isOwner || hasJoined) && (
             <View className="flex-row items-center mt-0.5" style={{ gap: 6 }}>
-              <Text style={{ color: colors.muted, fontSize: 12 }}>Squad ID: {squad.squad_code}</Text>
+              <Text style={{ color: colors.muted, fontSize: 12 }}>{screenLabel} ID: {squad.squad_code}</Text>
               <Pressable
                 onPress={handleCopySquadCode}
                 hitSlop={8}
@@ -722,7 +723,7 @@ export default function SquadDetailScreen() {
                 <Ionicons name="megaphone-outline" size={19} color={colors.primaryDark} />
               </View>
               <View className="flex-1">
-                <Text className="text-ink font-bold text-base mb-1">About this squad</Text>
+                <Text className="text-ink font-bold text-base mb-1">About this {nounLower}</Text>
                 <Text className="text-muted text-sm leading-relaxed">{squad.description}</Text>
               </View>
             </View>
@@ -797,7 +798,7 @@ export default function SquadDetailScreen() {
               <ActivityIndicator color={colors.primary} />
             ) : (
               <Pressable onPress={handleLeave} className="border border-danger rounded-xl py-4 items-center">
-                <Text className="text-danger font-semibold">Leave Squad</Text>
+                <Text className="text-danger font-semibold">Leave {screenLabel}</Text>
               </Pressable>
             )}
           </View>
@@ -826,12 +827,12 @@ export default function SquadDetailScreen() {
           </View>
         ) : isClosedToJoins ? (
           <View className="bg-gray-100 rounded-xl py-4 items-center">
-            <Text className="text-muted font-semibold">Squad is Full</Text>
+            <Text className="text-muted font-semibold">{screenLabel} is Full</Text>
           </View>
         ) : isGenderRestricted ? (
           <View className="bg-gray-100 rounded-xl py-4 items-center px-6">
             <Text className="text-muted font-semibold text-center">
-              This squad is open to {squad.gender === "male" ? "male" : "female"} players only, so you can't
+              This {nounLower} is open to {squad.gender === "male" ? "male" : "female"} players only, so you can't
               request to join.
             </Text>
           </View>
@@ -871,7 +872,7 @@ export default function SquadDetailScreen() {
           {(gameInvites?.length ?? 0) > 0 && (
             <View>
               <Text className="text-ink font-semibold text-sm mb-1">Game Invites ({gameInvites!.length})</Text>
-              <Text className="text-muted text-xs mb-2">A host invited your squad to join their game or tournament.</Text>
+              <Text className="text-muted text-xs mb-2">A host invited your {nounLower} to join their game or tournament.</Text>
               {gameInvites!.map((invite) => (
                 <View key={invite.id} className="flex-row items-center border border-border rounded-xl px-3 py-2.5 mb-2" style={{ gap: 10 }}>
                   <View className="flex-1">
@@ -894,7 +895,7 @@ export default function SquadDetailScreen() {
           {pendingRequests.length > 0 && (
             <View>
               <Text className="text-ink font-semibold text-sm mb-1">Join Requests ({pendingRequests.length})</Text>
-              <Text className="text-muted text-xs mb-2">Approve members before they're added to the squad.</Text>
+              <Text className="text-muted text-xs mb-2">Approve members before they're added to the {nounLower}.</Text>
               {pendingRequests.map((m) => (
                 <SquadPendingRequestRow
                   key={m.id}
@@ -910,7 +911,7 @@ export default function SquadDetailScreen() {
               ))}
               {isFull && (
                 <Text className="text-orange-600 text-xs mt-2">
-                  Squad is full — reject remaining requests or remove a member to approve more.
+                  {screenLabel} is full — reject remaining requests or remove a member to approve more.
                 </Text>
               )}
             </View>
@@ -950,7 +951,7 @@ export default function SquadDetailScreen() {
             <ActivityIndicator color={colors.primary} />
           ) : (
             <Pressable onPress={handleDisband} className="border border-danger rounded-xl py-4 items-center">
-              <Text className="text-danger font-semibold">Delete This Squad</Text>
+              <Text className="text-danger font-semibold">Delete This {screenLabel}</Text>
             </Pressable>
           )}
         </ScrollView>
@@ -992,7 +993,7 @@ export default function SquadDetailScreen() {
         onClose={() => setShowAddByIdModal(false)}
         squadId={squad.id}
         excludeUserIds={[squad.squad_owner_id, ...squad.squad_members.map((m) => m.user_id)]}
-        disabledReason={isFull ? "This squad is full." : undefined}
+        disabledReason={isFull ? `This ${nounLower} is full.` : undefined}
       />
 
       <Modal visible={locationModalVisible} animationType="fade" transparent onRequestClose={() => setLocationModalVisible(false)}>
