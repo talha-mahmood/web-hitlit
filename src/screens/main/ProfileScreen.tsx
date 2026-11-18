@@ -22,7 +22,7 @@ import JerseyNumberCard from "../../components/JerseyNumberCard";
 import SelectSportModal from "../../components/SelectSportModal";
 import { useSports } from "../../hooks/useSports";
 import { getSportIcon } from "../../lib/sportIcons";
-import PlayerCricketOverview, { usePlayerCricketFigures } from "../../components/PlayerCricketOverview";
+import PlayerCricketOverview from "../../components/PlayerCricketOverview";
 import PlayerCricketStatistics from "../../components/PlayerCricketStatistics";
 import PlayerCricketMatches from "../../components/PlayerCricketMatches";
 import PlayerTeamSquadsList from "../../components/PlayerTeamSquadsList";
@@ -30,7 +30,7 @@ import PlayerCricketTournaments from "../../components/PlayerCricketTournaments"
 import PlayerCricketClubs from "../../components/PlayerCricketClubs";
 import PlayerCricketInsights from "../../components/PlayerCricketInsights";
 import PlayerCricketCompare from "../../components/PlayerCricketCompare";
-import PlayerSportOverview, { usePlayerGenericFigures } from "../../components/PlayerSportOverview";
+import PlayerSportOverview from "../../components/PlayerSportOverview";
 import PlayerSportStatistics from "../../components/PlayerSportStatistics";
 import PlayerSportMatches from "../../components/PlayerSportMatches";
 import PlayerSportTournaments from "../../components/PlayerSportTournaments";
@@ -161,6 +161,20 @@ function ProfileTabBar({
   );
 }
 
+// Shown on any non-"profile" tab while "All Sports" is selected (or the
+// selected sport has no scorecard module) — the tabs are always visible
+// now, so this tells the viewer what to do instead of a blank tab.
+function SelectSportPrompt() {
+  return (
+    <View className="items-center" style={{ paddingTop: 48, paddingHorizontal: 24 }}>
+      <Ionicons name="stats-chart-outline" size={32} color={colors.border} />
+      <Text className="text-center mt-3" style={{ color: colors.muted, fontSize: 13 }}>
+        Select a specific sport to show results
+      </Text>
+    </View>
+  );
+}
+
 export default function ProfileScreen() {
   const profile = useProfileStore((s) => s.profile);
   const updateProfile = useProfileStore((s) => s.updateProfile);
@@ -201,19 +215,14 @@ export default function ProfileScreen() {
   const sportsPlayed = allSportsProfile?.sportBreakdown ?? [];
   const { data: followState } = useFollowState(userId, userId);
   const { data: friends } = useFriendsList(userId);
-  const { data: cricketFigures } = usePlayerCricketFigures(player?.fullName, filterSportId);
-  const hasCricketData = !!cricketFigures && cricketFigures.length > 0;
   // Same tab-set resolution PlayerProfileScreen uses when viewing someone
-  // else's profile — the Overview/Statistics/etc. tabs only ever show once a
-  // specific sport is explicitly filtered to; "All Sports" shows no tabs,
-  // same as any other sport with no stats module.
+  // else's profile — the Overview/Statistics/etc. tabs show real content
+  // only once a specific sport is explicitly filtered to (the tabs
+  // themselves are always shown — see SelectSportPrompt below).
   const resolvedSportKind: "cricket" | GenericSport | null = filterSportName
     ? classifySportKind(filterSportName)
     : null;
   const genericSport: GenericSport | null = resolvedSportKind && resolvedSportKind !== "cricket" ? resolvedSportKind : null;
-  const { data: genericFigures } = usePlayerGenericFigures(genericSport, player?.fullName);
-  const hasGenericData = !!genericFigures && genericFigures.length > 0;
-  const hasActiveSportData = resolvedSportKind === "cricket" ? hasCricketData : resolvedSportKind ? hasGenericData : false;
   const [activeTab, setActiveTab] = useState<ProfileTab>("profile");
   const handleSelectSportCard = (sportId: string, sportName: string) => {
     if (filterSportId === sportId) {
@@ -326,23 +335,21 @@ export default function ProfileScreen() {
         </Pressable>
       </View>
 
-      {hasActiveSportData && (
-        <ProfileTabBar
-          tabs={[
-            ["profile", "Player Profile"],
-            ["overview", "Player Overview"],
-            ["statistics", "Statistics"],
-            ["matches", "Matches"],
-            ["teams", "Teams"],
-            ["tournaments", "Tournaments"],
-            ["clubs", "Clubs"],
-            ["insights", "Insights"],
-            ["compare", "Compare"],
-          ]}
-          active={activeTab}
-          onChange={setActiveTab}
-        />
-      )}
+      <ProfileTabBar
+        tabs={[
+          ["profile", "Player Profile"],
+          ["overview", "Player Overview"],
+          ["statistics", "Statistics"],
+          ["matches", "Matches"],
+          ["teams", "Teams"],
+          ["tournaments", "Tournaments"],
+          ["clubs", "Clubs"],
+          ["insights", "Insights"],
+          ["compare", "Compare"],
+        ]}
+        active={activeTab}
+        onChange={setActiveTab}
+      />
 
       <ScrollView
         className="flex-1"
@@ -465,6 +472,11 @@ export default function ProfileScreen() {
               <PlayerSportCompare sport={genericSport} fullName={player.fullName} displayName={player.fullName} />
             )}
           </>
+        ) : activeTab !== "profile" ? (
+          // "All Sports" (or a sport with no scorecard module) — the tabs
+          // are always shown now, so this tells the viewer what to do
+          // instead of rendering a blank tab.
+          <SelectSportPrompt />
         ) : (
           <PlayerStatCards
             data={{
