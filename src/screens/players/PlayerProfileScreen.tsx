@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { usePlayerPublicProfile } from "../../hooks/usePlayers";
 import { useFollowState, useToggleFollow } from "../../hooks/usePlayerFollows";
 import { useBlockUser, useBlockedUserIds, useReportMessage } from "../../hooks/useModeration";
@@ -25,7 +26,6 @@ import { computeRating, computeRankingRating, getRatingTierInfo } from "../../li
 import { getSportIcon } from "../../lib/sportIcons";
 import { colors, cardShadow } from "../../constants/theme";
 import GradientFill from "../../components/GradientFill";
-import Bouncy from "../../components/Bouncy";
 import SelectSportModal from "../../components/SelectSportModal";
 import PlayerStatCards from "../../components/PlayerStatCards";
 import JerseyNumberCard from "../../components/JerseyNumberCard";
@@ -54,6 +54,38 @@ export type ProfileTab = "profile" | "overview" | "statistics" | "matches" | "te
 
 type Nav = NativeStackNavigationProp<HomeStackParamList, "PlayerProfile">;
 type Route = RouteProp<HomeStackParamList, "PlayerProfile">;
+
+// Same underlined-text tab bar TournamentHubScreen's own HubTabBar uses
+// (ink/muted text, bottom underline on the active tab, horizontal scroll) —
+// duplicated here rather than shared, to keep that already-stable screen
+// completely untouched.
+function ProfileTabBar({
+  tabs,
+  active,
+  onChange,
+}: {
+  tabs: [ProfileTab, string][];
+  active: ProfileTab;
+  onChange: (t: ProfileTab) => void;
+}) {
+  return (
+    <View style={{ backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12 }}>
+        {tabs.map(([key, label]) => {
+          const isActive = key === active;
+          return (
+            <Pressable key={key} onPress={() => onChange(key)} style={{ paddingHorizontal: 10, paddingTop: 12, paddingBottom: 10 }}>
+              <Text style={{ fontSize: 12, fontWeight: isActive ? "800" : "600", color: isActive ? colors.ink : colors.muted, letterSpacing: 0.3 }}>
+                {label.toUpperCase()}
+              </Text>
+              <View style={{ height: 2.5, marginTop: 8, borderRadius: 2, backgroundColor: isActive ? colors.ink : "transparent" }} />
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
 
 export default function PlayerProfileScreen() {
   const navigation = useNavigation<Nav>();
@@ -228,209 +260,154 @@ export default function PlayerProfileScreen() {
   const tier = getRatingTierInfo(rating);
 
   return (
-    <View className="flex-1 bg-app">
-      {/* Hero */}
-      <View
-        style={{
-          backgroundColor: colors.primaryLight,
-          paddingTop: insets.top + 10,
-          paddingHorizontal: 14,
-          paddingBottom: 16,
-          borderBottomLeftRadius: 32,
-          borderBottomRightRadius: 32,
-          overflow: "hidden",
-        }}
-      >
-
-        {/* Name row: back/avatar/name on the left, ellipsis (+ chat icon)
-            alone at the top-right corner. All other actions moved to their
-            own full-width row below instead of squeezing into this row —
-            that's what was previously pushing the name to zero width and
-            overflowing the screen's right edge once friend-request buttons
-            were added. */}
-        <View className="flex-row items-center">
-          <Bouncy onPress={() => navigation.goBack()} scaleTo={0.85} className="mr-3 p-1">
-            <Ionicons name="arrow-back" size={22} color={colors.ink} />
-          </Bouncy>
-          <View className="relative mr-4">
-            {player?.avatar ? (
-              <Image
-                source={{ uri: player.avatar }}
-                style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 3, borderColor: "white" }}
-              />
-            ) : (
-              <GradientFill
-                className="items-center justify-center"
-                style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 3, borderColor: "white" }}
-              >
-                <Text className="text-2xl font-bold text-jazba-white">
-                  {(player?.fullName ?? "?").charAt(0).toUpperCase()}
-                </Text>
-              </GradientFill>
-            )}
-            <View
-              className="absolute items-center justify-center bg-surface rounded-full"
-              style={{ width: 24, height: 24, bottom: -2, right: -2, borderWidth: 2, borderColor: "white", ...cardShadow }}
-            >
-              <MaterialCommunityIcons name="crown" size={13} color={tier.color} />
-            </View>
-          </View>
-          <View className="flex-1 mr-2">
-            <Text className="font-extrabold text-ink" style={{ fontSize: 19 }} numberOfLines={1}>
-              {player?.fullName ?? "Player"}
-            </Text>
-            {player?.userCode ? (
-              <Text className="text-muted text-xs mt-1" numberOfLines={1}>
-                ID: {player.userCode}
-              </Text>
-            ) : null}
-            <Text className="text-muted text-xs mt-1">Play Together, Stay Active</Text>
-          </View>
-          {!isOwnProfile && (
-            <View className="flex-row items-center" style={{ gap: 8 }}>
-              {friendStatus?.state === "friends" && (
-                <Pressable
-                  onPress={() =>
-                    navigation.navigate("DirectChat", {
-                      friendshipId: friendStatus.friendshipId,
-                      otherUserId: route.params.userId,
-                      otherUserName: player?.fullName ?? undefined,
-                    })
-                  }
-                  className="items-center justify-center rounded-full bg-surface"
-                  style={{ width: 36, height: 36, ...cardShadow }}
-                  hitSlop={8}
-                >
-                  <ChatIcon size={20} unreadCount={directChatUnreadCount} />
-                </Pressable>
-              )}
-              <Pressable
-                onPress={handleOpenProfileMenu}
-                className="items-center justify-center rounded-full"
-                style={{ width: 36, height: 36, backgroundColor: "rgba(255,255,255,0.12)" }}
-                hitSlop={8}
-              >
-                <Ionicons name="ellipsis-vertical" size={17} color="white" />
-              </Pressable>
-            </View>
-          )}
-        </View>
-
-        {/* Action pills row — sport filter, friend action, Follow — sized
-            compactly enough that all three sit on one line (wraps only if a
-            4th pill, e.g. Reject+Accept, needs the room). */}
-        <View className="flex-row flex-wrap items-center" style={{ gap: 6, marginTop: 16 }}>
-          <Pressable onPress={() => setSportSheetOpen(true)}>
-            <GradientFill className="flex-row items-center rounded-full px-3 py-1.5" style={{ gap: 5 }}>
-              <Text className="text-xs font-bold text-jazba-white" numberOfLines={1}>
-                {filterSportName ?? "All Sports"}
-              </Text>
-              <Ionicons name="chevron-down" size={13} color="white" />
-            </GradientFill>
+    <View className="flex-1" style={{ backgroundColor: colors.surface }}>
+      {/* Plain top bar — same shape as TournamentHubScreen's own top bar
+          (back arrow, centered title, one or two right-side icons) instead
+          of a colored hero; the rich player info now lives in the Player
+          Profile tab's own content, exactly like Tournament's Home tab. */}
+      <View className="flex-row items-center px-4 pb-3" style={{ paddingTop: insets.top + 10 }}>
+        <Pressable onPress={() => navigation.goBack()} hitSlop={8} className="mr-3">
+          <Ionicons name="arrow-back" size={22} color={colors.ink} />
+        </Pressable>
+        <Text className="font-extrabold flex-1" style={{ color: colors.ink, fontSize: 17 }} numberOfLines={1}>
+          Player Profile
+        </Text>
+        {!isOwnProfile && friendStatus?.state === "friends" && (
+          <Pressable
+            onPress={() =>
+              navigation.navigate("DirectChat", {
+                friendshipId: friendStatus.friendshipId,
+                otherUserId: route.params.userId,
+                otherUserName: player?.fullName ?? undefined,
+              })
+            }
+            hitSlop={8}
+            className="ml-3"
+          >
+            <ChatIcon size={22} unreadCount={directChatUnreadCount} />
           </Pressable>
+        )}
+        {!isOwnProfile && (
+          <Pressable onPress={handleOpenProfileMenu} hitSlop={8} className="ml-3">
+            <Ionicons name="ellipsis-vertical" size={20} color={colors.ink} />
+          </Pressable>
+        )}
+      </View>
 
-          {!isOwnProfile && friendStatus?.state === "request_received" && !isBlockedByViewer && (
-            <>
-              <Pressable onPress={handleRejectFriendRequest} disabled={friendActionPending}>
-                <View
-                  className="flex-row items-center rounded-full px-3 py-1.5"
-                  style={{ gap: 4, borderWidth: 1.5, borderColor: colors.danger, backgroundColor: "rgba(255,255,255,0.08)" }}
-                >
-                  {declineFriendRequest.isPending ? (
-                    <ActivityIndicator size="small" color={colors.danger} />
-                  ) : (
-                    <>
-                      <Ionicons name="close" size={14} color={colors.danger} />
-                      <Text className="text-xs font-bold" style={{ color: colors.danger }}>
-                        Reject
-                      </Text>
-                    </>
-                  )}
-                </View>
-              </Pressable>
-              <Pressable onPress={handleAcceptFriendRequest} disabled={friendActionPending}>
-                <GradientFill className="flex-row items-center rounded-full px-3 py-1.5" style={{ gap: 4 }}>
-                  {acceptFriendRequest.isPending ? (
-                    <ActivityIndicator size="small" color="white" />
-                  ) : (
-                    <>
-                      <Ionicons name="checkmark" size={14} color="white" />
-                      <Text className="text-xs font-bold text-jazba-white">Accept</Text>
-                    </>
-                  )}
-                </GradientFill>
-              </Pressable>
-            </>
-          )}
+      {/* Action pills row — sport filter, friend action, Follow — kept
+          reachable from every tab (not just Player Profile), since changing
+          the sport filter is what decides which other tabs even show. */}
+      <View className="flex-row flex-wrap items-center px-4 pb-3" style={{ gap: 6 }}>
+        <Pressable onPress={() => setSportSheetOpen(true)}>
+          <GradientFill className="flex-row items-center rounded-full px-3 py-1.5" style={{ gap: 5 }}>
+            <Text className="text-xs font-bold text-jazba-white" numberOfLines={1}>
+              {filterSportName ?? "All Sports"}
+            </Text>
+            <Ionicons name="chevron-down" size={13} color="white" />
+          </GradientFill>
+        </Pressable>
 
-          {!isOwnProfile && friendStatus && friendStatus.state !== "request_received" && !isBlockedByViewer && (
-            <Pressable onPress={handleFriendPillPress} disabled={friendActionPending}>
+        {!isOwnProfile && friendStatus?.state === "request_received" && !isBlockedByViewer && (
+          <>
+            <Pressable onPress={handleRejectFriendRequest} disabled={friendActionPending}>
               <View
                 className="flex-row items-center rounded-full px-3 py-1.5"
-                style={{ gap: 5, borderWidth: 1.5, borderColor: colors.primary, backgroundColor: "rgba(255,255,255,0.08)" }}
+                style={{ gap: 4, borderWidth: 1.5, borderColor: colors.danger, backgroundColor: colors.surface }}
               >
-                {friendActionPending ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
+                {declineFriendRequest.isPending ? (
+                  <ActivityIndicator size="small" color={colors.danger} />
                 ) : (
                   <>
-                    <Ionicons
-                      name={
-                        friendStatus.state === "friends"
-                          ? "people"
-                          : friendStatus.state === "request_sent"
-                            ? "time-outline"
-                            : "person-add"
-                      }
-                      size={14}
-                      color={colors.primary}
-                    />
-                    <Text className="text-xs font-bold" style={{ color: colors.primary }} numberOfLines={1}>
-                      {friendStatus.state === "friends"
-                        ? "Friends"
-                        : friendStatus.state === "request_sent"
-                          ? "Request Sent"
-                          : "Add Friend"}
+                    <Ionicons name="close" size={14} color={colors.danger} />
+                    <Text className="text-xs font-bold" style={{ color: colors.danger }}>
+                      Reject
                     </Text>
                   </>
                 )}
               </View>
             </Pressable>
-          )}
-
-          {!isOwnProfile && (
-            <Pressable
-              onPress={() => toggleFollow.mutate(!followState?.isFollowing)}
-              disabled={toggleFollow.isPending || !viewerId}
-            >
-              {followState?.isFollowing ? (
-                <View
-                  className="flex-row items-center rounded-full px-3 py-1.5"
-                  style={{ gap: 5, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.35)", backgroundColor: "rgba(255,255,255,0.08)" }}
-                >
-                  {toggleFollow.isPending ? (
-                    <ActivityIndicator size="small" color="white" />
-                  ) : (
-                    <>
-                      <Ionicons name="checkmark" size={14} color="white" />
-                      <Text className="text-xs font-bold text-white">Following</Text>
-                    </>
-                  )}
-                </View>
-              ) : (
-                <GradientFill className="flex-row items-center rounded-full px-3 py-1.5" style={{ gap: 5 }}>
-                  {toggleFollow.isPending ? (
-                    <ActivityIndicator size="small" color="white" />
-                  ) : (
-                    <>
-                      <Ionicons name="add" size={14} color="white" />
-                      <Text className="text-xs font-bold text-jazba-white">Follow</Text>
-                    </>
-                  )}
-                </GradientFill>
-              )}
+            <Pressable onPress={handleAcceptFriendRequest} disabled={friendActionPending}>
+              <GradientFill className="flex-row items-center rounded-full px-3 py-1.5" style={{ gap: 4 }}>
+                {acceptFriendRequest.isPending ? (
+                  <ActivityIndicator size="small" color="white" />
+                ) : (
+                  <>
+                    <Ionicons name="checkmark" size={14} color="white" />
+                    <Text className="text-xs font-bold text-jazba-white">Accept</Text>
+                  </>
+                )}
+              </GradientFill>
             </Pressable>
-          )}
-        </View>
+          </>
+        )}
+
+        {!isOwnProfile && friendStatus && friendStatus.state !== "request_received" && !isBlockedByViewer && (
+          <Pressable onPress={handleFriendPillPress} disabled={friendActionPending}>
+            <View
+              className="flex-row items-center rounded-full px-3 py-1.5"
+              style={{ gap: 5, borderWidth: 1.5, borderColor: colors.primary, backgroundColor: colors.surface }}
+            >
+              {friendActionPending ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : (
+                <>
+                  <Ionicons
+                    name={
+                      friendStatus.state === "friends"
+                        ? "people"
+                        : friendStatus.state === "request_sent"
+                          ? "time-outline"
+                          : "person-add"
+                    }
+                    size={14}
+                    color={colors.primary}
+                  />
+                  <Text className="text-xs font-bold" style={{ color: colors.primary }} numberOfLines={1}>
+                    {friendStatus.state === "friends"
+                      ? "Friends"
+                      : friendStatus.state === "request_sent"
+                        ? "Request Sent"
+                        : "Add Friend"}
+                  </Text>
+                </>
+              )}
+            </View>
+          </Pressable>
+        )}
+
+        {!isOwnProfile && (
+          <Pressable
+            onPress={() => toggleFollow.mutate(!followState?.isFollowing)}
+            disabled={toggleFollow.isPending || !viewerId}
+          >
+            {followState?.isFollowing ? (
+              <View
+                className="flex-row items-center rounded-full px-3 py-1.5"
+                style={{ gap: 5, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface }}
+              >
+                {toggleFollow.isPending ? (
+                  <ActivityIndicator size="small" color={colors.ink} />
+                ) : (
+                  <>
+                    <Ionicons name="checkmark" size={14} color={colors.ink} />
+                    <Text className="text-xs font-bold" style={{ color: colors.ink }}>Following</Text>
+                  </>
+                )}
+              </View>
+            ) : (
+              <GradientFill className="flex-row items-center rounded-full px-3 py-1.5" style={{ gap: 5 }}>
+                {toggleFollow.isPending ? (
+                  <ActivityIndicator size="small" color="white" />
+                ) : (
+                  <>
+                    <Ionicons name="add" size={14} color="white" />
+                    <Text className="text-xs font-bold text-jazba-white">Follow</Text>
+                  </>
+                )}
+              </GradientFill>
+            )}
+          </Pressable>
+        )}
       </View>
 
       <SelectSportModal
@@ -460,14 +437,9 @@ export default function PlayerProfileScreen() {
         </View>
       ) : (
         <>
-          {hasActiveSportData ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              className="flex-grow-0"
-              contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 14, gap: 8 }}
-            >
-              {([
+          {hasActiveSportData && (
+            <ProfileTabBar
+              tabs={[
                 ["profile", "Player Profile"],
                 ["overview", "Player Overview"],
                 ["statistics", "Statistics"],
@@ -477,97 +449,133 @@ export default function PlayerProfileScreen() {
                 ["clubs", "Clubs"],
                 ["insights", "Insights"],
                 ["compare", "Compare"],
-              ] as [ProfileTab, string][]).map(([key, label]) =>
-                activeTab === key ? (
-                  <Pressable key={key} onPress={() => setActiveTab(key)}>
-                    <GradientFill className="rounded-full px-4 py-2">
-                      <Text className="text-xs font-bold text-jazba-white">{label}</Text>
-                    </GradientFill>
-                  </Pressable>
-                ) : (
-                  <Pressable
-                    key={key}
-                    onPress={() => setActiveTab(key)}
-                    className="rounded-full px-4 py-2"
-                    style={{ backgroundColor: colors.border }}
-                  >
-                    <Text className="text-xs font-bold" style={{ color: colors.inkSecondary }}>
-                      {label}
-                    </Text>
-                  </Pressable>
-                )
-              )}
-            </ScrollView>
-          ) : null}
+              ]}
+              active={activeTab}
+              onChange={setActiveTab}
+            />
+          )}
 
           <ScrollView
             className="flex-1"
-            contentContainerStyle={{ padding: 20, paddingTop: hasActiveSportData ? 0 : 20, paddingBottom: 40 }}
+            style={{ backgroundColor: colors.surface }}
+            contentContainerStyle={{ paddingBottom: 40 }}
             showsVerticalScrollIndicator={false}
             refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
           >
-            {activeTab !== "profile" && resolvedSportKind === "cricket" && player.fullName ? (
-              <>
-                {activeTab === "overview" && <PlayerCricketOverview fullName={player.fullName} sportId={filterSportId} />}
-                {activeTab === "statistics" && <PlayerCricketStatistics fullName={player.fullName} sportId={filterSportId} />}
-                {activeTab === "matches" && <PlayerCricketMatches fullName={player.fullName} sportId={filterSportId} />}
-                {activeTab === "teams" && <PlayerTeamSquadsList userId={route.params.userId} sportId={filterSportId} />}
-                {activeTab === "tournaments" && <PlayerCricketTournaments fullName={player.fullName} sportId={filterSportId} />}
-                {activeTab === "clubs" && <PlayerCricketClubs userId={route.params.userId} />}
-                {activeTab === "insights" && <PlayerCricketInsights fullName={player.fullName} sportId={filterSportId} />}
-                {activeTab === "compare" && (
-                  <PlayerCricketCompare fullName={player.fullName} displayName={player.fullName} sportId={filterSportId} />
-                )}
-              </>
-            ) : activeTab !== "profile" && genericSport && player.fullName ? (
-              <>
-                {activeTab === "overview" && <PlayerSportOverview sport={genericSport} fullName={player.fullName} />}
-                {activeTab === "statistics" && <PlayerSportStatistics sport={genericSport} fullName={player.fullName} />}
-                {activeTab === "matches" && <PlayerSportMatches sport={genericSport} fullName={player.fullName} />}
-                {activeTab === "teams" && <PlayerTeamSquadsList userId={route.params.userId} sportId={filterSportId} />}
-                {activeTab === "tournaments" && <PlayerSportTournaments sport={genericSport} fullName={player.fullName} />}
-                {activeTab === "clubs" && <PlayerSportClubs sport={genericSport} userId={route.params.userId} />}
-                {activeTab === "insights" && <PlayerSportInsights sport={genericSport} fullName={player.fullName} />}
-                {activeTab === "compare" && (
-                  <PlayerSportCompare sport={genericSport} fullName={player.fullName} displayName={player.fullName} />
-                )}
-              </>
-            ) : (
-              // "Player Profile" tab, and the only thing shown for players
-              // with no scorecard data for the resolved sport (the tab bar
-              // above is hidden for them, so activeTab never moves off its
-              // "profile" default).
-              <PlayerStatCards
-                data={{
-                  rating,
-                  gamesPlayed: player.gamesPlayedTotal,
-                  tournamentsPlayed: player.tournamentsPlayedTotal,
-                  gamesHosted: player.gamesHostedTotal,
-                  activeSquads: player.activeSquads,
-                  hoursPlayed: player.hoursPlayedTotal,
-                  participationScore,
-                  followerCount: followState?.followerCount ?? 0,
-                  regularGamesPlayed: player.regularGamesPlayed,
-                  matchesWon,
-                  matchesPlayed,
-                  sportSegments: player.sportBreakdown.map((sp) => ({
-                    label: sp.sportName,
-                    value: sp.count,
-                    color: getSportIcon(sp.sportName).fg,
-                  })),
-                  totals: { runs: player.totalRuns, wickets: player.totalWickets, goals: player.totalGoals },
-                }}
-                filterSportId={filterSportId}
-                filterSportName={filterSportName}
-                sportsPlayed={allSportsProfile?.sportBreakdown ?? []}
-                onSelectSport={handleSelectSportCard}
-                hideSportsFilter
-              />
+            {/* Gradient hero — same dark-green treatment Tournament's own
+                Home tab uses, shown only on the Player Profile tab (full
+                player info); every other tab below is plain, exactly like
+                Tournament's non-Home tabs. */}
+            {activeTab === "profile" && (
+              <LinearGradient
+                colors={["#07301D", colors.primaryDark, "#18C66A"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={{ paddingVertical: 26, paddingHorizontal: 18 }}
+              >
+                <View className="flex-row items-center">
+                  <View className="relative mr-4">
+                    {player?.avatar ? (
+                      <Image
+                        source={{ uri: player.avatar }}
+                        style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 3, borderColor: "white" }}
+                      />
+                    ) : (
+                      <GradientFill
+                        className="items-center justify-center"
+                        style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 3, borderColor: "white" }}
+                      >
+                        <Text className="text-2xl font-bold text-jazba-white">
+                          {(player?.fullName ?? "?").charAt(0).toUpperCase()}
+                        </Text>
+                      </GradientFill>
+                    )}
+                    <View
+                      className="absolute items-center justify-center bg-surface rounded-full"
+                      style={{ width: 24, height: 24, bottom: -2, right: -2, borderWidth: 2, borderColor: "white", ...cardShadow }}
+                    >
+                      <MaterialCommunityIcons name="crown" size={13} color={tier.color} />
+                    </View>
+                  </View>
+                  <View className="flex-1">
+                    <Text className="font-extrabold text-jazba-white" style={{ fontSize: 19 }} numberOfLines={1}>
+                      {player?.fullName ?? "Player"}
+                    </Text>
+                    {player?.userCode ? (
+                      <Text className="text-xs mt-1" style={{ color: "rgba(255,255,255,0.75)" }} numberOfLines={1}>
+                        ID: {player.userCode}
+                      </Text>
+                    ) : null}
+                    <Text className="text-xs mt-1" style={{ color: "rgba(255,255,255,0.75)" }}>Play Together, Stay Active</Text>
+                  </View>
+                </View>
+              </LinearGradient>
             )}
 
-            {player.jerseyNumber != null && (activeTab === "profile" || activeTab === "overview") && (
-              <JerseyNumberCard number={player.jerseyNumber} />
-            )}
+            <View className="px-5 pt-5">
+              {activeTab !== "profile" && resolvedSportKind === "cricket" && player.fullName ? (
+                <>
+                  {activeTab === "overview" && <PlayerCricketOverview fullName={player.fullName} sportId={filterSportId} />}
+                  {activeTab === "statistics" && <PlayerCricketStatistics fullName={player.fullName} sportId={filterSportId} />}
+                  {activeTab === "matches" && <PlayerCricketMatches fullName={player.fullName} sportId={filterSportId} />}
+                  {activeTab === "teams" && <PlayerTeamSquadsList userId={route.params.userId} sportId={filterSportId} />}
+                  {activeTab === "tournaments" && <PlayerCricketTournaments fullName={player.fullName} sportId={filterSportId} />}
+                  {activeTab === "clubs" && <PlayerCricketClubs userId={route.params.userId} />}
+                  {activeTab === "insights" && <PlayerCricketInsights fullName={player.fullName} sportId={filterSportId} />}
+                  {activeTab === "compare" && (
+                    <PlayerCricketCompare fullName={player.fullName} displayName={player.fullName} sportId={filterSportId} />
+                  )}
+                </>
+              ) : activeTab !== "profile" && genericSport && player.fullName ? (
+                <>
+                  {activeTab === "overview" && <PlayerSportOverview sport={genericSport} fullName={player.fullName} />}
+                  {activeTab === "statistics" && <PlayerSportStatistics sport={genericSport} fullName={player.fullName} />}
+                  {activeTab === "matches" && <PlayerSportMatches sport={genericSport} fullName={player.fullName} />}
+                  {activeTab === "teams" && <PlayerTeamSquadsList userId={route.params.userId} sportId={filterSportId} />}
+                  {activeTab === "tournaments" && <PlayerSportTournaments sport={genericSport} fullName={player.fullName} />}
+                  {activeTab === "clubs" && <PlayerSportClubs sport={genericSport} userId={route.params.userId} />}
+                  {activeTab === "insights" && <PlayerSportInsights sport={genericSport} fullName={player.fullName} />}
+                  {activeTab === "compare" && (
+                    <PlayerSportCompare sport={genericSport} fullName={player.fullName} displayName={player.fullName} />
+                  )}
+                </>
+              ) : (
+                // "Player Profile" tab, and the only thing shown for players
+                // with no scorecard data for the resolved sport (the tab bar
+                // above is hidden for them, so activeTab never moves off its
+                // "profile" default).
+                <PlayerStatCards
+                  data={{
+                    rating,
+                    gamesPlayed: player.gamesPlayedTotal,
+                    tournamentsPlayed: player.tournamentsPlayedTotal,
+                    gamesHosted: player.gamesHostedTotal,
+                    activeSquads: player.activeSquads,
+                    hoursPlayed: player.hoursPlayedTotal,
+                    participationScore,
+                    followerCount: followState?.followerCount ?? 0,
+                    regularGamesPlayed: player.regularGamesPlayed,
+                    matchesWon,
+                    matchesPlayed,
+                    sportSegments: player.sportBreakdown.map((sp) => ({
+                      label: sp.sportName,
+                      value: sp.count,
+                      color: getSportIcon(sp.sportName).fg,
+                    })),
+                    totals: { runs: player.totalRuns, wickets: player.totalWickets, goals: player.totalGoals },
+                  }}
+                  filterSportId={filterSportId}
+                  filterSportName={filterSportName}
+                  sportsPlayed={allSportsProfile?.sportBreakdown ?? []}
+                  onSelectSport={handleSelectSportCard}
+                  hideSportsFilter
+                />
+              )}
+
+              {player.jerseyNumber != null && (activeTab === "profile" || activeTab === "overview") && (
+                <JerseyNumberCard number={player.jerseyNumber} />
+              )}
+            </View>
           </ScrollView>
         </>
       )}
