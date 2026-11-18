@@ -56,7 +56,6 @@ export default function ChallengeTeamsScreen() {
   const [cityPickerVisible, setCityPickerVisible] = useState(false);
   const [sportPickerVisible, setSportPickerVisible] = useState(false);
   const [expanded, setExpanded] = useState(true);
-  const [showMyTeams, setShowMyTeams] = useState(false);
   const [opponent, setOpponent] = useState<SquadListItem | null>(null);
   const [managerModalVisible, setManagerModalVisible] = useState(false);
   const [composerVisible, setComposerVisible] = useState(false);
@@ -113,11 +112,6 @@ export default function ChallengeTeamsScreen() {
     });
   }, [coords, managedTeams, opponent?.id, route.params?.opponentId, scope, selectedCity, squads, userId]);
 
-  // My own teams — same squads TeamChallengeComposerModal's senderTeams
-  // already filters to "team" type, just shown as plain cards here with no
-  // Challenge button (you can't challenge your own team).
-  const myTeams = useMemo(() => managedTeams.filter((team) => team.group_type === "team"), [managedTeams]);
-
   function startChallenge(team: SquadListItem) {
     setOpponent(team);
     if (managedTeams.some((managed) => managed.group_type === "team" && managed.sport_id === team.sport_id)) {
@@ -135,17 +129,10 @@ export default function ChallengeTeamsScreen() {
           <Ionicons name="arrow-back" size={21} color={colors.ink} />
         </Pressable>
         <Text className="text-ink text-center font-extrabold" numberOfLines={1} style={{ fontSize: 20 }}>Challenge a Team</Text>
-        <Pressable
-          onPress={() => navigation.navigate("CreateSquad", { presetType: "team", lockType: true })}
-          accessibilityLabel="Create Team"
-          className="absolute right-4 h-10 w-10 items-center justify-center rounded-full border border-border bg-surfaceRaised"
-        >
-          <Ionicons name="add" size={22} color={colors.ink} />
-        </Pressable>
       </View>
 
       <View className="flex-row items-center justify-between px-4 pb-2 pt-2">
-        <Text className="text-ink font-bold" style={{ fontSize: 16 }}>{showMyTeams ? "My Teams" : "Pick a team to challenge"}</Text>
+        <Text className="text-ink font-bold" style={{ fontSize: 16 }}>Pick a team to challenge</Text>
         <Pressable onPress={() => setExpanded((value) => !value)} className="h-9 w-9 items-center justify-center rounded-full border border-border bg-surfaceRaised" accessibilityLabel={expanded ? "Collapse filters" : "Expand filters"}>
           <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={19} color={colors.ink} />
         </Pressable>
@@ -174,10 +161,6 @@ export default function ChallengeTeamsScreen() {
             <Pressable onPress={() => setCityPickerVisible(true)} className="flex-row items-center justify-center rounded-full border py-1.5 px-3" style={{ borderColor: selectedCity ? colors.primary : colors.border, backgroundColor: selectedCity ? colors.primaryLight : colors.surfaceRaised }}>
               <Ionicons name="business-outline" size={16} color={selectedCity ? colors.primary : colors.muted} />
               <Text className="ml-1 font-medium" numberOfLines={1} style={{ fontSize: 12, color: selectedCity ? colors.primary : colors.muted }}>{selectedCity ?? "City"}</Text>
-            </Pressable>
-            <Pressable onPress={() => setShowMyTeams((value) => !value)} className="flex-row items-center justify-center rounded-full border py-1.5 px-3" style={{ borderColor: showMyTeams ? colors.primary : colors.border, backgroundColor: showMyTeams ? colors.primaryLight : colors.surfaceRaised }}>
-              <Ionicons name="people-outline" size={15} color={showMyTeams ? colors.primary : colors.muted} />
-              <Text className="ml-1 font-bold" numberOfLines={1} style={{ fontSize: 12, color: showMyTeams ? colors.primary : colors.muted }}>My Team</Text>
             </Pressable>
           </ScrollView>
         </View>
@@ -208,33 +191,6 @@ export default function ChallengeTeamsScreen() {
   );
 
   function renderTeamList() {
-    if (showMyTeams) {
-      return (
-        <FlatList
-          data={myTeams}
-          keyExtractor={(team) => team.id}
-          contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 20, flexGrow: 1 }}
-          ListEmptyComponent={<View className="flex-1 items-center justify-center py-16"><Ionicons name="people-outline" size={38} color={colors.muted} /><Text className="mt-3 text-ink font-semibold">No teams yet</Text><Text className="mt-1 text-center text-muted">Create a team to see it here.</Text></View>}
-          renderItem={({ item: team }) => (
-            <Pressable
-              onPress={() => navigation.navigate("SquadDetail", { squadId: team.id })}
-              className="mb-1.5 flex-row items-center rounded-2xl border border-border bg-surface px-2 py-1.5"
-              style={{ minHeight: 56, ...cardShadow }}
-            >
-              <GeneratedEntityVisual id={team.id} name={team.name} sport={team.sports?.name} kind="team" imageUrl={team.icon_url} size={36} />
-              <View className="ml-2 mr-1.5 flex-1 justify-center">
-                <Text className="text-ink font-semibold" numberOfLines={1} style={{ fontSize: 14 }}>{team.name}</Text>
-                <View className="mt-0.5 flex-row items-center">
-                  <Ionicons name="location" size={12} color={colors.muted} />
-                  <Text className="ml-1 flex-1 text-muted" numberOfLines={1} style={{ fontSize: 11.5 }}>{team.location || team.profiles?.city || "Location not set"}</Text>
-                </View>
-              </View>
-            </Pressable>
-          )}
-        />
-      );
-    }
-
     return (
       <FlatList
         data={teams}
