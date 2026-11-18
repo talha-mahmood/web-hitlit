@@ -29,6 +29,53 @@ import { signOutWithPushCleanup } from "../../lib/pushNotifications";
 
 type Nav = NativeStackNavigationProp<ProfileStackParamList, "AccountSettings">;
 
+function SettingsRow({
+  icon,
+  iconBg,
+  iconFg,
+  label,
+  subtitle,
+  onPress,
+  showChevron = true,
+  isLast = false,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  iconBg: string;
+  iconFg: string;
+  label: string;
+  subtitle?: string;
+  onPress?: () => void;
+  showChevron?: boolean;
+  isLast?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      className={`flex-row items-center px-4 py-3.5 ${isLast ? "" : "border-b border-border"}`}
+      style={{ gap: 12 }}
+    >
+      <View
+        className="items-center justify-center rounded-xl"
+        style={{ width: 36, height: 36, backgroundColor: iconBg }}
+      >
+        <Ionicons name={icon} size={18} color={iconFg} />
+      </View>
+      <View className="flex-1">
+        <Text className="text-ink font-semibold text-base" numberOfLines={1}>
+          {label}
+        </Text>
+        {subtitle ? (
+          <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {showChevron && <Ionicons name="chevron-forward" size={18} color={colors.muted} />}
+    </Pressable>
+  );
+}
+
 function SectionCard({
   icon,
   iconBg = colors.primaryLight,
@@ -154,73 +201,57 @@ export default function AccountSettingsScreen() {
   return (
     <KeyboardAvoidingView className="flex-1 bg-app" behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <View
-        style={{ paddingTop: insets.top + 16, paddingHorizontal: 14, paddingBottom: 22 }}
+        style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 16 }}
       >
-        <View className="flex-row items-center">
-          <Pressable onPress={() => navigation.goBack()} hitSlop={8} className="mr-3 p-1">
-            <Ionicons name="arrow-back" size={24} color={colors.ink} />
+        <View className="flex-row items-center" style={{ gap: 12 }}>
+          <Pressable
+            onPress={() => navigation.goBack()}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            className="items-center justify-center rounded-full bg-surfaceRaised"
+            style={{ width: 42, height: 42 }}
+          >
+            <Ionicons name="arrow-back" size={21} color={colors.ink} />
           </Pressable>
-          <View className="flex-1">
-            <Text className="text-xl font-extrabold text-ink">Account Settings</Text>
-            <Text className="text-muted text-sm mt-0.5">Manage your account details</Text>
-          </View>
+          <Text className="flex-1 text-center text-ink font-extrabold" style={{ fontSize: 20 }}>
+            Profile
+          </Text>
+          <View style={{ width: 42 }} />
         </View>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-        <View className="bg-surface rounded-2xl p-4 mb-4 flex-row items-center" style={{ ...cardShadow, gap: 12 }}>
-          <View
-            className="items-center justify-center rounded-full"
-            style={{ width: 44, height: 44, backgroundColor: colors.primaryLight }}
-          >
-            <Ionicons name="mail-outline" size={20} color={colors.primaryDark} />
-          </View>
-          <View className="flex-1">
-            <Text className="text-muted text-xs">Email</Text>
-            <Text className="text-ink font-bold text-sm mt-0.5" numberOfLines={1}>
-              {profile?.email ?? "—"}
-            </Text>
-          </View>
-        </View>
-
+        <Text className="font-bold mb-2" style={{ color: colors.muted, fontSize: 12, letterSpacing: 0.8 }}>
+          ACCOUNT
+        </Text>
         {/* My Bookings is hidden for now — no payment method is integrated
             yet, so there's nothing real to show here. */}
-        <Pressable
-          onPress={() => navigation.navigate("HelpGuide")}
-          accessibilityRole="button"
-          className="bg-surface rounded-2xl flex-row items-center p-4 mb-4"
-          style={{ ...cardShadow, gap: 12 }}
-        >
-          <View
-            className="items-center justify-center rounded-full"
-            style={{ width: 44, height: 44, backgroundColor: colors.primaryLight }}
-          >
-            <Ionicons name="book-outline" size={20} color={colors.primaryDark} />
-          </View>
-          <View className="flex-1">
-            <Text className="text-ink font-bold text-base">Help & User Guide</Text>
-            <Text className="text-muted text-sm mt-0.5">Learn how to use HitLit</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-        </Pressable>
-
-        <Pressable
-          onPress={() => navigation.navigate("BlockedUsers")}
-          className="bg-surface rounded-2xl flex-row items-center p-4 mb-4"
-          style={{ ...cardShadow, gap: 12 }}
-        >
-            <View
-              className="items-center justify-center rounded-full"
-              style={{ width: 44, height: 44, backgroundColor: colors.primaryLight }}
-            >
-              <Ionicons name="hand-left-outline" size={20} color={colors.primaryDark} />
-            </View>
-            <View className="flex-1">
-              <Text className="text-ink font-bold text-base">Blocked Users</Text>
-              <Text className="text-muted text-sm mt-0.5">Manage who you've blocked</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-        </Pressable>
+        <View className="bg-surface rounded-2xl border border-border mb-6" style={cardShadow}>
+          <SettingsRow
+            icon="mail-outline"
+            iconBg={colors.primaryLight}
+            iconFg={colors.primaryDark}
+            label="Email"
+            subtitle={profile?.email ?? "—"}
+            showChevron={false}
+          />
+          <SettingsRow
+            icon="book-outline"
+            iconBg={colors.primaryLight}
+            iconFg={colors.primaryDark}
+            label="Help & User Guide"
+            onPress={() => navigation.navigate("HelpGuide")}
+          />
+          <SettingsRow
+            icon="hand-left-outline"
+            iconBg={colors.primaryLight}
+            iconFg={colors.primaryDark}
+            label="Blocked Users"
+            onPress={() => navigation.navigate("BlockedUsers")}
+            isLast
+          />
+        </View>
 
         <SectionCard icon="person-outline" title="Display Name" subtitle="This name will be visible to other players.">
           <FieldInput value={name} onChangeText={setName} placeholder="Your name" maxLength={60} />
@@ -352,11 +383,11 @@ export default function AccountSettingsScreen() {
             await signOutGoogle();
             signOutWithPushCleanup();
           }}
-          className="mt-4"
+          className="mt-4 rounded-full py-4 flex-row items-center justify-center"
+          style={{ backgroundColor: colors.danger, gap: 8 }}
         >
-          <GradientFill className="rounded-xl py-4 items-center">
-            <Text className="text-jazba-white font-semibold" style={{ fontSize: 17 }}>Sign out</Text>
-          </GradientFill>
+          <Ionicons name="log-out-outline" size={19} color="white" />
+          <Text className="text-white font-bold" style={{ fontSize: 17 }}>Logout</Text>
         </Pressable>
       </ScrollView>
 
