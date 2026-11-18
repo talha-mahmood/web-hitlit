@@ -239,6 +239,13 @@ export default function HomeScreen() {
     () => nearbySquads.filter(({ item }) => item.group_type === "club"),
     [nearbySquads]
   );
+  // Plain browse-only listing — unlike nearbyChallengeTeams, this isn't
+  // scoped to teams you can challenge (same unfiltered shape nearbyClubs
+  // already uses for "Clubs near you").
+  const nearbyTeams = useMemo(
+    () => nearbySquads.filter(({ item }) => item.group_type === "team"),
+    [nearbySquads]
+  );
   const nearbyEvents = useMemo(
     () =>
       withDistance(events ?? [], coords, (e: EventListItem) => ({
@@ -493,6 +500,27 @@ export default function HomeScreen() {
           )}
           onSeeAll={() => navigation.navigate("ChallengeTeams", { sportId: selectedSportId ?? undefined })}
           seeAllLabel="See all"
+        />
+
+        <NearbySection
+          title="Teams near you"
+          titleIcon="people"
+          data={nearbyTeams}
+          isLoading={squadsLoading}
+          emptyIcon="people-outline"
+          emptyLabel="No teams near you yet"
+          keyExtractor={(s: SquadListItem) => s.id}
+          renderItem={({ item }) => (
+            <View style={{ width: VENUE_CARD_WIDTH }}>
+              <HomeSquadCard
+                squad={item}
+                currentUserId={userId}
+                myGender={profile?.gender}
+                onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
+              />
+            </View>
+          )}
+          onSeeAll={() => navigation.navigate("ExploreTeams", undefined)}
         />
 
         <NearbySection

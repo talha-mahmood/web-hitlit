@@ -107,6 +107,8 @@ export type HomeStackParamList = {
   // squads only, same pattern CommunityStackNavigator's ExploreTrainingCamps
   // already uses for training camps.
   ExploreClubs: undefined;
+  // "Teams near you" row — same pattern, locked to team-type squads.
+  ExploreTeams: undefined;
   CreateSquad: CreateSquadRouteParams;
   SquadDetail: { squadId: string };
   SquadChat: { squadId: string; squadName?: string };
@@ -166,6 +168,9 @@ export default function HomeStackNavigator() {
       <Stack.Screen name="SquadsList" component={SquadsListScreen} />
       <Stack.Screen name="ExploreClubs">
         {(props) => <SquadsListScreen {...props} lockedGroupType="club" />}
+      </Stack.Screen>
+      <Stack.Screen name="ExploreTeams">
+        {(props) => <SquadsListScreen {...props} lockedGroupType="team" />}
       </Stack.Screen>
       <Stack.Screen name="CreateSquad" component={CreateSquadScreen} />
       <Stack.Screen name="SquadDetail" component={SquadDetailScreen} />
