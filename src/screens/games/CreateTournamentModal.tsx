@@ -224,7 +224,6 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
       Alert.alert("Missing Info", "Groups + Knockout needs at least 4 teams.");
       return;
     }
-
     setSubmitting(true);
 
     // Daily timing isn't collected in this simplified form — default to a

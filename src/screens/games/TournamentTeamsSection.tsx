@@ -815,6 +815,10 @@ export default function TournamentTeamsSection({
   // player-facing copy needs to say "game" instead of "tournament" there.
   const isTournament = game.game_type === "TOURNAMENT";
   const noun: "tournament" | "game" = isTournament ? "tournament" : "game";
+  // Once a game/tournament has run its course (set automatically once its
+  // end time passes — see expire_games), the roster is frozen: no one, host
+  // included, can join, invite, fill, or manually add a player anymore.
+  const isCompleted = game.status === "COMPLETED";
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showJoinTeamModal, setShowJoinTeamModal] = useState(false);
   const [invitePlayerTeamId, setInvitePlayerTeamId] = useState<string | null>(null);
@@ -859,7 +863,7 @@ export default function TournamentTeamsSection({
           t.tournament_team_members.some((m) => m.user_id === userId && m.status === "JOINED")
       )
     : undefined;
-  const canCreateTeam = !myTeam && requiredTeams > 0 && activeTeams.length < requiredTeams && !genderMismatch;
+  const canCreateTeam = !myTeam && requiredTeams > 0 && activeTeams.length < requiredTeams && !genderMismatch && !isCompleted;
   // Only reason the top "Create Team" button would otherwise be showing —
   // used to surface an explanation instead of just silently hiding it.
   const hiddenByGenderOnly = !myTeam && requiredTeams > 0 && activeTeams.length < requiredTeams && genderMismatch;
@@ -1019,7 +1023,7 @@ export default function TournamentTeamsSection({
           {/* The host can add themselves straight onto any existing,
               not-yet-full team — hidden again once they're already on one
               (see myTeam); leaving that team brings this back. */}
-          {isHost && !myTeam && (
+          {isHost && !myTeam && !isCompleted && (
             <Pressable onPress={() => setShowJoinTeamModal(true)} style={primaryButtonShadow}>
               <LinearGradient
                 colors={[colors.primaryDark, "#18C66A"]}
@@ -1079,9 +1083,9 @@ export default function TournamentTeamsSection({
               onApprove={() => handleApprove(team.id)}
               onReject={() => handleReject(team.id)}
               onOpenChat={() => navigation.navigate("TeamChat", { teamId: team.id, teamName: team.name, sportName: game.sports?.name })}
-              onInvitePlayer={userId ? () => setInvitePlayerTeamId(team.id) : undefined}
+              onInvitePlayer={userId && !isCompleted ? () => setInvitePlayerTeamId(team.id) : undefined}
               onAddTeam={
-                userId
+                userId && !isCompleted
                   ? () =>
                       navigation.navigate("AddTeam", {
                         gameId: game.id,
@@ -1092,8 +1096,8 @@ export default function TournamentTeamsSection({
                       })
                   : undefined
               }
-              onAddManually={userId ? () => setAddManuallyTeamId(team.id) : undefined}
-              onJoinTeam={userId ? () => handleJoinTeam(team.id) : undefined}
+              onAddManually={userId && !isCompleted ? () => setAddManuallyTeamId(team.id) : undefined}
+              onJoinTeam={userId && !isCompleted ? () => handleJoinTeam(team.id) : undefined}
               onRemoveMember={handleRemoveMember}
               genderMismatch={genderMismatch}
               gameGenderLabel={gameGenderLabel}

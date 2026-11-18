@@ -173,11 +173,11 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
       Alert.alert("Missing Info", "Please select a team size.");
       return;
     }
-
     setSubmitting(true);
 
     // Time-of-day isn't collected in this simplified form — default to a
-    // 1-hour window, same idea as Create Tournament's dropped Daily Time.
+    // 1-hour window; the host can set the real start/end time later from
+    // the game's own "Select Time" on its detail page.
     const defaultStartTime = "09:00";
     const singleDayEnd = addMinutesWithOverflow(defaultStartTime, 60);
     const endDateValue = singleDayEnd.daysOverflow > 0 ? addDays(date, singleDayEnd.daysOverflow) : null;

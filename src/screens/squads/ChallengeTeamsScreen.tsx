@@ -204,7 +204,7 @@ export default function ChallengeTeamsScreen() {
           const alreadyPending = pendingReceiverIds.has(team.id);
           return (
             <Pressable
-              onPress={() => navigation.navigate("SquadDetail", { squadId: team.id })}
+              onPress={() => navigation.navigate("SquadDetail", { squadId: team.id, showChallengeCta: true })}
               className="mb-1.5 flex-row items-center rounded-2xl border border-border bg-surface px-2 py-1.5"
               style={{ minHeight: 56, ...cardShadow }}
             >

@@ -77,7 +77,7 @@ export type CommunityStackParamList = {
   SquadsList: undefined;
   ExploreTrainingCamps: undefined;
   CreateSquad: CreateSquadRouteParams;
-  SquadDetail: { squadId: string; initialTab?: "manage" };
+  SquadDetail: { squadId: string; initialTab?: "manage"; showChallengeCta?: boolean };
   SquadChat: { squadId: string; squadName?: string };
   EditSquad: { squadId: string };
   HostEvent: undefined;

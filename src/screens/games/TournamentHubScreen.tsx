@@ -103,7 +103,9 @@ type HubTab = (typeof HUB_TABS)[number];
 // non-host content for this slot, so its tab list omits MANAGE entirely
 // for non-hosts instead of relabeling it (see visibleTabs below).
 function hubTabLabel(t: HubTab, isHost: boolean, isTournament: boolean): string {
-  return t === "MANAGE" && !isHost && isTournament ? "SCORING" : t;
+  if (t === "MANAGE" && !isHost && isTournament) return "SCORING";
+  if (t === "MATCHES" && !isTournament) return "MATCH";
+  return t;
 }
 
 function HubTabBar({
@@ -1154,6 +1156,7 @@ function GameManageTab({ gameId }: { gameId: string }) {
   const hasEnded = new Date(`${game.end_date ?? game.game_date}T${game.end_time}+05:00`).getTime() < Date.now();
   const isOpen = (game.status === "OPEN" || game.status === "FULL") && !hasEnded;
   const isCancelled = game.status === "CANCELLED";
+  const isCompleted = game.status === "COMPLETED";
   const hasLinkedVenue = !!game.venue_id;
   const hasCustomVenue = !!game.custom_venue_name;
   const isVenueBooked = hasLinkedVenue ? !!game.booking_id || game.venue_contacted : hasCustomVenue;
@@ -1225,15 +1228,19 @@ function GameManageTab({ gameId }: { gameId: string }) {
         <View>
           <Text className="text-ink font-semibold text-sm mb-3">Invite &amp; Manage Players</Text>
           <View style={{ gap: 10 }}>
-            <Pressable onPress={() => setShowInviteModal(true)} className="flex-row items-center border border-border rounded-xl px-4 py-3" style={{ gap: 10 }}>
-              <Ionicons name="person-add-outline" size={18} color={colors.primaryDark} />
-              <Text className="text-ink font-semibold text-sm">Invite Players</Text>
-            </Pressable>
-            <Pressable onPress={() => setShowInviteSquadModal(true)} className="flex-row items-center border border-border rounded-xl px-4 py-3" style={{ gap: 10 }}>
-              <Ionicons name="people-outline" size={18} color={colors.primaryDark} />
-              <Text className="text-ink font-semibold text-sm">Invite a Squad</Text>
-            </Pressable>
-            {emptySlots > 0 && !isCancelled && !hasEnded && (
+            {!isCancelled && !isCompleted && (
+              <>
+                <Pressable onPress={() => setShowInviteModal(true)} className="flex-row items-center border border-border rounded-xl px-4 py-3" style={{ gap: 10 }}>
+                  <Ionicons name="person-add-outline" size={18} color={colors.primaryDark} />
+                  <Text className="text-ink font-semibold text-sm">Invite Players</Text>
+                </Pressable>
+                <Pressable onPress={() => setShowInviteSquadModal(true)} className="flex-row items-center border border-border rounded-xl px-4 py-3" style={{ gap: 10 }}>
+                  <Ionicons name="people-outline" size={18} color={colors.primaryDark} />
+                  <Text className="text-ink font-semibold text-sm">Invite a Squad</Text>
+                </Pressable>
+              </>
+            )}
+            {emptySlots > 0 && !isCancelled && !hasEnded && !isCompleted && (
               <Pressable onPress={() => setShowAddManualPlayer(true)} className="flex-row items-center border border-border rounded-xl px-4 py-3" style={{ gap: 10 }}>
                 <Ionicons name="person-outline" size={18} color={colors.primaryDark} />
                 <Text className="text-ink font-semibold text-sm">Add Player Manually</Text>

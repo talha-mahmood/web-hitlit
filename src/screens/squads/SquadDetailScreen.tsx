@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, RefreshControl, Modal } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
+import { useIsFocused, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -18,11 +18,12 @@ import {
   useSetSquadJoinBlocked,
   useSetMemberHost,
   useUpdateSquad,
+  useTeamChallenges,
 } from "../../hooks/useSquads";
 import LocationMapPicker from "../../components/LocationMapPicker";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import { useSquadChatUnreadCount } from "../../hooks/useSquadMessages";
-import { usePendingSquadInvites, useRespondToSquadInvite } from "../../hooks/useSquadTeamFill";
+import { usePendingSquadInvites, useRespondToSquadInvite, useMyOwnedSquads } from "../../hooks/useSquadTeamFill";
 import {
   useMyPendingSquadInvite,
   useCreateSquadInvite,
@@ -37,6 +38,9 @@ import type { SquadsStackParamList } from "../../navigation/SquadsStackNavigator
 import JoinRequestModal from "../../components/JoinRequestModal";
 import InviteUsersModal from "../../components/InviteUsersModal";
 import AddMemberByIdModal from "../../components/AddMemberByIdModal";
+import TeamManagerRequiredModal from "../../components/challenges/TeamManagerRequiredModal";
+import TeamChallengeComposerModal from "../../components/challenges/TeamChallengeComposerModal";
+import type { SquadListItem } from "../../lib/api/squads";
 import SquadTeamTabBar, { type SquadTeamTab } from "../../components/SquadTeamTabBar";
 import SquadTeamOverview from "../../components/SquadTeamOverview";
 import SquadTeamPlayers from "../../components/SquadTeamPlayers";
@@ -209,12 +213,18 @@ export default function SquadDetailScreen() {
   const { params } = useRoute<DetailRoute>();
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
+  const focused = useIsFocused();
   const userId = useAuthStore((s) => s.session?.user.id);
   const myGender = useProfileStore((s) => s.profile?.gender);
   const [codeCopied, setCodeCopied] = useState(false);
   const [showJoinModal, setShowJoinModal] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showAddByIdModal, setShowAddByIdModal] = useState(false);
+  // Challenge flow — only reachable via showChallengeCta (opened from the
+  // Challenge a Team list), same hooks/modals that screen itself uses.
+  const [challengeManagerModalVisible, setChallengeManagerModalVisible] = useState(false);
+  const [challengeComposerVisible, setChallengeComposerVisible] = useState(false);
+  const pendingChallengeAfterTeamCreate = useRef(false);
   // A join-request notification sends the host straight to Manage instead
   // of defaulting to Home — see notificationTarget.ts.
   const [teamTab, setTeamTab] = useState<SquadTeamTab>(params.initialTab === "manage" ? "manage" : "detail");
@@ -241,6 +251,25 @@ export default function SquadDetailScreen() {
   const declineInvite = useDeclineSquadInvite(params.squadId);
   const { data: gameInvites } = usePendingSquadInvites(params.squadId);
   const respondToGameInvite = useRespondToSquadInvite(params.squadId);
+  const { data: myManagedTeams = [], refetch: refetchMyManagedTeams } = useMyOwnedSquads(params.showChallengeCta ? userId : undefined);
+  const myManagedTeamIds = useMemo(() => myManagedTeams.map((t) => t.id).sort(), [myManagedTeams]);
+  const { data: myChallenges = [] } = useTeamChallenges(params.showChallengeCta ? myManagedTeamIds : []);
+
+  // Resumes "Challenge" automatically once the user comes back here having
+  // just created a matching team via TeamManagerRequiredModal's "Create
+  // Team" button — same pattern ChallengeTeamsScreen uses for its own list.
+  useEffect(() => {
+    if (!params.showChallengeCta || !focused) return;
+    void refetchMyManagedTeams();
+  }, [focused, params.showChallengeCta, refetchMyManagedTeams]);
+
+  useEffect(() => {
+    if (!focused || !pendingChallengeAfterTeamCreate.current || !squad) return;
+    if (myManagedTeams.some((team) => team.group_type === "team" && team.sport_id === squad.sport_id)) {
+      pendingChallengeAfterTeamCreate.current = false;
+      setChallengeComposerVisible(true);
+    }
+  }, [focused, myManagedTeams, squad]);
 
   if (isLoading) {
     return (
@@ -409,6 +438,35 @@ export default function SquadDetailScreen() {
         },
       },
     ]);
+  };
+
+  // Challenge flow (showChallengeCta only) — a squad already fully matching
+  // TeamChallengeComposerModal's SquadListItem shape, just missing the
+  // profile/member fields this detail screen's lighter DETAIL_SELECT never
+  // fetched (and the modal never reads).
+  const challengeOpponent: SquadListItem | null = params.showChallengeCta
+    ? {
+        ...squad,
+        profiles: squad.profiles ? { ...squad.profiles, latitude: null, longitude: null, city: null } : null,
+        squad_members: squad.squad_members.map((m) => ({
+          id: m.id,
+          status: m.status,
+          user_id: m.user_id,
+          role: m.role,
+          profiles: m.profiles ? { avatar: m.profiles.avatar, full_name: m.profiles.full_name } : null,
+        })),
+      }
+    : null;
+  const challengePending = myChallenges.some(
+    (c) => c.status === "pending" && myManagedTeamIds.includes(c.sender_squad_id) && c.receiver_squad_id === squad.id
+  );
+
+  const handleChallenge = () => {
+    if (myManagedTeams.some((team) => team.group_type === "team" && team.sport_id === squad.sport_id)) {
+      setChallengeComposerVisible(true);
+    } else {
+      setChallengeManagerModalVisible(true);
+    }
   };
 
   const handleRespondGameInvite = (inviteId: string, accept: boolean) => {
@@ -815,7 +873,19 @@ export default function SquadDetailScreen() {
           inline above, under "Captained by"). */}
       {!hasJoined && (
       <View className="absolute bottom-0 left-0 right-0 bg-surface border-t border-border px-3.5 pt-3 pb-3">
-        {isBusy ? (
+        {params.showChallengeCta ? (
+          challengePending ? (
+            <View className="bg-gray-100 rounded-xl py-4 items-center">
+              <Text className="text-muted font-semibold">Challenge Pending</Text>
+            </View>
+          ) : (
+            <Pressable onPress={handleChallenge} style={primaryButtonShadow}>
+              <GradientFill className="rounded-xl py-4 items-center">
+                <Text className="text-jazba-white font-semibold text-base">Challenge</Text>
+              </GradientFill>
+            </Pressable>
+          )
+        ) : isBusy ? (
           <ActivityIndicator color={colors.primary} />
         ) : hasRequested ? (
           <View style={{ gap: 8 }}>
@@ -1000,6 +1070,31 @@ export default function SquadDetailScreen() {
         squadId={squad.id}
         excludeUserIds={[squad.squad_owner_id, ...squad.squad_members.map((m) => m.user_id)]}
         disabledReason={isFull ? `This ${nounLower} is full.` : undefined}
+      />
+
+      <TeamManagerRequiredModal
+        visible={challengeManagerModalVisible}
+        onClose={() => setChallengeManagerModalVisible(false)}
+        onCreateTeam={() => {
+          pendingChallengeAfterTeamCreate.current = true;
+          setChallengeManagerModalVisible(false);
+          navigation.navigate("CreateSquad", { presetType: "team", lockType: true, presetSportId: squad.sport_id ?? undefined, lockSport: true });
+        }}
+      />
+
+      <TeamChallengeComposerModal
+        visible={challengeComposerVisible}
+        senderTeams={myManagedTeams.filter((team) => team.group_type === "team")}
+        opponent={challengeOpponent}
+        onClose={() => setChallengeComposerVisible(false)}
+        onSent={() => {
+          setChallengeComposerVisible(false);
+          // showChallengeCta is only ever set from ChallengeTeamsScreen,
+          // which lives in HomeStackNavigator — "TeamChallenges" is a real
+          // screen there even though it isn't part of SquadsStackParamList
+          // (the type this file's own Nav is declared against).
+          (navigation.navigate as (screen: string, params?: unknown) => void)("TeamChallenges", undefined);
+        }}
       />
 
       <Modal visible={locationModalVisible} animationType="fade" transparent onRequestClose={() => setLocationModalVisible(false)}>

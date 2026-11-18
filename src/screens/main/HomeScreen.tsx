@@ -494,7 +494,7 @@ export default function HomeScreen() {
                 distanceLabel={km !== null ? formatDistanceKm(km) : undefined}
                 onChallenge={managedTeams.some((team) => team.id === item.id) ? undefined : () => beginChallenge(item)}
                 challengePending={pendingChallengeReceiverIds.has(item.id)}
-                onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
+                onPress={() => navigation.navigate("SquadDetail", { squadId: item.id, showChallengeCta: true })}
               />
             </View>
           )}

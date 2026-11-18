@@ -20,7 +20,7 @@ import type { CreateSquadRouteParams } from "./addTeamTypes";
 export type SquadsStackParamList = {
   SquadsList: undefined;
   CreateSquad: CreateSquadRouteParams;
-  SquadDetail: { squadId: string; initialTab?: "manage" };
+  SquadDetail: { squadId: string; initialTab?: "manage"; showChallengeCta?: boolean };
   SquadChat: { squadId: string; squadName?: string };
   EditSquad: { squadId: string };
   PlayerProfile: { userId: string; sportId?: string; sportName?: string };
