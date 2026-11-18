@@ -242,11 +242,14 @@ function TeamCard({
     !isJoinedMember &&
     !genderMismatch &&
     belongsToFillingSquad;
-  // Host can pull a member off the roster under the same pre-venue-booked
-  // window a member can leave under themselves (see enforce_team_roster_rules).
+  // Host can pull a member off the roster only before the team is settled —
+  // once it's APPROVED (host-filled, or explicitly approved — see
+  // handleApprove), the roster is locked and the remove ("x") icon on each
+  // member no longer shows, same as it already disappears once the venue
+  // is booked.
   const canHostRemoveMembers =
     isHost &&
-    (team.status === "FORMING" || team.status === "PENDING_HOST_APPROVAL" || team.status === "APPROVED") &&
+    (team.status === "FORMING" || team.status === "PENDING_HOST_APPROVAL") &&
     !isVenueBooked;
 
   const chatButton = isJoinedMember ? (
@@ -925,9 +928,20 @@ export default function TournamentTeamsSection({
   };
 
   const handleApprove = (teamId: string) => {
-    approveTeam.mutate(teamId, {
-      onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not approve this team.")),
-    });
+    Alert.alert(
+      "Approve Team",
+      "Once approved, this team's roster will be locked — you won't be able to add or remove members anymore. Continue?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Approve",
+          onPress: () =>
+            approveTeam.mutate(teamId, {
+              onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not approve this team.")),
+            }),
+        },
+      ]
+    );
   };
 
   const handleReject = (teamId: string) => {
