@@ -2025,11 +2025,10 @@ function ManualMatchesPanel({
           return (
             <View key={round} className={idx > 0 ? "mt-4" : undefined}>
               <View
-                className="self-start flex-row items-center rounded-full px-4 py-2 mb-3"
-                style={{ gap: 6, backgroundColor: colors.primaryDark }}
+                className="self-start rounded-full px-4 py-2 mb-3"
+                style={{ backgroundColor: colors.primaryDark }}
               >
                 <Text className="text-jazba-white text-sm font-bold">{stageKey}</Text>
-                <Ionicons name="chevron-down" size={14} color="white" />
               </View>
               <View style={{ gap: 8 }}>
                 {visibleMatches.map((m, mi) => (
