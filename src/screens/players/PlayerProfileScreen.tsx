@@ -29,7 +29,7 @@ import GradientFill from "../../components/GradientFill";
 import SelectSportModal from "../../components/SelectSportModal";
 import PlayerStatCards from "../../components/PlayerStatCards";
 import JerseyNumberCard from "../../components/JerseyNumberCard";
-import PlayerCricketOverview from "../../components/PlayerCricketOverview";
+import PlayerCricketOverview, { usePlayerCricketMatches } from "../../components/PlayerCricketOverview";
 import PlayerCricketStatistics from "../../components/PlayerCricketStatistics";
 import PlayerCricketMatches from "../../components/PlayerCricketMatches";
 import PlayerTeamSquadsList from "../../components/PlayerTeamSquadsList";
@@ -37,7 +37,7 @@ import PlayerCricketTournaments from "../../components/PlayerCricketTournaments"
 import PlayerCricketClubs from "../../components/PlayerCricketClubs";
 import PlayerCricketInsights from "../../components/PlayerCricketInsights";
 import PlayerCricketCompare from "../../components/PlayerCricketCompare";
-import PlayerSportOverview from "../../components/PlayerSportOverview";
+import PlayerSportOverview, { usePlayerGenericFigures } from "../../components/PlayerSportOverview";
 import PlayerSportStatistics from "../../components/PlayerSportStatistics";
 import PlayerSportMatches from "../../components/PlayerSportMatches";
 import PlayerSportTournaments from "../../components/PlayerSportTournaments";
@@ -47,7 +47,8 @@ import PlayerSportCompare from "../../components/PlayerSportCompare";
 import { SkeletonDetailHeader } from "../../components/Skeleton";
 import ChatIcon from "../../components/ChatIcon";
 import { useDirectChatUnreadCount } from "../../hooks/useDirectMessages";
-import { classifySportKind, type GenericSport } from "../../lib/genericSportStats";
+import { classifySportKind, aggregateGeneric, type GenericSport } from "../../lib/genericSportStats";
+import { computePlayerFigures } from "../../lib/playerCricketStats";
 import type { HomeStackParamList } from "../../navigation/HomeStackNavigator";
 
 export type ProfileTab = "profile" | "overview" | "statistics" | "matches" | "teams" | "tournaments" | "clubs" | "insights" | "compare";
@@ -253,13 +254,35 @@ export default function PlayerProfileScreen() {
     }
   };
 
-  // match_results now covers every completed cricket match a player appears
-  // in — standalone "quick scorecard" matches (via the DB trigger that
-  // records them the moment they complete) and tournament bracket matches,
-  // including ones decided without an underlying cricket_matches scorecard
-  // at all — so these can come straight from it, same as every other sport.
-  const matchesWon = player?.matchesWonTotal ?? 0;
-  const matchesPlayed = player?.matchesPlayedTotal ?? 0;
+  // Once a specific sport is filtered, this tab's own numbers are computed
+  // exactly the same way the Overview tab's are — querying that sport's
+  // match table directly by name (genericSportStats.ts/playerCricketStats.ts),
+  // not the match_results/get_player_public_stats pipeline — so the two
+  // tabs can never drift apart again (same query, same cache entry even,
+  // since the queryKey matches PlayerSportOverview's own). "All Sports" (no
+  // filter) has no single table to query this way, so it still falls back
+  // to the RPC-backed totals below.
+  const { data: genericFigures } = usePlayerGenericFigures(genericSport, player?.fullName);
+  const genericTotals = genericFigures ? aggregateGeneric(genericFigures) : null;
+  const { data: cricketMatchesForTotals } = usePlayerCricketMatches(
+    resolvedSportKind === "cricket" ? player?.fullName : undefined,
+    filterSportId
+  );
+  const cricketFiguresForTotals =
+    resolvedSportKind === "cricket" && cricketMatchesForTotals && player?.fullName
+      ? computePlayerFigures(cricketMatchesForTotals, player.fullName)
+      : null;
+
+  const matchesWon = genericTotals
+    ? genericTotals.wins
+    : cricketFiguresForTotals
+      ? cricketFiguresForTotals.filter((f) => f.won === true).length
+      : (player?.matchesWonTotal ?? 0);
+  const matchesPlayed = genericTotals
+    ? genericTotals.matches
+    : cricketFiguresForTotals
+      ? cricketFiguresForTotals.length
+      : (player?.matchesPlayedTotal ?? 0);
   // Participation Score: the old activity-based number (games, tournaments,
   // hosting) — shown on its own card.
   const participationScore = computeRating(player);
@@ -551,7 +574,7 @@ export default function PlayerProfileScreen() {
                 <PlayerStatCards
                   data={{
                     rating,
-                    gamesPlayed: player.gamesPlayedTotal,
+                    gamesPlayed: matchesPlayed,
                     tournamentsPlayed: player.tournamentsPlayedTotal,
                     gamesHosted: player.gamesHostedTotal,
                     activeSquads: player.activeSquads,
@@ -566,7 +589,12 @@ export default function PlayerProfileScreen() {
                       value: sp.count,
                       color: sportChartColor(i),
                     })),
-                    totals: { runs: player.totalRuns, wickets: player.totalWickets, goals: player.totalGoals, assists: player.totalAssists },
+                    totals: {
+                      runs: player.totalRuns,
+                      wickets: player.totalWickets,
+                      goals: genericTotals?.goals ?? player.totalGoals,
+                      assists: genericTotals?.assists ?? player.totalAssists,
+                    },
                   }}
                   filterSportId={filterSportId}
                   filterSportName={filterSportName}
