@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, cardShadow } from "../constants/theme";
 import { SkeletonCardRows } from "./Skeleton";
+import { useThemeStore, getResolvedTheme } from "../store/themeStore";
 import {
   fetchGenericMatches,
   fetchPlayerGenericFigures,
@@ -46,9 +47,20 @@ function ResultBadge({ letter }: { letter: "W" | "L" | "D" }) {
   );
 }
 
+// Dark theme only — these cards have no border, just a drop shadow, so on a
+// background that's nearly the same shade as the card itself (dark theme's
+// surface vs app colors) they read as invisible — same fix PlayerStatCards'
+// own cards already got, now applied here too so the Overview tab's cards
+// look exactly like the Player Profile tab's. Light theme is untouched.
+function useDarkCardBorder() {
+  const isDark = useThemeStore((s) => getResolvedTheme(s) === "dark");
+  return isDark ? { borderWidth: 1, borderColor: colors.border } : null;
+}
+
 function StatPanel({ value, label, color }: { value: string; label: string; color: string }) {
+  const darkCardBorder = useDarkCardBorder();
   return (
-    <View className="flex-1 items-center rounded-2xl py-4" style={{ ...cardShadow, backgroundColor: colors.surface }}>
+    <View className="flex-1 items-center rounded-2xl py-4" style={{ ...cardShadow, backgroundColor: colors.surface, ...darkCardBorder }}>
       <Text className="font-extrabold" style={{ fontSize: 22, color }}>
         {value}
       </Text>
@@ -58,8 +70,9 @@ function StatPanel({ value, label, color }: { value: string; label: string; colo
 }
 
 function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
+  const darkCardBorder = useDarkCardBorder();
   return (
-    <View className="bg-surface rounded-2xl p-4 mt-5" style={cardShadow}>
+    <View className="bg-surface rounded-2xl p-4 mt-5" style={{ ...cardShadow, ...darkCardBorder }}>
       <Text className="text-ink font-bold text-base mb-3">{title}</Text>
       {children}
     </View>

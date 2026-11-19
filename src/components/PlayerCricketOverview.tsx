@@ -17,6 +17,7 @@ import { supabase } from "../lib/supabase";
 import { uniqueChannelName } from "../lib/realtimeChannel";
 import GradientFill from "./GradientFill";
 import { SkeletonCardRows } from "./Skeleton";
+import { useThemeStore, getResolvedTheme } from "../store/themeStore";
 
 // Every match (any status) this player appears in — shared cache key so the
 // Overview/Statistics/Matches tabs all reuse the same single fetch.
@@ -127,9 +128,21 @@ function TogglePill({ options, value, onChange }: { options: string[]; value: st
   );
 }
 
+// Dark theme only — a plain surface card has no border, just a drop shadow,
+// so on a background nearly the same shade as the card it reads as
+// invisible — same fix PlayerStatCards'/PlayerSportOverview's own cards
+// already got. The colored bat/bowl/field StatPanel above is untouched
+// (its header/body colors are already visible, and deliberately pixel-
+// matched to the reference screenshots). Light theme is untouched.
+function useDarkCardBorder() {
+  const isDark = useThemeStore((s) => getResolvedTheme(s) === "dark");
+  return isDark ? { borderWidth: 1, borderColor: colors.border } : null;
+}
+
 function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
+  const darkCardBorder = useDarkCardBorder();
   return (
-    <View className="bg-surface rounded-2xl p-4 mt-5" style={cardShadow}>
+    <View className="bg-surface rounded-2xl p-4 mt-5" style={{ ...cardShadow, ...darkCardBorder }}>
       <Text className="text-ink font-bold text-base mb-3">{title}</Text>
       {children}
     </View>
