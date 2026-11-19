@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useGameDetail } from "../../hooks/useGames";
+import { useGameDetail, useCancelGame } from "../../hooks/useGames";
 import { useTournamentTeams } from "../../hooks/useTournamentTeams";
 import {
   useTournamentMatches,
@@ -126,6 +126,55 @@ function FlatSectionHeader({
         )}
       </View>
     </>
+  );
+}
+
+// Collapsible card chrome for the Dashboard (Manage) tab's own sections —
+// icon-in-a-circle, bold title, muted description, and a chevron that
+// toggles the content below. Same shape ManualGroupsPanel's own "Choose
+// Qualified Teams" card already used, now reused for the Setup/Groups/
+// Qualified Teams/Matches cards per the Manage-tab screenshot. Duplicated
+// into TournamentHubScreen.tsx too, same as this file's other small
+// presentational pieces.
+function ManageSection({
+  icon,
+  title,
+  description,
+  defaultExpanded = true,
+  badge,
+  children,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>["name"];
+  title: string;
+  description?: string;
+  defaultExpanded?: boolean;
+  badge?: string;
+  children: React.ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  return (
+    <View className="rounded-2xl bg-surface px-4" style={cardShadow}>
+      <Pressable onPress={() => setExpanded((v) => !v)} className="flex-row items-center py-4" style={{ gap: 12 }}>
+        <View className="items-center justify-center rounded-full" style={{ width: 40, height: 40, backgroundColor: colors.primaryLight }}>
+          <Ionicons name={icon} size={19} color={colors.primaryDark} />
+        </View>
+        <View className="flex-1">
+          <Text className="text-ink font-bold text-base">{title}</Text>
+          {description && <Text className="text-muted text-xs mt-0.5">{description}</Text>}
+        </View>
+        {badge && (
+          <View className="rounded-full px-2.5 py-1 mr-2" style={{ backgroundColor: colors.primaryLight }}>
+            <Text className="text-xs font-bold" style={{ color: colors.primaryDark }}>{badge}</Text>
+          </View>
+        )}
+        <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={20} color={colors.muted} />
+      </Pressable>
+      {expanded && (
+        <View className="pb-4" style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 14 }}>
+          {children}
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -1382,9 +1431,9 @@ function ManualGroupsPanel({
   const createPool = useCreatePool(gameId);
   const assignTeam = useAssignTeamToPool(gameId);
   const removeFromPool = useRemoveTeamFromPool(gameId);
-  const [expanded, setExpanded] = useState(false);
   const [statusModalTeam, setStatusModalTeam] = useState<{ id: string; name: string; manualStatus: ManualTeamStatus } | null>(null);
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
+  const [openPoolId, setOpenPoolId] = useState<string | null>(null);
 
   if (teams.length === 0) return null;
   const champion = teams.find((t) => t.manualStatus === "CHAMPION");
@@ -1443,15 +1492,18 @@ function ManualGroupsPanel({
 
   // showRemove is only ever true for a team already in a group (there's
   // nothing to remove an unassigned team from) — see the two call sites below.
-  const renderTeamRow = (t: { id: string; name: string; manualStatus: ManualTeamStatus; poolId: string | null }, showRemove: boolean) => {
+  // variant "card" is a standalone rounded row (inside a group's expanded
+  // team list); "list" is a flat divider row (the Qualified Teams card,
+  // matching the Manage-tab screenshot's plain list look).
+  const renderTeamRow = (t: { id: string; name: string; manualStatus: ManualTeamStatus; poolId: string | null }, showRemove: boolean, variant: "card" | "list" = "card") => {
     const meta = MANUAL_STATUS_META[t.manualStatus];
     const pool = t.poolId ? pools.find((p) => p.id === t.poolId) : undefined;
     const canRemove = showRemove && isHost && pool && !startedTeamIds.has(t.id);
     return (
       <View
         key={t.id}
-        className="flex-row items-center justify-between rounded-2xl px-3 py-2.5"
-        style={{ gap: 8, backgroundColor: colors.surface }}
+        className={variant === "card" ? "flex-row items-center justify-between rounded-2xl px-3 py-2.5" : "flex-row items-center justify-between border-b border-border py-3"}
+        style={variant === "card" ? { gap: 8, backgroundColor: colors.background } : { gap: 8 }}
       >
         <Pressable
           onPress={() => isHost && setStatusModalTeam(t)}
@@ -1471,7 +1523,7 @@ function ManualGroupsPanel({
               style={{ gap: 4, borderWidth: 1.5, borderColor: colors.primary }}
             >
               <Text className="text-sm font-bold text-primary">Select Status</Text>
-              <Ionicons name="add" size={16} color={colors.primary} />
+              <Ionicons name="chevron-down" size={14} color={colors.primary} />
             </View>
           ) : (
             <View className={`flex-row items-center rounded-full px-3 py-1.5 ${meta.pillClassName}`} style={{ gap: 4 }}>
@@ -1494,58 +1546,54 @@ function ManualGroupsPanel({
   };
 
   return (
-    <View className="mx-4 mt-4 rounded-2xl bg-surface px-4" style={cardShadow}>
-      {/* Collapsed behind a dropdown by default, same as the Game/Tournament
-          Details card — tapping the header reveals it. */}
-      <Pressable onPress={() => setExpanded((v) => !v)} className="flex-row items-center py-4" style={{ gap: 12 }}>
-        <View className="items-center justify-center rounded-full" style={{ width: 40, height: 40, backgroundColor: colors.primaryLight }}>
-          <Ionicons name="people-outline" size={19} color={colors.primaryDark} />
-        </View>
-        <View className="flex-1">
-          <Text className="text-ink font-bold text-base">Choose Qualified Teams</Text>
-          {isHost && <Text className="text-muted text-sm mt-0.5">Tap a team to set its status</Text>}
-        </View>
-        <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={20} color={colors.muted} />
-      </Pressable>
-
-      {expanded && (
-        <View className="pb-4" style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12 }}>
-          {champion && (
-            <View className="bg-primary-light rounded-xl py-3 items-center mb-3">
-              <Text className="text-primary-dark text-xs font-semibold">🏆 Tournament Champion: {champion.name}</Text>
+    <>
+      <View className="mx-4 mt-4">
+        <ManageSection icon="layers-outline" title="Groups" description="Create and manage groups for the tournament.">
+          {pools.length > 0 && (
+            <View className="flex-row flex-wrap mb-3" style={{ gap: 10 }}>
+              {pools.map((pool) => {
+                const teamsInPool = teams.filter((t) => t.poolId === pool.id);
+                const open = openPoolId === pool.id;
+                return (
+                  <View key={pool.id} style={{ flexBasis: "47%", flexGrow: 1 }}>
+                    <Pressable
+                      onPress={() => setOpenPoolId((id) => (id === pool.id ? null : pool.id))}
+                      className="flex-row items-center rounded-2xl px-3.5 py-3"
+                      style={{ gap: 10, backgroundColor: colors.background }}
+                    >
+                      <View className="items-center justify-center rounded-full" style={{ width: 32, height: 32, backgroundColor: colors.primaryLight }}>
+                        <Ionicons name="people-outline" size={15} color={colors.primaryDark} />
+                      </View>
+                      <View className="flex-1">
+                        <Text className="text-ink font-bold text-sm" numberOfLines={1}>{pool.name}</Text>
+                        <Text className="text-muted text-xs">{teamsInPool.length} {teamsInPool.length === 1 ? "Team" : "Teams"}</Text>
+                      </View>
+                      <Ionicons name={open ? "chevron-up" : "chevron-forward"} size={16} color={colors.muted} />
+                    </Pressable>
+                    {open && (
+                      <View className="mt-2" style={{ gap: 8 }}>
+                        {teamsInPool.length === 0 ? (
+                          <Text className="text-muted text-sm px-1">No teams assigned yet.</Text>
+                        ) : (
+                          teamsInPool.map((t) => renderTeamRow(t, true, "card"))
+                        )}
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
             </View>
           )}
 
           {isHost && (
-            <View className="items-end mb-3">
-              <Pressable onPress={() => setCreateGroupOpen(true)}>
-                <GradientFill className="flex-row items-center rounded-full px-4 py-2.5" style={{ gap: 6 }}>
-                  <Ionicons name="add-circle-outline" size={18} color="white" />
-                  <Text className="text-jazba-white text-sm font-bold">Add Group</Text>
-                </GradientFill>
-              </Pressable>
-            </View>
-          )}
-
-          {pools.map((pool) => {
-            const teamsInPool = teams.filter((t) => t.poolId === pool.id);
-            return (
-              <View key={pool.id} className="mb-3">
-                <Text className="text-ink text-sm font-bold mb-2">{pool.name}</Text>
-                {teamsInPool.length === 0 ? (
-                  <Text className="text-muted text-sm">No teams assigned yet.</Text>
-                ) : (
-                  <View style={{ gap: 8 }}>{teamsInPool.map((t) => renderTeamRow(t, true))}</View>
-                )}
-              </View>
-            );
-          })}
-
-          {unassigned.length > 0 && (
-            <View className="mb-1">
-              {pools.length > 0 && <Text className="text-ink text-sm font-bold mb-2">Unassigned</Text>}
-              <View style={{ gap: 8 }}>{unassigned.map((t) => renderTeamRow(t, false))}</View>
-            </View>
+            <Pressable
+              onPress={() => setCreateGroupOpen(true)}
+              className="flex-row items-center justify-center rounded-full py-3"
+              style={{ gap: 6, borderWidth: 1.5, borderColor: colors.primary }}
+            >
+              <Ionicons name="add-circle-outline" size={18} color={colors.primary} />
+              <Text className="font-bold text-sm" style={{ color: colors.primary }}>Add Group</Text>
+            </Pressable>
           )}
 
           {isHost && pools.length > 0 && unassigned.length > 0 && (
@@ -1574,8 +1622,19 @@ function ManualGroupsPanel({
               </ScrollView>
             </View>
           )}
-        </View>
-      )}
+        </ManageSection>
+      </View>
+
+      <View className="mx-4 mt-4">
+        <ManageSection icon="people-outline" title="Qualified Teams" description="Choose and manage the teams that qualified for this tournament.">
+          {champion && (
+            <View className="bg-primary-light rounded-xl py-3 items-center mb-3">
+              <Text className="text-primary-dark text-xs font-semibold">🏆 Tournament Champion: {champion.name}</Text>
+            </View>
+          )}
+          <View>{teams.map((t) => renderTeamRow(t, false, "list"))}</View>
+        </ManageSection>
+      </View>
 
       {statusModalTeam && (
         <ManualTeamStatusModal
@@ -1594,7 +1653,7 @@ function ManualGroupsPanel({
         onSubmit={handleCreateGroup}
         submitting={createPool.isPending}
       />
-    </View>
+    </>
   );
 }
 
@@ -1656,6 +1715,7 @@ function ManualMatchesPanel({
   onViewDetails: (match: TournamentMatch) => void;
   onWatchScorecard: (match: TournamentMatch) => void;
 }) {
+  const insets = useSafeAreaInsets();
   const { data: matches, isLoading } = useTournamentMatches(gameId);
   const addManualMatch = useAddManualMatch(gameId);
   const updateManualMatchTeams = useUpdateManualMatchTeams(gameId);
@@ -1669,6 +1729,10 @@ function ManualMatchesPanel({
   // groupPickRequired below. null is itself a real choice ("No Group",
   // for a cross-group stage like Semi-Final/Final), not "not chosen yet".
   const [draftPoolId, setDraftPoolId] = useState<string | null | "unset">("unset");
+  // Add-match form now lives behind a modal (the Manage-tab screenshot's
+  // own "+ Add a Match" button) instead of always inline — same fields/
+  // validation/mutation as before, just a different presentation.
+  const [addMatchOpen, setAddMatchOpen] = useState(false);
 
   if (isLoading) return null;
 
@@ -1728,6 +1792,7 @@ function ManualMatchesPanel({
           setDraftTeamA(null);
           setDraftTeamB(null);
           setDraftPoolId("unset");
+          setAddMatchOpen(false);
         },
         onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not add the match.")),
       }
@@ -1911,87 +1976,122 @@ function ManualMatchesPanel({
     </View>
   ) : null;
 
+  const addMatchModal = (
+    <Modal visible={addMatchOpen} animationType="slide" transparent onRequestClose={() => setAddMatchOpen(false)}>
+      <View className="flex-1 bg-black/40 justify-end">
+        <KeyboardAvoidingView behavior="padding">
+          <ScrollView
+            className="bg-surface rounded-t-3xl px-5 pt-5"
+            style={{ maxHeight: "85%" }}
+            contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
+          >
+            <View className="flex-row items-center justify-between mb-3">
+              <Text className="text-lg font-bold text-ink">Add a Match</Text>
+              <Pressable onPress={() => setAddMatchOpen(false)} hitSlop={8}>
+                <Ionicons name="close" size={22} color={colors.muted} />
+              </Pressable>
+            </View>
+            {addMatchForm}
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </View>
+    </Modal>
+  );
+
   if (!hasMatches) {
     if (!isHost) return null;
     return (
-      <View className="px-4">
-        <FlatSectionHeader label="Matches" subtitle="Add this tournament's first match by hand" />
-        {canAddMatches ? (
-          addMatchForm
-        ) : (
-          <Text className="text-muted text-xs">Add at least 2 eligible teams to this tournament before creating matches.</Text>
-        )}
+      <View className="mx-4 mt-4">
+        <ManageSection icon="calendar-outline" title="Matches" description="Add this tournament's first match by hand." badge={TOURNAMENT_FORMAT_LABEL.MANUAL}>
+          {canAddMatches ? (
+            addMatchForm
+          ) : (
+            <Text className="text-muted text-xs">Add at least 2 eligible teams to this tournament before creating matches.</Text>
+          )}
+        </ManageSection>
       </View>
     );
   }
 
   return (
-    <View className="px-4">
-      <FlatSectionHeader label="Matches" badge={TOURNAMENT_FORMAT_LABEL.MANUAL} />
-
-      {rounds.map((round, idx) => {
-        const roundMatches = allMatches.filter((m) => m.round === round);
-        const stageKey = roundLabel("MANUAL", round, roundMatches);
-        if (stageFilter !== null && stageFilter !== stageKey) return null;
-        const visibleMatches = roundMatches.filter((m) => matchPassesStatusFilter(m, statusFilter));
-        if (visibleMatches.length === 0) return null;
-        return (
-          <View key={round} className={idx > 0 ? "mt-4" : undefined}>
-            <Text className="text-ink text-sm font-bold mb-2">{stageKey}</Text>
-            <View style={{ gap: 8 }}>
-              {visibleMatches.map((m, mi) => (
-                <View key={m.id}>
-                  {isHost && m.status !== "COMPLETED" && (
-                    <View className="flex-row justify-end mb-1" style={{ gap: 14 }}>
-                      <Pressable onPress={() => setEditingMatch(m)} hitSlop={8} className="flex-row items-center" style={{ gap: 5 }}>
-                        <Ionicons name="pencil-outline" size={16} color={colors.muted} />
-                        <Text className="text-muted text-sm font-bold">Edit</Text>
-                      </Pressable>
-                      <Pressable onPress={() => handleDeleteMatch(m)} hitSlop={8} className="flex-row items-center" style={{ gap: 5 }}>
-                        <Ionicons name="trash-outline" size={16} color="#DC2626" />
-                        <Text className="text-sm font-bold" style={{ color: "#DC2626" }}>Remove</Text>
-                      </Pressable>
-                    </View>
-                  )}
-                  <MatchRow
-                    match={m}
-                    matchNumber={mi + 1}
-                    isEligible={!!m.team_a && !!m.team_b}
-                    isHost={isHost}
-                    isAssignedScorer={!!currentUserId && m.scorer_user_id === currentUserId}
-                    scorerName={getScorerName(m)}
-                    teamAStatus={m.team_a ? teamStatusById.get(m.team_a.id) : undefined}
-                    teamBStatus={m.team_b ? teamStatusById.get(m.team_b.id) : undefined}
-                    nrrByTeam={nrrByTeam}
-                    liveCricketMatchIds={liveCricketMatchIds}
-                    onGoToScorecard={() => onGoToScorecard(m)}
-                    onEnterScoreManually={() => onEnterScoreManually(m)}
-                    onSelectScorer={() => onSelectScorer(m)}
-                    onSetTime={isHost ? () => onSetTime(m) : undefined}
-                    onViewDetails={() => onViewDetails(m)}
-                    onWatchScorecard={() => onWatchScorecard(m)}
-                  />
-                </View>
-              ))}
+    <View className="mx-4 mt-4">
+      <ManageSection icon="calendar-outline" title="Matches" description="View and manage tournament matches." badge={TOURNAMENT_FORMAT_LABEL.MANUAL}>
+        {rounds.map((round, idx) => {
+          const roundMatches = allMatches.filter((m) => m.round === round);
+          const stageKey = roundLabel("MANUAL", round, roundMatches);
+          if (stageFilter !== null && stageFilter !== stageKey) return null;
+          const visibleMatches = roundMatches.filter((m) => matchPassesStatusFilter(m, statusFilter));
+          if (visibleMatches.length === 0) return null;
+          return (
+            <View key={round} className={idx > 0 ? "mt-4" : undefined}>
+              <View
+                className="self-start flex-row items-center rounded-full px-4 py-2 mb-3"
+                style={{ gap: 6, backgroundColor: colors.primaryDark }}
+              >
+                <Text className="text-jazba-white text-sm font-bold">{stageKey}</Text>
+                <Ionicons name="chevron-down" size={14} color="white" />
+              </View>
+              <View style={{ gap: 8 }}>
+                {visibleMatches.map((m, mi) => (
+                  <View key={m.id}>
+                    {isHost && m.status !== "COMPLETED" && (
+                      <View className="flex-row justify-end mb-1" style={{ gap: 14 }}>
+                        <Pressable onPress={() => setEditingMatch(m)} hitSlop={8} className="flex-row items-center" style={{ gap: 5 }}>
+                          <Ionicons name="pencil-outline" size={16} color={colors.muted} />
+                          <Text className="text-muted text-sm font-bold">Edit</Text>
+                        </Pressable>
+                        <Pressable onPress={() => handleDeleteMatch(m)} hitSlop={8} className="flex-row items-center" style={{ gap: 5 }}>
+                          <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                          <Text className="text-sm font-bold" style={{ color: "#DC2626" }}>Remove</Text>
+                        </Pressable>
+                      </View>
+                    )}
+                    <MatchRow
+                      match={m}
+                      matchNumber={mi + 1}
+                      isEligible={!!m.team_a && !!m.team_b}
+                      isHost={isHost}
+                      isAssignedScorer={!!currentUserId && m.scorer_user_id === currentUserId}
+                      scorerName={getScorerName(m)}
+                      teamAStatus={m.team_a ? teamStatusById.get(m.team_a.id) : undefined}
+                      teamBStatus={m.team_b ? teamStatusById.get(m.team_b.id) : undefined}
+                      nrrByTeam={nrrByTeam}
+                      liveCricketMatchIds={liveCricketMatchIds}
+                      onGoToScorecard={() => onGoToScorecard(m)}
+                      onEnterScoreManually={() => onEnterScoreManually(m)}
+                      onSelectScorer={() => onSelectScorer(m)}
+                      onSetTime={isHost ? () => onSetTime(m) : undefined}
+                      onViewDetails={() => onViewDetails(m)}
+                      onWatchScorecard={() => onWatchScorecard(m)}
+                    />
+                  </View>
+                ))}
+              </View>
             </View>
-          </View>
-        );
-      })}
+          );
+        })}
 
-      {champion ? (
-        <View className="bg-primary-light rounded-xl py-3 items-center mt-4">
-          <Text className="text-primary-dark text-xs font-semibold">
-            🏆 {champion.name} won the Final — tournament complete, no further matches can be added
-          </Text>
-        </View>
-      ) : (
-        canAddMatches && (
-          <View className="mt-4">
-            <Text className="text-ink text-xs font-semibold mb-2">Add a Match</Text>
-            {addMatchForm}
+        {champion ? (
+          <View className="bg-primary-light rounded-xl py-3 items-center mt-4">
+            <Text className="text-primary-dark text-xs font-semibold">
+              🏆 {champion.name} won the Final — tournament complete, no further matches can be added
+            </Text>
           </View>
-        )
-      )}
+        ) : (
+          canAddMatches && (
+            <Pressable
+              onPress={() => setAddMatchOpen(true)}
+              className="flex-row items-center justify-center rounded-full py-3 mt-4"
+              style={{ gap: 6, borderWidth: 1.5, borderColor: colors.primary }}
+            >
+              <Ionicons name="add-circle-outline" size={18} color={colors.primary} />
+              <Text className="font-bold text-sm" style={{ color: colors.primary }}>Add a Match</Text>
+            </Pressable>
+          )
+        )}
+      </ManageSection>
+
+      {addMatchModal}
 
       {editingMatch && (
         <ManualMatchEditorModal
@@ -2825,6 +2925,7 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
   };
   const setMatchScorer = useSetMatchScorer(gameId);
   const updateMatchSchedule = useUpdateMatchSchedule(gameId);
+  const cancelGame = useCancelGame();
   const [scorerModalMatchId, setScorerModalMatchId] = useState<string | null>(null);
   const [scheduleModalMatchId, setScheduleModalMatchId] = useState<string | null>(null);
   // Always "every status"/"every stage" now — the All/Upcoming/Completed and
@@ -2882,6 +2983,26 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
   const sportName = (game.sports?.name ?? "").trim().toLowerCase();
   const isCricketSport = isCricketFamily(sportName);
   const isVenueBooked = game.venue_id ? !!game.booking_id || game.venue_contacted : !!game.custom_venue_name;
+
+  // Same Book Venue / Cancel logic GameDetailScreen's own details page used
+  // before the tabbed redesign — lives in this tab's "Tournament Setup"
+  // card instead of the Hub's Home tab, per the Manage-tab-redesign
+  // screenshot.
+  const hasEndedForSetup = new Date(`${game.end_date ?? game.game_date}T${game.end_time}+05:00`).getTime() < Date.now();
+  const isOpenForSetup = (game.status === "OPEN" || game.status === "FULL") && !hasEndedForSetup;
+  const showBookVenue = !!game.venue_id || !!game.custom_venue_name;
+  const showSetup = isHost && isOpenForSetup && (showBookVenue || !isVenueBooked);
+
+  const handleCancelTournament = () => {
+    Alert.alert("Cancel Tournament", "This will cancel the tournament for all players. This cannot be undone.", [
+      { text: "Keep", style: "cancel" },
+      {
+        text: "Cancel Tournament",
+        style: "destructive",
+        onPress: () => cancelGame.mutate(game.id, { onSuccess: () => navigation.goBack(), onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not cancel.")) }),
+      },
+    ]);
+  };
 
   const allMatchesFlat = matches ?? [];
   // Manual format only — a team already paired into a match that's scoring/
@@ -3173,6 +3294,44 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
         contentContainerStyle={{ paddingBottom: 40 }}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
       >
+        {showSetup && (
+          <View className="mx-4 mt-4">
+            <ManageSection icon="settings-outline" title="Tournament Setup" description="Manage venue and tournament status.">
+              {cancelGame.isPending ? (
+                <ActivityIndicator color={colors.primary} />
+              ) : (
+                <View className="flex-row" style={{ gap: 12 }}>
+                  {showBookVenue && (
+                    <Pressable
+                      onPress={() => {
+                        if (isVenueBooked) return;
+                        navigation.navigate("VenueDetail", { venueId: game.venue_id!, forGameId: game.id });
+                      }}
+                      disabled={isVenueBooked}
+                      className="flex-1 flex-row items-center justify-center rounded-full py-3"
+                      style={{ gap: 6, borderWidth: 1.5, borderColor: isVenueBooked ? colors.border : colors.primary }}
+                    >
+                      <Ionicons name="location-outline" size={16} color={isVenueBooked ? colors.muted : colors.primary} />
+                      <Text className="font-bold text-sm" style={{ color: isVenueBooked ? colors.muted : colors.primary }}>
+                        {isVenueBooked ? "Venue Booked" : "Book Venue"}
+                      </Text>
+                    </Pressable>
+                  )}
+                  {!isVenueBooked && (
+                    <Pressable
+                      onPress={handleCancelTournament}
+                      className="flex-1 flex-row items-center justify-center rounded-full py-3"
+                      style={{ gap: 6, borderWidth: 1.5, borderColor: colors.danger }}
+                    >
+                      <Ionicons name="trash-outline" size={16} color={colors.danger} />
+                      <Text className="font-bold text-sm" style={{ color: colors.danger }}>Cancel Tournament</Text>
+                    </Pressable>
+                  )}
+                </View>
+              )}
+            </ManageSection>
+          </View>
+        )}
         {isPoolFormat ? (
           <>
             <GroupsPanel

@@ -59,7 +59,7 @@ import { useTournamentPools } from "../../hooks/useTournamentPools";
 import { useTournamentCricketStats } from "../../hooks/useTournamentCricketStats";
 import type { TournamentPlayerRow } from "../../lib/tournamentCricketStats";
 import { useAuthStore } from "../../store/authStore";
-import { colors, cardShadow, primaryButtonShadow } from "../../constants/theme";
+import { colors, cardShadow } from "../../constants/theme";
 import GradientFill from "../../components/GradientFill";
 import { getSportIcon } from "../../lib/sportIcons";
 import { GAME_SKILL_COLORS } from "../../lib/badgeColors";
@@ -300,7 +300,6 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   const handleMatchPress = useMatchPress(gameId, core.isCricketSport);
   const [codeCopied, setCodeCopied] = useState(false);
   const updateGame = useUpdateGame();
-  const cancelGame = useCancelGame();
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [timePickerVisible, setTimePickerVisible] = useState(false);
   const [draftStartTime, setDraftStartTime] = useState("09:00");
@@ -404,26 +403,6 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   // — kept in sync here too, not just on its detail page.
   const isCancelled = game.status === "CANCELLED";
   const hasEnded = new Date(`${game.end_date ?? game.game_date}T${game.end_time}+05:00`).getTime() < Date.now();
-  // Same Book Venue / Cancel block GameDetailScreen's own details page
-  // showed right under "Hosted by" before the tabbed redesign — restored
-  // here on Home with the exact same condition/logic.
-  const isTeamBased = game.number_of_teams != null;
-  const isOpen = (game.status === "OPEN" || game.status === "FULL") && !hasEnded;
-  const hasLinkedVenue = !!game.venue_id;
-  const hasCustomVenue = !!game.custom_venue_name;
-  const isVenueBooked = hasLinkedVenue ? !!game.booking_id || game.venue_contacted : hasCustomVenue;
-  const showBookVenue = isTeamBased && isHost && (hasLinkedVenue || hasCustomVenue);
-
-  const handleCancel = () => {
-    Alert.alert("Cancel Game", "This will cancel the game for all players. This cannot be undone.", [
-      { text: "Keep", style: "cancel" },
-      {
-        text: "Cancel Game",
-        style: "destructive",
-        onPress: () => cancelGame.mutate(game.id, { onSuccess: () => navigation.goBack(), onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not cancel.")) }),
-      },
-    ]);
-  };
 
   const approvedTeams = (core.teamsData ?? []).filter((t) => t.status !== "REJECTED");
   const recentMatches = core.matches
@@ -591,43 +570,6 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
           </View>
         </View>
       </View>
-
-      {isHost && isOpen && (showBookVenue || !isVenueBooked) && (
-        <View className="px-4 pt-4">
-          {cancelGame.isPending ? (
-            <ActivityIndicator color={colors.primary} />
-          ) : (
-            <>
-              {showBookVenue && (
-                <Pressable
-                  onPress={() => {
-                    if (isVenueBooked) return;
-                    navigation.navigate("VenueDetail", { venueId: game.venue_id!, forGameId: game.id });
-                  }}
-                  disabled={isVenueBooked}
-                  className="mb-3"
-                  style={isVenueBooked ? undefined : primaryButtonShadow}
-                >
-                  {isVenueBooked ? (
-                    <View className="rounded-xl py-4 items-center bg-gray-100">
-                      <Text className="font-semibold text-base text-muted">Venue Booked</Text>
-                    </View>
-                  ) : (
-                    <GradientFill className="rounded-xl py-4 items-center">
-                      <Text className="font-semibold text-base text-jazba-white">Book Venue</Text>
-                    </GradientFill>
-                  )}
-                </Pressable>
-              )}
-              {!isVenueBooked && (
-                <Pressable onPress={handleCancel} className="border border-danger rounded-xl py-4 items-center">
-                  <Text className="text-danger font-semibold">Cancel This Game</Text>
-                </Pressable>
-              )}
-            </>
-          )}
-        </View>
-      )}
 
       {approvedTeams.length > 0 && (
         <>
@@ -1181,6 +1123,48 @@ function TournamentStatisticsTab({ gameId }: { gameId: string }) {
 
 // ── MANAGE (regular game only) ───────────────────────────────────────────────
 
+// Collapsible card chrome every Manage-tab section shares — icon-in-a-circle,
+// bold title, muted description, and a chevron that toggles the content
+// below. Same shape ManualGroupsPanel's own "Choose Qualified Teams" card
+// already used (and the Game/Tournament Details card on GameDetailScreen),
+// now reused for every Setup/Groups/Qualified Teams/Matches card per the
+// Manage-tab screenshot. Duplicated into TournamentMatchesScreen.tsx too,
+// same as this file's other small presentational pieces.
+function ManageSection({
+  icon,
+  title,
+  description,
+  defaultExpanded = true,
+  children,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>["name"];
+  title: string;
+  description?: string;
+  defaultExpanded?: boolean;
+  children: React.ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  return (
+    <View className="rounded-2xl bg-surface px-4" style={cardShadow}>
+      <Pressable onPress={() => setExpanded((v) => !v)} className="flex-row items-center py-4" style={{ gap: 12 }}>
+        <View className="items-center justify-center rounded-full" style={{ width: 40, height: 40, backgroundColor: colors.primaryLight }}>
+          <Ionicons name={icon} size={19} color={colors.primaryDark} />
+        </View>
+        <View className="flex-1">
+          <Text className="text-ink font-bold text-base">{title}</Text>
+          {description && <Text className="text-muted text-xs mt-0.5">{description}</Text>}
+        </View>
+        <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={20} color={colors.muted} />
+      </Pressable>
+      {expanded && (
+        <View className="pb-4" style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 14 }}>
+          {children}
+        </View>
+      )}
+    </View>
+  );
+}
+
 // A regular team-based game's own host controls — Cancel/Book Venue, plus
 // the legacy flat-player-list invite controls (host-only, no-op for a
 // team-based game created after that flow's default changed, since every
@@ -1201,6 +1185,7 @@ function GameManageTab({ gameId }: { gameId: string }) {
   const sendSquadInvite = useSendGameSquadInvite(gameId);
   const { data: squadInvites } = useGameSquadInvitesForGame(gameId);
   const createInvite = useCreateGameInvite(gameId);
+  const cancelGame = useCancelGame();
 
   if (isLoading || !game) return <HubLoading />;
 
@@ -1215,6 +1200,27 @@ function GameManageTab({ gameId }: { gameId: string }) {
   const isCompleted = game.status === "COMPLETED";
   const isApprovingOrRejecting = approvePlayer.isPending || rejectPlayer.isPending;
 
+  // Same Book Venue / Cancel logic GameDetailScreen's own details page used
+  // before the tabbed redesign — now lives in this Setup card instead of
+  // the Home tab, per the Manage-tab-redesign screenshot.
+  const isOpen = (game.status === "OPEN" || game.status === "FULL") && !hasEnded;
+  const hasLinkedVenue = !!game.venue_id;
+  const hasCustomVenue = !!game.custom_venue_name;
+  const isVenueBooked = hasLinkedVenue ? !!game.booking_id || game.venue_contacted : hasCustomVenue;
+  const showBookVenue = isTeamBased && (hasLinkedVenue || hasCustomVenue);
+  const showSetup = isOpen && (showBookVenue || !isVenueBooked);
+
+  const handleCancel = () => {
+    Alert.alert("Cancel Game", "This will cancel the game for all players. This cannot be undone.", [
+      { text: "Keep", style: "cancel" },
+      {
+        text: "Cancel Game",
+        style: "destructive",
+        onPress: () => cancelGame.mutate(game.id, { onSuccess: () => navigation.goBack(), onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not cancel.")) }),
+      },
+    ]);
+  };
+
   const handleApprove = (gamePlayerId: string, name: string | null) => {
     approvePlayer.mutate(gamePlayerId, { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, `Could not approve ${name ?? "player"}.`)) });
   };
@@ -1228,9 +1234,45 @@ function GameManageTab({ gameId }: { gameId: string }) {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 16 }}>
+      {showSetup && (
+        <ManageSection icon="settings-outline" title="Game Setup" description="Manage venue and game status.">
+          {cancelGame.isPending ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : (
+            <View className="flex-row" style={{ gap: 12 }}>
+              {showBookVenue && (
+                <Pressable
+                  onPress={() => {
+                    if (isVenueBooked) return;
+                    navigation.navigate("VenueDetail", { venueId: game.venue_id!, forGameId: game.id });
+                  }}
+                  disabled={isVenueBooked}
+                  className="flex-1 flex-row items-center justify-center rounded-full py-3"
+                  style={{ gap: 6, borderWidth: 1.5, borderColor: isVenueBooked ? colors.border : colors.primary }}
+                >
+                  <Ionicons name="location-outline" size={16} color={isVenueBooked ? colors.muted : colors.primary} />
+                  <Text className="font-bold text-sm" style={{ color: isVenueBooked ? colors.muted : colors.primary }}>
+                    {isVenueBooked ? "Venue Booked" : "Book Venue"}
+                  </Text>
+                </Pressable>
+              )}
+              {!isVenueBooked && (
+                <Pressable
+                  onPress={handleCancel}
+                  className="flex-1 flex-row items-center justify-center rounded-full py-3"
+                  style={{ gap: 6, borderWidth: 1.5, borderColor: colors.danger }}
+                >
+                  <Ionicons name="trash-outline" size={16} color={colors.danger} />
+                  <Text className="font-bold text-sm" style={{ color: colors.danger }}>Cancel Game</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+        </ManageSection>
+      )}
+
       {!isTeamBased && (
-        <View>
-          <Text className="text-ink font-semibold text-sm mb-3">Invite &amp; Manage Players</Text>
+        <ManageSection icon="person-add-outline" title="Invite & Manage Players" description="Invite players or approve join requests.">
           <View style={{ gap: 10 }}>
             {!isCancelled && !isCompleted && (
               <>
@@ -1276,7 +1318,7 @@ function GameManageTab({ gameId }: { gameId: string }) {
               {isFull && <Text className="text-orange-600 text-xs mt-2">Game is full — reject remaining requests or remove a player to approve more.</Text>}
             </View>
           )}
-        </View>
+        </ManageSection>
       )}
 
       {isTeamBased && (
