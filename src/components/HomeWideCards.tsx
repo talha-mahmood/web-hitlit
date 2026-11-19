@@ -263,7 +263,9 @@ export function HomeGameRowCard({
   // regular games that still use the flat game_players join list.
   const isTeamBased = game.number_of_teams != null;
   const joined = game.game_players.filter((p) => p.status === "JOINED");
-  const badgeColor = isTournament ? "#7C3AED" : timeBadgeColor(game.start_time);
+  // Varies by time of day for every card, tournament or not — a single
+  // flat tournament color read as monotone next to the games' own variety.
+  const badgeColor = timeBadgeColor(game.start_time);
   const placeName = game.venues?.name ?? game.custom_venue_name ?? "Location TBD";
   const isFull = game.status === "FULL" || (!isTeamBased && joined.length >= game.max_players);
 

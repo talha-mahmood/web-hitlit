@@ -114,7 +114,9 @@ export function NearbyGameCard({
   onPress: () => void;
 }) {
   const isTournament = game.game_type === "TOURNAMENT";
-  const badgeColor = isTournament ? "#7C3AED" : timeBadgeColor(game.start_time);
+  // Varies by time of day for every card, tournament or not — a single
+  // flat tournament color read as monotone next to the games' own variety.
+  const badgeColor = timeBadgeColor(game.start_time);
   const placeName = game.venues?.name ?? game.custom_venue_name ?? "Location TBD";
 
   return (

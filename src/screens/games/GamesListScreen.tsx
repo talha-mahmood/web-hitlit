@@ -175,7 +175,9 @@ function GameCard({
     isTournament && game.end_date && game.end_date !== game.game_date
       ? formatDateRange(game.game_date, game.end_date)
       : `${cardDayLabel(game.game_date)} · ${formatTimeRange(game.start_time, game.end_time)}`;
-  const badgeColor = isTournament ? "#7C3AED" : timeBadgeColor(game.start_time);
+  // Varies by time of day for every card, tournament or not — a single
+  // flat tournament color read as monotone next to the games' own variety.
+  const badgeColor = timeBadgeColor(game.start_time);
 
   const sportName = game.sports?.name ?? "";
   const sportPhoto = getSportCardThumb(sportName);

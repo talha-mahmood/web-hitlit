@@ -26,13 +26,14 @@ export const GENDER_COLORS = {
 } as const;
 
 // The time badge's color varies with time of day — a small, tasteful dose
-// of color variety rather than one flat tint everywhere.
+// of color variety rather than one flat tint everywhere. Deep-toned, not
+// neon-bright, same "decent" treatment as GAME_SKILL_COLORS/GENDER_COLORS.
 export function timeBadgeColor(startTime: string): string {
   const hour = parseInt(startTime.slice(0, 2), 10);
-  if (hour >= 5 && hour < 12) return "#F59E0B"; // morning
-  if (hour >= 12 && hour < 17) return "#0EA5E9"; // afternoon
-  if (hour >= 17 && hour < 21) return "#6366F1"; // evening
-  return "#2563EB"; // night
+  if (hour >= 5 && hour < 12) return "#B45309"; // morning
+  if (hour >= 12 && hour < 17) return "#0369A1"; // afternoon
+  if (hour >= 17 && hour < 21) return "#4338CA"; // evening
+  return "#1D4ED8"; // night
 }
 
 // "Today" / "Tomorrow" / "Sat, Aug 16" — used to prefix a time badge so a
