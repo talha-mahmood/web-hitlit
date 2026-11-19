@@ -300,6 +300,7 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   const handleMatchPress = useMatchPress(gameId, core.isCricketSport);
   const [codeCopied, setCodeCopied] = useState(false);
   const updateGame = useUpdateGame();
+  const cancelGame = useCancelGame();
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [timePickerVisible, setTimePickerVisible] = useState(false);
   const [draftStartTime, setDraftStartTime] = useState("09:00");
@@ -403,6 +404,26 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   // — kept in sync here too, not just on its detail page.
   const isCancelled = game.status === "CANCELLED";
   const hasEnded = new Date(`${game.end_date ?? game.game_date}T${game.end_time}+05:00`).getTime() < Date.now();
+  // Same Book Venue / Cancel block GameDetailScreen's own details page
+  // showed right under "Hosted by" before the tabbed redesign — restored
+  // here on Home with the exact same condition/logic.
+  const isTeamBased = game.number_of_teams != null;
+  const isOpen = (game.status === "OPEN" || game.status === "FULL") && !hasEnded;
+  const hasLinkedVenue = !!game.venue_id;
+  const hasCustomVenue = !!game.custom_venue_name;
+  const isVenueBooked = hasLinkedVenue ? !!game.booking_id || game.venue_contacted : hasCustomVenue;
+  const showBookVenue = isTeamBased && isHost && (hasLinkedVenue || hasCustomVenue);
+
+  const handleCancel = () => {
+    Alert.alert("Cancel Game", "This will cancel the game for all players. This cannot be undone.", [
+      { text: "Keep", style: "cancel" },
+      {
+        text: "Cancel Game",
+        style: "destructive",
+        onPress: () => cancelGame.mutate(game.id, { onSuccess: () => navigation.goBack(), onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not cancel.")) }),
+      },
+    ]);
+  };
 
   const approvedTeams = (core.teamsData ?? []).filter((t) => t.status !== "REJECTED");
   const recentMatches = core.matches
@@ -570,6 +591,43 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
           </View>
         </View>
       </View>
+
+      {isHost && isOpen && (showBookVenue || !isVenueBooked) && (
+        <View className="px-4 pt-4">
+          {cancelGame.isPending ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : (
+            <>
+              {showBookVenue && (
+                <Pressable
+                  onPress={() => {
+                    if (isVenueBooked) return;
+                    navigation.navigate("VenueDetail", { venueId: game.venue_id!, forGameId: game.id });
+                  }}
+                  disabled={isVenueBooked}
+                  className="mb-3"
+                  style={isVenueBooked ? undefined : primaryButtonShadow}
+                >
+                  {isVenueBooked ? (
+                    <View className="rounded-xl py-4 items-center bg-gray-100">
+                      <Text className="font-semibold text-base text-muted">Venue Booked</Text>
+                    </View>
+                  ) : (
+                    <GradientFill className="rounded-xl py-4 items-center">
+                      <Text className="font-semibold text-base text-jazba-white">Book Venue</Text>
+                    </GradientFill>
+                  )}
+                </Pressable>
+              )}
+              {!isVenueBooked && (
+                <Pressable onPress={handleCancel} className="border border-danger rounded-xl py-4 items-center">
+                  <Text className="text-danger font-semibold">Cancel This Game</Text>
+                </Pressable>
+              )}
+            </>
+          )}
+        </View>
+      )}
 
       {approvedTeams.length > 0 && (
         <>
@@ -1137,7 +1195,6 @@ function GameManageTab({ gameId }: { gameId: string }) {
   const [showAddManualPlayer, setShowAddManualPlayer] = useState(false);
   const [addingManualPlayer, setAddingManualPlayer] = useState(false);
   const [showInviteSquadModal, setShowInviteSquadModal] = useState(false);
-  const cancelGame = useCancelGame();
   const approvePlayer = useApprovePlayer(gameId);
   const addManualPlayer = useAddManualGamePlayer(gameId);
   const rejectPlayer = useRejectPlayer(gameId);
@@ -1154,13 +1211,8 @@ function GameManageTab({ gameId }: { gameId: string }) {
   const emptySlots = Math.max(0, game.max_players - joinedPlayers.length);
   const isFull = game.status === "FULL" || joinedPlayers.length >= game.max_players;
   const hasEnded = new Date(`${game.end_date ?? game.game_date}T${game.end_time}+05:00`).getTime() < Date.now();
-  const isOpen = (game.status === "OPEN" || game.status === "FULL") && !hasEnded;
   const isCancelled = game.status === "CANCELLED";
   const isCompleted = game.status === "COMPLETED";
-  const hasLinkedVenue = !!game.venue_id;
-  const hasCustomVenue = !!game.custom_venue_name;
-  const isVenueBooked = hasLinkedVenue ? !!game.booking_id || game.venue_contacted : hasCustomVenue;
-  const showBookVenue = isTeamBased && (hasLinkedVenue || hasCustomVenue);
   const isApprovingOrRejecting = approvePlayer.isPending || rejectPlayer.isPending;
 
   const handleApprove = (gamePlayerId: string, name: string | null) => {
@@ -1174,56 +1226,8 @@ function GameManageTab({ gameId }: { gameId: string }) {
     ]);
   };
 
-  const handleCancel = () => {
-    Alert.alert("Cancel Game", "This will cancel the game for all players. This cannot be undone.", [
-      { text: "Keep", style: "cancel" },
-      {
-        text: "Cancel Game",
-        style: "destructive",
-        onPress: () => cancelGame.mutate(game.id, { onSuccess: () => navigation.goBack(), onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not cancel.")) }),
-      },
-    ]);
-  };
-
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 16 }}>
-      {isOpen && (showBookVenue || !isVenueBooked) && (
-        <View>
-          {cancelGame.isPending ? (
-            <ActivityIndicator color={colors.primary} />
-          ) : (
-            <>
-              {showBookVenue && (
-                <Pressable
-                  onPress={() => {
-                    if (isVenueBooked) return;
-                    navigation.navigate("VenueDetail", { venueId: game.venue_id!, forGameId: game.id });
-                  }}
-                  disabled={isVenueBooked}
-                  className="mb-3"
-                  style={isVenueBooked ? undefined : primaryButtonShadow}
-                >
-                  {isVenueBooked ? (
-                    <View className="rounded-xl py-4 items-center bg-gray-100">
-                      <Text className="font-semibold text-base text-muted">Venue Booked</Text>
-                    </View>
-                  ) : (
-                    <GradientFill className="rounded-xl py-4 items-center">
-                      <Text className="font-semibold text-base text-jazba-white">Book Venue</Text>
-                    </GradientFill>
-                  )}
-                </Pressable>
-              )}
-              {!isVenueBooked && (
-                <Pressable onPress={handleCancel} className="border border-danger rounded-xl py-4 items-center">
-                  <Text className="text-danger font-semibold">Cancel This Game</Text>
-                </Pressable>
-              )}
-            </>
-          )}
-        </View>
-      )}
-
       {!isTeamBased && (
         <View>
           <Text className="text-ink font-semibold text-sm mb-3">Invite &amp; Manage Players</Text>
