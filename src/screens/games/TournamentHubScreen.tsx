@@ -62,7 +62,7 @@ import { useAuthStore } from "../../store/authStore";
 import { colors, cardShadow } from "../../constants/theme";
 import GradientFill from "../../components/GradientFill";
 import { getSportIcon } from "../../lib/sportIcons";
-import { GAME_SKILL_COLORS } from "../../lib/badgeColors";
+import { GAME_SKILL_COLORS, GENDER_COLORS } from "../../lib/badgeColors";
 import { TIME_SLOTS, addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
 import type { Database } from "../../types/database.types";
 import { isCricketFamily } from "../../lib/api/sports";
@@ -398,7 +398,7 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   // "mixed" is the create popup's own silent default (it never offers a
   // gender choice) — same "never actually chosen yet" reasoning as above.
   const genderLabel = game.gender === "male" ? "Male Only" : game.gender === "female" ? "Female Only" : "Select Gender";
-  const genderPillColor = game.gender === "male" ? "#2563EB" : game.gender === "female" ? "#EC4899" : isHost ? colors.primary : colors.muted;
+  const genderPillColor = game.gender === "male" ? GENDER_COLORS.male : game.gender === "female" ? GENDER_COLORS.female : isHost ? colors.primary : colors.muted;
   // Same status GameDetailScreen's own hero banner shows for this tournament
   // — kept in sync here too, not just on its detail page.
   const isCancelled = game.status === "CANCELLED";
@@ -713,7 +713,7 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
                 key={level}
                 onPress={() => handleSaveLevel(level)}
                 className="rounded-xl px-4 py-3"
-                style={{ backgroundColor: GAME_SKILL_COLORS[level] }}
+                style={{ backgroundColor: colors.primary }}
               >
                 <Text className="font-bold text-sm" style={{ color: "white" }}>
                   {level.charAt(0) + level.slice(1).toLowerCase()}
@@ -736,10 +736,10 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
             <Pressable onPress={() => handleSaveGender("mixed")} className="rounded-xl px-4 py-3" style={{ backgroundColor: colors.primary }}>
               <Text className="font-bold text-sm" style={{ color: "white" }}>Everyone</Text>
             </Pressable>
-            <Pressable onPress={() => handleSaveGender("male")} className="rounded-xl px-4 py-3" style={{ backgroundColor: "#2563EB" }}>
+            <Pressable onPress={() => handleSaveGender("male")} className="rounded-xl px-4 py-3" style={{ backgroundColor: colors.primary }}>
               <Text className="font-bold text-sm" style={{ color: "white" }}>Male Only</Text>
             </Pressable>
-            <Pressable onPress={() => handleSaveGender("female")} className="rounded-xl px-4 py-3" style={{ backgroundColor: "#EC4899" }}>
+            <Pressable onPress={() => handleSaveGender("female")} className="rounded-xl px-4 py-3" style={{ backgroundColor: colors.primary }}>
               <Text className="font-bold text-sm" style={{ color: "white" }}>Female Only</Text>
             </Pressable>
           </View>

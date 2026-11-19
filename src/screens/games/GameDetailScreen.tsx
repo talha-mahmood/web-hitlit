@@ -36,7 +36,7 @@ import BlinkingEyeIcon from "../../components/BlinkingEyeIcon";
 import TournamentTeamsSection from "./TournamentTeamsSection";
 import type { Database } from "../../types/database.types";
 import { getSportIcon } from "../../lib/sportIcons";
-import { GAME_SKILL_COLORS, timeBadgeColor, dayLabel } from "../../lib/badgeColors";
+import { GAME_SKILL_COLORS, GENDER_COLORS, timeBadgeColor, dayLabel } from "../../lib/badgeColors";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { addMinutesWithOverflow } from "../../lib/gameFormHelpers";
 import WaveDivider from "../../components/WaveDivider";
@@ -406,7 +406,7 @@ export default function GameDetailScreen() {
   const skillPillColor = game.skill_level ? GAME_SKILL_COLORS[game.skill_level] : colors.muted;
 
   const genderLabel = game.gender === "male" ? "Male Only" : game.gender === "female" ? "Female Only" : "Everyone";
-  const genderPillColor = game.gender === "male" ? "#2563EB" : game.gender === "female" ? "#EC4899" : colors.primary;
+  const genderPillColor = game.gender === "male" ? GENDER_COLORS.male : game.gender === "female" ? GENDER_COLORS.female : colors.primary;
 
   const handleJoin = () => {
     if (!userId) return;

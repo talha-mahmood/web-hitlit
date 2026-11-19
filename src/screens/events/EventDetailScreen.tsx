@@ -27,6 +27,7 @@ import { useEventChatUnreadCount } from "../../hooks/useEventMessages";
 import { useAuthStore } from "../../store/authStore";
 import { useProfileStore } from "../../store/profileStore";
 import { colors, primaryButtonShadow, cardShadow } from "../../constants/theme";
+import { GENDER_COLORS } from "../../lib/badgeColors";
 import GradientFill from "../../components/GradientFill";
 import type { CommunityStackParamList } from "../../navigation/CommunityStackNavigator";
 import EventJoinRequestModal from "../../components/EventJoinRequestModal";
@@ -225,7 +226,7 @@ function EventHomeTab({ eventId }: { eventId: string }) {
       : formatDateOnly(event.event_date);
   const activeMembers = event.event_members.filter((m) => m.status === "ACTIVE");
   const genderLabel = event.gender === "male" ? "Male Only" : event.gender === "female" ? "Female Only" : "Select Gender";
-  const genderPillColor = event.gender === "male" ? "#2563EB" : event.gender === "female" ? "#EC4899" : canManage ? colors.primary : colors.muted;
+  const genderPillColor = event.gender === "male" ? GENDER_COLORS.male : event.gender === "female" ? GENDER_COLORS.female : canManage ? colors.primary : colors.muted;
   const isBusy = joinEvent.isPending || leaveEvent.isPending;
 
   const buildUpdateBase = () => ({
@@ -466,10 +467,10 @@ function EventHomeTab({ eventId }: { eventId: string }) {
               <Pressable onPress={() => handleSaveGender("mixed")} className="rounded-xl px-4 py-3" style={{ backgroundColor: colors.primary }}>
                 <Text className="font-bold text-sm" style={{ color: "white" }}>Everyone</Text>
               </Pressable>
-              <Pressable onPress={() => handleSaveGender("male")} className="rounded-xl px-4 py-3" style={{ backgroundColor: "#2563EB" }}>
+              <Pressable onPress={() => handleSaveGender("male")} className="rounded-xl px-4 py-3" style={{ backgroundColor: colors.primary }}>
                 <Text className="font-bold text-sm" style={{ color: "white" }}>Male Only</Text>
               </Pressable>
-              <Pressable onPress={() => handleSaveGender("female")} className="rounded-xl px-4 py-3" style={{ backgroundColor: "#EC4899" }}>
+              <Pressable onPress={() => handleSaveGender("female")} className="rounded-xl px-4 py-3" style={{ backgroundColor: colors.primary }}>
                 <Text className="font-bold text-sm" style={{ color: "white" }}>Female Only</Text>
               </Pressable>
             </View>

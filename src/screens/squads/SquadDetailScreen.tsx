@@ -52,7 +52,7 @@ import { classifySportKind } from "../../lib/genericSportStats";
 import ChatIcon from "../../components/ChatIcon";
 import { SkeletonDetailHeader } from "../../components/Skeleton";
 import type { Database } from "../../types/database.types";
-import { SQUAD_SKILL_COLORS } from "../../lib/badgeColors";
+import { SQUAD_SKILL_COLORS, GENDER_COLORS } from "../../lib/badgeColors";
 import { getSportIcon } from "../../lib/sportIcons";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { useDismissedInvites } from "../../lib/useDismissedInvites";
@@ -662,7 +662,7 @@ export default function SquadDetailScreen() {
   const squadSkillLabel = squad.skill_level ? skillLabel(squad.skill_level) : "Select Level";
   const squadSkillColor = squad.skill_level ? SQUAD_SKILL_COLORS[squad.skill_level] : canManage ? colors.primary : colors.muted;
   const genderLabel = squad.gender === "male" ? "Male Only" : squad.gender === "female" ? "Female Only" : "Select Gender";
-  const genderPillColor = squad.gender === "male" ? "#2563EB" : squad.gender === "female" ? "#EC4899" : canManage ? colors.primary : colors.muted;
+  const genderPillColor = squad.gender === "male" ? GENDER_COLORS.male : squad.gender === "female" ? GENDER_COLORS.female : canManage ? colors.primary : colors.muted;
 
   const sportIconInfo = squad.sports?.name ? getSportIcon(squad.sports.name) : null;
 
@@ -1174,7 +1174,7 @@ export default function SquadDetailScreen() {
                   key={level}
                   onPress={() => handleSaveLevel(level)}
                   className="rounded-xl px-4 py-3"
-                  style={{ backgroundColor: SQUAD_SKILL_COLORS[level] }}
+                  style={{ backgroundColor: colors.primary }}
                 >
                   <Text className="font-bold text-sm" style={{ color: "white" }}>
                     {level.charAt(0).toUpperCase() + level.slice(1)}
@@ -1197,10 +1197,10 @@ export default function SquadDetailScreen() {
               <Pressable onPress={() => handleSaveGender("mixed")} className="rounded-xl px-4 py-3" style={{ backgroundColor: colors.primary }}>
                 <Text className="font-bold text-sm" style={{ color: "white" }}>Everyone</Text>
               </Pressable>
-              <Pressable onPress={() => handleSaveGender("male")} className="rounded-xl px-4 py-3" style={{ backgroundColor: "#2563EB" }}>
+              <Pressable onPress={() => handleSaveGender("male")} className="rounded-xl px-4 py-3" style={{ backgroundColor: colors.primary }}>
                 <Text className="font-bold text-sm" style={{ color: "white" }}>Male Only</Text>
               </Pressable>
-              <Pressable onPress={() => handleSaveGender("female")} className="rounded-xl px-4 py-3" style={{ backgroundColor: "#EC4899" }}>
+              <Pressable onPress={() => handleSaveGender("female")} className="rounded-xl px-4 py-3" style={{ backgroundColor: colors.primary }}>
                 <Text className="font-bold text-sm" style={{ color: "white" }}>Female Only</Text>
               </Pressable>
             </View>
