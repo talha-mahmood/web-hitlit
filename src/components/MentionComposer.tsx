@@ -257,7 +257,7 @@ export default function MentionComposer({
             >
               {mentionSegments.map((segment, index) =>
                 segment.type === "mention" ? (
-                  <Text key={index} style={{ color: colors.primary, fontWeight: "400" }}>
+                  <Text key={index} style={{ color: colors.primary }}>
                     {segment.text}
                   </Text>
                 ) : (
