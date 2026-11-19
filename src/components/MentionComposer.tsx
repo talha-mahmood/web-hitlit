@@ -79,6 +79,16 @@ export default function MentionComposer({
   const [forcedSelection, setForcedSelection] = useState<{ start: number; end: number } | undefined>(undefined);
   const [confirmedTokens, setConfirmedTokens] = useState<MentionCandidate[]>([]);
   const [activeType, setActiveType] = useState<MentionEntityType | undefined>(undefined);
+  // Cursor position right after a mention we just inserted — suppresses the
+  // dropdown from immediately reopening for it. insertMention's own
+  // trailing space isn't enough on its own: findActiveMentionTrigger only
+  // treats a *double* space as "done" (so a real name with an internal
+  // space, like "John Smith", doesn't get cut off mid-query), so the single
+  // trailing space after a freshly-inserted "@John " still reads as an
+  // active, live "John " query and would reopen the dropdown on the exact
+  // name just picked. Cleared on the next real keystroke, so typing right
+  // after a mention behaves normally again.
+  const [justInsertedEnd, setJustInsertedEnd] = useState<number | null>(null);
 
   // Enter/refresh edit mode whenever a *different* message is targeted.
   useEffect(() => {
@@ -93,11 +103,13 @@ export default function MentionComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing?.messageId]);
 
-  const trigger = findActiveMentionTrigger(text, cursor.start);
+  const rawTrigger = findActiveMentionTrigger(text, cursor.start);
+  const trigger = rawTrigger && cursor.start === justInsertedEnd ? null : rawTrigger;
   const { data: suggestions, isLoading, isError } = useMentionSearch(trigger?.query ?? "", activeType);
 
   const handleChangeText = (next: string) => {
     setText(next);
+    setJustInsertedEnd(null);
   };
 
   const handleSelect = (item: MentionSuggestion) => {
@@ -106,6 +118,7 @@ export default function MentionComposer({
     setText(result.text);
     setCursor({ start: result.cursor, end: result.cursor });
     setForcedSelection({ start: result.cursor, end: result.cursor });
+    setJustInsertedEnd(result.cursor);
     setConfirmedTokens((prev) => [...prev, { entityType: item.entityType, entityId: item.entityId, displayName: item.displayName }]);
     setActiveType(undefined);
   };
@@ -116,6 +129,7 @@ export default function MentionComposer({
     setCursor({ start: 0, end: 0 });
     setForcedSelection({ start: 0, end: 0 });
     setActiveType(undefined);
+    setJustInsertedEnd(null);
   };
 
   const handleSubmit = () => {
