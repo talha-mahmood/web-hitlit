@@ -104,8 +104,12 @@ export default function MentionComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing?.messageId]);
 
+  const renderedMentions = computeMentions(text, confirmedTokens);
   const rawTrigger = findActiveMentionTrigger(text, cursor.start);
-  const trigger = rawTrigger && cursor.start === justInsertedEnd ? null : rawTrigger;
+  const cursorIsInConfirmedMention = !!rawTrigger && renderedMentions.some(
+    (mention) => mention.startIndex === rawTrigger.atIndex
+  );
+  const trigger = rawTrigger && (cursor.start === justInsertedEnd || cursorIsInConfirmedMention) ? null : rawTrigger;
   const { data: suggestions, isLoading, isError } = useMentionSearch(trigger?.query ?? "", activeType);
 
   const handleChangeText = (next: string) => {
@@ -153,7 +157,6 @@ export default function MentionComposer({
 
   const isBusy = editing ? !!saving : !!sending;
   const canSubmit = text.trim().length > 0 && !isBusy;
-  const renderedMentions = computeMentions(text, confirmedTokens);
   const mentionSegments = splitTextWithMentions(text, renderedMentions);
   const hasConfirmedMentions = renderedMentions.length > 0;
 
