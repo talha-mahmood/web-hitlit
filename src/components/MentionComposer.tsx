@@ -10,6 +10,7 @@ import {
   findActiveMentionTrigger,
   insertMention,
   computeMentions,
+  splitTextWithMentions,
   type Mention,
   type MentionCandidate,
   type MentionEntityType,
@@ -152,6 +153,9 @@ export default function MentionComposer({
 
   const isBusy = editing ? !!saving : !!sending;
   const canSubmit = text.trim().length > 0 && !isBusy;
+  const renderedMentions = computeMentions(text, confirmedTokens);
+  const mentionSegments = splitTextWithMentions(text, renderedMentions);
+  const hasConfirmedMentions = renderedMentions.length > 0;
 
   return (
     <View
@@ -193,7 +197,7 @@ export default function MentionComposer({
             <Ionicons name="bar-chart-outline" size={17} color={colors.primary} />
           </Pressable>
         )}
-        <View className="flex-1">
+        <View className="flex-1" style={{ position: "relative" }}>
           <TextInput
             value={text}
             onChangeText={handleChangeText}
@@ -214,7 +218,7 @@ export default function MentionComposer({
             // rounded-2xl (not rounded-full) so a grown, multi-line box reads
             // as a squared-off WhatsApp-style bubble instead of stretching
             // into a tall capsule/pill shape.
-            className="border border-border rounded-2xl px-4 text-ink"
+            className={`border border-border rounded-2xl px-4 ${hasConfirmedMentions ? "" : "text-ink"}`}
             // Fixed line height keeps the placeholder (and a single line of
             // typed text) sitting still instead of drifting up/down; extra
             // lines grow the field, WhatsApp-style, up to maxHeight, past
@@ -225,12 +229,44 @@ export default function MentionComposer({
               paddingVertical: 11,
               fontSize: 14,
               lineHeight: 20,
+              // Keep the native text layout/caret active but paint its glyphs
+              // with the input surface while the rich overlay renders the
+              // visible, colored mention text. The text-ink utility is omitted
+              // in this state so it cannot override this native color.
+              color: hasConfirmedMentions ? colors.surface : undefined,
               textAlignVertical: "top",
               includeFontPadding: false,
             }}
+            selectionColor={colors.primary}
             maxLength={1000}
             multiline
           />
+          {hasConfirmedMentions && (
+            <Text
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: 12,
+                left: 17,
+                right: 17,
+                fontSize: 14,
+                lineHeight: 20,
+                color: colors.ink,
+                includeFontPadding: false,
+                textAlignVertical: "top",
+              }}
+            >
+              {mentionSegments.map((segment, index) =>
+                segment.type === "mention" ? (
+                  <Text key={index} style={{ color: colors.primary, fontWeight: "700" }}>
+                    {segment.text}
+                  </Text>
+                ) : (
+                  <Text key={index}>{segment.text}</Text>
+                )
+              )}
+            </Text>
+          )}
         </View>
         <Pressable onPress={handleSubmit} disabled={!canSubmit}>
           {canSubmit ? (
