@@ -214,6 +214,10 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
       Alert.alert("Missing Info", "Please select a tournament type.");
       return;
     }
+    if (!endDate) {
+      Alert.alert("Missing Info", "Please select an end date.");
+      return;
+    }
     const teams = numberOfTeams ?? 0;
     const perTeam = playersPerTeam ?? 0;
     if (teams < 2 || perTeam < 1) {
@@ -378,9 +382,9 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
               </UnderlineRow>
             </View>
             <View style={{ flex: 1 }}>
-              <FieldLabel label="End Date" />
+              <FieldLabel label="End Date" required />
               <UnderlineRow>
-                <TapField value={endDate ? formatDateDisplay(endDate) : null} placeholder="Optional" onPress={() => setEndDatePickerVisible(true)} />
+                <TapField value={endDate ? formatDateDisplay(endDate) : null} placeholder="Select" onPress={() => setEndDatePickerVisible(true)} />
               </UnderlineRow>
             </View>
           </View>

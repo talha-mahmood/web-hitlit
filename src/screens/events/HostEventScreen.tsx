@@ -98,6 +98,10 @@ export default function HostEventScreen() {
       Alert.alert("Missing Info", "Please enter the event type.");
       return;
     }
+    if (!endDate) {
+      Alert.alert("Missing Info", "Please select an end date.");
+      return;
+    }
 
     setSubmitting(true);
 
@@ -195,9 +199,9 @@ export default function HostEventScreen() {
             </UnderlineRow>
           </View>
           <View style={{ flex: 1 }}>
-            <FieldLabel label="End Date" />
+            <FieldLabel label="End Date" required />
             <UnderlineRow>
-              <TapField value={endDate ? formatDateDisplay(endDate) : null} placeholder="Optional" onPress={() => setEndDatePickerVisible(true)} />
+              <TapField value={endDate ? formatDateDisplay(endDate) : null} placeholder="Select" onPress={() => setEndDatePickerVisible(true)} />
             </UnderlineRow>
           </View>
         </View>
