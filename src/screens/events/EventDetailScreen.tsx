@@ -213,7 +213,13 @@ function EventHomeTab({ eventId }: { eventId: string }) {
   const leaveEvent = useLeaveEvent();
   const updateEvent = useUpdateEvent();
 
-  if (core.isLoading) return <HubLoading />;
+  if (core.isLoading) {
+    return (
+      <View className="flex-1 bg-app px-4 pt-4">
+        <SkeletonDetailHeader />
+      </View>
+    );
+  }
   const { event } = core;
   if (core.error || !event) return null;
 

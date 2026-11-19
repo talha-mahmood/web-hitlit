@@ -52,6 +52,7 @@ import InviteUsersModal from "../../components/InviteUsersModal";
 import AddManualMemberModal from "../../components/AddManualMemberModal";
 import InviteSquadModal from "../../components/InviteSquadModal";
 import { PillRow } from "../../components/GameFormControls";
+import { SkeletonDetailHeader } from "../../components/Skeleton";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { useGameChatUnreadCount } from "../../hooks/useGameMessages";
 import { useTournamentTeams } from "../../hooks/useTournamentTeams";
@@ -310,10 +311,17 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
 
   // Only waits on the game itself, not teams — when it arrived via a
   // seeded placeholder (see toPlaceholderGameDetail) this renders the hero
-  // instantly instead of a spinner, same "card first, real data fills in
-  // after" pattern ProfileScreen uses with its own store-backed header.
-  // approvedTeams below already falls back to [] while teams are loading.
-  if (!core.game) return <HubLoading />;
+  // instantly instead of a skeleton. Otherwise (no seed, e.g. a deep link)
+  // show the same shimmering card skeleton ProfileScreen/SquadDetailScreen/
+  // GameDetailScreen use instead of a bare spinner — approvedTeams below
+  // already falls back to [] while teams are loading.
+  if (!core.game) {
+    return (
+      <View className="flex-1 bg-app px-4 pt-4">
+        <SkeletonDetailHeader />
+      </View>
+    );
+  }
   const { game } = core;
 
   // Same host/co-host check the top-level screen uses to gate the
