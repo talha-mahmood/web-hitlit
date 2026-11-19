@@ -60,7 +60,7 @@ export default function AddMemberByIdField({
       return;
     }
     if (excludeUserIds.includes(result.id)) {
-      Alert.alert("Already Added", `${result.full_name ?? "This player"} is already in this squad.`);
+      Alert.alert("Already Added", `${result.full_name ?? "This player"} is already in this group.`);
       return;
     }
     addDirect.mutate(result.id, {

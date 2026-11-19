@@ -51,6 +51,9 @@ function EditSquadForm({ squad }: { squad: SquadDetail }) {
   const [iconUrl, setIconUrl] = useState<string | null>(squad.icon_url);
   const [uploadingIcon, setUploadingIcon] = useState(false);
 
+  // Same convention as CreateSquadScreen: "Squad" never appears to the user.
+  const noun = squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Team";
+
   // Same reasoning as CreateSquadScreen: the owner is always a member of
   // their own squad, and a Male/Female Only squad only accepts matching
   // members (squad_members RLS) — so only offer a restriction the owner
@@ -98,7 +101,7 @@ function EditSquadForm({ squad }: { squad: SquadDetail }) {
 
   const handleSave = async () => {
     if (!isValidName(name)) {
-      Alert.alert("Invalid Name", `Squad name must be ${NAME_REQUIREMENT_HINT}.`);
+      Alert.alert("Invalid Name", `${noun} name must be ${NAME_REQUIREMENT_HINT}.`);
       return;
     }
     if (!skillLevel) {
@@ -132,7 +135,7 @@ function EditSquadForm({ squad }: { squad: SquadDetail }) {
         <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
           <Ionicons name="arrow-back" size={22} color={colors.ink} />
         </Pressable>
-        <Text className="text-base font-bold text-ink flex-1">Edit Squad</Text>
+        <Text className="text-base font-bold text-ink flex-1">Edit {noun}</Text>
         <Pressable onPress={handleSave} disabled={updateSquad.isPending} style={primaryButtonShadow}>
           <GradientFill className="rounded-xl px-4 py-2">
             {updateSquad.isPending ? (
@@ -169,11 +172,11 @@ function EditSquadForm({ squad }: { squad: SquadDetail }) {
           </Text>
         </Pressable>
         <Pressable onPress={handleUseGeneratedIcon} disabled={uploadingIcon} className="mb-4 self-start">
-          <Text className="text-primary font-semibold text-xs">Use generated {squad.group_type === "team" ? "team badge" : "squad icon"}</Text>
+          <Text className="text-primary font-semibold text-xs">Use generated {squad.group_type === "team" ? "team badge" : `${noun.toLowerCase()} icon`}</Text>
         </Pressable>
 
         {/* Name */}
-        <SectionLabel title="Squad Name" required />
+        <SectionLabel title={`${noun} Name`} required />
         <FieldInput
           value={name}
           onChangeText={setName}
@@ -206,7 +209,7 @@ function EditSquadForm({ squad }: { squad: SquadDetail }) {
         <FieldInput
           value={description}
           onChangeText={setDescription}
-          placeholder="Notes about your squad (how often you play, vibe, etc.)"
+          placeholder={`Notes about your ${noun.toLowerCase()} (how often you play, vibe, etc.)`}
           multiline
           numberOfLines={3}
           maxLength={300}
@@ -237,7 +240,7 @@ export default function EditSquadScreen() {
   if (error || !squad) {
     return (
       <View className="flex-1 bg-app items-center justify-center px-6">
-        <Text className="text-ink font-semibold text-base mb-2">Squad not found</Text>
+        <Text className="text-ink font-semibold text-base mb-2">Not found</Text>
         <Pressable onPress={() => navigation.goBack()}>
           <Text className="text-primary font-medium">Go back</Text>
         </Pressable>
@@ -250,17 +253,18 @@ export default function EditSquadScreen() {
   );
 
   if (squad.squad_owner_id !== userId && !isHost) {
+    const noun = squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Team";
     return (
       <View className="flex-1 bg-app">
         <View className="flex-row items-center px-4 pb-4 border-b border-border" style={{ paddingTop: insets.top + 16 }}>
           <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
             <Ionicons name="arrow-back" size={22} color={colors.ink} />
           </Pressable>
-          <Text className="text-base font-bold text-ink">Edit Squad</Text>
+          <Text className="text-base font-bold text-ink">Edit {noun}</Text>
         </View>
         <View className="flex-1 items-center justify-center px-6">
           <Text className="text-ink font-semibold text-base mb-2 text-center">
-            Only the captain or a host can edit this squad
+            Only the captain or a host can edit this {noun.toLowerCase()}
           </Text>
           <Text className="text-muted text-sm text-center">It can't be edited by other members.</Text>
         </View>

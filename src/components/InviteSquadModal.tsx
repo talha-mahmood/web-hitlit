@@ -16,16 +16,20 @@ export default function InviteSquadModal({
   submitting,
   alreadyInvitedSquadIds,
   onInvite,
+  title = "Invite a Team",
 }: {
   visible: boolean;
   onClose: () => void;
   submitting: boolean;
   alreadyInvitedSquadIds: string[];
   onInvite: (squadId: string, squadName: string) => void;
+  title?: string;
 }) {
   const insets = useSafeAreaInsets();
   const [search, setSearch] = useState("");
   const { data: squads, isLoading } = useSquads({ search: search || undefined });
+  const noun = title.replace(/^Invite an? /i, "");
+  const nounLower = noun.toLowerCase();
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -42,13 +46,13 @@ export default function InviteSquadModal({
             style={{ paddingBottom: 32 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
           >
             <View className="flex-row items-center justify-between mb-1">
-              <Text className="text-lg font-bold text-ink">Invite a Squad</Text>
+              <Text className="text-lg font-bold text-ink">{title}</Text>
               <Pressable onPress={onClose} hitSlop={8}>
                 <Ionicons name="close" size={22} color={colors.muted} />
               </Pressable>
             </View>
             <Text className="text-muted text-sm mb-2">
-              Search for a squad and invite it to join — its owner completes the actual join once
+              Search for a {nounLower} and invite it to join — its owner completes the actual join once
               they see the invite.
             </Text>
 
@@ -56,7 +60,7 @@ export default function InviteSquadModal({
               value={search}
               onChangeText={setSearch}
               prefix="Search by "
-              variants={["squad name"]}
+              variants={[`${nounLower} name`]}
               autoFocus
             />
 
@@ -70,7 +74,7 @@ export default function InviteSquadModal({
                 contentContainerStyle={{ gap: 8 }}
                 keyboardShouldPersistTaps="handled"
                 ListEmptyComponent={
-                  <Text className="text-muted text-sm text-center mt-4">No squads found.</Text>
+                  <Text className="text-muted text-sm text-center mt-4">No {nounLower}s found.</Text>
                 }
                 renderItem={({ item }) => {
                   const alreadyInvited = alreadyInvitedSquadIds.includes(item.id);

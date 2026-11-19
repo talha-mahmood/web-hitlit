@@ -423,7 +423,7 @@ export default function SquadChatScreen() {
                 <ChatIcon size={40} />
               </View>
               <Text className="text-muted text-sm text-center">
-                No messages yet. Say hi to the squad!
+                No messages yet. Say hi to the group!
               </Text>
             </View>
           }
@@ -469,7 +469,7 @@ export default function SquadChatScreen() {
         <TextInput
           value={draft}
           onChangeText={setDraft}
-          placeholder="Message the squad..."
+          placeholder="Message the group..."
           placeholderTextColor={colors.muted}
           className="flex-1 border border-border rounded-2xl px-4 py-2.5 text-ink"
           style={{ maxHeight: 140, textAlignVertical: "top" }}

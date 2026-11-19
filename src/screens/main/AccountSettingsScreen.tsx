@@ -318,7 +318,7 @@ export default function AccountSettingsScreen() {
         <SectionCard
           icon="eye-outline"
           title="Profile Visibility"
-          subtitle="Public players can be found and invited to teams/squads. Private players are hidden from Invite Players search."
+          subtitle="Public players can be found and invited to teams/clubs. Private players are hidden from Invite Players search."
         >
           <View className="flex-row bg-gray-100 rounded-2xl p-1" style={{ gap: 4 }}>
             {(["public", "private"] as const).map((option) => {

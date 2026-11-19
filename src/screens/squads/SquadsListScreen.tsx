@@ -255,7 +255,7 @@ function SquadCard({
 // is the regular all-types Squads list.
 export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?: SquadGroupType } = {}) {
   const navigation = useNavigation<Nav>();
-  const kindLabel = lockedGroupType ? GROUP_TYPE_LABELS[lockedGroupType] : "Squad";
+  const kindLabel = lockedGroupType ? GROUP_TYPE_LABELS[lockedGroupType] : "Group";
   const kindLabelPlural = `${kindLabel}s`;
   const kindLabelPluralLower = kindLabelPlural.toLowerCase();
   const insets = useSafeAreaInsets();
@@ -460,7 +460,7 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
                 ) : (
                   <View className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5, backgroundColor: colors.surface }}>
                     <Text className="font-medium" style={{ fontSize: 11.5, color: colors.muted }}>
-                      Squad Type
+                      Group Type
                     </Text>
                     <Ionicons name="chevron-down" size={14} color={colors.muted} />
                   </View>
@@ -616,12 +616,12 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
                     : locationTags.length > 0
                       ? `No ${kindLabelPluralLower} found near "${locationTags.join(", ")}".`
                       : debouncedSearch
-                        ? `No ${kindLabelPluralLower} match "${debouncedSearch}". Try a different name or squad ID.`
+                        ? `No ${kindLabelPluralLower} match "${debouncedSearch}". Try a different name or ${kindLabel.toLowerCase()} ID.`
                         : myOnly
                           ? `You haven't created any ${kindLabelPluralLower} yet.`
                           : distanceKmFilter != null
                             ? `No ${kindLabelPluralLower} found within ${distanceKmFilter} km.`
-                            : "No squads match this sport filter yet."}
+                            : `No ${kindLabelPluralLower} match this sport filter yet.`}
                 </Text>
               </View>
             ) : (
@@ -658,7 +658,7 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
         onSubmit={handleSubmitJoinRequest}
         submitting={joinSquad.isPending}
         title="Request to Join"
-        subtitle="The squad captain will see this and can approve or reject your request."
+        subtitle={`The ${joinTargetSquad ? GROUP_TYPE_LABELS[joinTargetSquad.group_type as SquadGroupType].toLowerCase() : "group"} captain will see this and can approve or reject your request.`}
       />
     </View>
   );

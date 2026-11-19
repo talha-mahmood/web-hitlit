@@ -1244,7 +1244,7 @@ function GameManageTab({ gameId }: { gameId: string }) {
                 </Pressable>
                 <Pressable onPress={() => setShowInviteSquadModal(true)} className="flex-row items-center border border-border rounded-xl px-4 py-3" style={{ gap: 10 }}>
                   <Ionicons name="people-outline" size={18} color={colors.primaryDark} />
-                  <Text className="text-ink font-semibold text-sm">Invite a Squad</Text>
+                  <Text className="text-ink font-semibold text-sm">Invite a Team</Text>
                 </Pressable>
               </>
             )}
