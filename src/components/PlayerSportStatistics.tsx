@@ -29,7 +29,14 @@ export default function PlayerSportStatistics({ sport, fullName }: { sport: Gene
     { label: "Losses", value: t.losses },
     ...(cfg.hasDraw ? [{ label: "Draws", value: t.draws }] : []),
     { label: "Win %", value: `${t.winPercent.toFixed(1)}%` },
-    ...(cfg.headline === "goals" ? [{ label: "Goals", value: t.goals }, { label: "Goals per Match", value: (t.goals / t.matches).toFixed(2) }] : []),
+    ...(cfg.headline === "goals"
+      ? [
+          { label: "Goals", value: t.goals },
+          { label: "Goals per Match", value: (t.goals / t.matches).toFixed(2) },
+          { label: "Assists", value: t.assists },
+          { label: "Assists per Match", value: (t.assists / t.matches).toFixed(2) },
+        ]
+      : []),
   ];
 
   return (

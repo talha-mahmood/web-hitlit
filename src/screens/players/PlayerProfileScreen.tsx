@@ -566,7 +566,7 @@ export default function PlayerProfileScreen() {
                       value: sp.count,
                       color: sportChartColor(i),
                     })),
-                    totals: { runs: player.totalRuns, wickets: player.totalWickets, goals: player.totalGoals },
+                    totals: { runs: player.totalRuns, wickets: player.totalWickets, goals: player.totalGoals, assists: player.totalAssists },
                   }}
                   filterSportId={filterSportId}
                   filterSportName={filterSportName}

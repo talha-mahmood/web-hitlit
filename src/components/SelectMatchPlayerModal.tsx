@@ -12,12 +12,23 @@ export default function SelectMatchPlayerModal({
   teamName,
   players,
   onSelect,
+  title = "Select a Player",
+  subtitle,
+  skipLabel,
+  onSkip,
 }: {
   visible: boolean;
   onClose: () => void;
   teamName: string;
   players: string[];
   onSelect: (playerName: string) => void;
+  // Lets this same sheet double as the "who assisted?" step (see
+  // FootballLiveScoringScreen's handleSelectGoalScorer/handleSelectAssist)
+  // without a second near-identical component.
+  title?: string;
+  subtitle?: string;
+  skipLabel?: string;
+  onSkip?: () => void;
 }) {
   const insets = useSafeAreaInsets();
 
@@ -35,10 +46,10 @@ export default function SelectMatchPlayerModal({
           <View className="flex-row items-start justify-between px-5 pt-3 pb-4">
             <View className="flex-1">
               <Text className="text-ink font-extrabold" style={{ fontSize: 22 }}>
-                Select a Player
+                {title}
               </Text>
               <Text className="text-muted" style={{ fontSize: 13.5, marginTop: 2 }}>
-                Who scored for {teamName}?
+                {subtitle ?? `Who scored for ${teamName}?`}
               </Text>
             </View>
             <Pressable
@@ -52,6 +63,17 @@ export default function SelectMatchPlayerModal({
           </View>
 
           <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 4 }} bounces={false}>
+            {onSkip && (
+              <Pressable
+                onPress={onSkip}
+                className="flex-row items-center justify-center rounded-2xl px-4 py-3 mb-2"
+                style={{ gap: 8, borderWidth: 1.5, borderColor: colors.border, borderStyle: "dashed" }}
+              >
+                <Text className="font-semibold" style={{ fontSize: 14, color: colors.muted }}>
+                  {skipLabel ?? "Skip"}
+                </Text>
+              </Pressable>
+            )}
             {players.length === 0 ? (
               <Text className="text-muted text-sm text-center py-6">No players added for this team.</Text>
             ) : (

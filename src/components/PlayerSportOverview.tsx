@@ -103,6 +103,7 @@ export default function PlayerSportOverview({ sport, fullName }: { sport: Generi
       <View className="flex-row mt-3" style={{ gap: 10 }}>
         <StatPanel value={`${totals.winPercent.toFixed(0)}%`} label="Win Rate" color={colors.primary} />
         {cfg.headline === "goals" ? <StatPanel value={String(totals.goals)} label="Goals" color="#2563EB" /> : null}
+        {cfg.headline === "goals" ? <StatPanel value={String(totals.assists)} label="Assists" color="#7C3AED" /> : null}
       </View>
 
       <Text className="text-ink font-bold text-base mt-6 mb-3">Recent Form</Text>
@@ -133,7 +134,10 @@ export default function PlayerSportOverview({ sport, fullName }: { sport: Generi
           <Text className="text-muted text-xs font-bold text-center" style={{ width: 56 }}>W</Text>
           <Text className="text-muted text-xs font-bold text-center" style={{ width: 56 }}>L</Text>
           {cfg.headline === "goals" ? (
-            <Text className="text-muted text-xs font-bold text-center" style={{ width: 56 }}>Gls</Text>
+            <>
+              <Text className="text-muted text-xs font-bold text-center" style={{ width: 48 }}>Gls</Text>
+              <Text className="text-muted text-xs font-bold text-center" style={{ width: 48 }}>Ast</Text>
+            </>
           ) : null}
         </View>
         {[yearly.thisYear, yearly.lastYear].map((row) => (
@@ -143,7 +147,10 @@ export default function PlayerSportOverview({ sport, fullName }: { sport: Generi
             <Text className="text-ink text-sm text-center" style={{ width: 56 }}>{row.wins}</Text>
             <Text className="text-ink text-sm text-center" style={{ width: 56 }}>{row.losses}</Text>
             {cfg.headline === "goals" ? (
-              <Text className="text-ink text-sm text-center" style={{ width: 56 }}>{row.goals}</Text>
+              <>
+                <Text className="text-ink text-sm text-center" style={{ width: 48 }}>{row.goals}</Text>
+                <Text className="text-ink text-sm text-center" style={{ width: 48 }}>{row.assists}</Text>
+              </>
             ) : null}
           </View>
         ))}

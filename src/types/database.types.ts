@@ -1180,6 +1180,7 @@ export type Database = {
       }
       football_goals: {
         Row: {
+          assist_name: string | null
           created_at: string
           id: string
           match_id: string
@@ -1190,6 +1191,7 @@ export type Database = {
           team: string
         }
         Insert: {
+          assist_name?: string | null
           created_at?: string
           id?: string
           match_id: string
@@ -1200,6 +1202,7 @@ export type Database = {
           team: string
         }
         Update: {
+          assist_name?: string | null
           created_at?: string
           id?: string
           match_id?: string
@@ -4282,6 +4285,7 @@ export type Database = {
           matches_played: number
           matches_won: number
           sport_breakdown: Json
+          total_assists: number
           total_goals: number
           total_runs: number
           total_wickets: number

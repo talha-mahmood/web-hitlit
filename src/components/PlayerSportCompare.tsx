@@ -121,6 +121,9 @@ function ComparePanel({ sport, fullNameA, nameA, fullNameB, nameB }: { sport: Ge
       {cfg.headline === "goals" ? (
         <CompareBar label="Goals" leftValue={a.goals} rightValue={b.goals} leftDisplay={String(a.goals)} rightDisplay={String(b.goals)} />
       ) : null}
+      {cfg.headline === "goals" ? (
+        <CompareBar label="Assists" leftValue={a.assists} rightValue={b.assists} leftDisplay={String(a.assists)} rightDisplay={String(b.assists)} />
+      ) : null}
     </View>
   );
 }

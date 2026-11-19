@@ -492,7 +492,7 @@ export default function ProfileScreen() {
               matchesWon,
               matchesPlayed,
               sportSegments,
-              totals: player ? { runs: player.totalRuns, wickets: player.totalWickets, goals: player.totalGoals } : null,
+              totals: player ? { runs: player.totalRuns, wickets: player.totalWickets, goals: player.totalGoals, assists: player.totalAssists } : null,
             }}
             isLoading={isLoading}
             filterSportId={filterSportId}

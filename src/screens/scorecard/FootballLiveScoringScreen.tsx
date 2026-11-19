@@ -123,6 +123,9 @@ function GoalHistoryCard({ goals, teamAName, teamBName }: { goals: GoalEvent[]; 
                   {g.team === "A" ? teamAName : teamBName}
                 </Text>
                 <Text className="text-muted text-xs" numberOfLines={1}>{g.scorerName || "Goal"}</Text>
+                {!!g.assistName && (
+                  <Text className="text-xs" style={{ color: colors.primaryDark }} numberOfLines={1}>Assist: {g.assistName}</Text>
+                )}
               </View>
             </View>
           );
@@ -194,8 +197,12 @@ export default function FootballLiveScoringScreen() {
   // Which team's "Select a Player" sheet is open, if any — declared up here
   // (not down by handleGoalTap) so it's never skipped by the loading guard's
   // early return below, which would otherwise change the hook count between
-  // renders.
+  // renders. Scoring a goal is a two-step pick when the team has players
+  // configured: who scored (goalPickerTeam), then who assisted
+  // (assistPicker) — the assist step is always skippable since not every
+  // goal has one (solo run, penalty, own goal, etc).
   const [goalPickerTeam, setGoalPickerTeam] = useState<Team | null>(null);
+  const [assistPicker, setAssistPicker] = useState<{ team: Team; scorerName: string } | null>(null);
 
   const [now, setNow] = useState(Date.now());
   const ringPlayer = useAudioPlayer(require("../../../assets/sounds/half-time-ring.wav"));
@@ -356,12 +363,12 @@ export default function FootballLiveScoringScreen() {
     }
   };
 
-  const handleGoal = (team: Team, scorerName?: string | null) => {
+  const handleGoal = (team: Team, scorerName?: string | null, assistName?: string | null) => {
     if (!isRunning || isPaused || isRinging) return;
     const seq = goals.length + 1;
     const minuteLabel = formatGoalMinuteLabel(elapsedSeconds);
     addGoal.mutate(
-      { seq, team, phase, minuteLabel, scorerName },
+      { seq, team, phase, minuteLabel, scorerName, assistName },
       { onError: (err) => Alert.alert("Error", friendlyFootballError(err, "Could not record goal.")) }
     );
   };
@@ -376,13 +383,25 @@ export default function FootballLiveScoringScreen() {
     if (players.length > 0) {
       setGoalPickerTeam(team);
     } else {
-      handleGoal(team, null);
+      handleGoal(team, null, null);
     }
   };
+  // Picking the scorer opens a second sheet for who assisted — skippable,
+  // since not every goal has one (solo run, penalty, own goal, etc).
   const handleSelectGoalScorer = (playerName: string) => {
     if (!goalPickerTeam) return;
-    handleGoal(goalPickerTeam, playerName);
+    setAssistPicker({ team: goalPickerTeam, scorerName: playerName });
     setGoalPickerTeam(null);
+  };
+  const handleSelectAssist = (playerName: string) => {
+    if (!assistPicker) return;
+    handleGoal(assistPicker.team, assistPicker.scorerName, playerName);
+    setAssistPicker(null);
+  };
+  const handleSkipAssist = () => {
+    if (!assistPicker) return;
+    handleGoal(assistPicker.team, assistPicker.scorerName, null);
+    setAssistPicker(null);
   };
 
   const handleUndo = () => {
@@ -491,7 +510,13 @@ export default function FootballLiveScoringScreen() {
           breakdownTitle: "Period-by-Period",
           breakdown: periodRows.map((row) => ({ label: row.label, scoreA: String(row.a), scoreB: String(row.b) })),
           eventsTitle: "Goal History",
-          events: goals.map((g) => ({ time: g.minuteLabel, team: g.team, label: g.scorerName ? `Goal — ${g.scorerName}` : "Goal" })),
+          events: goals.map((g) => ({
+            time: g.minuteLabel,
+            team: g.team,
+            label: g.scorerName
+              ? `Goal — ${g.scorerName}${g.assistName ? ` (Assist: ${g.assistName})` : ""}`
+              : "Goal",
+          })),
           appName: "HitLit",
         });
         await generateAndShareMatchReport(html);
@@ -954,6 +979,20 @@ export default function FootballLiveScoringScreen() {
         teamName={goalPickerTeam === "A" ? match.team_a_name : match.team_b_name}
         players={goalPickerTeam === "A" ? match.team_a_players : goalPickerTeam === "B" ? match.team_b_players : []}
         onSelect={handleSelectGoalScorer}
+      />
+
+      <SelectMatchPlayerModal
+        visible={!!assistPicker}
+        onClose={() => setAssistPicker(null)}
+        title="Assisted By"
+        subtitle={assistPicker ? `Who set up ${assistPicker.scorerName}'s goal? (optional)` : ""}
+        teamName={assistPicker?.team === "A" ? match.team_a_name : match.team_b_name}
+        players={(assistPicker?.team === "A" ? match.team_a_players : assistPicker?.team === "B" ? match.team_b_players : []).filter(
+          (p) => p !== assistPicker?.scorerName
+        )}
+        onSelect={handleSelectAssist}
+        skipLabel="No Assist"
+        onSkip={handleSkipAssist}
       />
     </View>
   );

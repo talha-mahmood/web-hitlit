@@ -78,8 +78,8 @@ export type PlayerStatCardsData = {
   matchesWon: number;
   matchesPlayed: number;
   sportSegments: { label: string; value: number; color: string }[];
-  // Cricket runs/wickets and football goals; only shown once filtered to that sport.
-  totals: { runs: number; wickets: number; goals: number } | null;
+  // Cricket runs/wickets and football goals/assists; only shown once filtered to that sport.
+  totals: { runs: number; wickets: number; goals: number; assists: number } | null;
 };
 
 export type SportsPlayedEntry = { sportId: string; sportName: string; count: number };
@@ -340,8 +340,10 @@ export default function PlayerStatCards({
                 Cricket has its own dedicated Statistics tab once selected, so
                 no redundant runs/wickets card here. */}
             {!isLoading && totals && filterSportName?.toLowerCase() === "football" && (
-              <View
-                  style={{ backgroundColor: colors.surface, ...cardShadow, borderRadius: 16, padding: 14, flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 16 }}
+              <View className="flex-row" style={{ gap: 10, marginBottom: 16 }}>
+                <View
+                  className="flex-1"
+                  style={{ backgroundColor: colors.surface, ...cardShadow, borderRadius: 16, padding: 14, flexDirection: "row", alignItems: "center", gap: 10 }}
                 >
                   <View
                     className="items-center justify-center rounded-full"
@@ -354,6 +356,22 @@ export default function PlayerStatCards({
                     <Text className="text-xs mt-0.5" style={{ color: colors.muted }}>Total Goals</Text>
                   </View>
                 </View>
+                <View
+                  className="flex-1"
+                  style={{ backgroundColor: colors.surface, ...cardShadow, borderRadius: 16, padding: 14, flexDirection: "row", alignItems: "center", gap: 10 }}
+                >
+                  <View
+                    className="items-center justify-center rounded-full"
+                    style={{ width: 44, height: 44, backgroundColor: colors.infoLight }}
+                  >
+                    <MaterialCommunityIcons name="shoe-cleat" size={22} color="#2563EB" />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-ink font-extrabold text-xl">{totals.assists}</Text>
+                    <Text className="text-xs mt-0.5" style={{ color: colors.muted }}>Total Assists</Text>
+                  </View>
+                </View>
+              </View>
             )}
 
             {/* Sports Played — tap one to filter Games Win and the sport totals above */}
