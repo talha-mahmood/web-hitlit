@@ -1,4 +1,4 @@
-import { View, Text, Pressable, ActivityIndicator } from "react-native";
+import { View, Text, Pressable, ActivityIndicator, useWindowDimensions } from "react-native";
 import Image from "./images/OptimizedImage";
 // Gesture-handler's ScrollView (not RN's): this dropdown is absolutely
 // positioned *outside* its parent's bounds (top/bottom: 100%), and on
@@ -89,6 +89,8 @@ export default function MentionSuggestionsList({
   isError: boolean;
   onSelect: (item: MentionSuggestion) => void;
 }) {
+  const { height: windowHeight } = useWindowDimensions();
+
   if (!visible) return null;
 
   const anchorStyle = position === "above" ? { bottom: "100%" as const, marginBottom: 8 } : { top: "100%" as const, marginTop: 8 };
@@ -102,7 +104,7 @@ export default function MentionSuggestionsList({
         right: 0,
         ...anchorStyle,
         borderRadius: 16,
-        maxHeight: 280,
+        height: windowHeight * 0.5,
         overflow: "hidden",
         borderWidth: 1,
         borderColor: colors.border,
@@ -114,8 +116,8 @@ export default function MentionSuggestionsList({
         nestedScrollEnabled
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 8, gap: 6 }}
-        style={{ borderBottomWidth: 1, borderBottomColor: colors.border }}
+        contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 8, gap: 6, alignItems: "center" }}
+        style={{ flexGrow: 0, height: 52, borderBottomWidth: 1, borderBottomColor: colors.border }}
       >
         {TYPE_FILTERS.map((f) => {
           const active = activeType === f.type;
@@ -141,27 +143,27 @@ export default function MentionSuggestionsList({
       </ScrollView>
 
       {isLoading ? (
-        <View className="py-6 items-center">
+        <View className="flex-1 items-center justify-center">
           <ActivityIndicator size="small" color={colors.primary} />
         </View>
       ) : isError ? (
-        <View className="py-6 px-4 items-center">
+        <View className="flex-1 items-center justify-center px-4">
           <Ionicons name="cloud-offline-outline" size={20} color={colors.muted} />
           <Text className="text-muted text-xs mt-1.5 text-center">Couldn't search right now.</Text>
         </View>
       ) : query.trim().length === 0 ? (
-        <View className="py-6 px-4 items-center">
+        <View className="flex-1 items-center justify-center px-4">
           <Text className="text-muted text-xs text-center">
             Keep typing a name to find a player, game, tournament, or squad.
           </Text>
         </View>
       ) : suggestions.length === 0 ? (
-        <View className="py-6 px-4 items-center">
+        <View className="flex-1 items-center justify-center px-4">
           <Ionicons name="search-outline" size={20} color={colors.muted} />
           <Text className="text-muted text-xs mt-1.5 text-center">No matches for "{query.trim()}".</Text>
         </View>
       ) : (
-        <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{ maxHeight: 230 }}>
+        <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{ flex: 1 }}>
           {suggestions.map((item) => (
             <SuggestionRow key={`${item.entityType}:${item.entityId}`} item={item} onPress={() => onSelect(item)} />
           ))}

@@ -179,7 +179,7 @@ export default function MentionComposer({
             <Ionicons name="bar-chart-outline" size={17} color={colors.primary} />
           </Pressable>
         )}
-        <View className="flex-1" style={{ position: "relative" }}>
+        <View className="flex-1">
           <TextInput
             value={text}
             onChangeText={handleChangeText}
@@ -217,17 +217,6 @@ export default function MentionComposer({
             maxLength={1000}
             multiline
           />
-          <MentionSuggestionsList
-            visible={!!trigger}
-            position={dropdownPosition}
-            query={trigger?.query ?? ""}
-            activeType={activeType}
-            onChangeType={setActiveType}
-            suggestions={suggestions ?? []}
-            isLoading={isLoading}
-            isError={isError}
-            onSelect={handleSelect}
-          />
         </View>
         <Pressable onPress={handleSubmit} disabled={!canSubmit}>
           {canSubmit ? (
@@ -249,6 +238,21 @@ export default function MentionComposer({
           )}
         </Pressable>
       </View>
+      {/* Rendered as a sibling of the row above (not nested inside the
+          TextInput's own narrow flex-1 column) so left:0/right:0 inside it
+          resolves against this full-width root instead of just the text
+          column — that's what lets it span the whole composer width. */}
+      <MentionSuggestionsList
+        visible={!!trigger}
+        position={dropdownPosition}
+        query={trigger?.query ?? ""}
+        activeType={activeType}
+        onChangeType={setActiveType}
+        suggestions={suggestions ?? []}
+        isLoading={isLoading}
+        isError={isError}
+        onSelect={handleSelect}
+      />
     </View>
   );
 }
