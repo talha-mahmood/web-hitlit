@@ -237,7 +237,6 @@ export default function MentionComposer({
               textAlignVertical: "top",
               includeFontPadding: false,
             }}
-            selectionColor={colors.primary}
             maxLength={1000}
             multiline
           />
