@@ -104,7 +104,7 @@ export default function MentionSuggestionsList({
         right: 0,
         ...anchorStyle,
         borderRadius: 16,
-        height: windowHeight * 0.5,
+        height: windowHeight * 0.32,
         overflow: "hidden",
         borderWidth: 1,
         borderColor: colors.border,
