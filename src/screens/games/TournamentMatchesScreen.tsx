@@ -1548,7 +1548,7 @@ function ManualGroupsPanel({
   return (
     <>
       <View className="mx-4 mt-4">
-        <ManageSection icon="layers-outline" title="Groups" description="Create and manage groups for the tournament.">
+        <ManageSection icon="layers-outline" title="Groups (Optional)" description="Create and manage groups for the tournament.">
           {pools.length > 0 && (
             <View className="flex-row flex-wrap mb-3" style={{ gap: 10 }}>
               {pools.map((pool) => {
