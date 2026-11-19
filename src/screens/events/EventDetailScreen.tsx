@@ -23,6 +23,12 @@ import {
   useSetMemberHost,
   useUpdateEvent,
 } from "../../hooks/useEvents";
+import {
+  useCreateEventInvite,
+  useMyPendingEventInvite,
+  useAcceptEventInvite,
+  useDeclineEventInvite,
+} from "../../hooks/useInvites";
 import { useEventChatUnreadCount } from "../../hooks/useEventMessages";
 import { useAuthStore } from "../../store/authStore";
 import { useProfileStore } from "../../store/profileStore";
@@ -32,6 +38,7 @@ import GradientFill from "../../components/GradientFill";
 import { PillRow } from "../../components/GameFormControls";
 import type { CommunityStackParamList } from "../../navigation/CommunityStackNavigator";
 import EventJoinRequestModal from "../../components/EventJoinRequestModal";
+import InviteUsersModal from "../../components/InviteUsersModal";
 import LocationMapPicker from "../../components/LocationMapPicker";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import ChatIcon from "../../components/ChatIcon";
@@ -40,6 +47,7 @@ import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { addMinutesWithOverflow, addDays, diffHours } from "../../lib/gameFormHelpers";
 import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
 import { hasEventEnded } from "../../lib/api/events";
+import { useDismissedInvites } from "../../lib/useDismissedInvites";
 
 type DetailRoute = RouteProp<CommunityStackParamList, "EventDetail">;
 type Nav = NativeStackNavigationProp<CommunityStackParamList, "EventDetail">;
@@ -220,6 +228,7 @@ function EventHomeTab({ eventId }: { eventId: string }) {
   const myGender = useProfileStore((s) => s.profile?.gender);
   const [codeCopied, setCodeCopied] = useState(false);
   const [showJoinModal, setShowJoinModal] = useState(false);
+  const [showInviteModal, setShowInviteModal] = useState(false);
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [confirmingLocation, setConfirmingLocation] = useState(false);
   const [genderPickerVisible, setGenderPickerVisible] = useState(false);
@@ -227,6 +236,11 @@ function EventHomeTab({ eventId }: { eventId: string }) {
   const joinEvent = useJoinEvent();
   const leaveEvent = useLeaveEvent();
   const updateEvent = useUpdateEvent();
+  const { data: myEventInvite } = useMyPendingEventInvite(eventId, userId);
+  const { isDismissed: isInviteDismissed, dismiss: dismissInvite } = useDismissedInvites();
+  const createInvite = useCreateEventInvite(eventId);
+  const acceptInvite = useAcceptEventInvite(eventId);
+  const declineInvite = useDeclineEventInvite(eventId);
 
   if (core.isLoading) {
     return (
@@ -323,6 +337,28 @@ function EventHomeTab({ eventId }: { eventId: string }) {
     setTimeout(() => setCodeCopied(false), 1500);
   };
 
+  const handleAcceptInvite = () => {
+    if (!myEventInvite) return;
+    acceptInvite.mutate(myEventInvite.id, {
+      onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not accept invite.")),
+    });
+  };
+
+  const handleDeclineInvite = () => {
+    if (!myEventInvite) return;
+    Alert.alert("Decline Invite", `Decline the invite to "${event.name}"?`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Decline",
+        style: "destructive",
+        onPress: () =>
+          declineInvite.mutate(myEventInvite.id, {
+            onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not decline invite.")),
+          }),
+      },
+    ]);
+  };
+
   const handleJoin = () => {
     if (!userId) return;
     setShowJoinModal(true);
@@ -392,6 +428,42 @@ function EventHomeTab({ eventId }: { eventId: string }) {
         </View>
       </LinearGradient>
 
+      {myEventInvite && !isInviteDismissed(myEventInvite.id) && (
+        <View className="mx-5 mt-5 bg-blue-50 border border-blue-200 rounded-2xl p-4">
+          <View className="flex-row items-start">
+            <Text className="text-ink font-semibold text-sm mb-1 flex-1 pr-2">
+              {myEventInvite.profiles?.full_name ?? "The host"} invited you to this event
+            </Text>
+            <Pressable onPress={() => dismissInvite(myEventInvite.id)} hitSlop={8} className="-mt-1 -mr-1 p-1">
+              <Ionicons name="close" size={18} color={colors.muted} />
+            </Pressable>
+          </View>
+          <Text className="text-muted text-xs mb-3">Accept to join instantly — no approval needed.</Text>
+          <View className="flex-row" style={{ gap: 8 }}>
+            <Pressable
+              onPress={handleDeclineInvite}
+              disabled={declineInvite.isPending || acceptInvite.isPending}
+              className="flex-1 border border-danger rounded-lg py-2.5 items-center"
+            >
+              <Text className="text-danger font-semibold text-sm">Decline</Text>
+            </Pressable>
+            <Pressable
+              onPress={handleAcceptInvite}
+              disabled={declineInvite.isPending || acceptInvite.isPending}
+              className="flex-1"
+            >
+              <GradientFill className="rounded-lg py-2.5 items-center">
+                {acceptInvite.isPending ? (
+                  <ActivityIndicator size="small" color="white" />
+                ) : (
+                  <Text className="text-jazba-white font-semibold text-sm">Accept</Text>
+                )}
+              </GradientFill>
+            </Pressable>
+          </View>
+        </View>
+      )}
+
       <View className="px-4 pt-4">
         <Text className="font-extrabold" style={{ color: colors.ink, fontSize: 19 }} numberOfLines={2}>{event.name}</Text>
         {/* Host-only placeholder — a member sees nothing at all for a field
@@ -453,7 +525,29 @@ function EventHomeTab({ eventId }: { eventId: string }) {
       )}
 
       <View className="px-3.5 mt-6">
-        <Text className="text-ink font-semibold text-sm mb-3">Members ({activeMembers.length})</Text>
+        <View className="flex-row items-center justify-between mb-3">
+          <Text className="text-ink font-semibold text-sm">Members ({activeMembers.length})</Text>
+          {(isOwner || hasJoined) && !hasEnded && (
+            <Pressable onPress={() => setShowInviteModal(true)} style={primaryButtonShadow}>
+              <LinearGradient
+                colors={[colors.primaryDark, "#18C66A"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  borderRadius: 999,
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  gap: 4,
+                }}
+              >
+                <Ionicons name="person-add-outline" size={13} color="white" />
+                <Text className="text-jazba-white text-xs font-bold">Invite</Text>
+              </LinearGradient>
+            </Pressable>
+          )}
+        </View>
         <View className="flex-row flex-wrap" style={{ gap: 12 }}>
           {activeMembers.map((m) => (
             <MemberAvatar
@@ -524,6 +618,17 @@ function EventHomeTab({ eventId }: { eventId: string }) {
         submitting={joinEvent.isPending}
         title="Request to Join"
         subtitle="The host must approve your request before you're added."
+      />
+
+      <InviteUsersModal
+        visible={showInviteModal}
+        onClose={() => setShowInviteModal(false)}
+        title={`Invite Players · ${event.name}`}
+        excludeIds={[event.event_owner_id, ...event.event_members.map((m) => m.user_id)]}
+        onInvite={async (user) => {
+          if (!userId) return;
+          await createInvite.mutateAsync({ invitedUserId: user.id, invitedBy: userId });
+        }}
       />
 
       <Modal visible={locationModalVisible} animationType="fade" transparent onRequestClose={() => setLocationModalVisible(false)}>

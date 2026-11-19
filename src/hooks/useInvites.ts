@@ -2,15 +2,19 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   createGameInvite,
   createSquadInvite,
+  createEventInvite,
   createTeamInvite,
   fetchMyPendingGameInvite,
   fetchMyPendingSquadInvite,
+  fetchMyPendingEventInvite,
   fetchMyPendingTeamInvite,
   fetchPendingTeamInviteCount,
   acceptGameInvite,
   declineGameInvite,
   acceptSquadInvite,
   declineSquadInvite,
+  acceptEventInvite,
+  declineEventInvite,
   acceptTeamInvite,
   declineTeamInvite,
   fetchTeamInviteStatuses,
@@ -49,6 +53,17 @@ export function useCreateSquadInvite(squadId: string) {
   });
 }
 
+export function useCreateEventInvite(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ invitedUserId, invitedBy }: { invitedUserId: string; invitedBy: string }) =>
+      createEventInvite(eventId, invitedUserId, invitedBy),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["eventInvite", eventId] });
+    },
+  });
+}
+
 export function useMyPendingGameInvite(gameId: string, userId: string | undefined) {
   return useQuery({
     queryKey: ["gameInvite", gameId, userId],
@@ -76,6 +91,15 @@ export function useMyPendingSquadInvite(squadId: string, userId: string | undefi
     queryKey: ["squadInvite", squadId, userId],
     queryFn: () => fetchMyPendingSquadInvite(squadId, userId as string),
     enabled: !!squadId && !!userId,
+    staleTime: 15_000,
+  });
+}
+
+export function useMyPendingEventInvite(eventId: string, userId: string | undefined) {
+  return useQuery({
+    queryKey: ["eventInvite", eventId, userId],
+    queryFn: () => fetchMyPendingEventInvite(eventId, userId as string),
+    enabled: !!eventId && !!userId,
     staleTime: 15_000,
   });
 }
@@ -120,6 +144,28 @@ export function useDeclineSquadInvite(squadId: string) {
     mutationFn: (inviteId: string) => declineSquadInvite(inviteId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["squadInvite", squadId] });
+    },
+  });
+}
+
+export function useAcceptEventInvite(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (inviteId: string) => acceptEventInvite(inviteId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["eventInvite", eventId] });
+      qc.invalidateQueries({ queryKey: ["event", eventId] });
+      qc.invalidateQueries({ queryKey: ["events"] });
+    },
+  });
+}
+
+export function useDeclineEventInvite(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (inviteId: string) => declineEventInvite(inviteId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["eventInvite", eventId] });
     },
   });
 }

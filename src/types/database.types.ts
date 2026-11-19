@@ -1057,6 +1057,61 @@ export type Database = {
           },
         ]
       }
+      event_invites: {
+        Row: {
+          created_at: string
+          deleted_at: string | null
+          event_id: string
+          id: string
+          invited_by: string
+          invited_user_id: string
+          status: Database["public"]["Enums"]["event_invite_status_type"]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          deleted_at?: string | null
+          event_id: string
+          id?: string
+          invited_by: string
+          invited_user_id: string
+          status?: Database["public"]["Enums"]["event_invite_status_type"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          deleted_at?: string | null
+          event_id?: string
+          id?: string
+          invited_by?: string
+          invited_user_id?: string
+          status?: Database["public"]["Enums"]["event_invite_status_type"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_invites_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_invites_invited_by_fkey"
+            columns: ["invited_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_invites_invited_user_id_fkey"
+            columns: ["invited_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       favorite_games: {
         Row: {
           created_at: string
@@ -4135,6 +4190,7 @@ export type Database = {
         Args: { p_request_id: string }
         Returns: undefined
       }
+      accept_event_invite: { Args: { p_invite_id: string }; Returns: undefined }
       accept_game_invite: { Args: { p_invite_id: string }; Returns: undefined }
       accept_squad_invite: { Args: { p_invite_id: string }; Returns: undefined }
       accept_team_invite: { Args: { p_invite_id: string }; Returns: undefined }
@@ -4169,6 +4225,7 @@ export type Database = {
         Args: { p_request_id: string }
         Returns: undefined
       }
+      decline_event_invite: { Args: { p_invite_id: string }; Returns: undefined }
       decline_game_invite: { Args: { p_invite_id: string }; Returns: undefined }
       decline_squad_invite: {
         Args: { p_invite_id: string }
@@ -4382,6 +4439,7 @@ export type Database = {
         | "EXPIRED"
         | "COMPLETED"
         | "BLOCKED"
+      event_invite_status_type: "pending" | "accepted" | "declined"
       friend_request_status_type: "pending" | "accepted" | "declined"
       game_gender_type: "male" | "female" | "mixed"
       game_invite_status_type: "pending" | "accepted" | "declined"
@@ -4555,6 +4613,7 @@ export const Constants = {
         "COMPLETED",
         "BLOCKED",
       ],
+      event_invite_status_type: ["pending", "accepted", "declined"],
       friend_request_status_type: ["pending", "accepted", "declined"],
       game_gender_type: ["male", "female", "mixed"],
       game_invite_status_type: ["pending", "accepted", "declined"],

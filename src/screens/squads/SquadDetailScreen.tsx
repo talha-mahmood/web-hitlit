@@ -947,42 +947,42 @@ export default function SquadDetailScreen() {
             <Text className="text-ink font-semibold text-sm">
               Members ({activeMembers.length}{squad.max_players ? `/${squad.max_players}` : ""})
             </Text>
-            {!!squad.max_players && (
-              emptySlots > 0 ? (
-                <View className="bg-green-50 px-2 py-0.5 rounded-full">
-                  <Text className="text-primary text-xs font-medium">
-                    {emptySlots} spot{emptySlots !== 1 ? "s" : ""} left
-                  </Text>
-                </View>
-              ) : (
-                <View className="bg-red-50 px-2 py-0.5 rounded-full">
-                  <Text className="text-red-600 text-xs font-medium">Full</Text>
-                </View>
-              )
-            )}
-          </View>
-          {(isOwner || hasJoined) && !hasEnded && (
-            <View className="flex-row items-center justify-end mb-3" style={{ gap: 8 }}>
-              <Pressable onPress={() => setShowInviteModal(true)} style={primaryButtonShadow}>
-                <LinearGradient
-                  colors={[colors.primaryDark, "#18C66A"]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    borderRadius: 999,
-                    paddingHorizontal: 16,
-                    paddingVertical: 10,
-                    gap: 6,
-                  }}
-                >
-                  <Ionicons name="person-add-outline" size={16} color="white" />
-                  <Text className="text-jazba-white text-sm font-bold">Invite Players</Text>
-                </LinearGradient>
-              </Pressable>
+            <View className="flex-row items-center" style={{ gap: 8 }}>
+              {!!squad.max_players && (
+                emptySlots > 0 ? (
+                  <View className="bg-green-50 px-2 py-0.5 rounded-full">
+                    <Text className="text-primary text-xs font-medium">
+                      {emptySlots} spot{emptySlots !== 1 ? "s" : ""} left
+                    </Text>
+                  </View>
+                ) : (
+                  <View className="bg-red-50 px-2 py-0.5 rounded-full">
+                    <Text className="text-red-600 text-xs font-medium">Full</Text>
+                  </View>
+                )
+              )}
+              {(isOwner || hasJoined) && !hasEnded && (
+                <Pressable onPress={() => setShowInviteModal(true)} style={primaryButtonShadow}>
+                  <LinearGradient
+                    colors={[colors.primaryDark, "#18C66A"]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      borderRadius: 999,
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      gap: 4,
+                    }}
+                  >
+                    <Ionicons name="person-add-outline" size={13} color="white" />
+                    <Text className="text-jazba-white text-xs font-bold">Invite</Text>
+                  </LinearGradient>
+                </Pressable>
+              )}
             </View>
-          )}
+          </View>
           <View className="flex-row flex-wrap" style={{ gap: 12 }}>
             {activeMembers.map((m) => (
               <MemberAvatar
