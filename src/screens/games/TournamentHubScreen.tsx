@@ -51,6 +51,7 @@ import LocationChoiceModal, { type LocationChoiceResult } from "../../components
 import InviteUsersModal from "../../components/InviteUsersModal";
 import AddManualMemberModal from "../../components/AddManualMemberModal";
 import InviteSquadModal from "../../components/InviteSquadModal";
+import { PillRow } from "../../components/GameFormControls";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { useGameChatUnreadCount } from "../../hooks/useGameMessages";
 import { useTournamentTeams } from "../../hooks/useTournamentTeams";
@@ -707,20 +708,16 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
       <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: "rgba(0,0,0,0.45)" }}>
         <View className="w-full rounded-3xl p-5" style={{ backgroundColor: colors.surface, maxWidth: 380, ...cardShadow }}>
           <Text className="font-extrabold mb-3" style={{ color: colors.ink, fontSize: 18 }}>Select Level</Text>
-          <View style={{ gap: 10 }}>
-            {(["BEGINNER", "INTERMEDIATE", "ADVANCED", "PRO"] as const).map((level) => (
-              <Pressable
-                key={level}
-                onPress={() => handleSaveLevel(level)}
-                className="rounded-xl px-4 py-3"
-                style={{ backgroundColor: colors.primary }}
-              >
-                <Text className="font-bold text-sm" style={{ color: "white" }}>
-                  {level.charAt(0) + level.slice(1).toLowerCase()}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+          <PillRow
+            options={[
+              { label: "Beginner", value: "BEGINNER" },
+              { label: "Intermediate", value: "INTERMEDIATE" },
+              { label: "Advanced", value: "ADVANCED" },
+              { label: "Pro", value: "PRO" },
+            ]}
+            value={game.skill_level}
+            onChange={handleSaveLevel}
+          />
           <Pressable onPress={() => setLevelPickerVisible(false)} hitSlop={8} className="self-end mt-4">
             <Text className="font-bold text-sm" style={{ color: colors.muted }}>Cancel</Text>
           </Pressable>
@@ -732,17 +729,15 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
       <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: "rgba(0,0,0,0.45)" }}>
         <View className="w-full rounded-3xl p-5" style={{ backgroundColor: colors.surface, maxWidth: 380, ...cardShadow }}>
           <Text className="font-extrabold mb-3" style={{ color: colors.ink, fontSize: 18 }}>Select Gender</Text>
-          <View style={{ gap: 10 }}>
-            <Pressable onPress={() => handleSaveGender("mixed")} className="rounded-xl px-4 py-3" style={{ backgroundColor: colors.primary }}>
-              <Text className="font-bold text-sm" style={{ color: "white" }}>Everyone</Text>
-            </Pressable>
-            <Pressable onPress={() => handleSaveGender("male")} className="rounded-xl px-4 py-3" style={{ backgroundColor: colors.primary }}>
-              <Text className="font-bold text-sm" style={{ color: "white" }}>Male Only</Text>
-            </Pressable>
-            <Pressable onPress={() => handleSaveGender("female")} className="rounded-xl px-4 py-3" style={{ backgroundColor: colors.primary }}>
-              <Text className="font-bold text-sm" style={{ color: "white" }}>Female Only</Text>
-            </Pressable>
-          </View>
+          <PillRow
+            options={[
+              { label: "Everyone", value: "mixed" },
+              { label: "Male Only", value: "male" },
+              { label: "Female Only", value: "female" },
+            ]}
+            value={game.gender}
+            onChange={handleSaveGender}
+          />
           <Pressable onPress={() => setGenderPickerVisible(false)} hitSlop={8} className="self-end mt-4">
             <Text className="font-bold text-sm" style={{ color: colors.muted }}>Cancel</Text>
           </Pressable>

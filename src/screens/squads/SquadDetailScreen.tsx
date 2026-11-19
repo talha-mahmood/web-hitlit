@@ -34,6 +34,7 @@ import { useAuthStore } from "../../store/authStore";
 import { useProfileStore } from "../../store/profileStore";
 import { colors, primaryButtonShadow, cardShadow } from "../../constants/theme";
 import GradientFill from "../../components/GradientFill";
+import { PillRow } from "../../components/GameFormControls";
 import type { SquadsStackParamList } from "../../navigation/SquadsStackNavigator";
 import JoinRequestModal from "../../components/JoinRequestModal";
 import InviteUsersModal from "../../components/InviteUsersModal";
@@ -1168,20 +1169,15 @@ export default function SquadDetailScreen() {
         <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: "rgba(0,0,0,0.45)" }}>
           <View className="w-full rounded-3xl p-5" style={{ backgroundColor: colors.surface, maxWidth: 380 }}>
             <Text className="font-extrabold mb-3" style={{ color: colors.ink, fontSize: 18 }}>Select Level</Text>
-            <View style={{ gap: 10 }}>
-              {(["beginner", "intermediate", "expert"] as const).map((level) => (
-                <Pressable
-                  key={level}
-                  onPress={() => handleSaveLevel(level)}
-                  className="rounded-xl px-4 py-3"
-                  style={{ backgroundColor: colors.primary }}
-                >
-                  <Text className="font-bold text-sm" style={{ color: "white" }}>
-                    {level.charAt(0).toUpperCase() + level.slice(1)}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+            <PillRow
+              options={[
+                { label: "Beginner", value: "beginner" },
+                { label: "Intermediate", value: "intermediate" },
+                { label: "Expert", value: "expert" },
+              ]}
+              value={squad.skill_level}
+              onChange={handleSaveLevel}
+            />
             <Pressable onPress={() => setLevelPickerVisible(false)} hitSlop={8} className="self-end mt-4">
               <Text className="font-bold text-sm" style={{ color: colors.muted }}>Cancel</Text>
             </Pressable>
@@ -1193,17 +1189,15 @@ export default function SquadDetailScreen() {
         <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: "rgba(0,0,0,0.45)" }}>
           <View className="w-full rounded-3xl p-5" style={{ backgroundColor: colors.surface, maxWidth: 380 }}>
             <Text className="font-extrabold mb-3" style={{ color: colors.ink, fontSize: 18 }}>Select Gender</Text>
-            <View style={{ gap: 10 }}>
-              <Pressable onPress={() => handleSaveGender("mixed")} className="rounded-xl px-4 py-3" style={{ backgroundColor: colors.primary }}>
-                <Text className="font-bold text-sm" style={{ color: "white" }}>Everyone</Text>
-              </Pressable>
-              <Pressable onPress={() => handleSaveGender("male")} className="rounded-xl px-4 py-3" style={{ backgroundColor: colors.primary }}>
-                <Text className="font-bold text-sm" style={{ color: "white" }}>Male Only</Text>
-              </Pressable>
-              <Pressable onPress={() => handleSaveGender("female")} className="rounded-xl px-4 py-3" style={{ backgroundColor: colors.primary }}>
-                <Text className="font-bold text-sm" style={{ color: "white" }}>Female Only</Text>
-              </Pressable>
-            </View>
+            <PillRow
+              options={[
+                { label: "Everyone", value: "mixed" },
+                { label: "Male Only", value: "male" },
+                { label: "Female Only", value: "female" },
+              ]}
+              value={squad.gender}
+              onChange={handleSaveGender}
+            />
             <Pressable onPress={() => setGenderPickerVisible(false)} hitSlop={8} className="self-end mt-4">
               <Text className="font-bold text-sm" style={{ color: colors.muted }}>Cancel</Text>
             </Pressable>
