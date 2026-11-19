@@ -26,6 +26,7 @@ import FieldInput from "../../components/FieldInput";
 import type { ProfileStackParamList } from "../../navigation/ProfileStackNavigator";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { signOutWithPushCleanup } from "../../lib/pushNotifications";
+import { useThemeStore, getResolvedTheme } from "../../store/themeStore";
 
 type Nav = NativeStackNavigationProp<ProfileStackParamList, "AccountSettings">;
 
@@ -116,6 +117,7 @@ export default function AccountSettingsScreen() {
   const profile = useProfileStore((s) => s.profile);
   const updateProfile = useProfileStore((s) => s.updateProfile);
   const userId = useAuthStore((s) => s.session?.user.id);
+  const isLightTheme = useThemeStore((s) => getResolvedTheme(s) === "light");
 
   const [name, setName] = useState(profile?.full_name ?? "");
   const [savingName, setSavingName] = useState(false);
@@ -214,10 +216,20 @@ export default function AccountSettingsScreen() {
           >
             <Ionicons name="arrow-back" size={21} color={colors.ink} />
           </Pressable>
-          <Text className="flex-1 text-center text-ink font-extrabold" style={{ fontSize: 20 }}>
+          <Text className="flex-1 text-ink font-extrabold" style={{ fontSize: 20 }}>
             Profile
           </Text>
-          <View style={{ width: 42 }} />
+          <Pressable
+            onPress={async () => {
+              await signOutGoogle();
+              signOutWithPushCleanup();
+            }}
+            className="flex-row items-center rounded-full"
+            style={{ gap: 6, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: isLightTheme ? "#FFFFFF" : colors.surfaceRaised }}
+          >
+            <Ionicons name="power" size={18} color={colors.danger} />
+            <Text className="text-ink font-extrabold" style={{ fontSize: 15 }}>Logout</Text>
+          </Pressable>
         </View>
       </View>
 
@@ -377,18 +389,6 @@ export default function AccountSettingsScreen() {
             </Text>
           </Pressable>
         </SectionCard>
-
-        <Pressable
-          onPress={async () => {
-            await signOutGoogle();
-            signOutWithPushCleanup();
-          }}
-          className="mt-4 rounded-full py-4 flex-row items-center justify-center"
-          style={{ backgroundColor: colors.danger, gap: 8 }}
-        >
-          <Ionicons name="log-out-outline" size={19} color="white" />
-          <Text className="text-white font-bold" style={{ fontSize: 17 }}>Logout</Text>
-        </Pressable>
       </ScrollView>
 
       <Modal
