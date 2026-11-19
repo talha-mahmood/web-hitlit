@@ -54,6 +54,14 @@ export type CreateSquadParams = {
   description: string;
   gender: Database["public"]["Enums"]["game_gender_type"];
   groupType: SquadGroupType;
+  // Training camp only — every other groupType leaves these null (no
+  // schedule concept for a plain team/club).
+  startDate?: string | null;
+  endDate?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  dailyHours?: number | null;
+  trainingCampType?: string | null;
 };
 
 // Sport is intentionally excluded — same reasoning as games' UpdateGameParams:
@@ -67,7 +75,26 @@ export type UpdateSquadParams = {
   location: string;
   description: string;
   gender: Database["public"]["Enums"]["game_gender_type"];
+  // Training camp only — every other groupType just re-sends whatever's
+  // already null. null dailyHours until the host explicitly sets a real
+  // time via "Select Time" — same tri-state-by-null convention
+  // games.daily_hours uses (see TournamentHubScreen's timeNotSet).
+  startDate?: string | null;
+  endDate?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  dailyHours?: number | null;
 };
+
+// A training camp's real finish line is end_date (its last day), not
+// start_date (its first day) — a single-day camp leaves end_date null.
+// Mirrors hasEventEnded/hasGameEnded exactly. Only ever true for a
+// training camp with a start_date set (team/club squads have none, so this
+// is always false for them).
+export function hasSquadEnded(startDate: string | null, endDate: string | null, endTime: string | null): boolean {
+  if (!startDate || !endTime) return false;
+  return new Date(`${endDate ?? startDate}T${endTime}+05:00`).getTime() < Date.now();
+}
 
 const LIST_SELECT =
   "*, sports(id, name), profiles!squads_squad_owner_id_fkey(id, full_name, avatar, latitude, longitude, city), squad_members(id, status, user_id, role, profiles(avatar, full_name))";
@@ -208,6 +235,12 @@ export async function createSquad(params: CreateSquadParams): Promise<SquadRow> 
       description: params.description || null,
       gender: params.gender,
       group_type: params.groupType,
+      start_date: params.startDate ?? null,
+      end_date: params.endDate ?? null,
+      start_time: params.startTime ?? null,
+      end_time: params.endTime ?? null,
+      daily_hours: params.dailyHours ?? null,
+      training_camp_type: params.trainingCampType ?? null,
     })
     .select()
     .single();
@@ -237,6 +270,11 @@ export async function updateSquad(params: UpdateSquadParams): Promise<SquadRow> 
       location: params.location || null,
       description: params.description || null,
       gender: params.gender,
+      start_date: params.startDate,
+      end_date: params.endDate,
+      start_time: params.startTime,
+      end_time: params.endTime,
+      daily_hours: params.dailyHours,
     })
     .eq("id", params.squadId)
     .select()

@@ -67,8 +67,10 @@ export default function HostEventScreen() {
 
   const [name, setName] = useState("");
   const [eventType, setEventType] = useState("");
-  const [date, setDate] = useState(todayIso());
-  const [datePickerVisible, setDatePickerVisible] = useState(false);
+  const [startDate, setStartDate] = useState(todayIso());
+  const [endDate, setEndDate] = useState<string | null>(null);
+  const [startDatePickerVisible, setStartDatePickerVisible] = useState(false);
+  const [endDatePickerVisible, setEndDatePickerVisible] = useState(false);
   const [location, setLocation] = useState<string | null>(null);
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [confirmingLocation, setConfirmingLocation] = useState(false);
@@ -99,12 +101,21 @@ export default function HostEventScreen() {
 
     setSubmitting(true);
 
-    // Time-of-day isn't collected in this simplified form — default to a
-    // 1-hour window, same idea as Create Tournament's dropped Daily Time.
+    // Daily timing isn't collected in this simplified form — default to a
+    // 2-hour single-day window, or (when an End Date was actually chosen)
+    // the same multi-day convention Create Tournament uses: the final day
+    // closes at 23:59:59 rather than a fixed hour. dailyHours stays null
+    // either way until the host deliberately sets a real time via "Select
+    // Time" on the event's own page.
     const defaultStartTime = "09:00";
-    const singleDayEnd = addMinutesWithOverflow(defaultStartTime, 60);
-    const endDateValue = singleDayEnd.daysOverflow > 0 ? addDays(date, singleDayEnd.daysOverflow) : null;
-    const endTimeValue = `${singleDayEnd.time}:00`;
+    const isMultiDay = !!endDate && endDate !== startDate;
+    const singleDayEnd = !isMultiDay ? addMinutesWithOverflow(defaultStartTime, 120) : null;
+    const endDateValue = isMultiDay
+      ? endDate
+      : singleDayEnd!.daysOverflow > 0
+        ? addDays(startDate, singleDayEnd!.daysOverflow)
+        : null;
+    const endTimeValue = isMultiDay ? "23:59:59" : `${singleDayEnd!.time}:00`;
 
     const finalName = capitalizeFirstLetter(name);
     try {
@@ -115,11 +126,11 @@ export default function HostEventScreen() {
         location: location?.trim() ?? "",
         description: "",
         gender: "mixed",
-        eventDate: date,
+        eventDate: startDate,
         startTime: `${defaultStartTime}:00`,
         endDate: endDateValue,
         endTime: endTimeValue,
-        dailyHours: 1,
+        dailyHours: null,
       });
 
       navigation.replace("EventDetail", { eventId: event.id });
@@ -176,11 +187,19 @@ export default function HostEventScreen() {
           </UnderlineRow>
         </View>
 
-        <View style={{ marginTop: 16 }}>
-          <FieldLabel label="Date" />
-          <UnderlineRow>
-            <TapField value={formatDateDisplay(date)} placeholder="Select" onPress={() => setDatePickerVisible(true)} />
-          </UnderlineRow>
+        <View className="flex-row" style={{ gap: 16, marginTop: 16 }}>
+          <View style={{ flex: 1 }}>
+            <FieldLabel label="Start Date" />
+            <UnderlineRow>
+              <TapField value={formatDateDisplay(startDate)} placeholder="Select" onPress={() => setStartDatePickerVisible(true)} />
+            </UnderlineRow>
+          </View>
+          <View style={{ flex: 1 }}>
+            <FieldLabel label="End Date" />
+            <UnderlineRow>
+              <TapField value={endDate ? formatDateDisplay(endDate) : null} placeholder="Optional" onPress={() => setEndDatePickerVisible(true)} />
+            </UnderlineRow>
+          </View>
         </View>
 
         <View style={{ marginTop: 16 }}>
@@ -208,11 +227,22 @@ export default function HostEventScreen() {
       </ScrollView>
 
       <CalendarPickerModal
-        visible={datePickerVisible}
-        onClose={() => setDatePickerVisible(false)}
-        value={date}
-        title="Select Date"
-        onConfirm={(iso) => setDate(iso)}
+        visible={startDatePickerVisible}
+        onClose={() => setStartDatePickerVisible(false)}
+        value={startDate}
+        title="Select Start Date"
+        onConfirm={(iso) => {
+          setStartDate(iso);
+          if (endDate && endDate < iso) setEndDate(null);
+        }}
+      />
+      <CalendarPickerModal
+        visible={endDatePickerVisible}
+        onClose={() => setEndDatePickerVisible(false)}
+        value={endDate ?? startDate}
+        title="Select End Date"
+        minDateIso={startDate}
+        onConfirm={(iso) => setEndDate(iso)}
       />
 
       <Modal visible={locationModalVisible} animationType="fade" transparent onRequestClose={() => setLocationModalVisible(false)}>

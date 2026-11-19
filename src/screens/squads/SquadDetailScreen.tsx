@@ -57,6 +57,8 @@ import { SQUAD_SKILL_COLORS, GENDER_COLORS } from "../../lib/badgeColors";
 import { getSportIcon } from "../../lib/sportIcons";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { useDismissedInvites } from "../../lib/useDismissedInvites";
+import { hasSquadEnded } from "../../lib/api/squads";
+import { TIME_SLOTS, addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
 
 type DetailRoute = RouteProp<SquadsStackParamList, "SquadDetail">;
 type Nav = NativeStackNavigationProp<SquadsStackParamList, "SquadDetail">;
@@ -66,6 +68,20 @@ type Nav = NativeStackNavigationProp<SquadsStackParamList, "SquadDetail">;
 function skillLabel(skill: string | null): string {
   if (!skill) return "Any Level";
   return skill.charAt(0).toUpperCase() + skill.slice(1);
+}
+
+// Training camp only — same formatters TournamentHubScreen/EventDetailScreen
+// use for their own date range/time range.
+function formatDateOnly(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function formatTime(dateStr: string, timeStr: string): string {
+  return new Date(`${dateStr}T${timeStr}+05:00`).toLocaleTimeString("en-PK", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
 }
 
 // ── sub-components ────────────────────────────────────────────────────────────
@@ -278,6 +294,9 @@ export default function SquadDetailScreen() {
   const [confirmingLocation, setConfirmingLocation] = useState(false);
   const [levelPickerVisible, setLevelPickerVisible] = useState(false);
   const [genderPickerVisible, setGenderPickerVisible] = useState(false);
+  const [timePickerVisible, setTimePickerVisible] = useState(false);
+  const [draftStartTime, setDraftStartTime] = useState("09:00");
+  const [draftHoursPerDay, setDraftHoursPerDay] = useState(2);
   const updateSquad = useUpdateSquad();
 
   const { data: squad, isLoading, error, refetch, isRefetching } = useSquadDetail(params.squadId);
@@ -387,6 +406,46 @@ export default function SquadDetailScreen() {
   const handleSaveGender = (gender: Database["public"]["Enums"]["game_gender_type"]) => {
     updateSquad.mutate({ ...buildUpdateBase(), gender });
     setGenderPickerVisible(false);
+  };
+
+  // Schedule only exists for a training camp — team/club squads have no
+  // start_date at all, so hasEnded/timeNotSet are always false/true-but-
+  // inert for them (the UI below never shows these for a non-training-camp
+  // squad anyway).
+  const isTrainingCamp = squad.group_type === "training_camp";
+  const hasEnded = isTrainingCamp && hasSquadEnded(squad.start_date, squad.end_date, squad.end_time);
+  const timeNotSet = isTrainingCamp && squad.daily_hours == null;
+  const dateRange =
+    squad.start_date && squad.end_date && squad.end_date !== squad.start_date
+      ? `${formatDateOnly(squad.start_date)} – ${formatDateOnly(squad.end_date)}`
+      : squad.start_date
+        ? formatDateOnly(squad.start_date)
+        : null;
+  const timeLine =
+    squad.start_date && squad.start_time && squad.end_time
+      ? `${formatTime(squad.start_date, squad.start_time)} – ${formatTime(squad.start_date, squad.end_time)}`
+      : null;
+
+  const handleSaveTime = () => {
+    // Mirrors the exact single-day/multi-day end-time convention the
+    // training camp was created with (CreateSquadScreen.tsx) — a single-
+    // day camp's end_time is start + hours/day; a multi-day camp's own
+    // end_time stays fixed at 23:59:59 on its last day regardless, since
+    // daily_hours there just describes each day's recurring window.
+    if (!squad.start_date) return;
+    const isMultiDay = !!squad.end_date && squad.end_date !== squad.start_date;
+    const dayEnd = addMinutesWithOverflow(draftStartTime, draftHoursPerDay * 60);
+    const endDateValue = isMultiDay ? squad.end_date : dayEnd.daysOverflow > 0 ? addDays(squad.start_date, dayEnd.daysOverflow) : null;
+    const endTimeValue = isMultiDay ? "23:59:59" : `${dayEnd.time}:00`;
+    updateSquad.mutate({
+      ...buildUpdateBase(),
+      startDate: squad.start_date,
+      startTime: `${draftStartTime}:00`,
+      endTime: endTimeValue,
+      endDate: endDateValue,
+      dailyHours: draftHoursPerDay,
+    });
+    setTimePickerVisible(false);
   };
   const myPendingRecord = userId
     ? squad.squad_members.find((m) => m.user_id === userId && m.status === "PENDING")
@@ -735,12 +794,28 @@ export default function SquadDetailScreen() {
                 <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>{squad.sports.name}</Text>
               </View>
             )}
-            {isClosedToJoins && (
+            {!!squad.training_camp_type && (
+              <View style={{ backgroundColor: "rgba(255,255,255,0.18)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
+                <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>{squad.training_camp_type}</Text>
+              </View>
+            )}
+            {!hasEnded && isClosedToJoins && (
               <View style={{ backgroundColor: "rgba(0,0,0,0.28)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
                 <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>Full</Text>
               </View>
             )}
+            {hasEnded && (
+              <View style={{ backgroundColor: "rgba(0,0,0,0.28)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
+                <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>Ended</Text>
+              </View>
+            )}
           </View>
+          {!!dateRange && (
+            <View className="flex-row items-center mt-3" style={{ gap: 6 }}>
+              <Ionicons name="calendar-outline" size={13} color="white" />
+              <Text className="text-jazba-white font-semibold" style={{ fontSize: 12 }}>{dateRange}</Text>
+            </View>
+          )}
         </LinearGradient>
 
         {mySquadInvite && !isInviteDismissed(mySquadInvite.id) && (
@@ -789,6 +864,21 @@ export default function SquadDetailScreen() {
             <Pressable disabled={!canManage} onPress={() => setLocationModalVisible(true)} className="self-start">
               <Text className="mt-1" style={{ color: squad.location ? colors.muted : colors.primary, fontSize: 13 }} numberOfLines={1}>
                 {squad.location || "Set Location"}
+              </Text>
+            </Pressable>
+          )}
+          {isTrainingCamp && (!timeNotSet || canManage) && (
+            <Pressable
+              disabled={!canManage}
+              onPress={() => {
+                setDraftStartTime((squad.start_time ?? "09:00").slice(0, 5));
+                setDraftHoursPerDay(squad.daily_hours ?? 2);
+                setTimePickerVisible(true);
+              }}
+              className="self-start"
+            >
+              <Text className="mt-0.5" style={{ color: timeNotSet ? colors.primary : colors.muted, fontSize: 13 }}>
+                {timeNotSet ? "Select Time" : timeLine}
               </Text>
             </Pressable>
           )}
@@ -860,7 +950,7 @@ export default function SquadDetailScreen() {
               )
             )}
           </View>
-          {(isOwner || hasJoined) && (
+          {(isOwner || hasJoined) && !hasEnded && (
             <View className="flex-row items-center justify-end mb-3" style={{ gap: 8 }}>
               <Pressable onPress={() => setShowInviteModal(true)} style={primaryButtonShadow}>
                 <LinearGradient
@@ -946,6 +1036,10 @@ export default function SquadDetailScreen() {
             >
               <Text className="text-danger font-semibold">Cancel Request</Text>
             </Pressable>
+          </View>
+        ) : hasEnded ? (
+          <View className="bg-gray-100 rounded-xl py-4 items-center">
+            <Text className="text-muted font-semibold">This {screenLabel} Has Ended</Text>
           </View>
         ) : isClosedToJoins ? (
           <View className="bg-gray-100 rounded-xl py-4 items-center">
@@ -1058,14 +1152,16 @@ export default function SquadDetailScreen() {
           <View>
             <View className="flex-row items-center justify-between mb-3">
               <Text className="text-ink font-semibold text-sm">Manage Members</Text>
-              <Pressable
-                onPress={() => setShowAddByIdModal(true)}
-                className="flex-row items-center rounded-full border border-primary"
-                style={{ paddingHorizontal: 12, paddingVertical: 9, gap: 5 }}
-              >
-                <Ionicons name="key-outline" size={14} color={colors.primary} />
-                <Text className="text-primary text-xs font-bold">Add by ID</Text>
-              </Pressable>
+              {!hasEnded && (
+                <Pressable
+                  onPress={() => setShowAddByIdModal(true)}
+                  className="flex-row items-center rounded-full border border-primary"
+                  style={{ paddingHorizontal: 12, paddingVertical: 9, gap: 5 }}
+                >
+                  <Ionicons name="key-outline" size={14} color={colors.primary} />
+                  <Text className="text-primary text-xs font-bold">Add by ID</Text>
+                </Pressable>
+              )}
             </View>
             <View className="flex-row flex-wrap" style={{ gap: 12 }}>
               {activeMembers.map((m) => {
@@ -1201,6 +1297,54 @@ export default function SquadDetailScreen() {
             <Pressable onPress={() => setGenderPickerVisible(false)} hitSlop={8} className="self-end mt-4">
               <Text className="font-bold text-sm" style={{ color: colors.muted }}>Cancel</Text>
             </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={timePickerVisible} animationType="fade" transparent onRequestClose={() => setTimePickerVisible(false)}>
+        <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: "rgba(0,0,0,0.45)" }}>
+          <View className="w-full rounded-3xl p-5" style={{ backgroundColor: colors.surface, maxWidth: 380, ...cardShadow }}>
+            <Text className="font-extrabold mb-3" style={{ color: colors.ink, fontSize: 18 }}>Select Time</Text>
+            <Text className="font-semibold mb-2" style={{ color: colors.muted, fontSize: 12 }}>Start Time</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+              {TIME_SLOTS.map((slot) => {
+                const selected = draftStartTime === slot.value;
+                return (
+                  <Pressable
+                    key={slot.value}
+                    onPress={() => setDraftStartTime(slot.value)}
+                    className="rounded-xl px-3 py-2"
+                    style={{ borderWidth: 1.5, borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primaryLight : colors.surface }}
+                  >
+                    <Text className="text-xs font-semibold" style={{ color: selected ? colors.primaryDark : colors.ink }}>{slot.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            <Text className="font-semibold mb-2 mt-4" style={{ color: colors.muted, fontSize: 12 }}>Hours per Day</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+              {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => {
+                const selected = draftHoursPerDay === n;
+                return (
+                  <Pressable
+                    key={n}
+                    onPress={() => setDraftHoursPerDay(n)}
+                    className="rounded-xl px-3.5 py-2 items-center"
+                    style={{ borderWidth: 1.5, borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primaryLight : colors.surface, minWidth: 40 }}
+                  >
+                    <Text className="text-xs font-semibold" style={{ color: selected ? colors.primaryDark : colors.ink }}>{n}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            <View className="flex-row justify-end mt-4" style={{ gap: 20 }}>
+              <Pressable onPress={() => setTimePickerVisible(false)} hitSlop={8}>
+                <Text className="font-bold text-sm" style={{ color: colors.muted }}>Cancel</Text>
+              </Pressable>
+              <Pressable onPress={handleSaveTime} hitSlop={8}>
+                <Text className="font-bold text-sm" style={{ color: colors.primary }}>Save</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       </Modal>

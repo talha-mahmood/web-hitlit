@@ -2871,8 +2871,11 @@ export type Database = {
       squads: {
         Row: {
           created_at: string
+          daily_hours: number | null
           deleted_at: string | null
           description: string | null
+          end_date: string | null
+          end_time: string | null
           gender: Database["public"]["Enums"]["game_gender_type"]
           group_type: string
           icon_url: string | null
@@ -2886,12 +2889,18 @@ export type Database = {
           sport_id: string | null
           squad_code: string
           squad_owner_id: string
+          start_date: string | null
+          start_time: string | null
+          training_camp_type: string | null
           updated_at: string
         }
         Insert: {
           created_at?: string
+          daily_hours?: number | null
           deleted_at?: string | null
           description?: string | null
+          end_date?: string | null
+          end_time?: string | null
           gender?: Database["public"]["Enums"]["game_gender_type"]
           group_type?: string
           icon_url?: string | null
@@ -2905,12 +2914,18 @@ export type Database = {
           sport_id?: string | null
           squad_code?: string
           squad_owner_id: string
+          start_date?: string | null
+          start_time?: string | null
+          training_camp_type?: string | null
           updated_at?: string
         }
         Update: {
           created_at?: string
+          daily_hours?: number | null
           deleted_at?: string | null
           description?: string | null
+          end_date?: string | null
+          end_time?: string | null
           gender?: Database["public"]["Enums"]["game_gender_type"]
           group_type?: string
           icon_url?: string | null
@@ -2924,6 +2939,9 @@ export type Database = {
           sport_id?: string | null
           squad_code?: string
           squad_owner_id?: string
+          start_date?: string | null
+          start_time?: string | null
+          training_camp_type?: string | null
           updated_at?: string
         }
         Relationships: [

@@ -11,11 +11,13 @@ import { colors, primaryButtonShadow } from "../../constants/theme";
 import type { SquadsStackParamList } from "../../navigation/SquadsStackNavigator";
 import { getSportIcon } from "../../lib/sportIcons";
 import LocationMapPicker from "../../components/LocationMapPicker";
+import CalendarPickerModal from "../../components/CalendarPickerModal";
 import GradientFill from "../../components/GradientFill";
 import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
 import { supabase } from "../../lib/supabase";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
+import { addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
 import type { SquadGroupType } from "../../lib/api/squads";
 import type { AddTeamParams } from "../../navigation/addTeamTypes";
 import { saveGeneratedVisualAsset } from "../../services/assets/assetGenerator";
@@ -93,6 +95,16 @@ function CompactChip({
   );
 }
 
+function todayIso(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+function formatDateDisplay(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
 export default function CreateSquadScreen() {
   const navigation = useNavigation<Nav>();
   const { params } = useRoute<Route>();
@@ -115,9 +127,14 @@ export default function CreateSquadScreen() {
   const [sportId, setSportId] = useState<string | null>(params?.presetSportId ?? null);
   const lockSport = !!params?.lockSport;
   const [name, setName] = useState("");
+  const [trainingCampType, setTrainingCampType] = useState("");
   const [location, setLocation] = useState<string | null>(null);
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [confirmingLocation, setConfirmingLocation] = useState(false);
+  const [startDate, setStartDate] = useState(todayIso());
+  const [endDate, setEndDate] = useState<string | null>(null);
+  const [startDatePickerVisible, setStartDatePickerVisible] = useState(false);
+  const [endDatePickerVisible, setEndDatePickerVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const selectedSportName = sports?.find((s) => s.id === sportId)?.name ?? null;
@@ -144,8 +161,32 @@ export default function CreateSquadScreen() {
       Alert.alert("Missing Info", "Please select a sport.");
       return;
     }
+    if (isTrainingCampLocked && !trainingCampType.trim()) {
+      Alert.alert("Missing Info", "Please enter the training camp type.");
+      return;
+    }
 
     setSubmitting(true);
+
+    // Daily timing isn't collected in this simplified form — default to a
+    // 2-hour single-day window, or (when an End Date was actually chosen)
+    // the same multi-day convention Create Tournament uses: the final day
+    // closes at 23:59:59 rather than a fixed hour. dailyHours stays null
+    // either way until the host deliberately sets a real time via "Select
+    // Time" on the camp's own page. Team/club squads have no schedule at
+    // all, so none of this applies to them.
+    const defaultStartTime = "09:00";
+    const isMultiDay = isTrainingCampLocked && !!endDate && endDate !== startDate;
+    const singleDayEnd = isTrainingCampLocked && !isMultiDay ? addMinutesWithOverflow(defaultStartTime, 120) : null;
+    const endDateValue = !isTrainingCampLocked
+      ? null
+      : isMultiDay
+        ? endDate
+        : singleDayEnd!.daysOverflow > 0
+          ? addDays(startDate, singleDayEnd!.daysOverflow)
+          : null;
+    const endTimeValue = !isTrainingCampLocked ? null : isMultiDay ? "23:59:59" : `${singleDayEnd!.time}:00`;
+
     let navigatedAway = false;
     try {
       const squad = await createSquad.mutateAsync({
@@ -161,6 +202,12 @@ export default function CreateSquadScreen() {
         description: "",
         gender: "mixed",
         groupType,
+        startDate: isTrainingCampLocked ? startDate : null,
+        endDate: endDateValue,
+        startTime: isTrainingCampLocked ? `${defaultStartTime}:00` : null,
+        endTime: endTimeValue,
+        dailyHours: null,
+        trainingCampType: isTrainingCampLocked ? trainingCampType.trim() : null,
       });
       // Navigate the instant the group exists — the icon generation below
       // finishes in the background while the detail screen is already
@@ -176,7 +223,7 @@ export default function CreateSquadScreen() {
         const publicUrl = await saveGeneratedVisualAsset({
           id: squad.id,
           name: squad.name,
-          sport: selectedSportName,
+          sport: isTrainingCampLocked ? trainingCampType.trim() : selectedSportName,
           kind: groupType === "team" ? "team" : "squad",
         }, { bucket: "squad-icons", folder: squad.id });
         await supabase.from("squads").update({ icon_url: publicUrl }).eq("id", squad.id);
@@ -229,6 +276,21 @@ export default function CreateSquadScreen() {
           </View>
         )}
 
+        {isTrainingCampLocked && (
+          <View style={{ marginTop: 18 }}>
+            <FieldLabel label="Training Camp Type" required />
+            <UnderlineRow>
+              <TextInput
+                value={trainingCampType}
+                onChangeText={setTrainingCampType}
+                placeholder="e.g. Football Academy, Fitness Bootcamp"
+                placeholderTextColor={colors.muted}
+                style={{ color: colors.ink, fontSize: 16, fontWeight: "600", padding: 0 }}
+              />
+            </UnderlineRow>
+          </View>
+        )}
+
         {!isTrainingCampLocked && (
           <View style={{ marginTop: 18 }}>
             <FieldLabel label="Sport Type" required />
@@ -264,6 +326,23 @@ export default function CreateSquadScreen() {
             <TapField value={location} placeholder="Tap to set location" onPress={() => setLocationModalVisible(true)} />
           </UnderlineRow>
         </View>
+
+        {isTrainingCampLocked && (
+          <View className="flex-row" style={{ gap: 16, marginTop: 16 }}>
+            <View style={{ flex: 1 }}>
+              <FieldLabel label="Start Date" />
+              <UnderlineRow>
+                <TapField value={formatDateDisplay(startDate)} placeholder="Select" onPress={() => setStartDatePickerVisible(true)} />
+              </UnderlineRow>
+            </View>
+            <View style={{ flex: 1 }}>
+              <FieldLabel label="End Date" />
+              <UnderlineRow>
+                <TapField value={endDate ? formatDateDisplay(endDate) : null} placeholder="Optional" onPress={() => setEndDatePickerVisible(true)} />
+              </UnderlineRow>
+            </View>
+          </View>
+        )}
 
         <Pressable
           onPress={handleCreate}
@@ -303,6 +382,25 @@ export default function CreateSquadScreen() {
           </View>
         </View>
       </Modal>
+
+      <CalendarPickerModal
+        visible={startDatePickerVisible}
+        onClose={() => setStartDatePickerVisible(false)}
+        value={startDate}
+        title="Select Start Date"
+        onConfirm={(iso) => {
+          setStartDate(iso);
+          if (endDate && endDate < iso) setEndDate(null);
+        }}
+      />
+      <CalendarPickerModal
+        visible={endDatePickerVisible}
+        onClose={() => setEndDatePickerVisible(false)}
+        value={endDate ?? startDate}
+        title="Select End Date"
+        minDateIso={startDate}
+        onConfirm={(iso) => setEndDate(iso)}
+      />
     </View>
   );
 }

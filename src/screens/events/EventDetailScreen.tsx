@@ -37,6 +37,8 @@ import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import ChatIcon from "../../components/ChatIcon";
 import { SkeletonDetailHeader } from "../../components/Skeleton";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { TIME_SLOTS, addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
+import { hasEventEnded } from "../../lib/api/events";
 
 type DetailRoute = RouteProp<CommunityStackParamList, "EventDetail">;
 type Nav = NativeStackNavigationProp<CommunityStackParamList, "EventDetail">;
@@ -76,6 +78,17 @@ function HubLoading() {
 // formatter TournamentHubScreen uses for its own date range.
 function formatDateOnly(iso: string): string {
   return new Date(iso).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" });
+}
+
+// start_time is a TIME column ('HH:MM:SS'), combine with event_date for
+// display — same formatter TournamentHubScreen uses for its own game/
+// tournament time range.
+function formatTime(dateStr: string, timeStr: string): string {
+  return new Date(`${dateStr}T${timeStr}+05:00`).toLocaleTimeString("en-PK", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
 }
 
 function MemberAvatar({
@@ -209,6 +222,9 @@ function EventHomeTab({ eventId }: { eventId: string }) {
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [confirmingLocation, setConfirmingLocation] = useState(false);
   const [genderPickerVisible, setGenderPickerVisible] = useState(false);
+  const [timePickerVisible, setTimePickerVisible] = useState(false);
+  const [draftStartTime, setDraftStartTime] = useState("09:00");
+  const [draftHoursPerDay, setDraftHoursPerDay] = useState(2);
   const joinEvent = useJoinEvent();
   const leaveEvent = useLeaveEvent();
   const updateEvent = useUpdateEvent();
@@ -243,6 +259,11 @@ function EventHomeTab({ eventId }: { eventId: string }) {
     location: event.location ?? "",
     description: event.description ?? "",
     gender: event.gender,
+    eventDate: event.event_date,
+    startTime: event.start_time,
+    endDate: event.end_date,
+    endTime: event.end_time,
+    dailyHours: event.daily_hours,
   });
 
   const handleConfirmMapLocation = async (lat: number, lng: number) => {
@@ -261,6 +282,38 @@ function EventHomeTab({ eventId }: { eventId: string }) {
   const handleSaveGender = (gender: typeof event.gender) => {
     updateEvent.mutate({ ...buildUpdateBase(), gender });
     setGenderPickerVisible(false);
+  };
+
+  // daily_hours stays null until the host actually goes through "Select
+  // Time" — the simplified Host Event popup never collects a real daily
+  // time, just a silent default, so there's no real value to show here
+  // until the host deliberately sets one. Same convention as
+  // TournamentHubScreen's timeNotSet.
+  const timeNotSet = event.daily_hours == null;
+  const timeLine = `${formatTime(event.event_date, event.start_time)} – ${formatTime(event.event_date, event.end_time)}`;
+  // Same "ended" rule GameDetailScreen/TournamentHubScreen compute for
+  // games/tournaments — events have no separate status value either, so
+  // it's derived purely from event_date/end_date/end_time.
+  const hasEnded = hasEventEnded(event.event_date, event.end_date, event.end_time);
+
+  const handleSaveTime = () => {
+    // Mirrors the exact single-day/multi-day end-time convention the event
+    // was created with (HostEventScreen.tsx) — a single-day event's
+    // end_time is start + hours/day; a multi-day event's own end_time stays
+    // fixed at 23:59:59 on its last day regardless, since daily_hours there
+    // just describes each day's recurring window.
+    const isMultiDay = !!event.end_date && event.end_date !== event.event_date;
+    const dayEnd = addMinutesWithOverflow(draftStartTime, draftHoursPerDay * 60);
+    const endDateValue = isMultiDay ? event.end_date : dayEnd.daysOverflow > 0 ? addDays(event.event_date, dayEnd.daysOverflow) : null;
+    const endTimeValue = isMultiDay ? "23:59:59" : `${dayEnd.time}:00`;
+    updateEvent.mutate({
+      ...buildUpdateBase(),
+      startTime: `${draftStartTime}:00`,
+      endTime: endTimeValue,
+      endDate: endDateValue,
+      dailyHours: draftHoursPerDay,
+    });
+    setTimePickerVisible(false);
   };
 
   const handleCopyEventCode = async () => {
@@ -321,9 +374,14 @@ function EventHomeTab({ eventId }: { eventId: string }) {
           <View style={{ backgroundColor: "rgba(255,255,255,0.18)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
             <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>{event.event_type}</Text>
           </View>
-          {isClosedToJoins && (
+          {!hasEnded && isClosedToJoins && (
             <View style={{ backgroundColor: "rgba(0,0,0,0.28)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
               <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>Closed</Text>
+            </View>
+          )}
+          {hasEnded && (
+            <View style={{ backgroundColor: "rgba(0,0,0,0.28)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
+              <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>Ended</Text>
             </View>
           )}
         </View>
@@ -345,6 +403,21 @@ function EventHomeTab({ eventId }: { eventId: string }) {
           </Pressable>
         )}
         <Text className="mt-0.5" style={{ color: colors.muted, fontSize: 13 }}>{dateRange}</Text>
+        {(!timeNotSet || canManage) && (
+          <Pressable
+            disabled={!canManage}
+            onPress={() => {
+              setDraftStartTime(event.start_time.slice(0, 5));
+              setDraftHoursPerDay(event.daily_hours ?? 2);
+              setTimePickerVisible(true);
+            }}
+            className="self-start"
+          >
+            <Text className="mt-0.5" style={{ color: timeNotSet ? colors.primary : colors.muted, fontSize: 13 }}>
+              {timeNotSet ? "Select Time" : timeLine}
+            </Text>
+          </Pressable>
+        )}
         {(isOwner || hasJoined) && (
           <View className="flex-row items-center mt-0.5" style={{ gap: 6 }}>
             <Text style={{ color: colors.muted, fontSize: 12 }}>Event ID: {event.event_code}</Text>
@@ -423,6 +496,10 @@ function EventHomeTab({ eventId }: { eventId: string }) {
                 <Text className="text-danger font-semibold">Cancel Request</Text>
               </Pressable>
             </View>
+          ) : hasEnded ? (
+            <View className="bg-gray-100 rounded-xl py-4 items-center">
+              <Text className="text-muted font-semibold">This Event Has Ended</Text>
+            </View>
           ) : isClosedToJoins ? (
             <View className="bg-gray-100 rounded-xl py-4 items-center">
               <Text className="text-muted font-semibold">Event is Closed</Text>
@@ -482,6 +559,54 @@ function EventHomeTab({ eventId }: { eventId: string }) {
             <Pressable onPress={() => setGenderPickerVisible(false)} hitSlop={8} className="self-end mt-4">
               <Text className="font-bold text-sm" style={{ color: colors.muted }}>Cancel</Text>
             </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={timePickerVisible} animationType="fade" transparent onRequestClose={() => setTimePickerVisible(false)}>
+        <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: "rgba(0,0,0,0.45)" }}>
+          <View className="w-full rounded-3xl p-5" style={{ backgroundColor: colors.surface, maxWidth: 380, ...cardShadow }}>
+            <Text className="font-extrabold mb-3" style={{ color: colors.ink, fontSize: 18 }}>Select Time</Text>
+            <Text className="font-semibold mb-2" style={{ color: colors.muted, fontSize: 12 }}>Start Time</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+              {TIME_SLOTS.map((slot) => {
+                const selected = draftStartTime === slot.value;
+                return (
+                  <Pressable
+                    key={slot.value}
+                    onPress={() => setDraftStartTime(slot.value)}
+                    className="rounded-xl px-3 py-2"
+                    style={{ borderWidth: 1.5, borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primaryLight : colors.surface }}
+                  >
+                    <Text className="text-xs font-semibold" style={{ color: selected ? colors.primaryDark : colors.ink }}>{slot.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            <Text className="font-semibold mb-2 mt-4" style={{ color: colors.muted, fontSize: 12 }}>Hours per Day</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+              {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => {
+                const selected = draftHoursPerDay === n;
+                return (
+                  <Pressable
+                    key={n}
+                    onPress={() => setDraftHoursPerDay(n)}
+                    className="rounded-xl px-3.5 py-2 items-center"
+                    style={{ borderWidth: 1.5, borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primaryLight : colors.surface, minWidth: 40 }}
+                  >
+                    <Text className="text-xs font-semibold" style={{ color: selected ? colors.primaryDark : colors.ink }}>{n}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            <View className="flex-row justify-end mt-4" style={{ gap: 20 }}>
+              <Pressable onPress={() => setTimePickerVisible(false)} hitSlop={8}>
+                <Text className="font-bold text-sm" style={{ color: colors.muted }}>Cancel</Text>
+              </Pressable>
+              <Pressable onPress={handleSaveTime} hitSlop={8}>
+                <Text className="font-bold text-sm" style={{ color: colors.primary }}>Save</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       </Modal>
