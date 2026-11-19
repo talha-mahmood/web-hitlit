@@ -37,7 +37,8 @@ import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import ChatIcon from "../../components/ChatIcon";
 import { SkeletonDetailHeader } from "../../components/Skeleton";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
-import { TIME_SLOTS, addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
+import { addMinutesWithOverflow, addDays, diffHours } from "../../lib/gameFormHelpers";
+import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
 import { hasEventEnded } from "../../lib/api/events";
 
 type DetailRoute = RouteProp<CommunityStackParamList, "EventDetail">;
@@ -223,8 +224,6 @@ function EventHomeTab({ eventId }: { eventId: string }) {
   const [confirmingLocation, setConfirmingLocation] = useState(false);
   const [genderPickerVisible, setGenderPickerVisible] = useState(false);
   const [timePickerVisible, setTimePickerVisible] = useState(false);
-  const [draftStartTime, setDraftStartTime] = useState("09:00");
-  const [draftHoursPerDay, setDraftHoursPerDay] = useState(2);
   const joinEvent = useJoinEvent();
   const leaveEvent = useLeaveEvent();
   const updateEvent = useUpdateEvent();
@@ -296,22 +295,23 @@ function EventHomeTab({ eventId }: { eventId: string }) {
   // it's derived purely from event_date/end_date/end_time.
   const hasEnded = hasEventEnded(event.event_date, event.end_date, event.end_time);
 
-  const handleSaveTime = () => {
+  const handleSaveTime = (startTime: string, endTime: string) => {
     // Mirrors the exact single-day/multi-day end-time convention the event
     // was created with (HostEventScreen.tsx) — a single-day event's
     // end_time is start + hours/day; a multi-day event's own end_time stays
     // fixed at 23:59:59 on its last day regardless, since daily_hours there
     // just describes each day's recurring window.
     const isMultiDay = !!event.end_date && event.end_date !== event.event_date;
-    const dayEnd = addMinutesWithOverflow(draftStartTime, draftHoursPerDay * 60);
+    const dailyHours = diffHours(startTime, endTime);
+    const dayEnd = addMinutesWithOverflow(startTime, dailyHours * 60);
     const endDateValue = isMultiDay ? event.end_date : dayEnd.daysOverflow > 0 ? addDays(event.event_date, dayEnd.daysOverflow) : null;
     const endTimeValue = isMultiDay ? "23:59:59" : `${dayEnd.time}:00`;
     updateEvent.mutate({
       ...buildUpdateBase(),
-      startTime: `${draftStartTime}:00`,
+      startTime: `${startTime}:00`,
       endTime: endTimeValue,
       endDate: endDateValue,
-      dailyHours: draftHoursPerDay,
+      dailyHours,
     });
     setTimePickerVisible(false);
   };
@@ -406,11 +406,7 @@ function EventHomeTab({ eventId }: { eventId: string }) {
         {(!timeNotSet || canManage) && (
           <Pressable
             disabled={!canManage}
-            onPress={() => {
-              setDraftStartTime(event.start_time.slice(0, 5));
-              setDraftHoursPerDay(event.daily_hours ?? 2);
-              setTimePickerVisible(true);
-            }}
+            onPress={() => setTimePickerVisible(true)}
             className="self-start"
           >
             <Text className="mt-0.5" style={{ color: timeNotSet ? colors.primary : colors.muted, fontSize: 13 }}>
@@ -563,53 +559,15 @@ function EventHomeTab({ eventId }: { eventId: string }) {
         </View>
       </Modal>
 
-      <Modal visible={timePickerVisible} animationType="fade" transparent onRequestClose={() => setTimePickerVisible(false)}>
-        <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: "rgba(0,0,0,0.45)" }}>
-          <View className="w-full rounded-3xl p-5" style={{ backgroundColor: colors.surface, maxWidth: 380, ...cardShadow }}>
-            <Text className="font-extrabold mb-3" style={{ color: colors.ink, fontSize: 18 }}>Select Time</Text>
-            <Text className="font-semibold mb-2" style={{ color: colors.muted, fontSize: 12 }}>Start Time</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-              {TIME_SLOTS.map((slot) => {
-                const selected = draftStartTime === slot.value;
-                return (
-                  <Pressable
-                    key={slot.value}
-                    onPress={() => setDraftStartTime(slot.value)}
-                    className="rounded-xl px-3 py-2"
-                    style={{ borderWidth: 1.5, borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primaryLight : colors.surface }}
-                  >
-                    <Text className="text-xs font-semibold" style={{ color: selected ? colors.primaryDark : colors.ink }}>{slot.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-            <Text className="font-semibold mb-2 mt-4" style={{ color: colors.muted, fontSize: 12 }}>Hours per Day</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-              {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => {
-                const selected = draftHoursPerDay === n;
-                return (
-                  <Pressable
-                    key={n}
-                    onPress={() => setDraftHoursPerDay(n)}
-                    className="rounded-xl px-3.5 py-2 items-center"
-                    style={{ borderWidth: 1.5, borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primaryLight : colors.surface, minWidth: 40 }}
-                  >
-                    <Text className="text-xs font-semibold" style={{ color: selected ? colors.primaryDark : colors.ink }}>{n}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-            <View className="flex-row justify-end mt-4" style={{ gap: 20 }}>
-              <Pressable onPress={() => setTimePickerVisible(false)} hitSlop={8}>
-                <Text className="font-bold text-sm" style={{ color: colors.muted }}>Cancel</Text>
-              </Pressable>
-              <Pressable onPress={handleSaveTime} hitSlop={8}>
-                <Text className="font-bold text-sm" style={{ color: colors.primary }}>Save</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <SelectTimeRangeModal
+        visible={timePickerVisible}
+        onClose={() => setTimePickerVisible(false)}
+        initialStartTime={event.start_time}
+        initialEndTime={event.end_time}
+        description="Set your event's start time and end time."
+        submitting={updateEvent.isPending}
+        onConfirm={handleSaveTime}
+      />
     </ScrollView>
   );
 }
