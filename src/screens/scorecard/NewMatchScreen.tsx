@@ -259,7 +259,7 @@ function TeamCard({
           >
             <Ionicons name="people-outline" size={16} color={colors.primaryDark} />
             <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
-              Add From a Team
+              Add From a Squad
             </Text>
           </Pressable>
         )}
