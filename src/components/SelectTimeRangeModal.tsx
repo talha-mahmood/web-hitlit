@@ -32,65 +32,122 @@ function toTime24(hourIndex: number, ampmIndex: number): string {
   return `${String(h24).padStart(2, "0")}:00`;
 }
 
-function WheelColumn({ items, index, onChange }: { items: string[]; index: number; onChange: (i: number) => void }) {
-  const listRef = useRef<FlatList<string>>(null);
+const CHEVRON_ROW_HEIGHT = 28;
 
+// `cyclic` makes the wheel loop — past the last item comes back to the
+// first, and before the first comes the last (e.g. after 12 comes 1,
+// before 1 comes 12) — by scrolling through a tripled copy of `items` and
+// silently recentering into the middle copy once the real (outer) edges
+// of that tripled list are close, so there's always room to keep
+// scrolling either direction. Chevron taps step by one row directly
+// against the current scroll position (not a recomputed absolute offset)
+// so wrapping continues in the same visual direction instead of jumping
+// backward across the whole wheel.
+function WheelColumn({
+  items,
+  index,
+  onChange,
+  cyclic = false,
+}: {
+  items: string[];
+  index: number;
+  onChange: (i: number) => void;
+  cyclic?: boolean;
+}) {
+  const n = items.length;
+  const data = cyclic ? [...items, ...items, ...items] : items;
+  const listRef = useRef<FlatList<string>>(null);
+  const absRef = useRef(cyclic ? n + index : index);
+
+  // Only reacts to an index change this column didn't already produce
+  // itself (a chevron tap elsewhere, or the caller resetting the sheet) —
+  // if we're already showing this value, skip the extra animated scroll
+  // so dragging/stepping never glitches.
   useEffect(() => {
-    listRef.current?.scrollToOffset({ offset: index * ROW_HEIGHT, animated: true });
+    const currentLogical = cyclic ? ((absRef.current % n) + n) % n : absRef.current;
+    if (currentLogical === index) return;
+    const target = cyclic ? n + index : index;
+    absRef.current = target;
+    listRef.current?.scrollToOffset({ offset: target * ROW_HEIGHT, animated: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
 
+  const step = (delta: 1 | -1) => {
+    const nextAbs = absRef.current + delta;
+    if (!cyclic && (nextAbs < 0 || nextAbs > n - 1)) return;
+    absRef.current = nextAbs;
+    listRef.current?.scrollToOffset({ offset: nextAbs * ROW_HEIGHT, animated: true });
+    onChange(cyclic ? ((nextAbs % n) + n) % n : nextAbs);
+  };
+
   const handleMomentumEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const i = Math.max(0, Math.min(items.length - 1, Math.round(e.nativeEvent.contentOffset.y / ROW_HEIGHT)));
-    if (i !== index) onChange(i);
-    else listRef.current?.scrollToOffset({ offset: i * ROW_HEIGHT, animated: true });
+    const rawAbs = Math.max(0, Math.min(data.length - 1, Math.round(e.nativeEvent.contentOffset.y / ROW_HEIGHT)));
+    const logical = cyclic ? ((rawAbs % n) + n) % n : rawAbs;
+    if (cyclic && (rawAbs < n || rawAbs >= 2 * n)) {
+      const recentered = n + logical;
+      absRef.current = recentered;
+      listRef.current?.scrollToOffset({ offset: recentered * ROW_HEIGHT, animated: false });
+    } else {
+      absRef.current = rawAbs;
+    }
+    if (logical !== index) onChange(logical);
   };
 
   return (
-    <FlatList
-      ref={listRef}
-      data={items}
-      keyExtractor={(_, i) => String(i)}
-      showsVerticalScrollIndicator={false}
-      snapToInterval={ROW_HEIGHT}
-      decelerationRate="fast"
-      bounces={false}
-      getItemLayout={(_, i) => ({ length: ROW_HEIGHT, offset: ROW_HEIGHT * i, index: i })}
-      contentContainerStyle={{ paddingVertical: ROW_HEIGHT }}
-      onMomentumScrollEnd={handleMomentumEnd}
-      style={{ height: ROW_HEIGHT * 3 }}
-      renderItem={({ item, index: i }) => {
-        const selected = i === index;
-        return (
-          <View style={{ height: ROW_HEIGHT, alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ fontSize: selected ? 20 : 15, fontWeight: selected ? "800" : "600", color: selected ? colors.ink : colors.muted }}>
-              {item}
-            </Text>
-          </View>
-        );
-      }}
-    />
-  );
-}
-
-function StaticMinuteColumn() {
-  return (
-    <View style={{ height: ROW_HEIGHT * 3, justifyContent: "center" }}>
-      {[0, 1, 2].map((i) => (
-        <View key={i} style={{ height: ROW_HEIGHT, alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ fontSize: i === 1 ? 20 : 15, fontWeight: i === 1 ? "800" : "600", color: i === 1 ? colors.ink : colors.muted, opacity: i === 1 ? 1 : 0.5 }}>
-            00
-          </Text>
-        </View>
-      ))}
+    <View style={{ flex: 1, alignItems: "center" }}>
+      <Pressable
+        onPress={() => step(1)}
+        disabled={!cyclic && index >= n - 1}
+        hitSlop={6}
+        style={{ height: CHEVRON_ROW_HEIGHT, justifyContent: "center", opacity: !cyclic && index >= n - 1 ? 0.3 : 1 }}
+      >
+        <Ionicons name="chevron-up" size={16} color={colors.primaryDark} />
+      </Pressable>
+      <FlatList
+        ref={listRef}
+        data={data}
+        keyExtractor={(_, i) => String(i)}
+        showsVerticalScrollIndicator={false}
+        snapToInterval={ROW_HEIGHT}
+        decelerationRate="fast"
+        bounces={false}
+        getItemLayout={(_, i) => ({ length: ROW_HEIGHT, offset: ROW_HEIGHT * i, index: i })}
+        initialScrollIndex={absRef.current}
+        contentContainerStyle={{ paddingVertical: ROW_HEIGHT }}
+        onMomentumScrollEnd={handleMomentumEnd}
+        style={{ height: ROW_HEIGHT * 3, width: "100%" }}
+        renderItem={({ item, index: i }) => {
+          const selected = (cyclic ? ((i % n) + n) % n : i) === index;
+          return (
+            <View style={{ height: ROW_HEIGHT, alignItems: "center", justifyContent: "center" }}>
+              <Text style={{ fontSize: selected ? 20 : 15, fontWeight: selected ? "800" : "600", color: selected ? colors.ink : colors.muted }}>
+                {item}
+              </Text>
+            </View>
+          );
+        }}
+      />
+      <Pressable
+        onPress={() => step(-1)}
+        disabled={!cyclic && index <= 0}
+        hitSlop={6}
+        style={{ height: CHEVRON_ROW_HEIGHT, justifyContent: "center", opacity: !cyclic && index <= 0 ? 0.3 : 1 }}
+      >
+        <Ionicons name="chevron-down" size={16} color={colors.primaryDark} />
+      </Pressable>
     </View>
   );
 }
 
-function ChevronCell({ dir, disabled, onPress }: { dir: "up" | "down"; disabled: boolean; onPress: () => void }) {
+function ColonSpacer() {
   return (
-    <Pressable onPress={onPress} disabled={disabled} style={{ flex: 1, alignItems: "center", paddingVertical: 6, opacity: disabled ? 0.3 : 1 }} hitSlop={6}>
-      <Ionicons name={dir === "up" ? "chevron-up" : "chevron-down"} size={16} color={colors.primaryDark} />
-    </Pressable>
+    <View style={{ width: 20, alignItems: "center" }}>
+      <View style={{ height: CHEVRON_ROW_HEIGHT }} />
+      <View style={{ height: ROW_HEIGHT * 3, alignItems: "center", justifyContent: "center" }}>
+        <Text style={{ fontSize: 20, fontWeight: "800", color: colors.ink }}>:</Text>
+      </View>
+      <View style={{ height: CHEVRON_ROW_HEIGHT }} />
+    </View>
   );
 }
 
@@ -113,38 +170,20 @@ function TimeWheelCard({
         <Ionicons name="time-outline" size={16} color={colors.ink} />
         <Text className="font-extrabold" style={{ color: colors.ink, fontSize: 15 }}>{label}</Text>
       </View>
-      <View className="rounded-2xl" style={{ backgroundColor: colors.primaryLight, paddingVertical: 4 }}>
-        <View className="flex-row">
-          <ChevronCell dir="up" disabled={hourIndex >= HOURS.length - 1} onPress={() => onChangeHour(hourIndex + 1)} />
-          <View style={{ width: 28 }} />
-          <View style={{ flex: 1 }} />
-          <ChevronCell dir="up" disabled={ampmIndex >= AMPM.length - 1} onPress={() => onChangeAmPm(ampmIndex + 1)} />
-        </View>
-        <View className="flex-row" style={{ position: "relative" }}>
-          <View
-            pointerEvents="none"
-            className="absolute rounded-full"
-            style={{ top: ROW_HEIGHT, left: 6, right: 6, height: ROW_HEIGHT, backgroundColor: colors.surface }}
-          />
-          <View style={{ flex: 1 }}>
-            <WheelColumn items={HOURS} index={hourIndex} onChange={onChangeHour} />
-          </View>
-          <View style={{ width: 28, alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ fontSize: 20, fontWeight: "800", color: colors.ink }}>:</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <StaticMinuteColumn />
-          </View>
-          <View style={{ flex: 1 }}>
-            <WheelColumn items={AMPM} index={ampmIndex} onChange={onChangeAmPm} />
-          </View>
-        </View>
-        <View className="flex-row">
-          <ChevronCell dir="down" disabled={hourIndex <= 0} onPress={() => onChangeHour(hourIndex - 1)} />
-          <View style={{ width: 28 }} />
-          <View style={{ flex: 1 }} />
-          <ChevronCell dir="down" disabled={ampmIndex <= 0} onPress={() => onChangeAmPm(ampmIndex - 1)} />
-        </View>
+      <View className="rounded-2xl flex-row" style={{ backgroundColor: colors.primaryLight, paddingVertical: 4, position: "relative" }}>
+        <View
+          pointerEvents="none"
+          className="absolute rounded-full"
+          style={{ top: CHEVRON_ROW_HEIGHT + ROW_HEIGHT, left: 10, right: 10, height: ROW_HEIGHT, backgroundColor: colors.surface }}
+        />
+        {/* Hour loops past 12 back to 1 (and before 1 back to 12) — a real
+            24-hour clock has no "last" hour. Minute has only one value
+            (":00", every caller here is hour-only) and AM/PM has just two,
+            so neither needs to loop. */}
+        <WheelColumn items={HOURS} index={hourIndex} onChange={onChangeHour} cyclic />
+        <ColonSpacer />
+        <WheelColumn items={["00"]} index={0} onChange={() => {}} />
+        <WheelColumn items={AMPM} index={ampmIndex} onChange={onChangeAmPm} />
       </View>
     </View>
   );

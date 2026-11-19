@@ -435,25 +435,26 @@ export default function SquadDetailScreen() {
       : null;
 
   const handleSaveTime = (startTime: string, endTime: string) => {
-    // Mirrors the exact single-day/multi-day end-time convention the
-    // training camp was created with (CreateSquadScreen.tsx) — a single-
-    // day camp's end_time is start + hours/day; a multi-day camp's own
-    // end_time stays fixed at 23:59:59 on its last day regardless, since
-    // daily_hours there just describes each day's recurring window. A camp
-    // created before this feature existed has no start_date at all — give
-    // it today's date rather than silently no-oping.
+    // The wheel picker now collects a real End Time directly, so it's
+    // always saved as-is — no more forcing a multi-day camp's end_time to
+    // 23:59:59 and discarding whatever the host actually picked. Only the
+    // overall end_date needs figuring out: a camp already spanning several
+    // calendar days (end_date set at creation) keeps that last day; a
+    // single-day one only moves to the next day if the picked Start→End
+    // window itself crosses midnight. A camp created before this feature
+    // existed has no start_date at all — give it today's date rather than
+    // silently no-oping.
     const baseDate = squad.start_date ?? todayIso();
-    const isMultiDay = !!squad.end_date && squad.end_date !== baseDate;
     const dailyHours = diffHours(startTime, endTime);
     const dayEnd = addMinutesWithOverflow(startTime, dailyHours * 60);
+    const isMultiDay = !!squad.end_date && squad.end_date !== baseDate;
     const endDateValue = isMultiDay ? squad.end_date : dayEnd.daysOverflow > 0 ? addDays(baseDate, dayEnd.daysOverflow) : null;
-    const endTimeValue = isMultiDay ? "23:59:59" : `${dayEnd.time}:00`;
     updateSquad.mutate(
       {
         ...buildUpdateBase(),
         startDate: baseDate,
         startTime: `${startTime}:00`,
-        endTime: endTimeValue,
+        endTime: `${endTime}:00`,
         endDate: endDateValue,
         dailyHours,
       },

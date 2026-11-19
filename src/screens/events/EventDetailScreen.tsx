@@ -296,20 +296,21 @@ function EventHomeTab({ eventId }: { eventId: string }) {
   const hasEnded = hasEventEnded(event.event_date, event.end_date, event.end_time);
 
   const handleSaveTime = (startTime: string, endTime: string) => {
-    // Mirrors the exact single-day/multi-day end-time convention the event
-    // was created with (HostEventScreen.tsx) — a single-day event's
-    // end_time is start + hours/day; a multi-day event's own end_time stays
-    // fixed at 23:59:59 on its last day regardless, since daily_hours there
-    // just describes each day's recurring window.
-    const isMultiDay = !!event.end_date && event.end_date !== event.event_date;
+    // The wheel picker now collects a real End Time directly, so it's
+    // always saved as-is — no more forcing a multi-day event's end_time to
+    // 23:59:59 and discarding whatever the host actually picked. Only the
+    // overall end_date needs figuring out: an event already spanning
+    // several calendar days (end_date set at creation) keeps that last
+    // day; a single-day one only moves to the next day if the picked
+    // Start→End window itself crosses midnight.
     const dailyHours = diffHours(startTime, endTime);
     const dayEnd = addMinutesWithOverflow(startTime, dailyHours * 60);
+    const isMultiDay = !!event.end_date && event.end_date !== event.event_date;
     const endDateValue = isMultiDay ? event.end_date : dayEnd.daysOverflow > 0 ? addDays(event.event_date, dayEnd.daysOverflow) : null;
-    const endTimeValue = isMultiDay ? "23:59:59" : `${dayEnd.time}:00`;
     updateEvent.mutate({
       ...buildUpdateBase(),
       startTime: `${startTime}:00`,
-      endTime: endTimeValue,
+      endTime: `${endTime}:00`,
       endDate: endDateValue,
       dailyHours,
     });
