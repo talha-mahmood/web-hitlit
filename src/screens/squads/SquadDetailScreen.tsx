@@ -76,6 +76,15 @@ function formatDateOnly(iso: string): string {
   return new Date(iso).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" });
 }
 
+// A training camp created before this feature existed has no start_date at
+// all — same "give it today" fallback CreateSquadScreen defaults a brand
+// new one to, so "Select Time" still has a real date to anchor to instead
+// of silently no-opping.
+function todayIso(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
 function formatTime(dateStr: string, timeStr: string): string {
   return new Date(`${dateStr}T${timeStr}+05:00`).toLocaleTimeString("en-PK", {
     hour: "numeric",
@@ -431,20 +440,25 @@ export default function SquadDetailScreen() {
     // training camp was created with (CreateSquadScreen.tsx) — a single-
     // day camp's end_time is start + hours/day; a multi-day camp's own
     // end_time stays fixed at 23:59:59 on its last day regardless, since
-    // daily_hours there just describes each day's recurring window.
-    if (!squad.start_date) return;
-    const isMultiDay = !!squad.end_date && squad.end_date !== squad.start_date;
+    // daily_hours there just describes each day's recurring window. A camp
+    // created before this feature existed has no start_date at all — give
+    // it today's date rather than silently no-oping.
+    const baseDate = squad.start_date ?? todayIso();
+    const isMultiDay = !!squad.end_date && squad.end_date !== baseDate;
     const dayEnd = addMinutesWithOverflow(draftStartTime, draftHoursPerDay * 60);
-    const endDateValue = isMultiDay ? squad.end_date : dayEnd.daysOverflow > 0 ? addDays(squad.start_date, dayEnd.daysOverflow) : null;
+    const endDateValue = isMultiDay ? squad.end_date : dayEnd.daysOverflow > 0 ? addDays(baseDate, dayEnd.daysOverflow) : null;
     const endTimeValue = isMultiDay ? "23:59:59" : `${dayEnd.time}:00`;
-    updateSquad.mutate({
-      ...buildUpdateBase(),
-      startDate: squad.start_date,
-      startTime: `${draftStartTime}:00`,
-      endTime: endTimeValue,
-      endDate: endDateValue,
-      dailyHours: draftHoursPerDay,
-    });
+    updateSquad.mutate(
+      {
+        ...buildUpdateBase(),
+        startDate: baseDate,
+        startTime: `${draftStartTime}:00`,
+        endTime: endTimeValue,
+        endDate: endDateValue,
+        dailyHours: draftHoursPerDay,
+      },
+      { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not save the time.")) }
+    );
     setTimePickerVisible(false);
   };
   const myPendingRecord = userId
