@@ -198,6 +198,7 @@ export default function SquadChatScreen() {
   // always entered from) — this screen itself only needs the one word.
   const { data: squadDetail } = useSquadDetail(params.squadId);
   const groupNoun = squadDetail?.group_type === "club" ? "club" : squadDetail?.group_type === "training_camp" ? "training camp" : squadDetail?.group_type === "team" ? "team" : "group";
+  const chatTitle = squadDetail?.group_type === "club" ? "Club Chat" : squadDetail?.group_type === "training_camp" ? "Training Camp Chat" : squadDetail?.group_type === "team" ? "Team Chat" : "Group Chat";
   const sendMessage = useSendSquadMessage(params.squadId);
   const createPoll = useCreatePoll();
   const { data: blockedIds } = useBlockedUserIds(userId);
@@ -339,7 +340,7 @@ export default function SquadChatScreen() {
         </Pressable>
         <View className="flex-1">
           <Text className="font-extrabold text-ink" style={{ fontSize: 21 }} numberOfLines={1}>
-            Squad Chat
+            {chatTitle}
           </Text>
           {params.squadName ? (
             <View className="flex-row items-center mt-1" style={{ gap: 5 }}>
