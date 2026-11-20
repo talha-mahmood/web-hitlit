@@ -13,9 +13,8 @@ import {
   splitTextWithMentions,
   type Mention,
   type MentionCandidate,
-  type MentionEntityType,
 } from "../lib/mentionParser";
-import type { MentionSuggestion } from "../lib/api/mentions";
+import type { MentionSuggestion, MentionFilterType } from "../lib/api/mentions";
 import { containsObjectionableContent } from "../lib/contentFilter";
 
 function Avatar({ name, avatar, size = 32 }: { name: string | null; avatar: string | null; size?: number }) {
@@ -79,7 +78,7 @@ export default function MentionComposer({
   const [cursor, setCursor] = useState({ start: 0, end: 0 });
   const [forcedSelection, setForcedSelection] = useState<{ start: number; end: number } | undefined>(undefined);
   const [confirmedTokens, setConfirmedTokens] = useState<MentionCandidate[]>([]);
-  const [activeType, setActiveType] = useState<MentionEntityType | undefined>(undefined);
+  const [activeType, setActiveType] = useState<MentionFilterType | undefined>(undefined);
   // Cursor position right after a mention we just inserted — suppresses the
   // dropdown from immediately reopening for it. insertMention's own
   // trailing space isn't enough on its own: findActiveMentionTrigger only

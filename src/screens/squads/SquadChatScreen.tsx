@@ -16,6 +16,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSquadMessages, useSendSquadMessage } from "../../hooks/useSquadMessages";
+import { useSquadDetail } from "../../hooks/useSquads";
 import { useDeleteChatMessage } from "../../hooks/useChatThread";
 import { useSeenBy } from "../../hooks/useChatReads";
 import { useBlockedUserIds, useBlockUser, useReportMessage } from "../../hooks/useModeration";
@@ -193,6 +194,10 @@ export default function SquadChatScreen() {
   const [pollModalOpen, setPollModalOpen] = useState(false);
 
   const { data: allMessages, isLoading, error } = useSquadMessages(params.squadId);
+  // Usually already warm from SquadDetailScreen (the screen this one is
+  // always entered from) — this screen itself only needs the one word.
+  const { data: squadDetail } = useSquadDetail(params.squadId);
+  const groupNoun = squadDetail?.group_type === "club" ? "club" : squadDetail?.group_type === "training_camp" ? "training camp" : squadDetail?.group_type === "team" ? "team" : "group";
   const sendMessage = useSendSquadMessage(params.squadId);
   const createPoll = useCreatePoll();
   const { data: blockedIds } = useBlockedUserIds(userId);
@@ -423,7 +428,7 @@ export default function SquadChatScreen() {
                 <ChatIcon size={40} />
               </View>
               <Text className="text-muted text-sm text-center">
-                No messages yet. Say hi to the group!
+                No messages yet. Say hi to the {groupNoun}!
               </Text>
             </View>
           }
@@ -469,7 +474,7 @@ export default function SquadChatScreen() {
         <TextInput
           value={draft}
           onChangeText={setDraft}
-          placeholder="Message the group..."
+          placeholder={`Message the ${groupNoun}...`}
           placeholderTextColor={colors.muted}
           className="flex-1 border border-border rounded-2xl px-4 py-2.5 text-ink"
           style={{ maxHeight: 140, textAlignVertical: "top" }}

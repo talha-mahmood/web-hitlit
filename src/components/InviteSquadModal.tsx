@@ -5,9 +5,23 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors, heroShadow, primaryButtonShadow } from "../constants/theme";
 import GradientFill from "./GradientFill";
 import { useSquads } from "../hooks/useSquads";
+import type { SquadGroupType } from "../lib/api/squads";
 import SearchField from "./SearchField";
 
-// Host-only: search all squads and send an invite to one. Purely a
+const GROUP_TYPE_LABEL: Record<string, string> = {
+  team: "Team",
+  club: "Club",
+  training_camp: "Training Camp",
+  group: "Group",
+};
+
+// Narrows the search to just that kind when the title names one specifically
+// (e.g. tournament team registration genuinely only makes sense for Teams)
+// — the generic "Invite a Group" case (GameDetailScreen's non-team-based
+// game-slot fill) stays unfiltered, any kind is a valid invite there.
+const NOUN_TO_GROUP_TYPE: Record<string, SquadGroupType> = { Team: "team", Club: "club" };
+
+// Host-only: search squads and send an invite to one. Purely a
 // notification — the squad owner still completes the actual join/fill
 // themselves once they see it.
 export default function InviteSquadModal({
@@ -27,9 +41,9 @@ export default function InviteSquadModal({
 }) {
   const insets = useSafeAreaInsets();
   const [search, setSearch] = useState("");
-  const { data: squads, isLoading } = useSquads({ search: search || undefined });
   const noun = title.replace(/^Invite an? /i, "");
   const nounLower = noun.toLowerCase();
+  const { data: squads, isLoading } = useSquads({ search: search || undefined, groupType: NOUN_TO_GROUP_TYPE[noun] });
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -85,7 +99,7 @@ export default function InviteSquadModal({
                           {item.name}
                         </Text>
                         <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>
-                          {item.squad_members.filter((m) => m.status === "ACTIVE").length} active members
+                          {GROUP_TYPE_LABEL[item.group_type] ?? "Group"} · {item.squad_members.filter((m) => m.status === "ACTIVE").length} active members
                         </Text>
                       </View>
                       <Pressable

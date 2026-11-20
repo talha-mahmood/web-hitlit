@@ -137,7 +137,7 @@ export async function fetchAllSquads(search?: string): Promise<AllSquadsListItem
 }
 
 export async function fetchSquads(
-  filters: { search?: string; sportId?: string } = {}
+  filters: { search?: string; sportId?: string; groupType?: SquadGroupType } = {}
 ): Promise<SquadListItem[]> {
   let query = supabase
     .from("squads")
@@ -147,6 +147,9 @@ export async function fetchSquads(
 
   if (filters.sportId) {
     query = query.eq("sport_id", filters.sportId);
+  }
+  if (filters.groupType) {
+    query = query.eq("group_type", filters.groupType);
   }
   const search = filters.search ? sanitizeSearchTerm(filters.search) : "";
   if (search) {

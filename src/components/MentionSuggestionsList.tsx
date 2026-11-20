@@ -9,25 +9,38 @@ import Image from "./images/OptimizedImage";
 import { ScrollView } from "react-native-gesture-handler";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors, heroShadow } from "../constants/theme";
-import type { MentionSuggestion } from "../lib/api/mentions";
+import type { MentionSuggestion, MentionFilterType } from "../lib/api/mentions";
 import type { MentionEntityType } from "../lib/mentionParser";
 
-const TYPE_FILTERS: { type: MentionEntityType | undefined; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+// "Team"/"Club" icons match CreateSquadScreen's own type-picker chips, for
+// the same kinds — kept consistent rather than inventing new iconography
+// here. Every real squad kind now gets its own pill (Team/Club/Training
+// Camp/Group), same granularity CreateSquadScreen/SquadsListScreen already
+// expose, instead of folding them into one combined "Group" pill.
+const TYPE_FILTERS: { type: MentionFilterType | undefined; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { type: undefined, label: "All", icon: "apps-outline" },
   { type: "player", label: "Players", icon: "person-outline" },
   { type: "game", label: "Games", icon: "game-controller-outline" },
   { type: "tournament", label: "Tournaments", icon: "trophy-outline" },
-  { type: "squad", label: "Groups", icon: "people-outline" },
+  { type: "team", label: "Team", icon: "shirt-outline" },
+  { type: "club", label: "Club", icon: "people-outline" },
+  { type: "training_camp", label: "Training Camp", icon: "barbell-outline" },
+  { type: "group", label: "Group", icon: "person-circle-outline" },
+  { type: "event", label: "Events", icon: "calendar-outline" },
 ];
 
 // Per-type accent — a small colored badge on every row so the type reads at
 // a glance even before you reach the subtitle text (matches the "⚽ Player /
-// 🏆 Tournament" visual grouping from the spec).
+// 🏆 Tournament" visual grouping from the spec). Keyed on the stored entity
+// type (not the finer-grained filter pills above) — a squad's own badge
+// still just reads "Group" regardless of which squad-kind pill found it,
+// since that's what it's actually stored/navigated as (see mentions.ts).
 const TYPE_META: Record<MentionEntityType, { icon: keyof typeof MaterialCommunityIcons.glyphMap; bg: string; fg: string; label: string }> = {
   player: { icon: "account", bg: colors.infoLight, fg: "#2563EB", label: "Player" },
   game: { icon: "calendar-star", bg: colors.primaryLight, fg: colors.primaryDark, label: "Game" },
   tournament: { icon: "trophy", bg: "#FFFBEB", fg: "#D97706", label: "Tournament" },
   squad: { icon: "account-group", bg: "#FDF2F8", fg: "#DB2777", label: "Group" },
+  event: { icon: "calendar-star", bg: "#ECFDF5", fg: "#059669", label: "Event" },
 };
 
 function SuggestionRow({ item, onPress }: { item: MentionSuggestion; onPress: () => void }) {
@@ -58,7 +71,7 @@ function SuggestionRow({ item, onPress }: { item: MentionSuggestion; onPress: ()
       </View>
       <View className="rounded-full px-2 py-1" style={{ backgroundColor: meta.bg }}>
         <Text className="text-[10px] font-bold" style={{ color: meta.fg }}>
-          {meta.label}
+          {item.badgeLabel ?? meta.label}
         </Text>
       </View>
     </Pressable>
@@ -82,8 +95,8 @@ export default function MentionSuggestionsList({
   // sits at the top).
   position: "above" | "below";
   query: string;
-  activeType: MentionEntityType | undefined;
-  onChangeType: (type: MentionEntityType | undefined) => void;
+  activeType: MentionFilterType | undefined;
+  onChangeType: (type: MentionFilterType | undefined) => void;
   suggestions: MentionSuggestion[];
   isLoading: boolean;
   isError: boolean;
@@ -154,7 +167,7 @@ export default function MentionSuggestionsList({
       ) : query.trim().length === 0 ? (
         <View className="flex-1 items-center justify-center px-4">
           <Text className="text-muted text-xs text-center">
-            Keep typing a name to find a player, game, tournament, or squad.
+            Keep typing a name to find a player, game, tournament, team, club, training camp, group, or event.
           </Text>
         </View>
       ) : suggestions.length === 0 ? (

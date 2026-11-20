@@ -17,6 +17,13 @@ import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 
 type Nav = NativeStackNavigationProp<SuperAdminStackParamList, "AllGroupsList">;
 
+const GROUP_TYPE_LABEL: Record<string, string> = {
+  team: "Team",
+  club: "Club",
+  training_camp: "Training Camp",
+  group: "Group",
+};
+
 // Mirrors AllVenuesListScreen's layout exactly — the only way a superadmin
 // can disband ANY group regardless of who owns it, via the
 // squads_delete_superadmin (is_superadmin()) RLS policy added alongside the
@@ -81,9 +88,16 @@ export default function AllGroupsListScreen() {
           renderItem={({ item }) => (
             <View className="flex-row items-center bg-surface border border-border rounded-2xl p-4">
               <View className="flex-1 mr-3">
-                <Text className="text-ink font-semibold text-sm" numberOfLines={1}>
-                  {item.name}
-                </Text>
+                <View className="flex-row items-center" style={{ gap: 6 }}>
+                  <Text className="text-ink font-semibold text-sm flex-1" numberOfLines={1}>
+                    {item.name}
+                  </Text>
+                  <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: colors.primaryLight }}>
+                    <Text className="text-[10px] font-bold" style={{ color: colors.primaryDark }}>
+                      {GROUP_TYPE_LABEL[item.group_type] ?? "Group"}
+                    </Text>
+                  </View>
+                </View>
                 <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>
                   {item.sports?.name ?? "Sport not set"} · {item.location ?? "Location not set"}
                 </Text>

@@ -20,6 +20,7 @@ export default function AddMemberByIdField({
   blockedMessage,
   disabledReason,
   onAdded,
+  groupNoun = "group",
 }: {
   squadId: string;
   // Already-in-the-group ids — blocks a redundant add client-side with a
@@ -39,6 +40,10 @@ export default function AddMemberByIdField({
   // is already full) — the lookup/add controls aren't shown at all.
   disabledReason?: string;
   onAdded?: (profile: UserCodeLookupResult) => void;
+  // The caller's own real kind ("team"/"club"/"training camp") for the
+  // "already in this ___" message — a caller that doesn't know/care (or
+  // whose squad list is genuinely mixed-kind) leaves this as "group".
+  groupNoun?: string;
 }) {
   const [code, setCode] = useState("");
   const [result, setResult] = useState<UserCodeLookupResult | null | "not_searched">("not_searched");
@@ -60,7 +65,7 @@ export default function AddMemberByIdField({
       return;
     }
     if (excludeUserIds.includes(result.id)) {
-      Alert.alert("Already Added", `${result.full_name ?? "This player"} is already in this group.`);
+      Alert.alert("Already Added", `${result.full_name ?? "This player"} is already in this ${groupNoun}.`);
       return;
     }
     addDirect.mutate(result.id, {

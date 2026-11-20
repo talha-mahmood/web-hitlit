@@ -8,6 +8,13 @@ import GradientFill from "./GradientFill";
 import { useMyOwnedSquads } from "../hooks/useSquadTeamFill";
 import type { SquadListItem } from "../lib/api/squads";
 
+const GROUP_TYPE_LABEL: Record<string, string> = {
+  team: "Team",
+  club: "Club",
+  training_camp: "Training Camp",
+  group: "Group",
+};
+
 // Shared by both "fill an empty tournament team" and "fill a regular game's
 // open slots with a squad" — same rule either way: the squad owner (or a
 // promoted host — see useMyOwnedSquads) must
@@ -121,10 +128,14 @@ export default function SquadFillModal({
                         {selected ? (
                           <GradientFill className="rounded-xl px-3 py-2">
                             <Text className="text-sm font-medium text-jazba-white">{s.name}</Text>
+                            <Text className="text-[10px] text-jazba-white" style={{ opacity: 0.85 }}>
+                              {GROUP_TYPE_LABEL[s.group_type] ?? "Group"}
+                            </Text>
                           </GradientFill>
                         ) : (
                           <View className="rounded-xl px-3 py-2" style={{ backgroundColor: colors.surface }}>
                             <Text className="text-sm font-medium text-ink">{s.name}</Text>
+                            <Text className="text-[10px] text-muted">{GROUP_TYPE_LABEL[s.group_type] ?? "Group"}</Text>
                           </View>
                         )}
                       </Pressable>

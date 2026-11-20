@@ -13,12 +13,17 @@ export default function AddMemberByIdModal({
   squadId,
   excludeUserIds,
   disabledReason,
+  groupNoun,
 }: {
   visible: boolean;
   onClose: () => void;
   squadId: string;
   excludeUserIds: string[];
   disabledReason?: string;
+  // The caller's own real kind (e.g. "team"/"club") for the "already in
+  // this ___" message — defaults to the generic "group" when the caller
+  // doesn't know/care (see AddMemberByIdField).
+  groupNoun?: string;
 }) {
   const insets = useSafeAreaInsets();
 
@@ -40,7 +45,7 @@ export default function AddMemberByIdModal({
               They're added instantly — no invite to accept.
             </Text>
 
-            <AddMemberByIdField squadId={squadId} excludeUserIds={excludeUserIds} disabledReason={disabledReason} />
+            <AddMemberByIdField squadId={squadId} excludeUserIds={excludeUserIds} disabledReason={disabledReason} groupNoun={groupNoun} />
           </View>
         </KeyboardAvoidingView>
       </View>

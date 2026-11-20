@@ -16,6 +16,7 @@ import {
   lookupProfileByUserCode,
   addSquadMemberDirect,
   fetchPlayerTeamSquads,
+  type SquadGroupType,
 } from "../lib/api/squads";
 import { supabase } from "../lib/supabase";
 import { uniqueChannelName } from "../lib/realtimeChannel";
@@ -30,7 +31,7 @@ import {
   type CreateTeamChallengeInput,
 } from "../lib/api/teamChallenges";
 
-export function useSquads(filters: { search?: string; sportId?: string } = {}) {
+export function useSquads(filters: { search?: string; sportId?: string; groupType?: SquadGroupType } = {}) {
   const qc = useQueryClient();
   const query = useQuery({
     queryKey: ["squads", filters],

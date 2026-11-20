@@ -1231,6 +1231,7 @@ export default function SquadDetailScreen() {
         squadId={squad.id}
         excludeUserIds={[squad.squad_owner_id, ...squad.squad_members.map((m) => m.user_id)]}
         disabledReason={isFull ? `This ${nounLower} is full.` : undefined}
+        groupNoun={nounLower}
       />
 
       <TeamManagerRequiredModal

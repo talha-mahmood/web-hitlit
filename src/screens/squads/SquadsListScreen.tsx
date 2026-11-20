@@ -255,9 +255,6 @@ function SquadCard({
 // is the regular all-types Squads list.
 export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?: SquadGroupType } = {}) {
   const navigation = useNavigation<Nav>();
-  const kindLabel = lockedGroupType ? GROUP_TYPE_LABELS[lockedGroupType] : "Group";
-  const kindLabelPlural = `${kindLabel}s`;
-  const kindLabelPluralLower = kindLabelPlural.toLowerCase();
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
   const userId = useAuthStore((s) => s.session?.user.id);
@@ -274,6 +271,19 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
   const myOnly = listFilter === "mine";
   const [groupTypeOpen, setGroupTypeOpen] = useState(false);
   const [groupTypeFilters, setGroupTypeFilters] = useState<SquadGroupType[]>([]);
+  // Reflects whichever single kind is actually in view right now — the
+  // route-level lock, or (now that filtering can narrow to just one kind
+  // from the unlocked combined list too) the live in-screen filter. Only
+  // falls back to the generic "Group" when more than one kind — or none —
+  // is currently selected, since that's the one case with no single correct
+  // individual name.
+  const kindLabel = lockedGroupType
+    ? GROUP_TYPE_LABELS[lockedGroupType]
+    : groupTypeFilters.length === 1
+      ? GROUP_TYPE_LABELS[groupTypeFilters[0]]
+      : "Group";
+  const kindLabelPlural = `${kindLabel}s`;
+  const kindLabelPluralLower = kindLabelPlural.toLowerCase();
   const DISTANCE_OPTIONS_KM = [5, 10, 20, 30] as const;
   const [distanceKmFilter, setDistanceKmFilter] = useState<number | null>(null);
   const [distanceOpen, setDistanceOpen] = useState(false);
