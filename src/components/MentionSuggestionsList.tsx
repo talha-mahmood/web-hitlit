@@ -1,11 +1,10 @@
 import { View, Text, Pressable, ActivityIndicator, useWindowDimensions } from "react-native";
 import Image from "./images/OptimizedImage";
-// Gesture-handler's ScrollView (not RN's): this dropdown is absolutely
-// positioned *outside* its parent's bounds (top/bottom: 100%), and on
-// Android RN's own touch system never delivers touches that land outside a
-// parent's bounds — so RN's ScrollView here can't receive scroll drags.
-// Gesture-handler recognizes gestures natively at the root view (see
-// GestureHandlerRootView in App.tsx), so it scrolls fine from there.
+// Keep the same native ScrollView behavior as the game-list filter row, but
+// use Gesture Handler's wrapper because this dropdown is absolutely placed
+// outside the composer's bounds. Activating the native handler on touch-down
+// lets a horizontal drag begin from any chip instead of requiring a swipe at
+// the far edge of the row.
 import { ScrollView } from "react-native-gesture-handler";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors, heroShadow } from "../constants/theme";
@@ -126,10 +125,11 @@ export default function MentionSuggestionsList({
     >
       <ScrollView
         horizontal
-        nestedScrollEnabled
+        shouldActivateOnStart
+        directionalLockEnabled
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 8, gap: 6, alignItems: "center" }}
+        contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 8, gap: 8, alignItems: "center" }}
         style={{ flexGrow: 0, height: 52, borderBottomWidth: 1, borderBottomColor: colors.border }}
       >
         {TYPE_FILTERS.map((f) => {
