@@ -12,8 +12,8 @@ const CARD_W = 1080;
 
 const NAVY_DARK = "#0E2229";
 const NAVY = "#123036";
-const TEAL = "#3FD0BE";
-const TEAL_SOFT = "#9FD9CE";
+const TEAL = "#FF7A45";
+const TEAL_SOFT = "#FFCDB6";
 const MUTED = "#8FA7AE";
 
 export type ShareCardStat = { name: string; statLabel: string };
@@ -125,7 +125,7 @@ const MatchSummaryShareCard = forwardRef<View, MatchSummaryShareCardProps>(funct
         </View>
 
         <LinearGradient
-          colors={["#2FB8A6", "#1C6E66"]}
+          colors={["#FF5A1F", "#C2370A"]}
           start={{ x: 0, y: 0.5 }}
           end={{ x: 1, y: 0.5 }}
           style={{ marginTop: 28, paddingVertical: 26, alignItems: "center" }}

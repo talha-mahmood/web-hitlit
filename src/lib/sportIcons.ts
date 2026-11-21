@@ -13,12 +13,12 @@ type SportIconInfo = {
 // to stay visually distinct even where two sports share an icon glyph (e.g.
 // the racquet-court sports Padel/Squash).
 const SPORT_ICON_MAP: Record<string, SportIconInfo> = {
-  badminton: { icon: "badminton", bg: "#103A2A", fg: "#18C66A" },
+  badminton: { icon: "badminton", bg: "#3A1609", fg: "#FF7A45" },
   football: { icon: "soccer", bg: "#102638", fg: "#38BDF8" },
   futsal: { icon: "soccer", bg: "#102638", fg: "#38BDF8" },
   cricket: { icon: "cricket", bg: "#352A13", fg: "#FBBF24" },
   "hard ball": { icon: "cricket", bg: "#352A13", fg: "#FBBF24" },
-  "tape ball": { icon: "cricket", bg: "#103A2A", fg: "#18C66A" },
+  "tape ball": { icon: "cricket", bg: "#3A1609", fg: "#FF7A45" },
   pickleball: { icon: "table-tennis", bg: "#102638", fg: "#38BDF8" },
   basketball: { icon: "basketball", bg: "#382516", fg: "#FB923C" },
   tennis: { icon: "tennis", bg: "#352A13", fg: "#FBBF24" },
@@ -40,7 +40,7 @@ export function getSportIcon(sportName: string): SportIconInfo {
 // Ball/Badminton, Football/Futsal/Pickleball/Table Tennis, etc.), so two
 // different sports appearing in the same chart can land on the same color;
 // this stays distinct purely by position instead.
-const SPORT_CHART_PALETTE = ["#18C66A", "#FBBF24", "#38BDF8", "#FB923C", "#C084FC", "#FB7185", "#4F46E5", "#DB2777"];
+const SPORT_CHART_PALETTE = ["#FF5A1F", "#FFC21A", "#2F5BFF", "#FB923C", "#C084FC", "#FB7185", "#4F46E5", "#DB2777"];
 
 export function sportChartColor(index: number): string {
   return SPORT_CHART_PALETTE[index % SPORT_CHART_PALETTE.length];

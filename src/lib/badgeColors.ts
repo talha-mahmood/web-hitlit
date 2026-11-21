@@ -21,7 +21,7 @@ export const SQUAD_SKILL_COLORS: Record<string, string> = {
 // squad, or event's gender restriction is set — not the attention-grabbing
 // bright blue/pink either.
 export const GENDER_COLORS = {
-  male: "#1D4ED8",
+  male: "#2448D6",
   female: "#BE185D",
 } as const;
 
@@ -33,7 +33,7 @@ export function timeBadgeColor(startTime: string): string {
   if (hour >= 5 && hour < 12) return "#B45309"; // morning
   if (hour >= 12 && hour < 17) return "#0369A1"; // afternoon
   if (hour >= 17 && hour < 21) return "#4338CA"; // evening
-  return "#1D4ED8"; // night
+  return "#2448D6"; // night
 }
 
 // "Today" / "Tomorrow" / "Sat, Aug 16" — used to prefix a time badge so a

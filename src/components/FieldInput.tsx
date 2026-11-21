@@ -33,13 +33,17 @@ export default function FieldInput({
     <View
       className={
         containerClassName ??
-        `flex-row rounded-2xl ${compact ? "px-3.5" : "px-4"} ${multiline ? "items-start py-1" : "items-center"}`
+        `flex-row ${compact ? "px-3" : "px-3.5"} ${multiline ? "items-start py-1" : "items-center"}`
       }
       style={[
         {
-          borderWidth: 1.5,
+          // Brandbook input: 46px, 13px corners, hairline border that turns
+          // into a 2px Blaze ring while focused.
+          minHeight: multiline ? 84 : 46,
+          borderRadius: 13,
+          borderWidth: focused ? 2 : 1,
           borderColor: focused ? colors.primary : colors.border,
-          backgroundColor: focused ? colors.primaryLight : colors.surface,
+          backgroundColor: colors.surface,
         },
         containerStyle,
       ]}
@@ -56,8 +60,8 @@ export default function FieldInput({
           setFocused(false);
           props.onBlur?.(e);
         }}
-        placeholderTextColor={colors.muted}
-        style={[{ paddingVertical: compact ? 9 : 12 }, compact ? { fontSize: 13.5 } : null, props.style]}
+        placeholderTextColor={props.placeholderTextColor ?? colors.muted}
+        style={[{ paddingVertical: compact ? 9 : 11, fontSize: 13.5 }, props.style]}
         className={`flex-1 text-ink ${props.className ?? ""}`}
       />
       {right}

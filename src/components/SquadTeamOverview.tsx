@@ -90,12 +90,12 @@ function TopPerformerRow({ name, statLabel, subStat }: { name: string; statLabel
         <Text className="font-bold" style={{ color: colors.primaryDark }}>{(name || "?").charAt(0).toUpperCase()}</Text>
       </View>
       <View className="flex-row items-center mt-1" style={{ gap: 4 }}>
-        <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: "#FBBF24" }}>
-          <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>{statLabel}</Text>
+        <View className="rounded-[10px] px-2 py-0.5" style={{ backgroundColor: "#FBBF24" }}>
+          <Text className="text-jazba-white" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase" }}>{statLabel}</Text>
         </View>
         {subStat ? (
-          <View className="rounded-full px-1.5 py-0.5 items-center justify-center" style={{ backgroundColor: "rgba(255,255,255,0.3)", minWidth: 22 }}>
-            <Text className="text-jazba-white font-bold" style={{ fontSize: 10 }}>{subStat}</Text>
+          <View className="rounded-[10px] px-1.5 py-0.5 items-center justify-center" style={{ backgroundColor: "rgba(255,255,255,0.3)", minWidth: 22 }}>
+            <Text className="text-jazba-white" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase" }}>{subStat}</Text>
           </View>
         ) : null}
       </View>
@@ -192,7 +192,7 @@ function CricketOverview({ squad }: { squad: SquadDetail }) {
 
       <SectionTitle title="Runs Scored In Recent Matches" />
       <View className="rounded-2xl p-4" style={{ backgroundColor: colors.surfaceOverlay }}>
-        <BarChart data={trend.runsScored} color="#2563EB" />
+        <BarChart data={trend.runsScored} color="#2F5BFF" />
         <View className="flex-row justify-between mt-2">
           <Text className="text-muted text-xs font-bold">NEW</Text>
           <Text className="text-muted text-xs font-bold">OLD</Text>

@@ -31,7 +31,7 @@ export default function TeamManagerRequiredModal({
               <Text className="text-ink text-lg font-bold">Not now</Text>
             </Pressable>
             <Pressable onPress={onCreateTeam} className="items-center justify-center rounded-2xl" style={{ minHeight: 58, backgroundColor: colors.primary }}>
-              <Text className="text-white text-lg font-bold">Create Team</Text>
+              <Text className="text-[#0B0B14]" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 16, letterSpacing: 0.8, textTransform: "uppercase" }}>Create Team</Text>
             </Pressable>
           </View>
         </View>

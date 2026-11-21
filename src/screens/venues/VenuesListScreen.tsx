@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
+import { BrandCourtArt } from "../../components/BrandSportVisual";
 import { View, Text, Pressable, FlatList, ScrollView, ActivityIndicator, RefreshControl, BackHandler, useWindowDimensions } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -56,77 +59,81 @@ function VenueListCard({
   // visual proportion everywhere; the text block below it just sizes to
   // its own content instead of needing a matching fixed total.
   const { width: screenWidth } = useWindowDimensions();
-  const imageHeight = Math.round(screenWidth * 0.21);
+  const imageHeight = Math.round(screenWidth * 0.455);
+  const prices = venue.court.map((c) => c.price_per_hour).filter((n): n is number => typeof n === "number" && n > 0);
+  const minPrice = prices.length ? Math.min(...prices) : null;
 
   return (
     <Animated.View entering={FadeInDown.duration(400).delay(Math.min(index, 8) * 60)}>
       <Bouncy
         onPress={onPress}
-        style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 24 }}
+        style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 18 }}
         scaleTo={0.98}
       >
-        <View className="border border-border overflow-hidden bg-surface" style={{ borderRadius: 24 }}>
+        <View className="border border-border overflow-hidden bg-surface" style={{ borderRadius: 18 }}>
           <View style={{ position: "relative", height: imageHeight }}>
             {coverImage ? (
               <Image source={{ uri: coverImage }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%" }} resizeMode="cover" />
-            ) : fallbackImage ? (
-              <Image source={fallbackImage} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%" }} resizeMode="cover" />
             ) : (
-              <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.primaryLight }} />
+              <BrandCourtArt sport={sportNames[0]} />
             )}
             <View
-              className="absolute flex-row items-center bg-black/60 rounded-full"
-              style={{ left: 6, bottom: 6, paddingHorizontal: 7, paddingVertical: 3, gap: 3 }}
+              className="absolute flex-row items-center"
+              style={{ left: 8, top: 8, height: 24, paddingHorizontal: 8, gap: 4, borderRadius: 8, backgroundColor: "rgba(11,11,20,0.72)" }}
             >
-              <Ionicons name="star" size={10} color={colors.warning} />
-              <Text className="text-jazba-white font-bold" style={{ fontSize: 10 }}>
+              <Ionicons name="star" size={11} color={colors.ember} />
+              <Text className="text-jazba-white font-bold" style={{ fontSize: 12 }}>
                 {venue.rating > 0 ? venue.rating.toFixed(1) : "New"}
               </Text>
             </View>
             {distanceLabel ? (
               <View
-                className="absolute bg-black/60 rounded-full"
-                style={{ right: 6, bottom: 6, paddingHorizontal: 7, paddingVertical: 3 }}
+                className="absolute items-center justify-center"
+                style={{ right: 8, bottom: 8, height: 24, paddingHorizontal: 8, borderRadius: 8, backgroundColor: colors.blaze }}
               >
-                <Text className="text-jazba-white font-semibold" style={{ fontSize: 10 }}>{distanceLabel}</Text>
+                <Text style={{ color: colors.onPrimary, fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14, letterSpacing: 0.5 }}>{distanceLabel}</Text>
               </View>
             ) : null}
           </View>
 
-          <View className="px-2.5 pt-1.5 pb-1.5">
-            <Text className="text-ink font-extrabold mb-0.5" style={{ fontSize: 14 }} numberOfLines={1}>
-              {venue.name}
-            </Text>
+          <View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12 }}>
+            <View className="flex-row items-center" style={{ gap: 8 }}>
+              <Text className="text-ink font-bold flex-1" style={{ fontSize: 15 }} numberOfLines={1}>
+                {venue.name}
+              </Text>
+              {minPrice != null ? (
+                <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 18 }}>
+                  Rs {minPrice.toLocaleString()}
+                  <Text className="text-muted" style={{ fontFamily: undefined, fontSize: 10 }}> /hr</Text>
+                </Text>
+              ) : null}
+            </View>
 
-            <View className="flex-row items-center mb-1" style={{ gap: 4 }}>
+            <View className="flex-row items-center" style={{ gap: 4, marginTop: 3 }}>
               <Ionicons name="location-outline" size={12} color={colors.muted} />
               <Text className="text-muted flex-1" style={{ fontSize: 11.5 }} numberOfLines={1}>
                 {[venue.address, venue.city].filter(Boolean).join(" · ") || "Location not set"}
               </Text>
             </View>
 
-            <View className="flex-row items-center justify-between">
-              <View className="flex-row items-center flex-1" style={{ gap: 5, marginRight: 8 }}>
-                {sportNames.slice(0, MAX_SPORT_CHIPS).map((name) => (
-                  <View key={name} className="bg-primary-light px-2 py-0.5 rounded-full" style={{ flexShrink: 1 }}>
-                    <Text className="text-primary text-xs font-bold" numberOfLines={1}>
-                      {name}
-                    </Text>
-                  </View>
-                ))}
-                {sportNames.length > MAX_SPORT_CHIPS && (
-                  <View className="bg-primary-light px-2 py-0.5 rounded-full">
-                    <Text className="text-primary text-xs font-bold">+{sportNames.length - MAX_SPORT_CHIPS}</Text>
-                  </View>
-                )}
+            <View className="flex-row items-center flex-wrap" style={{ gap: 6, marginTop: 9 }}>
+              {sportNames.slice(0, MAX_SPORT_CHIPS).map((name) => (
+                <View key={name} style={{ backgroundColor: colors.surfaceRaised, paddingHorizontal: 8, height: 22, justifyContent: "center", borderRadius: 6 }}>
+                  <Text className="text-ink font-bold" style={{ fontSize: 10.5 }} numberOfLines={1}>{name}</Text>
+                </View>
+              ))}
+              {sportNames.length > MAX_SPORT_CHIPS && (
+                <View style={{ backgroundColor: colors.surfaceRaised, paddingHorizontal: 8, height: 22, justifyContent: "center", borderRadius: 6 }}>
+                  <Text className="text-ink font-bold" style={{ fontSize: 10.5 }}>+{sportNames.length - MAX_SPORT_CHIPS}</Text>
+                </View>
+              )}
+            </View>
+
+            <View className="flex-row justify-end" style={{ marginTop: 8 }}>
+              <View className="flex-row items-center" style={{ height: 30, paddingHorizontal: 11, borderRadius: 10, gap: 5, backgroundColor: colors.primaryLight }}>
+                <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14.5, letterSpacing: 0.8, textTransform: "uppercase", color: colors.primaryDark }}>View</Text>
+                <Ionicons name="arrow-forward" size={13} color={colors.primaryDark} />
               </View>
-              <GradientFill
-                className="flex-row items-center justify-center rounded-2xl px-2 py-1"
-                style={{ gap: 3, ...primaryButtonShadow }}
-              >
-                <Text className="text-jazba-white font-bold" style={{ fontSize: 11.5 }}>View</Text>
-                <Ionicons name="arrow-forward" size={11} color="white" />
-              </GradientFill>
             </View>
           </View>
         </View>
@@ -222,167 +229,60 @@ export default function VenuesListScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      {/* Compact dark header with the existing back action. */}
-      <View
-        style={{
-          paddingTop: insets.top + 8,
-          paddingBottom: 12,
-          paddingHorizontal: 14,
-          backgroundColor: colors.background,
-        }}
-      >
-        <View className="flex-row items-center" style={{ gap: 10 }}>
-          <Pressable
-            onPress={() => {
+      {/* Brandbook header: title, search and filter pills inside the dark
+          banner. Filters are unchanged. */}
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingBottom: 14, paddingHorizontal: 16 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => {
               // Venues is a bottom-tab root, so there's usually nothing to pop
               // to — fall back to the Home tab in that case.
               if (navigation.canGoBack()) navigation.goBack();
               else navigation.getParent()?.navigate("Home");
+            }} />
+          <BrandHeaderTitle title="Venues" subtitle="Find and book venues nearby" />
+        </View>
+        <View style={{ marginTop: 14 }}>
+          <FieldInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search venues..."
+            placeholderTextColor="rgba(255,255,255,0.6)"
+            autoCapitalize="none"
+            autoCorrect={false}
+            containerStyle={brandHeaderSearchStyle}
+            style={{ fontSize: 14 }}
+            left={<Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.6)" style={{ marginRight: 10 }} />}
+          />
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+          <BrandHeaderPill
+            icon="location-outline"
+            active={locationTags.length > 0}
+            label={locationTags.length === 0 ? "Location" : locationTags.length === 1 ? locationTags[0] : `${locationTags.length} locations`}
+            onPress={() => setLocationOpen(true)}
+          />
+          <BrandHeaderPill
+            label="Sports"
+            trailingIcon="chevron-down"
+            active={!!selectedSportId}
+            onPress={() => {
+              setDistanceOpen(false);
+              setSportSheetOpen(true);
             }}
-            hitSlop={8}
-          >
-            <Ionicons name="arrow-back" size={22} color={colors.ink} />
-          </Pressable>
-          <View className="flex-1">
-            <Text className="text-ink font-extrabold" style={{ fontSize: 19 }}>
-              Venues
-            </Text>
-            <Text className="text-muted" style={{ fontSize: 10.5, marginTop: 1 }} numberOfLines={1}>
-              Find and book venues nearby
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      <View style={{ paddingTop: 16 }}>
-      {/* Search — the sport filter used to sit as an icon button here; it's
-          now the "Sports" pill in the filter row below instead. */}
-      <View className="px-3.5 mb-3">
-        <FieldInput
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search venues..."
-          autoCapitalize="none"
-          autoCorrect={false}
-          containerStyle={{ borderRadius: 28, height: 52 }}
-          left={<Ionicons name="search-outline" size={20} color={colors.muted} style={{ marginRight: 8 }} />}
-        />
-      </View>
-
-      {/* Distance — its own row. Wrapped in a relatively-positioned box so
-          the dropdown below can float over "Filter by location" instead of
-          pushing it down. */}
-      <View style={{ position: "relative", zIndex: 20 }}>
-        <View style={{ marginBottom: 12 }}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 8 }}
-          >
-            {/* "Location" — opens a bottom sheet with a free-text field plus
-                city suggestions (multi-select), in place of the old
-                always-visible inline field. Leads the row, same as "All" /
-                "My Games" leads it on the Games/Squads lists. */}
-            <Pressable
-              onPress={() => setLocationOpen(true)}
-              className="rounded-full"
-              style={{ borderWidth: 1, borderColor: locationTags.length > 0 ? colors.primary : colors.border }}
-            >
-              {locationTags.length > 0 ? (
-                <GradientFill className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5 }}>
-                  <Ionicons name="location-outline" size={14} color="white" />
-                  <Text className="font-medium" style={{ fontSize: 11.5, color: "white" }} numberOfLines={1}>
-                    {locationTags.length === 1 ? locationTags[0] : `${locationTags.length} locations`}
-                  </Text>
-                </GradientFill>
-              ) : (
-                <View className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5, backgroundColor: colors.surface }}>
-                  <Ionicons name="location-outline" size={14} color={colors.muted} />
-                  <Text className="font-medium" style={{ fontSize: 11.5, color: colors.muted }} numberOfLines={1}>
-                    Location
-                  </Text>
-                </View>
-              )}
-            </Pressable>
-            {/* "Sports" — opens the same sport-select sheet the filter icon
-                next to the search box used to open. */}
-            <Pressable
-              onPress={() => {
-                setDistanceOpen(false);
-                setSportSheetOpen(true);
-              }}
-              className="rounded-full"
-              style={{ borderWidth: 1, borderColor: selectedSportId ? colors.primary : colors.border }}
-            >
-              {selectedSportId ? (
-                <GradientFill className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5 }}>
-                  <Ionicons name="options-outline" size={14} color="white" />
-                  <Text className="font-medium" style={{ fontSize: 11.5, color: "white" }} numberOfLines={1}>
-                    Sports
-                  </Text>
-                </GradientFill>
-              ) : (
-                <View className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5, backgroundColor: colors.surface }}>
-                  <Ionicons name="options-outline" size={14} color={colors.muted} />
-                  <Text className="font-medium" style={{ fontSize: 11.5, color: colors.muted }} numberOfLines={1}>
-                    Sports
-                  </Text>
-                </View>
-              )}
-            </Pressable>
-            {/* "Distance" — plain pill like Sports, opening a bottom sheet
-                instead of the small inline dropdown it used to expand into. */}
-            <Pressable
-              onPress={() => {
-                if (locationStatus !== "granted") requestLocation();
-                setDistanceOpen(true);
-              }}
-              className="rounded-full"
-              style={{ borderWidth: 1, borderColor: distanceKmFilter != null ? colors.primary : colors.border }}
-            >
-              {distanceKmFilter != null ? (
-                <GradientFill className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5 }}>
-                  <Ionicons name="navigate-outline" size={14} color="white" />
-                  <Text className="font-medium" style={{ fontSize: 11.5, color: "white" }} numberOfLines={1}>
-                    {`${distanceKmFilter} km`}
-                  </Text>
-                </GradientFill>
-              ) : (
-                <View className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5, backgroundColor: colors.surface }}>
-                  <Ionicons name="navigate-outline" size={14} color={colors.muted} />
-                  <Text className="font-medium" style={{ fontSize: 11.5, color: colors.muted }} numberOfLines={1}>
-                    Distance
-                  </Text>
-                </View>
-              )}
-            </Pressable>
-            {/* "Price" — same pill treatment, filters on each venue's
-                cheapest court. */}
-            <Pressable
-              onPress={() => setPriceOpen(true)}
-              className="rounded-full"
-              style={{ borderWidth: 1, borderColor: priceRangeFilter != null ? colors.primary : colors.border }}
-            >
-              {priceRangeFilter != null ? (
-                <GradientFill className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5 }}>
-                  <Ionicons name="pricetag-outline" size={14} color="white" />
-                  <Text className="font-medium" style={{ fontSize: 11.5, color: "white" }} numberOfLines={1}>
-                    Price
-                  </Text>
-                </GradientFill>
-              ) : (
-                <View className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5, backgroundColor: colors.surface }}>
-                  <Ionicons name="pricetag-outline" size={14} color={colors.muted} />
-                  <Text className="font-medium" style={{ fontSize: 11.5, color: colors.muted }} numberOfLines={1}>
-                    Price
-                  </Text>
-                </View>
-              )}
-            </Pressable>
-          </ScrollView>
-        </View>
-      </View>
-      </View>
+          />
+          <BrandHeaderPill
+            label={distanceKmFilter != null ? `${distanceKmFilter} km` : "Distance"}
+            trailingIcon="chevron-down"
+            active={distanceKmFilter != null}
+            onPress={() => {
+              if (locationStatus !== "granted") requestLocation();
+              setDistanceOpen(true);
+            }}
+          />
+          <BrandHeaderPill label="Price" trailingIcon="chevron-down" active={priceRangeFilter != null} onPress={() => setPriceOpen(true)} />
+        </ScrollView>
+      </BrandHeader>
+      <View style={{ height: 16 }} />
 
       <SelectDistanceModal
         visible={distanceOpen}

@@ -35,7 +35,7 @@ const TYPE_FILTERS: { type: MentionFilterType | undefined; label: string; icon: 
 // still just reads "Group" regardless of which squad-kind pill found it,
 // since that's what it's actually stored/navigated as (see mentions.ts).
 const TYPE_META: Record<MentionEntityType, { icon: keyof typeof MaterialCommunityIcons.glyphMap; bg: string; fg: string; label: string }> = {
-  player: { icon: "account", bg: colors.infoLight, fg: "#2563EB", label: "Player" },
+  player: { icon: "account", bg: colors.infoLight, fg: "#2F5BFF", label: "Player" },
   game: { icon: "calendar-star", bg: colors.primaryLight, fg: colors.primaryDark, label: "Game" },
   tournament: { icon: "trophy", bg: "#FFFBEB", fg: "#D97706", label: "Tournament" },
   squad: { icon: "account-group", bg: "#FDF2F8", fg: "#DB2777", label: "Group" },

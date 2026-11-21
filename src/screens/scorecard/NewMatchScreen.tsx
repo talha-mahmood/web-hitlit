@@ -1,5 +1,8 @@
 import { useState, useEffect } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, ScrollView, Alert, ActivityIndicator, KeyboardAvoidingView, Platform } from "react-native";
+import { BrandButton } from "../../components/BrandForm";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, withSequence, Easing, runOnJS } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -55,12 +58,11 @@ function CardSection({
   required?: boolean;
   children: React.ReactNode;
 }) {
+  // Brandbook form section: small caps label above the control (no card).
+  void icon;
   return (
-    <View className="bg-surface rounded-2xl p-4 mb-4" style={cardShadow}>
-      <View className="flex-row items-center mb-3" style={{ gap: 10 }}>
-        <IconBadge icon={icon} />
-        <Text className="text-ink font-bold text-base">{title}</Text>
-      </View>
+    <View style={{ marginBottom: 14 }}>
+      <Text className="text-muted font-bold" style={{ fontSize: 10.5, letterSpacing: 1.3, textTransform: "uppercase", marginBottom: 7 }}>{title}</Text>
       {children}
     </View>
   );
@@ -109,7 +111,7 @@ function CoinFlip({ onLand }: { onLand: (side: "HEADS" | "TAILS") => void }) {
           animatedStyle,
         ]}
       >
-        <Ionicons name="disc-outline" size={28} color="white" />
+        <Ionicons name="disc-outline" size={28} color="#0B0B14" />
       </Animated.View>
       <Text className="text-muted text-xs mt-3">Flipping...</Text>
     </View>
@@ -412,7 +414,7 @@ export default function NewMatchScreen() {
 
   return (
     <KeyboardAvoidingView className="flex-1 bg-app" behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <View className="overflow-hidden" style={{ paddingTop: insets.top + 16, paddingBottom: 16 }}>
+      <BrandHeader className="overflow-hidden" style={{ paddingTop: insets.top + 16, paddingBottom: 16 }}>
         <View
           pointerEvents="none"
           style={{
@@ -420,7 +422,7 @@ export default function NewMatchScreen() {
             width: 220,
             height: 220,
             borderRadius: 110,
-            backgroundColor: colors.primaryLight,
+            backgroundColor: "rgba(255,90,31,0.35)",
             opacity: 0.5,
             top: -110,
             right: -60,
@@ -437,7 +439,7 @@ export default function NewMatchScreen() {
             width: 280,
             height: 280,
             borderRadius: 140,
-            backgroundColor: "#4ADE80",
+            backgroundColor: "#C2370A",
             bottom: -230,
             right: -70,
           }}
@@ -491,17 +493,15 @@ export default function NewMatchScreen() {
         </View>
 
         <View className="flex-row items-center px-4" style={{ gap: 6 }}>
-          <Pressable onPress={() => navigation.goBack()} hitSlop={8} className="p-1">
-            <Ionicons name="arrow-back" size={22} color={colors.ink} />
-          </Pressable>
+          <BrandIconButton onPress={() => navigation.goBack()} />
           <View className="flex-1">
-            <Text className="text-2xl font-bold text-ink">New Match</Text>
+            <Text className="text-ink font-black" style={{ fontSize: 23 }}>New Match</Text>
             <Text className="text-muted text-sm mt-0.5">Set up your match details</Text>
           </View>
         </View>
-      </View>
+      </BrandHeader>
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 4, paddingBottom: 260 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 20, paddingBottom: 260 }} keyboardShouldPersistTaps="handled">
         {prefill ? (
           // Team names, players and venue already come from the tournament
           // match and can't be changed here — shown as plain read-only
@@ -724,35 +724,15 @@ export default function NewMatchScreen() {
           />
         </CardSection>
 
-        <Pressable
+        <BrandButton
+          label="Start Match"
+          icon="play"
+          kind={isValid ? "pri" : "mute"}
           onPress={handleCreate}
-          disabled={!isValid || createMatch.isPending}
-          style={isValid ? primaryButtonShadow : undefined}
-        >
-          {isValid ? (
-            <GradientFill className="flex-row items-center justify-center rounded-2xl py-4 mt-2" style={{ gap: 8 }}>
-              {createMatch.isPending ? (
-                <ActivityIndicator color="white" />
-              ) : (
-                <>
-                  <Ionicons name="play" size={16} color="white" />
-                  <Text className="font-bold text-base text-jazba-white">Start Match</Text>
-                </>
-              )}
-            </GradientFill>
-          ) : (
-            <View className="flex-row items-center justify-center rounded-2xl py-4 mt-2 bg-gray-200" style={{ gap: 8 }}>
-              {createMatch.isPending ? (
-                <ActivityIndicator color="white" />
-              ) : (
-                <>
-                  <Ionicons name="play" size={16} color={colors.muted} />
-                  <Text className="font-bold text-base text-muted">Start Match</Text>
-                </>
-              )}
-            </View>
-          )}
-        </Pressable>
+          disabled={!isValid}
+          loading={createMatch.isPending}
+          style={{ marginTop: 8 }}
+        />
         {validationReason && (
           <Text className="text-muted text-xs text-center mt-2">{validationReason}</Text>
         )}

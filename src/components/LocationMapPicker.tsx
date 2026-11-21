@@ -379,7 +379,7 @@ export default function LocationMapPicker({
             className="flex-row items-center justify-between px-4 py-3"
             style={{ borderBottomWidth: 1, borderBottomColor: colors.border }}
           >
-            <Text className="text-ink font-bold text-base">Pick a location</Text>
+            <Text className="text-ink font-black" style={{ fontSize: 19 }}>Pick a location</Text>
             <Pressable onPress={toggleFullscreen} hitSlop={8}>
               <Ionicons name="close" size={24} color={colors.ink} />
             </Pressable>

@@ -12,6 +12,7 @@ export default function SquadTeamTabBar({
   showStatistics,
   showManage,
   fullTeamTabs = true,
+  dark = false,
 }: {
   value: SquadTeamTab;
   onChange: (v: SquadTeamTab) => void;
@@ -25,6 +26,9 @@ export default function SquadTeamTabBar({
   // Statistics/Compare suite; every other group_type ('group'/'club'/
   // 'training_camp') gets the same two-tab Home+Manage shape Event uses.
   fullTeamTabs?: boolean;
+  // Brandbook: rendered inside the dark hero — faded white labels, the
+  // active one white with a Blaze underline.
+  dark?: boolean;
 }) {
   const manageTab: [SquadTeamTab, string][] = showManage ? [["manage", "Manage"]] : [];
   const tabs: [SquadTeamTab, string][] = fullTeamTabs
@@ -40,17 +44,37 @@ export default function SquadTeamTabBar({
       ]
     : [["detail", "Home"], ...manageTab];
 
+  if (dark) {
+    return (
+      <View style={{ marginTop: 16, marginHorizontal: -16, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 18 }}>
+          {tabs.map(([key, label]) => {
+            const isActive = value === key;
+            return (
+              <Pressable key={key} onPress={() => onChange(key)} style={{ paddingTop: 13 }}>
+                <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15, color: isActive ? "#FFFFFF" : "rgba(255,255,255,0.5)", letterSpacing: 1.4, textTransform: "uppercase" }}>
+                  {label.toUpperCase()}
+                </Text>
+                <View style={{ height: 3, marginTop: 10, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+    );
+  }
+
   return (
-    <View style={{ backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+    <View style={{ backgroundColor: colors.background, borderBottomWidth: 1, borderBottomColor: colors.border }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12 }}>
         {tabs.map(([key, label]) => {
           const isActive = value === key;
           return (
             <Pressable key={key} onPress={() => onChange(key)} style={{ paddingHorizontal: 10, paddingTop: 12, paddingBottom: 10 }}>
-              <Text style={{ fontSize: 12, fontWeight: isActive ? "800" : "600", color: isActive ? colors.ink : colors.muted, letterSpacing: 0.3 }}>
+              <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15, color: isActive ? colors.ink : colors.muted, letterSpacing: 1.2, textTransform: "uppercase" }}>
                 {label.toUpperCase()}
               </Text>
-              <View style={{ height: 2.5, marginTop: 8, borderRadius: 2, backgroundColor: isActive ? colors.ink : "transparent" }} />
+              <View style={{ height: 3, marginTop: 7, borderRadius: 2, backgroundColor: isActive ? colors.primary : "transparent" }} />
             </Pressable>
           );
         })}

@@ -29,7 +29,7 @@ export default function AccountSuspendedScreen() {
   };
 
   return (
-    <GradientFill className="flex-1 items-center justify-center" style={{ paddingHorizontal: 24 }}>
+    <View className="flex-1 items-center justify-center" style={{ paddingHorizontal: 24, backgroundColor: colors.obsidian }}>
       <View
         className="w-full items-center rounded-3xl px-6 py-8"
         style={{
@@ -66,6 +66,6 @@ export default function AccountSuspendedScreen() {
           </View>
         </Pressable>
       </View>
-    </GradientFill>
+    </View>
   );
 }

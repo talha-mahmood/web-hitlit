@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, FlatList, Alert, RefreshControl } from "react-native";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -15,7 +17,7 @@ import { useUnreadNotificationCount } from "../../hooks/useNotifications";
 import { useAuthStore } from "../../store/authStore";
 import { colors } from "../../constants/theme";
 import type { SuperAdminStackParamList } from "../../navigation/SuperAdminNavigator";
-import SuperAdminSectionSwitcher from "../../components/SuperAdminSectionSwitcher";
+import { SuperAdminSectionPills, SuperAdminSignOutPill } from "../../components/SuperAdminSectionSwitcher";
 import NotificationBell from "../../components/NotificationBell";
 import SearchField from "../../components/SearchField";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
@@ -115,25 +117,28 @@ export default function AdminModerationScreen() {
   };
 
   return (
-    <View className="flex-1 bg-gray-100">
-      <View className="px-3.5" style={{ paddingTop: insets.top + 16, paddingBottom: 12 }}>
-        <View className="flex-row items-center justify-between mb-4">
-          <View className="flex-row items-center" style={{ gap: 10 }}>
-            <SuperAdminSectionSwitcher active="moderation" />
-            <Text className="text-2xl font-bold text-ink">Reports</Text>
+    <View className="flex-1 bg-app">
+      {/* Brandbook superadmin header: caption + title, bell, Sign Out,
+          section pills and search. */}
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 16, marginBottom: 20 }}>
+        <View className="flex-row items-center" style={{ gap: 8, minHeight: 40 }}>
+          <View className="flex-1">
+            <Text className="font-bold" style={{ fontSize: 10.5, letterSpacing: 1.5, color: colors.blaze }}>SUPERADMIN</Text>
+            <Text numberOfLines={1} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 24, color: "#FFFFFF", textTransform: "uppercase" }}>Reports</Text>
           </View>
-          <NotificationBell
-            unreadCount={unreadCount}
-            onPress={() => navigation.navigate("AdminNotifications")}
-          />
+          <BrandIconButton icon="notifications-outline" accessibilityLabel="Notifications" badge={unreadCount || null} onPress={() => navigation.navigate("AdminNotifications")} />
+          <SuperAdminSignOutPill />
         </View>
-        <SearchField
+        <SuperAdminSectionPills active="moderation" />
+        <View style={{ marginTop: 12 }}>
+        <SearchField containerStyle={brandHeaderSearchStyle}
           value={search}
           onChangeText={setSearch}
           prefix="Search by "
           variants={["reported user", "reporter", "reason"]}
         />
-      </View>
+        </View>
+      </BrandHeader>
 
       {isLoading ? (
         <View className="px-3.5"><SkeletonCardRows /></View>
@@ -154,13 +159,13 @@ export default function AdminModerationScreen() {
           renderItem={({ item }) => (
             <View className="bg-surface border border-border rounded-2xl p-4">
               <View className="flex-row items-center justify-between mb-1.5">
-                <View className="rounded-full px-2.5 py-0.5" style={{ backgroundColor: colors.primaryLight }}>
-                  <Text className="text-xs font-semibold" style={{ color: colors.primaryDark }}>
+                <View className="rounded-[10px] px-2.5 py-0.5" style={{ backgroundColor: colors.primaryLight }}>
+                  <Text className="" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase", color: colors.primaryDark }}>
                     {SOURCE_LABELS[item.source] ?? item.source}
                   </Text>
                 </View>
-                <View className="rounded-full px-2.5 py-0.5" style={{ backgroundColor: colors.dangerLight }}>
-                  <Text className="text-xs font-semibold" style={{ color: colors.danger }}>
+                <View className="rounded-[10px] px-2.5 py-0.5" style={{ backgroundColor: colors.dangerLight }}>
+                  <Text className="" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase", color: colors.danger }}>
                     Unreviewed
                   </Text>
                 </View>

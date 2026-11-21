@@ -1,4 +1,9 @@
 import { useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandButton, BrandNote } from "../../components/BrandForm";
+import { BrandPill } from "../../components/HomeWideCards";
+import { OnPrimaryContext } from "../../lib/fontPolyfill";
 import {
   View,
   Text,
@@ -68,233 +73,170 @@ export default function SlotPickerScreen() {
 
   const sportIconInfo = getSportIcon(params.sportName ?? "");
 
+  const goToCheckout = () => {
+    if (selectedSlots.length === 0) return;
+    navigation.navigate("BookingCheckout", {
+      courtId: params.courtId,
+      courtName: params.courtName,
+      venueName: params.venueName,
+      date: selectedDate,
+      slots: sortedSelectedSlots.map((s) => ({
+        startTime: s.start,
+        endTime: s.end,
+        price: slotPrice(s),
+      })),
+      forGameId: params.forGameId,
+      sportName: params.sportName,
+    });
+  };
+
   return (
     <View className="flex-1 bg-app">
-      {/* Hero header — a soft tinted panel with a decorative sport-icon
-          watermark, matching the card-based look used elsewhere. */}
-      <View
-        style={{ backgroundColor: colors.primaryLight, paddingTop: insets.top + 16, paddingBottom: 20, overflow: "hidden", position: "relative" }}
-      >
-        <MaterialCommunityIcons
-          name={sportIconInfo.icon}
-          size={150}
-          color={colors.primaryDark}
-          style={{ position: "absolute", right: -20, top: -10, opacity: 0.16, transform: [{ rotate: "-12deg" }] }}
-        />
-        <View className="px-4">
-          <View className="flex-row items-start justify-between">
-            <Pressable
-              onPress={() => navigation.goBack()}
-              className="items-center justify-center rounded-full bg-surface"
-              style={{ width: 40, height: 40, ...cardShadow }}
-            >
-              <Ionicons name="arrow-back" size={20} color={colors.ink} />
-            </Pressable>
-            <View
-              className="rounded-full px-3 py-2 bg-surface"
-              style={{ ...cardShadow }}
-            >
-              <Text className="text-sm" style={{ color: colors.ink }}>
-                <Text className="text-muted">{minPrice === maxPrice ? "" : "From "}</Text>
-                <Text className="font-extrabold" style={{ color: colors.primaryDark }}>
-                  Rs {minPrice.toLocaleString()}/hr
-                </Text>
-              </Text>
-            </View>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <BrandHeaderTitle title="Select Slot" subtitle={`${params.venueName} · ${params.courtName}`} />
+        </View>
+      </BrandHeader>
+
+      <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 20, paddingBottom: 40 }}>
+        {/* Venue / court card */}
+        <View className="flex-row items-center bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12, gap: 12 }}>
+          <View className="items-center justify-center" style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.primaryLight }}>
+            <Ionicons name="location-outline" size={17} color={colors.primaryDark} />
           </View>
-          <Text className="text-ink font-extrabold mt-4" style={{ fontSize: 22 }} numberOfLines={1}>
-            {params.courtName}
-          </Text>
-          <View className="flex-row items-center mt-1" style={{ gap: 4 }}>
-            <Ionicons name="location" size={13} color={colors.primaryDark} />
-            <Text className="font-medium" style={{ color: colors.primaryDark }} numberOfLines={1}>
-              {params.venueName}
+          <View className="flex-1">
+            <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>{params.venueName}</Text>
+            <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }} numberOfLines={1}>
+              {params.courtName}{params.sportName ? ` · ${params.sportName}` : ""} · {minPrice === maxPrice ? "" : "from "}Rs {minPrice.toLocaleString()}/hr
             </Text>
           </View>
         </View>
-      </View>
 
-      {/* Date Strip */}
-      <View className="bg-surface border-b border-border">
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 14, gap: 8 }}
-        >
+        {/* Date tiles */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -14 }} contentContainerStyle={{ paddingHorizontal: 14, gap: 8 }}>
           {days.map((day) => {
-            const isToday = day === todayStr;
             const isSelected = day === selectedDate;
             const d = new Date(day + "T12:00:00");
-            const dayLabel = isToday ? "Today" : d.toLocaleDateString("en-US", { weekday: "short" });
-            const dateNum = d.getDate().toString();
+            const dayLabel = d.toLocaleDateString("en-US", { weekday: "short" }).toUpperCase();
             return (
-              <Pressable
-                key={day}
-                onPress={() => handleDateChange(day)}
-                className="rounded-2xl"
-                style={{
-                  width: 56,
-                  height: 64,
-                  borderWidth: isSelected ? 0 : 1,
-                  borderColor: colors.border,
-                  ...(isSelected ? primaryShadow : cardShadow),
-                }}
-              >
-                {isSelected ? (
-                  <GradientFill className="items-center justify-center rounded-2xl flex-1">
-                    <Text className="text-xs font-semibold text-jazba-white">{dayLabel}</Text>
-                    <Text className="text-lg font-extrabold mt-0.5 text-jazba-white">{dateNum}</Text>
-                  </GradientFill>
-                ) : (
-                  <View className="items-center justify-center rounded-2xl flex-1 bg-app">
-                    <Text className={`text-xs font-semibold ${isToday ? "text-primary" : "text-muted"}`}>
-                      {dayLabel}
-                    </Text>
-                    <Text className="text-lg font-extrabold mt-0.5 text-ink">{dateNum}</Text>
-                  </View>
-                )}
-              </Pressable>
+              <OnPrimaryContext.Provider key={day} value={isSelected}>
+                <Pressable
+                  onPress={() => handleDateChange(day)}
+                  className="items-center justify-center"
+                  style={{
+                    width: 54,
+                    height: 66,
+                    borderRadius: 14,
+                    backgroundColor: isSelected ? colors.primary : colors.surface,
+                    borderWidth: isSelected ? 0 : 1,
+                    borderColor: colors.border,
+                    ...(isSelected ? { shadowColor: colors.primary, shadowOpacity: 0.35, shadowRadius: 9, shadowOffset: { width: 0, height: 6 }, elevation: 5 } : cardShadow),
+                  }}
+                >
+                  <Text className="font-bold" style={{ fontSize: 10, letterSpacing: 0.8, color: isSelected ? colors.onPrimary : day === todayStr ? colors.primaryDark : colors.muted }}>{dayLabel}</Text>
+                  <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 24, marginTop: 1, color: isSelected ? colors.onPrimary : colors.ink }}>{d.getDate()}</Text>
+                </Pressable>
+              </OnPrimaryContext.Provider>
             );
           })}
         </ScrollView>
-      </View>
 
-      {/* Slot Grid */}
-      <ScrollView className="flex-1 px-4 pt-4" contentContainerStyle={{ paddingBottom: 120 }}>
-        <View className="flex-row items-center mb-3" style={{ gap: 8 }}>
-          <View
-            className="items-center justify-center rounded-full"
-            style={{ width: 26, height: 26, backgroundColor: colors.primaryLight }}
-          >
-            <Ionicons name="time" size={14} color={colors.primaryDark} />
-          </View>
-          <Text className="text-base font-bold text-ink">Available time slots</Text>
+        <View className="flex-row items-center" style={{ gap: 7, marginTop: 22, marginBottom: 12 }}>
+          <Ionicons name="time-outline" size={17} color={colors.primaryDark} />
+          <Text className="text-ink font-black" style={{ fontSize: 18.5 }}>Available time slots</Text>
         </View>
+
         {isLoading ? (
-          <View className="items-center mt-12">
+          <View className="items-center mt-8">
             <ActivityIndicator color={colors.primary} />
           </View>
         ) : (
-          <View className="flex-row flex-wrap" style={{ gap: 10 }}>
+          <View className="flex-row flex-wrap" style={{ gap: 8 }}>
             {slots
               .filter((slot) => !isSlotPast(slot, selectedDate))
               .map((slot) => {
                 const booked = isSlotBooked(slot, selectedDate, bookedSlots);
                 const isSelected = selectedSlots.some((s) => s.start === slot.start);
                 const price = slotPrice(slot);
-                // A slot whose price differs from the court's base rate has
-                // a special price rule applied (peak or off-peak) — flagged
-                // with an amber tint so it stands out either way.
-                const isSpecialPrice = !booked && price !== params.pricePerHour;
-
-                const iconBg = booked ? colors.surfaceOverlay : isSelected ? "rgba(255,255,255,0.22)" : isSpecialPrice ? colors.warningLight : colors.primaryLight;
-                const iconColor = booked ? colors.muted : isSelected ? "white" : isSpecialPrice ? "#D97706" : colors.primaryDark;
-
-                const slotInner = (
-                  <>
-                    <View
-                      className="items-center justify-center rounded-full mr-2"
-                      style={{ width: 28, height: 28, backgroundColor: iconBg, flexShrink: 0 }}
-                    >
-                      <Ionicons name="time-outline" size={13} color={iconColor} />
-                    </View>
-                    <View className="flex-1" style={{ minWidth: 0 }}>
-                      <Text
-                        className={`font-bold ${booked ? "text-muted" : isSelected ? "text-jazba-white" : "text-ink"}`}
-                        style={{ fontSize: 12.5 }}
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.5}
-                      >
-                        {/* Non-breaking spaces + a single line + shrink-to-fit:
-                            the time range can never wrap onto a second line on
-                            any screen width — on a narrow card the text just
-                            scales down to fit instead. */}
-                        {slot.label.replace(/ /g, " ")}
-                      </Text>
-                      {booked ? (
-                        <Text className="text-xs text-muted mt-0.5">Booked</Text>
-                      ) : (
-                        <Text
-                          className="text-xs mt-0.5"
-                          style={{ color: isSelected ? "rgba(255,255,255,0.85)" : colors.muted }}
-                        >
-                          Rs {price.toLocaleString()}
-                        </Text>
-                      )}
-                    </View>
-                  </>
-                );
-
+                const [startLabel] = slot.label.split(" – ");
+                const m = /^(\S+)\s*(AM|PM)?$/i.exec(startLabel.trim());
+                const timeMain = m ? m[1] : startLabel;
+                const ampm = m?.[2] ?? "";
                 return (
-                  <Pressable
-                    key={slot.start}
-                    disabled={booked}
-                    onPress={() => toggleSlot(slot)}
-                    className="rounded-2xl"
-                    style={{
-                      width: "47%",
-                      borderWidth: 1,
-                      borderColor: booked ? colors.border : isSelected ? colors.primary : isSpecialPrice ? "#FDE68A" : colors.border,
-                    }}
-                  >
-                    {isSelected ? (
-                      <GradientFill className="flex-row items-center rounded-2xl px-2.5 py-3">{slotInner}</GradientFill>
-                    ) : (
-                      <View
-                        className="flex-row items-center rounded-2xl px-2.5 py-3"
-                        style={{ backgroundColor: booked ? "#FAFAFA" : isSpecialPrice ? "#FFFBEB" : colors.surface }}
+                  <OnPrimaryContext.Provider key={slot.start} value={isSelected}>
+                    <Pressable
+                      disabled={booked}
+                      onPress={() => toggleSlot(slot)}
+                      className="items-center justify-center"
+                      style={{
+                        width: "31.8%",
+                        height: 46,
+                        borderRadius: 12,
+                        backgroundColor: booked ? colors.surfaceRaised : isSelected ? colors.primary : colors.surface,
+                        borderWidth: booked || isSelected ? 0 : 1,
+                        borderColor: colors.border,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: "BarlowCondensed-ExtraBoldItalic",
+                          fontSize: 17,
+                          color: booked ? colors.muted : isSelected ? colors.onPrimary : colors.ink,
+                          textDecorationLine: booked ? "line-through" : "none",
+                        }}
                       >
-                        {slotInner}
-                      </View>
-                    )}
-                  </Pressable>
+                        {timeMain}
+                      </Text>
+                      <Text style={{ fontSize: 9.5, color: booked ? colors.muted : isSelected ? colors.onPrimary : colors.muted }}>
+                        {booked ? "Booked" : `${ampm}${ampm ? " · " : ""}Rs ${price.toLocaleString()}`}
+                      </Text>
+                    </Pressable>
+                  </OnPrimaryContext.Provider>
                 );
               })}
           </View>
         )}
-      </ScrollView>
 
-      {/* Bottom CTA */}
-      <View className="absolute bottom-0 left-0 right-0 bg-surface border-t border-border px-4 pb-8 pt-3">
-        {selectedSlots.length > 0 && (
-          <Text className="text-center text-sm text-muted mb-2" numberOfLines={2}>
-            {sortedSelectedSlots.length} slot{sortedSelectedSlots.length !== 1 ? "s" : ""} ·{" "}
-            {sortedSelectedSlots.map((s) => s.label.split(" – ")[0]).join(", ")} · Rs{" "}
-            {totalPrice.toLocaleString()}
-          </Text>
-        )}
-        <Pressable
-          onPress={() => {
-            if (selectedSlots.length === 0) return;
-            navigation.navigate("BookingCheckout", {
-              courtId: params.courtId,
-              courtName: params.courtName,
-              venueName: params.venueName,
-              date: selectedDate,
-              slots: sortedSelectedSlots.map((s) => ({
-                startTime: s.start,
-                endTime: s.end,
-                price: slotPrice(s),
-              })),
-              forGameId: params.forGameId,
-              sportName: params.sportName,
-            });
-          }}
-          disabled={selectedSlots.length === 0}
-          style={selectedSlots.length > 0 ? primaryShadow : undefined}
-        >
-          {selectedSlots.length > 0 ? (
-            <GradientFill className="rounded-2xl py-4 items-center">
-              <Text className="font-bold text-base text-jazba-white">Continue to Checkout</Text>
-            </GradientFill>
-          ) : (
-            <View className="rounded-2xl py-4 items-center bg-gray-200">
-              <Text className="font-bold text-base text-muted">Select a time slot to continue</Text>
+        {/* Legend */}
+        <View className="flex-row items-center" style={{ gap: 14, marginTop: 12 }}>
+          {[
+            { label: "Available", bg: colors.surface, border: true },
+            { label: "Selected", bg: colors.primary },
+            { label: "Booked", bg: colors.surfaceRaised },
+          ].map((l) => (
+            <View key={l.label} className="flex-row items-center" style={{ gap: 6 }}>
+              <View style={{ width: 12, height: 12, borderRadius: 4, backgroundColor: l.bg, borderWidth: l.border ? 1 : 0, borderColor: colors.border }} />
+              <Text className="text-muted" style={{ fontSize: 11.5 }}>{l.label}</Text>
             </View>
-          )}
-        </Pressable>
-      </View>
+          ))}
+        </View>
+
+        {selectedSlots.length > 0 && (
+          <View className="flex-row items-center bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 14, marginTop: 16, gap: 10 }}>
+            <View className="flex-1">
+              <Text className="text-muted" style={{ fontSize: 11.5 }} numberOfLines={2}>
+                {new Date(selectedDate + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} ·{" "}
+                {sortedSelectedSlots.map((sl) => sl.label.split(" – ")[0]).join(", ")}
+              </Text>
+              <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 24, marginTop: 2 }}>Rs {totalPrice.toLocaleString()}</Text>
+            </View>
+            <BrandPill label={`${sortedSelectedSlots.length} slot${sortedSelectedSlots.length !== 1 ? "s" : ""}`} kind="soft" />
+          </View>
+        )}
+
+        <BrandButton
+          label="Continue to Checkout"
+          icon="arrow-forward"
+          kind={selectedSlots.length > 0 ? "pri" : "mute"}
+          disabled={selectedSlots.length === 0}
+          onPress={goToCheckout}
+          style={{ marginTop: 14 }}
+        />
+        {selectedSlots.length === 0 && (
+          <BrandNote tone="blue" style={{ marginTop: 10 }}>Select a time slot to continue</BrandNote>
+        )}
+      </ScrollView>
     </View>
   );
 }

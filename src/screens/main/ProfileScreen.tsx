@@ -1,4 +1,6 @@
 import { useCallback, useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal, Alert, BackHandler, RefreshControl } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -143,17 +145,18 @@ function ProfileTabBar({
   active: ProfileTab;
   onChange: (t: ProfileTab) => void;
 }) {
+  // Brandbook: tabs inside the dark header.
   return (
-    <View style={{ backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12 }}>
+    <View style={{ marginTop: 16, marginHorizontal: -16, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 18 }}>
         {tabs.map(([key, label]) => {
           const isActive = key === active;
           return (
-            <Pressable key={key} onPress={() => onChange(key)} style={{ paddingHorizontal: 10, paddingTop: 12, paddingBottom: 10 }}>
-              <Text style={{ fontSize: 12, fontWeight: isActive ? "800" : "600", color: isActive ? colors.ink : colors.muted, letterSpacing: 0.3 }}>
+            <Pressable key={key} onPress={() => onChange(key)} style={{ paddingTop: 13 }}>
+              <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15, color: isActive ? "#FFFFFF" : "rgba(255,255,255,0.5)", letterSpacing: 1.4, textTransform: "uppercase" }}>
                 {label.toUpperCase()}
               </Text>
-              <View style={{ height: 2.5, marginTop: 8, borderRadius: 2, backgroundColor: isActive ? colors.ink : "transparent" }} />
+              <View style={{ height: 3, marginTop: 10, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
             </Pressable>
           );
         })}
@@ -316,49 +319,99 @@ export default function ProfileScreen() {
   }
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.surface }}>
-      {/* Plain top bar — same shape as TournamentHubScreen's own top bar
-          (back arrow, centered title, one right-side icon) instead of a
-          dark identity block; the rich profile info now lives in the
-          Player Profile tab's own content, exactly like Tournament's Home
-          tab. */}
-      <View className="flex-row items-center px-4 pb-3" style={{ paddingTop: insets.top + 10 }}>
-        <Pressable
-          onPress={() => {
-            // Profile is a bottom-tab root, so there's usually nothing to
-            // pop to — fall back to the Home tab in that case.
-            if (navigation.canGoBack()) navigation.goBack();
-            else navigation.getParent()?.navigate("Home");
-          }}
-          hitSlop={8}
-          className="mr-3"
-        >
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="font-extrabold flex-1" style={{ color: colors.ink, fontSize: 17 }} numberOfLines={1}>
-          Player Profile
-        </Text>
-        <Pressable onPress={() => navigation.navigate("AccountSettings")} hitSlop={8} className="ml-3">
-          <Ionicons name="settings-outline" size={20} color={colors.ink} />
-        </Pressable>
-      </View>
-
-      {/* Sport filter card — kept reachable from every tab (not just Player
-          Profile), since changing it is what decides which other tabs even
-          show; same "All Sports ⌄" pill PlayerProfileScreen's own top row
-          uses. */}
-      <View className="px-4 pb-3">
-        <Pressable onPress={() => setSportSheetOpen(true)} className="self-start">
-          <GradientFill className="flex-row items-center rounded-full px-3 py-1.5" style={{ gap: 5 }}>
-            <Text className="text-xs font-bold text-jazba-white" numberOfLines={1}>
-              {filterSportName ?? "All Sports"}
-            </Text>
-            <Ionicons name="chevron-down" size={13} color="white" />
-          </GradientFill>
-        </Pressable>
-      </View>
-
-      <ProfileTabBar
+    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+      {/* Brandbook header: back, title, sport filter pill, settings, the
+          identity block (Player Profile tab) and the tabs. */}
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => {
+              // Profile is a bottom-tab root, so there's usually nothing to
+              // pop to — fall back to the Home tab in that case.
+              if (navigation.canGoBack()) navigation.goBack();
+              else navigation.getParent()?.navigate("Home");
+            }} />
+          <BrandHeaderTitle title="Profile" />
+          <BrandHeaderPill active label={filterSportName ?? "All Sports"} trailingIcon="chevron-down" onPress={() => setSportSheetOpen(true)} />
+          <BrandIconButton icon="settings-outline" accessibilityLabel="Account settings" onPress={() => navigation.navigate("AccountSettings")} />
+        </View>
+        {activeTab === "profile" && (
+          <View style={{ marginTop: 18 }}>
+          <View className="flex-row items-center">
+              <Pressable onPress={handleChangeAvatar} disabled={uploadingAvatar} className="relative mr-4">
+                {profile?.avatar ? (
+                  <Image
+                    source={{ uri: profile.avatar }}
+                    style={{ width: 72, height: 72, borderRadius: 36, borderWidth: 3, borderColor: colors.blaze, shadowColor: colors.blaze, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.55, shadowRadius: 14 }}
+                  />
+                ) : (
+                  <GradientFill
+                    className="items-center justify-center"
+                    style={{ width: 72, height: 72, borderRadius: 36, borderWidth: 3, borderColor: colors.blaze, shadowColor: colors.blaze, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.55, shadowRadius: 14 }}
+                  >
+                    <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 28, color: "#0B0B14" }}>
+                      {profile?.full_name?.charAt(0).toUpperCase() ?? "?"}
+                    </Text>
+                  </GradientFill>
+                )}
+                <View
+                  className="absolute items-center justify-center bg-surface rounded-full"
+                  style={{ width: 22, height: 22, top: -4, left: -4, borderWidth: 2, borderColor: colors.ember, ...cardShadow }}
+                >
+                  <MaterialCommunityIcons name="crown" size={11} color={ratingTier.color} />
+                </View>
+                {uploadingAvatar ? (
+                  <View className="absolute inset-0 items-center justify-center bg-black/30 rounded-full">
+                    <ActivityIndicator color="#fff" size="small" />
+                  </View>
+                ) : (
+                  <GradientFill
+                    className="absolute bottom-0 right-0 items-center justify-center rounded-full"
+                    style={{ width: 26, height: 26, borderWidth: 2, borderColor: colors.obsidian }}
+                  >
+                    <Ionicons name="camera" size={13} color="white" />
+                  </GradientFill>
+                )}
+              </Pressable>
+              <View className="flex-1">
+                <View className="flex-row items-center" style={{ gap: 6 }}>
+                  <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 26, color: "#FFFFFF", textTransform: "uppercase", flexShrink: 1, paddingTop: 2 }} numberOfLines={1}>
+                    {profile?.full_name ?? "Profile"}
+                  </Text>
+                  <Ionicons name="checkmark-circle" size={14} color="#4ADE80" style={{ flexShrink: 0 }} />
+                </View>
+                <Pressable onPress={handleCopyUserId} className="flex-row items-center mt-1" style={{ gap: 4 }} hitSlop={6}>
+                  <Ionicons name="pricetag-outline" size={10} color="rgba(255,255,255,0.75)" />
+                  <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.75)" }} numberOfLines={1}>
+                    ID: {profile?.user_code ?? "—"}
+                  </Text>
+                  <Ionicons name={userIdCopied ? "checkmark" : "copy-outline"} size={10} color="rgba(255,255,255,0.75)" />
+                </Pressable>
+                {profile?.created_at ? (
+                  <View className="flex-row items-center mt-1" style={{ gap: 4 }}>
+                    <Ionicons name="calendar-outline" size={10} color="rgba(255,255,255,0.75)" />
+                    <Text style={{ fontSize: 10, color: "rgba(255,255,255,0.75)" }}>Member since {formatMonthYear(profile.created_at)}</Text>
+                  </View>
+                ) : null}
+                {(followState?.followerCount ?? 0) > 0 && (
+                  <View className="flex-row items-center mt-1" style={{ gap: 4 }}>
+                    <Ionicons name="people-outline" size={10} color="rgba(255,255,255,0.75)" />
+                    <Text style={{ fontSize: 10, color: "rgba(255,255,255,0.75)" }}>
+                      {followState!.followerCount} follower{followState!.followerCount === 1 ? "" : "s"}
+                    </Text>
+                  </View>
+                )}
+                <Pressable onPress={() => navigation.navigate("FriendsList")} className="flex-row items-center mt-1" style={{ gap: 4 }} hitSlop={6}>
+                  <Ionicons name="person-add-outline" size={10} color="rgba(255,255,255,0.75)" />
+                  <Text style={{ fontSize: 10, color: "rgba(255,255,255,0.75)" }}>
+                    {friends?.length ?? 0} friend{(friends?.length ?? 0) === 1 ? "" : "s"}
+                  </Text>
+                  <Ionicons name="chevron-forward" size={10} color="rgba(255,255,255,0.75)" />
+                </Pressable>
+              </View>
+            </View>
+            </View>
+        )}
+        <ProfileTabBar
         tabs={[
           ["profile", "Player Profile"],
           ["overview", "Player Overview"],
@@ -373,10 +426,11 @@ export default function ProfileScreen() {
         active={activeTab}
         onChange={setActiveTab}
       />
+      </BrandHeader>
 
       <ScrollView
         className="flex-1"
-        style={{ backgroundColor: colors.surface }}
+        style={{ backgroundColor: colors.background }}
         contentContainerStyle={{ paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
@@ -385,88 +439,6 @@ export default function ProfileScreen() {
           tab uses, shown only on the Player Profile tab (full player info);
           every other tab below is plain, exactly like Tournament's
           non-Home tabs. */}
-      {activeTab === "profile" && (
-        <LinearGradient
-          colors={["#07301D", colors.primaryDark, "#18C66A"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{ paddingVertical: 26, paddingHorizontal: 18 }}
-        >
-          <View className="flex-row items-center">
-            <Pressable onPress={handleChangeAvatar} disabled={uploadingAvatar} className="relative mr-4">
-              {profile?.avatar ? (
-                <Image
-                  source={{ uri: profile.avatar }}
-                  style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 3, borderColor: "white" }}
-                />
-              ) : (
-                <GradientFill
-                  className="items-center justify-center"
-                  style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 3, borderColor: "white" }}
-                >
-                  <Text className="text-2xl font-bold text-jazba-white">
-                    {profile?.full_name?.charAt(0).toUpperCase() ?? "?"}
-                  </Text>
-                </GradientFill>
-              )}
-              <View
-                className="absolute items-center justify-center bg-surface rounded-full"
-                style={{ width: 22, height: 22, top: -2, left: -2, borderWidth: 2, borderColor: "white", ...cardShadow }}
-              >
-                <MaterialCommunityIcons name="crown" size={11} color={ratingTier.color} />
-              </View>
-              {uploadingAvatar ? (
-                <View className="absolute inset-0 items-center justify-center bg-black/30 rounded-full">
-                  <ActivityIndicator color="#fff" size="small" />
-                </View>
-              ) : (
-                <GradientFill
-                  className="absolute bottom-0 right-0 items-center justify-center rounded-full"
-                  style={{ width: 24, height: 24, borderWidth: 2, borderColor: "white" }}
-                >
-                  <Ionicons name="camera" size={12} color="white" />
-                </GradientFill>
-              )}
-            </Pressable>
-            <View className="flex-1">
-              <View className="flex-row items-center" style={{ gap: 6 }}>
-                <Text className="font-extrabold text-jazba-white" style={{ fontSize: 19, flexShrink: 1 }} numberOfLines={1}>
-                  {profile?.full_name ?? "Profile"}
-                </Text>
-                <Ionicons name="checkmark-circle" size={14} color="#4ADE80" style={{ flexShrink: 0 }} />
-              </View>
-              <Pressable onPress={handleCopyUserId} className="flex-row items-center mt-1" style={{ gap: 4 }} hitSlop={6}>
-                <Ionicons name="pricetag-outline" size={10} color="rgba(255,255,255,0.75)" />
-                <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.75)" }} numberOfLines={1}>
-                  ID: {profile?.user_code ?? "—"}
-                </Text>
-                <Ionicons name={userIdCopied ? "checkmark" : "copy-outline"} size={10} color="rgba(255,255,255,0.75)" />
-              </Pressable>
-              {profile?.created_at ? (
-                <View className="flex-row items-center mt-1" style={{ gap: 4 }}>
-                  <Ionicons name="calendar-outline" size={10} color="rgba(255,255,255,0.75)" />
-                  <Text style={{ fontSize: 10, color: "rgba(255,255,255,0.75)" }}>Member since {formatMonthYear(profile.created_at)}</Text>
-                </View>
-              ) : null}
-              {(followState?.followerCount ?? 0) > 0 && (
-                <View className="flex-row items-center mt-1" style={{ gap: 4 }}>
-                  <Ionicons name="people-outline" size={10} color="rgba(255,255,255,0.75)" />
-                  <Text style={{ fontSize: 10, color: "rgba(255,255,255,0.75)" }}>
-                    {followState!.followerCount} follower{followState!.followerCount === 1 ? "" : "s"}
-                  </Text>
-                </View>
-              )}
-              <Pressable onPress={() => navigation.navigate("FriendsList")} className="flex-row items-center mt-1" style={{ gap: 4 }} hitSlop={6}>
-                <Ionicons name="person-add-outline" size={10} color="rgba(255,255,255,0.75)" />
-                <Text style={{ fontSize: 10, color: "rgba(255,255,255,0.75)" }}>
-                  {friends?.length ?? 0} friend{(friends?.length ?? 0) === 1 ? "" : "s"}
-                </Text>
-                <Ionicons name="chevron-forward" size={10} color="rgba(255,255,255,0.75)" />
-              </Pressable>
-            </View>
-          </View>
-        </LinearGradient>
-      )}
 
       <View className="px-5" style={{ paddingTop: 20 }}>
         {activeTab !== "profile" && resolvedSportKind === "cricket" && player?.fullName ? (
@@ -558,7 +530,7 @@ export default function ProfileScreen() {
           onPress={() => setSkillPickerOpen(false)}
         >
           <Pressable className="bg-surface rounded-2xl p-5 w-full" onPress={(e) => e.stopPropagation()}>
-            <Text className="text-ink font-bold text-lg mb-1">Your Skill Level</Text>
+            <Text className="text-ink font-black mb-1" style={{ fontSize: 21 }}>Your Skill Level</Text>
             <Text className="text-muted text-sm mb-4">Helps hosts match you to the right games.</Text>
             {SKILL_LEVELS.map((level) => {
               const selected = effectiveSkillLevel === level.value;

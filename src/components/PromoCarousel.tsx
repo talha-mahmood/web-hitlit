@@ -14,7 +14,7 @@ import Image from "./images/OptimizedImage";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { colors } from "../constants/theme";
-import GradientFill from "./GradientFill";
+import { OnDarkBannerContext } from "../lib/fontPolyfill";
 
 export type PromoSlide = {
   key: string;
@@ -33,6 +33,12 @@ export type PromoSlide = {
   // text fields above are then unused. The slide is only tappable if
   // onPress is given.
   image?: ImageSourcePropType;
+  // Brand card extras (brandbook Home): the sport cut-out tilted in the
+  // bottom-right corner, the title/subtitle colour and the CTA chip colours.
+  art?: ImageSourcePropType;
+  textColor?: string;
+  ctaBg?: string;
+  ctaTextColor?: string;
   onPress?: () => void;
 };
 
@@ -42,7 +48,7 @@ export type PromoSlide = {
 // screen-edge-to-edge, etc.), so this component makes no assumption about
 // its own placement/padding.
 const FALLBACK_WIDTH = Dimensions.get("window").width - 28;
-const CARD_HEIGHT = 132;
+const CARD_HEIGHT = 160;
 const AUTO_ADVANCE_MS = 4500;
 
 function PromoCard({ slide, width }: { slide: PromoSlide; width: number }) {
@@ -60,76 +66,83 @@ function PromoCard({ slide, width }: { slide: PromoSlide; width: number }) {
     );
   }
 
+  const textColor = slide.textColor ?? "#F4F3F0";
+  const ctaBg = slide.ctaBg ?? "#0B0B14";
+  const ctaTextColor = slide.ctaTextColor ?? "#F4F3F0";
   return (
-    <Pressable onPress={slide.onPress} style={{ width, height: CARD_HEIGHT }}>
-      <LinearGradient
-        colors={slide.bgGradient ?? [slide.bgColor, slide.bgColor]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ width, height: CARD_HEIGHT }}
-        className="rounded-3xl overflow-hidden px-5 py-4 justify-between"
-      >
-      {/* Soft translucent "glow" shapes layer on top of the background for
-          extra depth. */}
-      <View
-        pointerEvents="none"
-        style={{
-          position: "absolute",
-          width: 185,
-          height: 185,
-          borderRadius: 93,
-          backgroundColor: slide.accentColor,
-          opacity: 0.16,
-          top: -70,
-          right: -55,
-        }}
-      />
-      <View
-        pointerEvents="none"
-        style={{
-          position: "absolute",
-          width: 115,
-          height: 115,
-          borderRadius: 58,
-          backgroundColor: slide.accentColor,
-          opacity: 0.1,
-          bottom: -46,
-          left: -30,
-        }}
-      />
-      <Ionicons
-        name={slide.icon}
-        size={80}
-        color={slide.accentColor}
-        style={{ position: "absolute", right: -5, bottom: -11, opacity: 0.16 }}
-      />
-
-      <View style={{ maxWidth: "76%" }}>
-        <Text
-          style={{ color: slide.accentColor, letterSpacing: 1.2 }}
-          className="text-[10px] font-bold uppercase mb-1"
+    <OnDarkBannerContext.Provider value={false}>
+      <Pressable onPress={slide.onPress} disabled={!slide.onPress} accessibilityLabel={slide.title} style={{ width, height: CARD_HEIGHT }}>
+        <LinearGradient
+          colors={slide.bgGradient ?? [slide.bgColor, slide.bgColor]}
+          start={{ x: 0, y: 0.2 }}
+          end={{ x: 1, y: 0.8 }}
+          style={{ width, height: CARD_HEIGHT, borderRadius: 20, overflow: "hidden", padding: 16, justifyContent: "space-between" }}
         >
-          HitLit
-        </Text>
-        <Text className="text-jazba-white text-lg font-extrabold leading-5" numberOfLines={2}>
-          {slide.title}
-        </Text>
-        <Text className="text-jazba-white text-xs mt-1 opacity-80" numberOfLines={2}>
-          {slide.subtitle}
-        </Text>
-      </View>
+          {/* Diagonal jersey stripes. */}
+          {Array.from({ length: 14 }).map((_, i) => (
+            <View
+              key={i}
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: -60,
+                left: -40 + i * 30,
+                width: 2,
+                height: CARD_HEIGHT + 120,
+                backgroundColor: "rgba(11,11,20,0.08)",
+                transform: [{ rotate: "30deg" }],
+              }}
+            />
+          ))}
+          {slide.art ? (
+            <Image
+              source={slide.art}
+              resizeMode="contain"
+              style={{ position: "absolute", right: -12, bottom: -22, width: 138, height: 138, transform: [{ rotate: "-12deg" }] }}
+            />
+          ) : (
+            <Ionicons
+              name={slide.icon}
+              size={110}
+              color={textColor}
+              style={{ position: "absolute", right: -6, bottom: -18, opacity: 0.18, transform: [{ rotate: "-12deg" }] }}
+            />
+          )}
 
-      <View
-        className="flex-row items-center self-start rounded-full px-3.5 py-1.5"
-        style={{ backgroundColor: slide.accentColor, gap: 5 }}
-      >
-        <Text className="text-xs font-bold" style={{ color: slide.bgColor }}>
-          {slide.cta}
-        </Text>
-        <Ionicons name="arrow-forward" size={12} color={slide.bgColor} />
-      </View>
-      </LinearGradient>
-    </Pressable>
+          <View>
+            <Text
+              numberOfLines={2}
+              style={{
+                fontFamily: "BarlowCondensed-ExtraBoldItalic",
+                fontSize: 30,
+                lineHeight: 27,
+                textTransform: "uppercase",
+                color: textColor,
+                maxWidth: "62%",
+                paddingTop: 2,
+              }}
+            >
+              {slide.title}
+            </Text>
+            <Text numberOfLines={2} style={{ fontSize: 11.5, lineHeight: 15.5, color: textColor, maxWidth: "56%", marginTop: 6, opacity: 0.9 }}>
+              {slide.subtitle}
+            </Text>
+          </View>
+
+          {slide.cta ? (
+            <View
+              className="flex-row items-center self-start"
+              style={{ height: 30, paddingHorizontal: 12, borderRadius: 10, backgroundColor: ctaBg, gap: 6 }}
+            >
+              <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14, letterSpacing: 0.8, textTransform: "uppercase", color: ctaTextColor }}>
+                {slide.cta}
+              </Text>
+              <Ionicons name="arrow-forward" size={13} color={ctaTextColor} />
+            </View>
+          ) : null}
+        </LinearGradient>
+      </Pressable>
+    </OnDarkBannerContext.Provider>
   );
 }
 
@@ -164,7 +177,7 @@ export default function PromoCarousel({ slides }: { slides: PromoSlide[] }) {
   if (slides.length === 0) return null;
 
   return (
-    <View className="mb-4" onLayout={handleLayout}>
+    <View onLayout={handleLayout}>
       <FlatList
         ref={listRef}
         data={slides}
@@ -180,12 +193,12 @@ export default function PromoCarousel({ slides }: { slides: PromoSlide[] }) {
         )}
       />
       {slides.length > 1 && (
-        <View className="flex-row justify-center mt-2" style={{ gap: 5 }}>
+        <View className="flex-row justify-center" style={{ gap: 6, marginTop: 12 }}>
           {slides.map((s, i) =>
             i === activeIndex ? (
-              <GradientFill key={s.key} style={{ width: 18, height: 6, borderRadius: 3 }} />
+              <View key={s.key} style={{ width: 22, height: 7, borderRadius: 4, backgroundColor: colors.blaze }} />
             ) : (
-              <View key={s.key} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.border }} />
+              <View key={s.key} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.25)" }} />
             )
           )}
         </View>

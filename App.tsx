@@ -1,7 +1,7 @@
 import "./global.css";
 import "./src/lib/alertPolyfill";
 import "./src/lib/activityIndicatorPolyfill";
-import { POPPINS_FONTS } from "./src/lib/fontPolyfill";
+import { BRAND_FONTS } from "./src/lib/fontPolyfill";
 import { View } from "react-native";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
@@ -22,16 +22,16 @@ const queryClient = new QueryClient({
 });
 
 export default function App() {
-  const [fontsLoaded, fontError] = useFonts(POPPINS_FONTS);
+  const [fontsLoaded, fontError] = useFonts(BRAND_FONTS);
   const preference = useThemeStore((s) => s.preference);
   const systemTheme = useThemeStore((s) => s.systemTheme);
   const isLight = getResolvedTheme({ ...useThemeStore.getState(), preference, systemTheme }) === "light";
 
-  // Hold the first render until Poppins is ready so text never flashes in
+  // Hold the first render until the brand fonts are ready so text never flashes in
   // the system font first. If loading somehow fails, fall through rather
   // than leave the app on a blank screen (text then uses the system font).
   if (!fontsLoaded && !fontError) {
-    return <View style={{ flex: 1, backgroundColor: "#050B12" }} />;
+    return <View style={{ flex: 1, backgroundColor: "#0B0B14" }} />;
   }
 
   return (

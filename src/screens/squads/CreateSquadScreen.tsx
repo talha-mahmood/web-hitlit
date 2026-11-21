@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, ScrollView, TextInput, Alert, ActivityIndicator, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -248,15 +250,15 @@ export default function CreateSquadScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
-      <View className="flex-row items-center px-4 py-3" style={{ gap: 12 }}>
-        <Pressable onPress={() => navigation.goBack()} hitSlop={8}>
-          <Ionicons name="chevron-back" size={24} color={colors.ink} />
-        </Pressable>
-        <Text className="font-extrabold flex-1" style={{ color: colors.ink, fontSize: 18 }}>
-          Create {noun}
-        </Text>
-      </View>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <BrandHeader style={{ paddingTop: insets.top, paddingBottom: 6, marginBottom: 12 }}>
+        <View className="flex-row items-center px-4 py-3" style={{ gap: 12 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <Text className="flex-1 font-black" style={{ color: colors.ink, fontSize: 23 }}>
+            Create {noun}
+          </Text>
+        </View>
+      </BrandHeader>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <FieldLabel label={`${noun} Name`} required />

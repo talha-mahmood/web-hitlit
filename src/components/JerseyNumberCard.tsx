@@ -16,12 +16,12 @@ export default function JerseyNumberCard({ number }: { number: number }) {
           top: -16,
           fontSize: 130,
           lineHeight: 130,
-          color: "#8FD9AE",
+          color: "#FFCDB6",
         }}
       >
         {number}
       </Text>
-      <Text className="font-extrabold" style={{ fontSize: 28, color: "#18C66A" }}>
+      <Text className="font-extrabold" style={{ fontSize: 28, color: "#FF5A1F" }}>
         Jersey No.
       </Text>
     </View>

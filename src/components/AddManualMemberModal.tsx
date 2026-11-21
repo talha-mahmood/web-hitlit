@@ -76,14 +76,14 @@ export default function AddManualMemberModal({
       <View className="flex-1 bg-black/40 justify-end">
         <KeyboardAvoidingView behavior="padding">
           <View
-            className="bg-surface rounded-t-3xl px-5 pt-5"
+            className="bg-sheet rounded-t-[26px] px-5 pt-5"
             style={{ paddingBottom: 32 + insets.bottom, maxHeight: MODAL_MAX_HEIGHT, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
           >
             <View className="flex-row items-center justify-between mb-1">
-              <Text className="text-lg font-bold text-ink">Add Players Manually</Text>
-              <Pressable onPress={onClose} hitSlop={8}>
-                <Ionicons name="close" size={22} color={colors.muted} />
-              </Pressable>
+              <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 25, lineHeight: 27, textTransform: "uppercase", paddingTop: 2 }}>Add Players Manually</Text>
+              <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Close" style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceRaised, alignItems: "center", justifyContent: "center" }}>
+              <Ionicons name="close" size={16} color={colors.ink} />
+            </Pressable>
             </View>
             <Text className="text-muted text-sm mb-2">
               For players who don't have an app account — they're added to the team right away.
@@ -141,7 +141,7 @@ export default function AddManualMemberModal({
                 </GradientFill>
               ) : (
                 <View className="rounded-xl py-4 items-center mt-4 bg-gray-200">
-                  <Text className="font-semibold text-base text-muted">Add Player</Text>
+                  <Text className="text-muted" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 18.5, letterSpacing: 0.8, textTransform: "uppercase" }}>Add Player</Text>
                 </View>
               )}
             </Pressable>

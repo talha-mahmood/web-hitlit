@@ -27,6 +27,9 @@
 // render white/near-black/gray in light mode — the mode the screenshots are
 // in) rather than literal hex, purely so the screen stays readable in dark
 // mode too; nothing about the visual result in light mode changes.
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandGameTile } from "../../components/BrandSportVisual";
 import { useState } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal, TextInput, Share, Alert } from "react-native";
 import * as Clipboard from "expo-clipboard";
@@ -124,17 +127,19 @@ function HubTabBar({
   isHost: boolean;
   isTournament: boolean;
 }) {
+  // Brandbook: tabs sit inside the dark header — faded white labels, the
+  // active one white with a Blaze underline.
   return (
-    <View style={{ backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12 }}>
+    <View style={{ marginTop: 16, marginHorizontal: -16, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 18 }}>
         {tabs.map((t) => {
           const isActive = t === active;
           return (
-            <Pressable key={t} onPress={() => onChange(t)} style={{ paddingHorizontal: 10, paddingTop: 12, paddingBottom: 10 }}>
-              <Text style={{ fontSize: 12, fontWeight: isActive ? "800" : "600", color: isActive ? colors.ink : colors.muted, letterSpacing: 0.3 }}>
+            <Pressable key={t} onPress={() => onChange(t)} style={{ paddingTop: 13 }}>
+              <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15, color: isActive ? "#FFFFFF" : "rgba(255,255,255,0.5)", letterSpacing: 1.4, textTransform: "uppercase" }}>
                 {hubTabLabel(t, isHost, isTournament)}
               </Text>
-              <View style={{ height: 2.5, marginTop: 8, borderRadius: 2, backgroundColor: isActive ? colors.ink : "transparent" }} />
+              <View style={{ height: 3, marginTop: 10, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
             </Pressable>
           );
         })}
@@ -441,55 +446,6 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   return (
     <>
     <ScrollView style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ paddingBottom: 40 }}>
-      <LinearGradient
-        colors={["#07301D", colors.primaryDark, "#18C66A"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ paddingVertical: 26, paddingHorizontal: 18 }}
-      >
-        {sportIconInfo && (
-          <MaterialCommunityIcons
-            name={sportIconInfo.icon}
-            size={90}
-            color="white"
-            style={{ position: "absolute", right: -16, bottom: -14, opacity: 0.14, transform: [{ rotate: "-10deg" }] }}
-          />
-        )}
-        <Text className="text-jazba-white font-extrabold" style={{ fontSize: 22, letterSpacing: 0.4 }} numberOfLines={2}>
-          {game.title}
-        </Text>
-        <View className="flex-row flex-wrap mt-3" style={{ gap: 8 }}>
-          {game.tournament_format && (
-            <View style={{ backgroundColor: "rgba(255,255,255,0.18)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
-              <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>{game.tournament_format}</Text>
-            </View>
-          )}
-          {!!game.number_of_teams && (
-            <View style={{ backgroundColor: "rgba(255,255,255,0.18)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
-              <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>{game.number_of_teams} Teams</Text>
-            </View>
-          )}
-          {game.entry_fee > 0 && (
-            <View style={{ backgroundColor: "rgba(255,255,255,0.18)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
-              <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>Entry Fee ₹{game.entry_fee}</Text>
-            </View>
-          )}
-          {isCancelled && (
-            <View style={{ backgroundColor: "#DC2626", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
-              <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>Cancelled</Text>
-            </View>
-          )}
-          {!isCancelled && hasEnded && (
-            <View style={{ backgroundColor: "rgba(0,0,0,0.28)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
-              <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>Ended</Text>
-            </View>
-          )}
-        </View>
-        <View className="flex-row items-center mt-3" style={{ gap: 6 }}>
-          <Ionicons name="calendar-outline" size={13} color="white" />
-          <Text className="text-jazba-white font-semibold" style={{ fontSize: 12 }}>{dateRange}</Text>
-        </View>
-      </LinearGradient>
 
       <View className="px-4 pt-4">
         <View className="flex-row items-start justify-between">
@@ -982,7 +938,7 @@ function StatisticsDetailModal({ visible, onClose, categories }: { visible: bool
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: colors.surface }}>
-        <LinearGradient colors={["#0B6C5C", "#0E8074"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ paddingTop: 48, paddingBottom: 10, paddingHorizontal: 16 }}>
+        <LinearGradient colors={colors.heroGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ paddingTop: 48, paddingBottom: 10, paddingHorizontal: 16 }}>
           <View className="flex-row items-center justify-between">
             <Pressable onPress={onClose} hitSlop={10}>
               <Ionicons name="close" size={24} color="white" />
@@ -1266,12 +1222,12 @@ function GameManageTab({ gameId }: { gameId: string }) {
                     <View className="flex-1">
                       <Text className="text-ink font-medium text-sm" numberOfLines={1}>{p.profiles?.full_name ?? "Player"}</Text>
                     </View>
-                    <Pressable onPress={() => handleReject(p.id, p.profiles?.full_name ?? null)} disabled={isApprovingOrRejecting} className="border border-border rounded-lg px-3 py-1.5">
-                      <Text className="text-muted text-xs font-semibold">Reject</Text>
+                    <Pressable onPress={() => handleReject(p.id, p.profiles?.full_name ?? null)} disabled={isApprovingOrRejecting} className="border border-border rounded-[10px] px-3 py-1.5">
+                      <Text className="text-muted" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase" }}>Reject</Text>
                     </Pressable>
                     <Pressable onPress={() => handleApprove(p.id, p.profiles?.full_name ?? null)} disabled={isApprovingOrRejecting || isFull || isCancelled || hasEnded}>
-                      <GradientFill className="rounded-lg px-3 py-1.5">
-                        <Text className="text-jazba-white text-xs font-semibold">Approve</Text>
+                      <GradientFill className="rounded-[10px] px-3 py-1.5">
+                        <Text className="text-jazba-white" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase" }}>Approve</Text>
                       </GradientFill>
                     </Pressable>
                   </View>
@@ -1373,35 +1329,63 @@ export default function TournamentHubScreen() {
   const visibleTabs: readonly HubTab[] = !isTournament && !isHost ? HUB_TABS.filter((t) => t !== "MANAGE") : HUB_TABS;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surface }}>
-      <View
-        className="flex-row items-center px-4 pb-3"
-        style={{ paddingTop: insets.top + 10, backgroundColor: colors.surface, borderBottomWidth: activeTab === "HOME" ? 0 : 0 }}
-      >
-        <Pressable onPress={() => navigation.goBack()} hitSlop={8} className="mr-3">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="font-extrabold flex-1 text-center" style={{ color: colors.ink, fontSize: 17, marginRight: canOpenChat ? 0 : 22 }}>
-          {isTournament ? "Tournament" : "Game"}
-        </Text>
-        {canOpenChat && (
-          <Pressable
-            onPress={() =>
-              navigation.navigate("GameChat", {
-                gameId,
-                gameTitle: game?.title,
-                isTournament,
-                sportName: game?.sports?.name,
-              })
-            }
-            hitSlop={8}
-            className="ml-3"
-          >
-            <ChatIcon size={22} unreadCount={chatUnreadCount} />
-          </Pressable>
-        )}
-      </View>
-      <HubTabBar tabs={visibleTabs} active={activeTab} onChange={setActiveTab} isHost={isHost} isTournament={isTournament} />
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <BrandHeaderTitle
+            title={isTournament ? "Tournament" : "Game"}
+            subtitle={[isTournament ? "Tournament" : "Game", game?.sports?.name].filter(Boolean).join(" · ")}
+          />
+          {canOpenChat && (
+            <Pressable
+              onPress={() =>
+                navigation.navigate("GameChat", {
+                  gameId,
+                  gameTitle: game?.title,
+                  isTournament,
+                  sportName: game?.sports?.name,
+                })
+              }
+              hitSlop={8}
+              accessibilityLabel="Open chat"
+              className="items-center justify-center"
+              style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.1)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}
+            >
+              <ChatIcon size={20} unreadCount={chatUnreadCount} />
+            </Pressable>
+          )}
+        </View>
+        {game ? (
+          <>
+            <View className="flex-row items-center" style={{ gap: 12, marginTop: 16 }}>
+              <BrandGameTile id={game.id} sport={game.sports?.name} imageUrl={game.icon_url} size={54} />
+              <View className="flex-1">
+                <Text numberOfLines={2} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 26, lineHeight: 26, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 3 }}>
+                  {game.title}
+                </Text>
+                {(game.venues?.name ?? game.custom_venue_name) ? (
+                  <Text numberOfLines={1} style={{ fontSize: 11.5, color: "rgba(255,255,255,0.7)", marginTop: 3 }}>
+                    {game.venues?.name ?? game.custom_venue_name}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+            <View className="flex-row flex-wrap" style={{ gap: 6, marginTop: 12 }}>
+              {[
+                ...(game.status === "CANCELLED" ? [{ label: "Cancelled", bg: "#E11D48" }] : []),
+                ...(game.tournament_format ? [{ label: game.tournament_format === "POOL" ? "Groups + Knockout" : game.tournament_format, bg: "rgba(255,255,255,0.12)" }] : []),
+                ...(game.number_of_teams ? [{ label: `${game.number_of_teams} Teams`, bg: "rgba(255,255,255,0.12)" }] : []),
+              ].map((c) => (
+                <View key={c.label} style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, backgroundColor: c.bg, justifyContent: "center" }}>
+                  <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, letterSpacing: 1.1, textTransform: "uppercase", color: "#FFFFFF" }}>{c.label}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
+        <HubTabBar tabs={visibleTabs} active={activeTab} onChange={setActiveTab} isHost={isHost} isTournament={isTournament} />
+      </BrandHeader>
       <View style={{ flex: 1 }}>
         {activeTab === "HOME" && <TournamentHomeTab gameId={gameId} />}
         {activeTab === "JOIN" && <TournamentJoinTab gameId={gameId} />}

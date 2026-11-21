@@ -1,4 +1,8 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandGameTile } from "../../components/BrandSportVisual";
+import { OnPrimaryContext } from "../../lib/fontPolyfill";
 import {
   View,
   Text,
@@ -40,7 +44,7 @@ import LocationMapPicker from "../../components/LocationMapPicker";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import FieldInput from "../../components/FieldInput";
 import Bouncy from "../../components/Bouncy";
-import { HomeSportTile } from "../../components/HomeWideCards";
+import { BrandButton, BrandSeg, BrandSegRow } from "../../components/BrandForm";
 import GradientFill from "../../components/GradientFill";
 import { getSportImage } from "../../lib/sportImages";
 import { useSelectPulse } from "../../lib/useSelectPulse";
@@ -145,19 +149,12 @@ function indexToLetters(i: number): string {
 // Shared "chip" look for the inline pickers below (sport, date, time, max
 // players) — same rounded + shadow-when-selected treatment as PillRow.
 function chipStyle(selected: boolean, extra?: object) {
+  // Brandbook segmented chip: 11px corners, hairline border, Blaze when on.
   return {
-    borderWidth: 1.5,
-    borderRadius: 16,
-    borderColor: selected ? colors.primary : colors.border,
-    ...(selected
-      ? {
-          shadowColor: colors.primary,
-          shadowOffset: { width: 0, height: 3 },
-          shadowOpacity: 0.2,
-          shadowRadius: 6,
-          elevation: 2,
-        }
-      : null),
+    borderWidth: selected ? 0 : 1,
+    borderRadius: 11,
+    borderColor: colors.border,
+    overflow: "hidden" as const,
     ...extra,
   };
 }
@@ -175,13 +172,12 @@ function ChipFill({
   className: string;
   children: ReactNode;
 }) {
-  if (selected) {
-    return <GradientFill className={className}>{children}</GradientFill>;
-  }
   return (
-    <View className={className} style={{ backgroundColor: colors.surface }}>
-      {children}
-    </View>
+    <OnPrimaryContext.Provider value={selected}>
+      <View className={className} style={{ backgroundColor: selected ? colors.primary : colors.surface, borderRadius: 11 }}>
+        {children}
+      </View>
+    </OnPrimaryContext.Provider>
   );
 }
 
@@ -370,50 +366,29 @@ function StepTracker({
   activeStep: number;
   onPressStep: (step: StepKey) => void;
 }) {
+  // Brandbook: four progress bars with condensed caps labels underneath;
+  // done + current steps are Blaze.
   return (
-    <View className="flex-row px-4 pb-3" style={{ gap: 4 }}>
+    <View className="flex-row" style={{ gap: 6, marginTop: 16 }}>
       {STEPS.map((s) => {
-        const done = activeStep > s.n;
-        const current = activeStep === s.n;
+        const reached = activeStep >= s.n;
         return (
-          <Pressable key={s.key} onPress={() => onPressStep(s.key)} className="flex-1 items-center">
-            <View className="flex-row items-center" style={{ gap: 5 }}>
-              {done || current ? (
-                <GradientFill className="items-center justify-center rounded-full" style={{ width: 20, height: 20 }}>
-                  {done ? (
-                    <Ionicons name="checkmark" size={12} color="white" />
-                  ) : (
-                    <Text className="text-[11px] font-bold text-jazba-white">{s.n}</Text>
-                  )}
-                </GradientFill>
-              ) : (
-                <View
-                  className="items-center justify-center rounded-full"
-                  style={{ width: 20, height: 20, backgroundColor: colors.border }}
-                >
-                  <Text className="text-[11px] font-bold text-muted">{s.n}</Text>
-                </View>
-              )}
-              <Text
-                className={`text-xs ${current ? "font-bold text-ink" : done ? "text-ink" : "text-muted"}`}
-                numberOfLines={1}
-              >
-                {s.label}
-              </Text>
-            </View>
-            {current ? (
-              <GradientFill style={{ height: 3, borderRadius: 2, marginTop: 6, width: "100%" }} />
-            ) : (
-              <View
-                style={{
-                  height: 3,
-                  borderRadius: 2,
-                  marginTop: 6,
-                  width: "100%",
-                  backgroundColor: "transparent",
-                }}
-              />
-            )}
+          <Pressable key={s.key} onPress={() => onPressStep(s.key)} className="flex-1" accessibilityLabel={`Go to ${s.label}`}>
+            <View style={{ height: 4, borderRadius: 2, backgroundColor: reached ? colors.blaze : "rgba(255,255,255,0.85)" }} />
+            <Text
+              numberOfLines={1}
+              style={{
+                marginTop: 8,
+                textAlign: "center",
+                fontFamily: "BarlowCondensed-ExtraBoldItalic",
+                fontSize: 13,
+                letterSpacing: 1.2,
+                textTransform: "uppercase",
+                color: reached ? "#FF7A45" : "rgba(255,255,255,0.7)",
+              }}
+            >
+              {s.label}
+            </Text>
           </Pressable>
         );
       })}
@@ -844,41 +819,19 @@ export default function CreateGameScreen() {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       {/* Header */}
-      <View className="border-b border-border" style={{ paddingTop: insets.top + 16 }}>
-        <View className="flex-row items-center px-4 pb-4">
-          <Bouncy onPress={() => navigation.goBack()} scaleTo={0.85} className="mr-3 p-1">
-            <Ionicons name="arrow-back" size={22} color={colors.ink} />
-          </Bouncy>
-          <View className="flex-1">
-            <Text className="text-xl font-bold text-ink">
-              {isTournament ? "Create Tournament" : "Host a Game"}
-            </Text>
-            <Text className="text-muted text-xs mt-0.5">
-              {isTournament ? "Bring players together and compete" : "Invite players to your game"}
-            </Text>
-          </View>
-          <Pressable
-            onPress={handleCreate}
-            disabled={createGame.isPending}
-            style={{
-              shadowColor: colors.primary,
-              shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.25,
-              shadowRadius: 8,
-              elevation: 3,
-            }}
-          >
-            <GradientFill className="rounded-xl px-4 py-2">
-              {createGame.isPending ? (
-                <ActivityIndicator size="small" color="white" />
-              ) : (
-                <Text className="text-jazba-white font-semibold text-sm">Post</Text>
-              )}
-            </GradientFill>
-          </Pressable>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 16 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <BrandHeaderTitle
+            title={isTournament ? "Create Tournament" : "Host a Game"}
+            subtitle={isTournament ? "Bring players together and compete" : "Invite players to your game"}
+          />
+          <BrandHeaderPill active label="Post" onPress={handleCreate}>
+            {createGame.isPending ? <ActivityIndicator size="small" color="#0B0B14" /> : null}
+          </BrandHeaderPill>
         </View>
-        {isTournament && <StepTracker activeStep={activeStep} onPressStep={scrollToStep} />}
-      </View>
+        <StepTracker activeStep={activeStep} onPressStep={scrollToStep} />
+      </BrandHeader>
 
       <ScrollView
         ref={scrollRef}
@@ -890,89 +843,29 @@ export default function CreateGameScreen() {
       >
         <View onLayout={markSection("details")} />
 
-        {/* Custom icon banner — combines the icon-picker with a festive
-            trophy/ribbon graphic, matching the reference design's single
-            merged banner. Background is the same brand gradient as the
-            Live Scoring header, so text/icons switch to white here instead
-            of the dark-on-light treatment used elsewhere. */}
+        {/* Custom icon card (brandbook): current icon, name and an
+            "Upload custom icon" link — same image picker as before. */}
         <Pressable
           onPress={async () => {
             const assets = await pickImages({});
             if (assets[0]) setIconAsset(assets[0]);
           }}
-          className="rounded-2xl overflow-hidden mt-3 mb-1"
-          style={{ ...cardShadow }}
+          className="flex-row items-center bg-surface border border-border mt-4 mb-1"
+          style={{ ...cardShadow, borderRadius: 18, padding: 12, gap: 12 }}
         >
-        <GradientFill className="flex-row items-center" style={{ minHeight: 112 }}>
-          <Ionicons
-            name="ribbon"
-            size={90}
-            color="white"
-            style={{ position: "absolute", right: -6, top: 4, opacity: 0.15, transform: [{ rotate: "18deg" }] }}
-          />
-          <Ionicons
-            name="trophy"
-            size={54}
-            color="#F5B400"
-            style={{ position: "absolute", right: 34, top: 18, transform: [{ rotate: "-6deg" }] }}
-          />
-          <Ionicons
-            name="sparkles"
-            size={14}
-            color="white"
-            style={{ position: "absolute", right: 108, top: 14, opacity: 0.6 }}
-          />
-          <Ionicons
-            name="sparkles"
-            size={10}
-            color="white"
-            style={{ position: "absolute", right: 90, top: 50, opacity: 0.5 }}
-          />
-          <View className="flex-row items-center flex-1 px-4 py-4" style={{ gap: 12 }}>
-            <View className="items-center justify-center" style={{ width: 52, height: 52 }}>
-              <View
-                className="items-center justify-center rounded-full"
-                style={{ width: 52, height: 52, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.6)", borderStyle: "dashed" }}
-              >
-                {iconAsset ? (
-                  <Image
-                    source={{ uri: iconAsset.uri }}
-                    style={{ width: 44, height: 44, borderRadius: 22 }}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <GeneratedEntityVisual
-                    id={title.trim() || `${isTournament ? "tournament" : "game"}-${selectedSportName ?? "sport"}`}
-                    name={title.trim() || (isTournament ? "Your Tournament" : "Your Game")}
-                    sport={selectedSportName}
-                    kind={isTournament ? "tournament" : "game"}
-                    size={44}
-                    style={{ borderRadius: 22 }}
-                  />
-                )}
-              </View>
-              <GradientFill
-                className="absolute items-center justify-center rounded-full"
-                style={{ width: 18, height: 18, bottom: 0, right: 0, borderWidth: 2, borderColor: "#07301D" }}
-              >
-                <Ionicons name="add" size={11} color="white" />
-              </GradientFill>
-            </View>
-            <View style={{ maxWidth: "62%" }}>
-              <View className="flex-row items-center flex-wrap" style={{ gap: 4 }}>
-                <Text className="font-bold text-base text-jazba-white">
-                  {iconAsset ? "Change icon" : "Upload custom icon"}
-                </Text>
-                <Text className="text-xs text-jazba-white" style={{ opacity: 0.65 }}>
-                  (optional)
-                </Text>
-              </View>
-              <Text className="text-xs mt-1 text-jazba-white" style={{ opacity: 0.65 }}>
-                A generated {isTournament ? "tournament emblem" : "game badge"} is included. You can upload your own.
-              </Text>
-            </View>
+          {iconAsset ? (
+            <Image source={{ uri: iconAsset.uri }} style={{ width: 56, height: 56, borderRadius: 16 }} resizeMode="cover" />
+          ) : (
+            <BrandGameTile id={title.trim() || "new-game"} sport={selectedSportName} size={56} />
+          )}
+          <View className="flex-1">
+            <Text className="text-ink font-bold" style={{ fontSize: 14 }} numberOfLines={1}>
+              {title.trim() || (isTournament ? "Your Tournament" : "Your Game")}
+            </Text>
+            <Text className="font-bold mt-0.5" style={{ fontSize: 12.5, color: colors.primaryDark }}>
+              {iconAsset ? "Change icon" : "Upload custom icon"}
+            </Text>
           </View>
-        </GradientFill>
         </Pressable>
 
         {/* Title */}
@@ -993,17 +886,11 @@ export default function CreateGameScreen() {
 
         {/* Sport */}
         <SectionLabel title="Sport" required icon="trophy-outline" compact />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: sportTileGap }}>
+        <BrandSegRow>
           {(sports ?? []).map((s) => (
-            <HomeSportTile
-              key={s.id}
-              name={s.name}
-              width={sportTileWidth}
-              selected={sportId === s.id}
-              onPress={() => handleSportChange(s.id)}
-            />
+            <BrandSeg key={s.id} label={s.name} selected={sportId === s.id} onPress={() => handleSportChange(s.id)} style={{ flexGrow: 1 }} />
           ))}
-        </ScrollView>
+        </BrandSegRow>
 
         {/* Venue */}
         <SectionLabel title="Venue" required icon="location-outline" compact />
@@ -1363,12 +1250,7 @@ export default function CreateGameScreen() {
         <PillRow<Gender> options={genderOptions} value={gender} onChange={setGender} />
 
         {/* Entry Fee */}
-        <View className="flex-row items-center mb-2 mt-3">
-          <MaterialCommunityIcons name="cash-multiple" size={16} color={colors.primary} style={{ marginRight: 6 }} />
-          <Text className="font-semibold text-sm text-ink">
-            {isTournament ? "Entry Fee per Team (Rs)" : "Entry Fee per Person (Rs)"}
-          </Text>
-        </View>
+        <SectionLabel title={isTournament ? "Entry Fee per Team (Rs)" : "Entry Fee per Person (Rs)"} compact />
         <FieldInput
           value={entryFee}
           onChangeText={(t) => setEntryFee(t.replace(/[^0-9]/g, ""))}
@@ -1408,26 +1290,21 @@ export default function CreateGameScreen() {
         </Text>
 
         {isTournament && (
-          <View className="rounded-2xl p-4 mt-6" style={{ backgroundColor: colors.primaryLight }}>
-            <View className="flex-row items-center mb-3" style={{ gap: 8 }}>
-              <Ionicons name="clipboard-outline" size={17} color={colors.primaryDark} />
-              <Text className="font-bold text-sm" style={{ color: colors.primaryDark }}>
-                Review
-              </Text>
-            </View>
-            <View style={{ gap: 6 }}>
-              <Text className="text-ink text-sm">
-                <Text className="font-semibold">Format: </Text>
+          <View>
+            <SectionLabel title="Review" compact />
+            <View className="bg-surface border border-border" style={{ borderRadius: 18, overflow: "hidden", ...cardShadow }}>
+              <Text className="text-ink font-bold" style={{ fontSize: 12.5, paddingVertical: 10, paddingHorizontal: 14, borderTopWidth: 1, borderColor: colors.border }}>
+                <Text className="text-muted font-medium">Format:  </Text>
                 {tournamentFormat
                   ? `${FORMAT_OPTIONS.find((f) => f.value === tournamentFormat)?.label} — ${FORMAT_TAGLINE[tournamentFormat]}`
                   : "Not selected yet"}
               </Text>
-              <Text className="text-ink text-sm">
-                <Text className="font-semibold">Teams: </Text>
+              <Text className="text-ink font-bold" style={{ fontSize: 12.5, paddingVertical: 10, paddingHorizontal: 14, borderTopWidth: 1, borderColor: colors.border }}>
+                <Text className="text-muted font-medium">Teams:  </Text>
                 {numberOfTeams ? `${numberOfTeams} teams` : "Not set yet"}
               </Text>
-              <Text className="text-ink text-sm">
-                <Text className="font-semibold">Matches: </Text>
+              <Text className="text-ink font-bold" style={{ fontSize: 12.5, paddingVertical: 10, paddingHorizontal: 14, borderTopWidth: 1, borderColor: colors.border }}>
+                <Text className="text-muted font-medium">Matches:  </Text>
                 {!tournamentFormat || !numberOfTeams
                   ? "Set the format and team count to estimate this"
                   : tournamentFormat === "KNOCKOUT"
@@ -1447,24 +1324,24 @@ export default function CreateGameScreen() {
                         : "Set the number of groups to estimate this"}
               </Text>
               {tournamentFormat === "KNOCKOUT" && numberOfTeams != null && knockoutByeCount(numberOfTeams) > 0 && (
-                <Text className="text-ink text-sm">
-                  <Text className="font-semibold">Byes: </Text>
+                <Text className="text-ink font-bold" style={{ fontSize: 12.5, paddingVertical: 10, paddingHorizontal: 14, borderTopWidth: 1, borderColor: colors.border }}>
+                  <Text className="text-muted font-medium">Byes:  </Text>
                   {knockoutByeCount(numberOfTeams)} team(s) advance automatically in round 1
                 </Text>
               )}
               {tournamentFormat === "LEAGUE" && numberOfTeams != null && (
-                <Text className="text-ink text-sm">
-                  <Text className="font-semibold">Rounds: </Text>
+                <Text className="text-ink font-bold" style={{ fontSize: 12.5, paddingVertical: 10, paddingHorizontal: 14, borderTopWidth: 1, borderColor: colors.border }}>
+                  <Text className="text-muted font-medium">Rounds:  </Text>
                   {leagueRoundsAndMatchesPerTeam(numberOfTeams).rounds} rounds,{" "}
                   {leagueRoundsAndMatchesPerTeam(numberOfTeams).matchesPerTeam} matches per team
                 </Text>
               )}
-              <Text className="text-ink text-sm">
-                <Text className="font-semibold">Venue: </Text>
+              <Text className="text-ink font-bold" style={{ fontSize: 12.5, paddingVertical: 10, paddingHorizontal: 14, borderTopWidth: 1, borderColor: colors.border }}>
+                <Text className="text-muted font-medium">Venue:  </Text>
                 {customVenueName || venues?.find((v) => v.id === venueId)?.name || "Not selected yet"}
               </Text>
-              <Text className="text-ink text-sm">
-                <Text className="font-semibold">Schedule: </Text>
+              <Text className="text-ink font-bold" style={{ fontSize: 12.5, paddingVertical: 10, paddingHorizontal: 14, borderTopWidth: 1, borderColor: colors.border }}>
+                <Text className="text-muted font-medium">Schedule:  </Text>
                 {formatDateIso(selectedDate)}
                 {durationDays > 1 ? ` – ${formatDateIso(addDays(selectedDate, durationDays - 1))}` : ""}
                 {startTime ? ` · starts ${TIME_SLOTS.find((t) => t.value === startTime)?.label ?? startTime}` : ""}
@@ -1473,31 +1350,12 @@ export default function CreateGameScreen() {
           </View>
         )}
 
-        <Pressable
+        <BrandButton
+          label={isTournament ? "Post Tournament" : "Post Game"}
           onPress={handleCreate}
-          disabled={createGame.isPending}
-          className="mt-6"
-          style={{
-            shadowColor: colors.primary,
-            shadowOffset: { width: 0, height: 6 },
-            shadowOpacity: 0.25,
-            shadowRadius: 10,
-            elevation: 3,
-          }}
-        >
-          <GradientFill className="flex-row items-center justify-center rounded-2xl py-4" style={{ gap: 8 }}>
-            {createGame.isPending ? (
-              <ActivityIndicator color="white" />
-            ) : (
-              <>
-                <Ionicons name="trophy" size={18} color="white" />
-                <Text className="text-jazba-white font-bold text-base">
-                  {isTournament ? "Post Tournament" : "Post Game"}
-                </Text>
-              </>
-            )}
-          </GradientFill>
-        </Pressable>
+          loading={createGame.isPending}
+          style={{ marginTop: 24 }}
+        />
       </ScrollView>
     </KeyboardAvoidingView>
   );

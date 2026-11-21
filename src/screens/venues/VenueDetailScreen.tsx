@@ -25,6 +25,9 @@ import { useMarkGameVenueContacted } from "../../hooks/useGames";
 import { colors, cardShadow } from "../../constants/theme";
 import type { VenuesStackParamList } from "../../navigation/VenuesStackNavigator";
 import { SkeletonDetailHeader } from "../../components/Skeleton";
+import { LinearGradient } from "expo-linear-gradient";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandCourtArt, BrandGameTile } from "../../components/BrandSportVisual";
 
 type VenueDetailParams = { VenueDetail: { venueId: string; forGameId?: string } };
 type VenueDetailNav = NativeStackNavigationProp<VenuesStackParamList, "VenueDetail">;
@@ -97,245 +100,172 @@ export default function VenueDetailScreen() {
       showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
     >
-      <View className="relative">
+      {/* Brandbook hero: photo (or court illustration), glass back button,
+          rating + location chips and the condensed venue name on top. */}
+      <View style={{ height: 270, borderBottomLeftRadius: 26, borderBottomRightRadius: 26, overflow: "hidden", backgroundColor: "#0B0B14" }}>
         {images.length > 0 ? (
-          <ScrollView
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            onMomentumScrollEnd={onScrollImages}
-          >
+          <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={onScrollImages}>
             {images.map((img) => (
-              <Image
-                key={img.id}
-                source={{ uri: img.image_url }}
-                style={{ width, height: 260 }}
-                resizeMode="cover"
-              />
+              <Image key={img.id} source={{ uri: img.image_url }} style={{ width, height: 270 }} resizeMode="cover" />
             ))}
           </ScrollView>
-        ) : sportFallbackImage ? (
-          <Image source={sportFallbackImage} style={{ width, height: 260 }} resizeMode="cover" />
         ) : (
-          <View style={{ width, height: 260 }} className="bg-primary-light" />
+          <BrandCourtArt sport={venue.court[0]?.sports?.name} />
         )}
-
-        <Pressable
-          onPress={() => navigation.goBack()}
-          className="absolute top-12 left-4 w-10 h-10 rounded-full bg-surface/90 items-center justify-center"
-          style={cardShadow}
-        >
-          <Ionicons name="arrow-back" size={20} color={colors.ink} />
-        </Pressable>
+        <LinearGradient
+          pointerEvents="none"
+          colors={["rgba(11,11,20,0.15)", "rgba(11,11,20,0)", "rgba(11,11,20,0.9)"]}
+          locations={[0, 0.35, 1]}
+          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+        />
+        <View style={{ position: "absolute", top: 52, left: 16 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} style={{ backgroundColor: "rgba(11,11,20,0.55)" }} />
+        </View>
+        <View pointerEvents="none" style={{ position: "absolute", left: 16, right: 16, bottom: 20 }}>
+          <View className="flex-row items-center" style={{ gap: 6, marginBottom: 8 }}>
+            <View className="flex-row items-center" style={{ height: 22, paddingHorizontal: 7, gap: 4, borderRadius: 7, backgroundColor: "rgba(11,11,20,0.72)" }}>
+              <Ionicons name="star" size={11} color={colors.ember} />
+              <Text style={{ color: "#FFFFFF", fontSize: 12 }} className="font-extrabold">{venue.rating > 0 ? venue.rating.toFixed(1) : "New"}</Text>
+            </View>
+            {!!venue.city && (
+              <View style={{ height: 22, paddingHorizontal: 7, borderRadius: 7, backgroundColor: colors.blaze, justifyContent: "center" }}>
+                <Text style={{ color: "#0B0B14", fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13.5, letterSpacing: 0.4 }}>{venue.city}</Text>
+              </View>
+            )}
+          </View>
+          <Text numberOfLines={2} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 34, lineHeight: 32, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 4 }}>
+            {venue.name}
+          </Text>
+        </View>
         {images.length > 1 && (
-          <View className="absolute bottom-6 w-full flex-row justify-center gap-1.5">
+          <View className="absolute flex-row" style={{ top: 64, right: 16, gap: 5 }}>
             {images.map((img, i) => (
-              <View
-                key={img.id}
-                className={`h-1.5 rounded-full ${i === activeImage ? "bg-surface w-5" : "bg-surface/50 w-1.5"}`}
-              />
+              <View key={img.id} style={{ height: 6, width: i === activeImage ? 18 : 6, borderRadius: 3, backgroundColor: i === activeImage ? colors.blaze : "rgba(255,255,255,0.5)" }} />
             ))}
           </View>
         )}
       </View>
 
-      {/* One continuous white sheet overlapping the header photo — identity,
-          facilities, amenities and courts all live in it as plain sections
-          (no separate card per section). */}
-      <View
-        className="bg-surface px-3.5 pt-5 pb-8"
-        style={{ marginTop: -20, borderTopLeftRadius: 26, borderTopRightRadius: 26 }}
-      >
-        <View className="flex-row items-start justify-between">
-          <Text className="text-xl font-extrabold text-ink flex-1 mr-3">{venue.name}</Text>
-          <View
-            className="flex-row items-center rounded-full px-2.5 py-1"
-            style={{ backgroundColor: colors.warningLight, gap: 4 }}
+      <View style={{ paddingHorizontal: 14, paddingTop: 20, paddingBottom: 40 }}>
+        {/* Address + hours rows */}
+        <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, overflow: "hidden" }}>
+          <Pressable
+            disabled={!venue.maps_link}
+            onPress={() => Linking.openURL(venue.maps_link as string)}
+            className="flex-row items-center"
+            style={{ gap: 12, paddingHorizontal: 14, paddingVertical: 12 }}
           >
-            <Ionicons name="star" size={14} color={colors.warning} />
-            <Text className="text-ink font-bold text-sm">
-              {venue.rating > 0 ? venue.rating.toFixed(1) : "New"}
-            </Text>
-          </View>
+            <View className="items-center justify-center" style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.primaryLight }}>
+              <Ionicons name="location-outline" size={17} color={colors.primaryDark} />
+            </View>
+            <View className="flex-1">
+              <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>
+                {venue.address ? `${venue.address}, ${venue.city}` : venue.city}
+              </Text>
+              {venue.maps_link ? <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }}>Open in Maps</Text> : null}
+            </View>
+            {venue.maps_link ? <Ionicons name="open-outline" size={16} color={colors.muted} /> : null}
+          </Pressable>
+          {(venue.start_time || venue.end_time) && (
+            <View className="flex-row items-center" style={{ gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.border }}>
+              <View className="items-center justify-center" style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.primaryLight }}>
+                <Ionicons name="time-outline" size={17} color={colors.primaryDark} />
+              </View>
+              <View className="flex-1">
+                <Text className="text-ink font-bold" style={{ fontSize: 13.5 }}>Open hours</Text>
+                <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }}>{venue.start_time} – {venue.end_time}</Text>
+              </View>
+            </View>
+          )}
         </View>
 
-        {venue.maps_link ? (
-          <Pressable
-            onPress={() => Linking.openURL(venue.maps_link as string)}
-            className="flex-row items-center mt-2.5"
-            style={{ gap: 6 }}
-          >
-            <Ionicons name="location-outline" size={15} color={colors.primary} />
-            <Text className="flex-1 font-medium" style={{ color: colors.primary }} numberOfLines={1}>
-              {venue.address ? `${venue.address}, ${venue.city}` : venue.city}
-            </Text>
-            <Ionicons name="open-outline" size={15} color={colors.primary} />
-          </Pressable>
-        ) : (
-          <View className="flex-row items-center mt-2.5" style={{ gap: 6 }}>
-            <Ionicons name="location-outline" size={15} color={colors.muted} />
-            <Text className="text-muted flex-1" numberOfLines={1}>
-              {venue.address ? `${venue.address}, ${venue.city}` : venue.city}
-            </Text>
-          </View>
-        )}
-
-        {(venue.start_time || venue.end_time) && (
-          <View className="flex-row items-center mt-1.5" style={{ gap: 6 }}>
-            <Ionicons name="time-outline" size={15} color={colors.muted} />
-            <Text className="text-muted">
-              {venue.start_time} - {venue.end_time}
-            </Text>
-          </View>
-        )}
-
         {(venue.whatsapp_number || venue.contact_phone) && (
-          <View className="mt-4">
-            <Text className="text-ink font-bold text-base mb-2">Book Venue Here</Text>
-            <View style={{ gap: 10 }}>
-              {venue.whatsapp_number && (
-                <Pressable
-                  onPress={() => handleOpenWhatsApp(venue.whatsapp_number as string)}
-                  className="flex-row items-center rounded-2xl px-4 py-3"
-                  style={{ backgroundColor: colors.primaryLight, gap: 10 }}
-                >
-                  <View
-                    className="items-center justify-center rounded-full bg-surface"
-                    style={{ width: 38, height: 38 }}
-                  >
-                    <Ionicons name="logo-whatsapp" size={20} color={colors.primaryDark} />
-                  </View>
-                  <Text className="font-bold flex-1" style={{ color: colors.primaryDark, fontSize: 15.5 }}>
-                    {venue.whatsapp_number}
-                  </Text>
-                  <Ionicons name="chevron-forward" size={18} color={colors.primaryDark} />
-                </Pressable>
-              )}
-              {venue.contact_phone && (
-                <Pressable
-                  onPress={() => handleCall(venue.contact_phone as string)}
-                  className="flex-row items-center rounded-2xl px-4 py-3"
-                  style={{ backgroundColor: colors.primaryLight, gap: 10 }}
-                >
-                  <View
-                    className="items-center justify-center rounded-full bg-surface"
-                    style={{ width: 38, height: 38 }}
-                  >
-                    <Ionicons name="call-outline" size={20} color={colors.primaryDark} />
-                  </View>
-                  <Text className="font-bold flex-1" style={{ color: colors.primaryDark, fontSize: 15.5 }}>
-                    {venue.contact_phone}
-                  </Text>
-                  <Ionicons name="chevron-forward" size={18} color={colors.primaryDark} />
-                </Pressable>
-              )}
-            </View>
+          <View className="flex-row" style={{ gap: 10, marginTop: 12 }}>
+            {venue.whatsapp_number && (
+              <Pressable
+                onPress={() => handleOpenWhatsApp(venue.whatsapp_number as string)}
+                className="flex-1 flex-row items-center justify-center bg-surface border border-border"
+                style={{ ...cardShadow, height: 46, borderRadius: 14, gap: 8 }}
+              >
+                <Ionicons name="logo-whatsapp" size={17} color={colors.primaryDark} />
+                <Text className="text-ink font-bold" style={{ fontSize: 13 }}>WhatsApp</Text>
+              </Pressable>
+            )}
+            {venue.contact_phone && (
+              <Pressable
+                onPress={() => handleCall(venue.contact_phone as string)}
+                className="flex-1 flex-row items-center justify-center bg-surface border border-border"
+                style={{ ...cardShadow, height: 46, borderRadius: 14, gap: 8 }}
+              >
+                <Ionicons name="call-outline" size={17} color={colors.primaryDark} />
+                <Text className="text-ink font-bold" style={{ fontSize: 13 }}>Call</Text>
+              </Pressable>
+            )}
           </View>
         )}
 
-        {venue.description && (
-          <Text className="text-ink mt-4 leading-5">{venue.description}</Text>
-        )}
+        {venue.description && <Text className="text-ink" style={{ fontSize: 13, lineHeight: 19, marginTop: 14 }}>{venue.description}</Text>}
 
-      {venue.venue_facilities.length > 0 && (
-        <View className="mt-6">
-          <View>
-            <Text className="text-ink font-bold text-base mb-3">Facilities</Text>
-            <View className="flex-row flex-wrap gap-2">
+        {venue.venue_facilities.length > 0 && (
+          <View style={{ marginTop: 26 }}>
+            <Text className="text-ink font-black" style={{ fontSize: 18.5, marginBottom: 12 }}>Facilities</Text>
+            <View className="flex-row flex-wrap" style={{ rowGap: 12 }}>
               {venue.venue_facilities.map((facility) => (
-                <View
-                  key={facility.id}
-                  className="flex-row items-center rounded-full px-3 py-1.5"
-                  style={{ backgroundColor: colors.primaryLight, gap: 6 }}
-                >
-                  <MaterialCommunityIcons name={getAmenityIcon(facility.name)} size={15} color={colors.primaryDark} />
-                  <Text className="font-semibold text-sm" style={{ color: colors.primaryDark }}>
+                <View key={facility.id} className="items-center" style={{ width: "25%" }}>
+                  <View className="items-center justify-center" style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: colors.primaryLight }}>
+                    <MaterialCommunityIcons name={getAmenityIcon(facility.name)} size={21} color={colors.primaryDark} />
+                  </View>
+                  <Text className="text-ink font-semibold text-center mt-1.5" style={{ fontSize: 11 }} numberOfLines={2}>
                     {facility.name}
                   </Text>
                 </View>
               ))}
             </View>
           </View>
-        </View>
-      )}
+        )}
 
-      {amenities.length > 0 && (
-        <View className="mt-6">
-          <View>
-            <Text className="text-ink font-bold text-base mb-3">Amenities</Text>
-            <View className="flex-row flex-wrap" style={{ rowGap: 12, columnGap: 10 }}>
+        {amenities.length > 0 && (
+          <View style={{ marginTop: 26 }}>
+            <Text className="text-ink font-black" style={{ fontSize: 18.5, marginBottom: 12 }}>Amenities</Text>
+            <View className="flex-row flex-wrap" style={{ gap: 8 }}>
               {amenities.map((label) => (
-                <View
-                  key={label}
-                  className="flex-row items-center rounded-2xl px-3.5 py-3"
-                  style={{ minWidth: "47%", alignSelf: "flex-start", gap: 10, borderWidth: 1, borderColor: colors.border }}
-                >
-                  <View
-                    className="items-center justify-center rounded-full"
-                    style={{ width: 34, height: 34, backgroundColor: colors.primaryLight }}
-                  >
-                    <MaterialCommunityIcons name={getAmenityIcon(label)} size={17} color={colors.primaryDark} />
-                  </View>
-                  <Text className="text-ink text-sm font-medium" style={{ flexShrink: 1 }}>
-                    {label}
-                  </Text>
+                <View key={label} style={{ height: 32, paddingHorizontal: 12, borderRadius: 10, justifyContent: "center", backgroundColor: colors.surfaceRaised }}>
+                  <Text className="text-ink font-semibold" style={{ fontSize: 12.5 }}>{label}</Text>
                 </View>
               ))}
             </View>
           </View>
-        </View>
-      )}
+        )}
 
-      <View className="mt-6">
-        <View>
-          <Text className="text-ink font-bold text-base mb-3">Courts</Text>
+        <View style={{ marginTop: 26 }}>
+          <Text className="text-ink font-black" style={{ fontSize: 18.5, marginBottom: 12 }}>Courts</Text>
           {venue.court.filter((c) => c.isactive).map((court) => {
             const sportName = court.sports?.name ?? "";
-            const courtPhoto = [...(court.court_images ?? [])].sort((a, b) => a.display_order - b.display_order)[0]
-              ?.image_url;
-            // A court with no uploaded photo of its own falls back to the
-            // same bundled real sport photo used elsewhere (e.g. the venue
-            // header) — only if that sport has no bundled photo either does
-            // this drop back to a plain icon tile.
-            const fallbackImage = getSportImage(sportName);
-            const { icon, bg, fg } = getSportIcon(sportName);
+            const courtPhoto = [...(court.court_images ?? [])].sort((a, b) => a.display_order - b.display_order)[0]?.image_url;
             return (
               // Not tappable — booking a slot needs a payment method, which
               // isn't integrated yet. Shown as plain info only for now.
               <View
                 key={court.id}
-                className="flex-row items-center bg-surface rounded-2xl px-3 py-3 mb-2.5"
-                style={{ borderWidth: 1, borderColor: colors.border }}
+                className="flex-row items-center bg-surface border border-border"
+                style={{ ...cardShadow, borderRadius: 18, padding: 12, gap: 12, marginBottom: 10 }}
               >
-                {courtPhoto || fallbackImage ? (
-                  <Image
-                    source={courtPhoto ? { uri: courtPhoto } : fallbackImage!}
-                    style={{ width: 56, height: 56, borderRadius: 14 }}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <View
-                    className="items-center justify-center rounded-2xl"
-                    style={{ width: 56, height: 56, backgroundColor: bg }}
-                  >
-                    <MaterialCommunityIcons name={icon} size={24} color={fg} />
-                  </View>
-                )}
-                <View className="flex-1 ml-3 mr-2">
-                  <Text className="text-ink font-bold">{court.name}</Text>
-                  <Text className="text-muted text-sm mt-0.5">
+                <BrandGameTile id={court.id} sport={sportName} imageUrl={courtPhoto} size={60} />
+                <View className="flex-1">
+                  <Text className="text-ink font-black" style={{ fontSize: 16 }} numberOfLines={1}>{court.name}</Text>
+                  <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
                     {sportName}
                     {court.surface_type ? ` · ${court.surface_type}` : ""}
                   </Text>
                 </View>
-                <Text className="font-extrabold text-sm" style={{ color: colors.primaryDark }} numberOfLines={1}>
-                  Rs {court.price_per_hour}/hr
-                </Text>
+                <View className="items-end">
+                  <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 18 }}>Rs {court.price_per_hour.toLocaleString()}</Text>
+                  <Text className="text-muted" style={{ fontSize: 10 }}>per hour</Text>
+                </View>
               </View>
             );
           })}
         </View>
-      </View>
       </View>
     </ScrollView>
   );

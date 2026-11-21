@@ -31,14 +31,14 @@ export default function NotificationBell({
             height: 17,
             borderRadius: 9,
             paddingHorizontal: badgeLabel.length > 1 ? 4 : 0,
-            backgroundColor: colors.danger,
+            backgroundColor: colors.blaze,
             borderWidth: 1.5,
             borderColor: "#FFFFFF",
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "700", lineHeight: 12 }}>
+          <Text style={{ color: "#0B0B14", fontSize: 10, fontWeight: "700", lineHeight: 12 }}>
             {badgeLabel}
           </Text>
         </View>

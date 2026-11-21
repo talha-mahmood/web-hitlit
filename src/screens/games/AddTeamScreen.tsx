@@ -1,4 +1,5 @@
 import { useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -138,14 +139,14 @@ export default function AddTeamScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      <GradientFill className="px-4 pb-4" style={{ paddingTop: insets.top + 12 }}>
+      <BrandHeader className="px-4 pb-4" style={{ paddingTop: insets.top + 12 }}>
         <View className="flex-row items-center justify-center">
           <Pressable onPress={handleBack} hitSlop={10} style={{ position: "absolute", left: 0 }}>
             <Ionicons name={selectedSquadId && !params.squadId ? "arrow-back" : "close"} size={22} color="white" />
           </Pressable>
           <Text className="text-jazba-white text-base font-bold">Add Team</Text>
         </View>
-      </GradientFill>
+      </BrandHeader>
 
       <ScrollView className="flex-1" contentContainerStyle={{ padding: 20, paddingBottom: 32 + insets.bottom }}>
         {required <= 0 ? (
@@ -216,7 +217,7 @@ export default function AddTeamScreen() {
 
             {count < required ? (
               <>
-                <Text className="text-ink font-bold text-base mb-1">Add Players to Your Team</Text>
+                <Text className="text-ink font-black mb-1" style={{ fontSize: 19 }}>Add Players to Your Team</Text>
                 <Text className="text-muted text-sm mb-4">
                   {count}/{required} players added
                 </Text>
@@ -235,7 +236,7 @@ export default function AddTeamScreen() {
               </>
             ) : count === required ? (
               <>
-                <Text className="text-ink font-bold text-base mb-1">Confirm Your Team</Text>
+                <Text className="text-ink font-black mb-1" style={{ fontSize: 19 }}>Confirm Your Team</Text>
                 <Text className="text-muted text-sm mb-4">
                   {squad.name} — {count}/{required} players
                 </Text>
@@ -259,7 +260,7 @@ export default function AddTeamScreen() {
               </>
             ) : (
               <>
-                <Text className="text-ink font-bold text-base mb-1">Select Your Lineup</Text>
+                <Text className="text-ink font-black mb-1" style={{ fontSize: 19 }}>Select Your Lineup</Text>
                 <Text className="text-muted text-sm mb-4">
                   Select exactly {required} player{required === 1 ? "" : "s"} ({pickedIds.size}/{required} selected)
                 </Text>
@@ -307,7 +308,7 @@ export default function AddTeamScreen() {
                     </GradientFill>
                   ) : (
                     <View className="rounded-xl py-4 items-center bg-gray-200">
-                      <Text className="text-muted font-bold text-base">Confirm Team</Text>
+                      <Text className="text-muted" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 18.5, letterSpacing: 0.8, textTransform: "uppercase" }}>Confirm Team</Text>
                     </View>
                   )}
                 </Pressable>

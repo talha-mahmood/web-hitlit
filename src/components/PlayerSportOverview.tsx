@@ -115,7 +115,7 @@ export default function PlayerSportOverview({ sport, fullName }: { sport: Generi
 
       <View className="flex-row mt-3" style={{ gap: 10 }}>
         <StatPanel value={`${totals.winPercent.toFixed(0)}%`} label="Win Rate" color={colors.primary} />
-        {cfg.headline === "goals" ? <StatPanel value={String(totals.goals)} label="Goals" color="#2563EB" /> : null}
+        {cfg.headline === "goals" ? <StatPanel value={String(totals.goals)} label="Goals" color="#2F5BFF" /> : null}
         {cfg.headline === "goals" ? <StatPanel value={String(totals.assists)} label="Assists" color="#7C3AED" /> : null}
       </View>
 

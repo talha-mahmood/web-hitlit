@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Modal, View, Text, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, cardShadow } from "../constants/theme";
-import GradientFill from "./GradientFill";
+import { BrandButton, BrandSheet } from "./BrandForm";
 
 const WEEKDAY_LABELS = ["S", "M", "T", "W", "T", "F", "S"];
 const MONTH_LABELS = [
@@ -67,109 +67,81 @@ export default function CalendarPickerModal({
   const minParsed = minDateIso ? parseIso(minDateIso) : null;
 
   return (
-    <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
-      <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: "rgba(0,0,0,0.45)" }}>
-        <View
-          className="w-full rounded-3xl p-5"
-          style={{ backgroundColor: colors.surface, maxWidth: 380, ...cardShadow }}
+    <BrandSheet
+      visible={visible}
+      onClose={onClose}
+      title={title}
+      subtitle={new Date(y, m, parseIso(selected).d).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
+      footer={
+        <View className="flex-row" style={{ gap: 8 }}>
+          <BrandButton label="Cancel" kind="out" onPress={onClose} style={{ flex: 1 }} />
+          <BrandButton
+            label="Save"
+            onPress={() => {
+              onConfirm(selected);
+              onClose();
+            }}
+            style={{ flex: 1 }}
+          />
+        </View>
+      }
+    >
+      {/* Brandbook calendar: square month arrows, condensed month title,
+          rounded-square day cells with the selected day in Blaze. */}
+      <View className="flex-row items-center justify-between" style={{ marginBottom: 12 }}>
+        <Pressable
+          onPress={() => setCursor((c) => (c.m === 0 ? { y: c.y - 1, m: 11, d: 1 } : { ...c, m: c.m - 1 }))}
+          hitSlop={8}
+          accessibilityLabel="Previous month"
+          className="items-center justify-center"
+          style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceRaised }}
         >
-          <Text className="font-bold text-sm" style={{ color: colors.muted, letterSpacing: 0.3 }}>
-            {title.toUpperCase()}
-          </Text>
-          <Text className="font-extrabold mt-1 mb-4" style={{ color: colors.ink, fontSize: 22 }}>
-            {new Date(y, m, parseIso(selected).d).toLocaleDateString("en-US", {
-              weekday: "short",
-              month: "short",
-              day: "numeric",
-            })}
-          </Text>
+          <Ionicons name="chevron-back" size={16} color={colors.ink} />
+        </Pressable>
+        <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 20, textTransform: "uppercase" }}>
+          {MONTH_LABELS[m]} {y}
+        </Text>
+        <Pressable
+          onPress={() => setCursor((c) => (c.m === 11 ? { y: c.y + 1, m: 0, d: 1 } : { ...c, m: c.m + 1 }))}
+          hitSlop={8}
+          accessibilityLabel="Next month"
+          className="items-center justify-center"
+          style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceRaised }}
+        >
+          <Ionicons name="chevron-forward" size={16} color={colors.ink} />
+        </Pressable>
+      </View>
 
-          <View className="flex-row items-center justify-between mb-3">
-            <Text className="font-bold text-base" style={{ color: colors.ink }}>
-              {MONTH_LABELS[m]} {y}
-            </Text>
-            <View className="flex-row" style={{ gap: 4 }}>
+      <View className="flex-row mb-1">
+        {WEEKDAY_LABELS.map((w, i) => (
+          <View key={i} style={{ width: `${100 / 7}%` }} className="items-center py-1">
+            <Text className="font-bold" style={{ fontSize: 10, color: colors.muted }}>{w}</Text>
+          </View>
+        ))}
+      </View>
+
+      <View className="flex-row flex-wrap">
+        {cells.map((day, i) => {
+          if (day === null) return <View key={i} style={{ width: `${100 / 7}%`, height: 36 }} />;
+          const iso = toIso(y, m, day);
+          const isSelected = iso === selected;
+          const disabled = !!minParsed && iso < toIso(minParsed.y, minParsed.m, minParsed.d);
+          return (
+            <View key={i} style={{ width: `${100 / 7}%`, height: 36 }} className="items-center justify-center">
               <Pressable
-                onPress={() => setCursor((c) => (c.m === 0 ? { y: c.y - 1, m: 11, d: 1 } : { ...c, m: c.m - 1 }))}
-                hitSlop={8}
-                className="items-center justify-center rounded-full"
-                style={{ width: 30, height: 30, backgroundColor: colors.surfaceOverlay }}
+                disabled={disabled}
+                onPress={() => setSelected(iso)}
+                className="items-center justify-center"
+                style={{ width: 34, height: 32, borderRadius: 10, backgroundColor: isSelected ? colors.primary : "transparent" }}
               >
-                <Ionicons name="chevron-back" size={16} color={colors.ink} />
-              </Pressable>
-              <Pressable
-                onPress={() => setCursor((c) => (c.m === 11 ? { y: c.y + 1, m: 0, d: 1 } : { ...c, m: c.m + 1 }))}
-                hitSlop={8}
-                className="items-center justify-center rounded-full"
-                style={{ width: 30, height: 30, backgroundColor: colors.surfaceOverlay }}
-              >
-                <Ionicons name="chevron-forward" size={16} color={colors.ink} />
+                <Text className="font-bold" style={{ fontSize: 12, color: isSelected ? colors.onPrimary : disabled ? colors.border : colors.ink }}>
+                  {day}
+                </Text>
               </Pressable>
             </View>
-          </View>
-
-          <View className="flex-row mb-1">
-            {WEEKDAY_LABELS.map((w, i) => (
-              <View key={i} style={{ width: `${100 / 7}%` }} className="items-center py-1">
-                <Text className="text-xs font-bold" style={{ color: colors.muted }}>
-                  {w}
-                </Text>
-              </View>
-            ))}
-          </View>
-
-          <View className="flex-row flex-wrap">
-            {cells.map((day, i) => {
-              if (day === null) return <View key={i} style={{ width: `${100 / 7}%`, height: 38 }} />;
-              const iso = toIso(y, m, day);
-              const isSelected = iso === selected;
-              const disabled = !!minParsed && iso < toIso(minParsed.y, minParsed.m, minParsed.d);
-              return (
-                <View key={i} style={{ width: `${100 / 7}%`, height: 38 }} className="items-center justify-center">
-                  <Pressable
-                    disabled={disabled}
-                    onPress={() => setSelected(iso)}
-                    className="items-center justify-center rounded-full"
-                    style={{ width: 32, height: 32 }}
-                  >
-                    {isSelected ? (
-                      <GradientFill className="items-center justify-center rounded-full" style={{ width: 32, height: 32 }}>
-                        <Text className="font-bold text-sm text-jazba-white">{day}</Text>
-                      </GradientFill>
-                    ) : (
-                      <Text
-                        className="text-sm"
-                        style={{ color: disabled ? colors.border : colors.ink, fontWeight: isSelected ? "700" : "400" }}
-                      >
-                        {day}
-                      </Text>
-                    )}
-                  </Pressable>
-                </View>
-              );
-            })}
-          </View>
-
-          <View className="flex-row justify-end mt-4" style={{ gap: 20 }}>
-            <Pressable onPress={onClose} hitSlop={8}>
-              <Text className="font-bold text-sm" style={{ color: colors.muted }}>
-                Cancel
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                onConfirm(selected);
-                onClose();
-              }}
-              hitSlop={8}
-            >
-              <Text className="font-bold text-sm" style={{ color: colors.primary }}>
-                OK
-              </Text>
-            </Pressable>
-          </View>
-        </View>
+          );
+        })}
       </View>
-    </Modal>
+    </BrandSheet>
   );
 }

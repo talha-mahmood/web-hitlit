@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, RefreshControl } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -163,14 +165,12 @@ export default function VenueBookingsScreen() {
 
   return (
     <View className="flex-1 bg-gray-100">
-      <View
-        className="flex-row items-center px-4 pb-4 border-b border-border"
+      <BrandHeader
+        className="flex-row items-center px-4 pb-4"
         style={{ paddingTop: insets.top + 16 }}
       >
-        <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="text-base font-bold text-ink flex-1">Bookings</Text>
+        <BrandIconButton onPress={() => navigation.goBack()} />
+        <Text className="text-ink flex-1 font-black" style={{ fontSize: 23 }}>Bookings</Text>
         <Pressable
           onPress={() => setCalendarOpen(true)}
           hitSlop={8}
@@ -193,7 +193,7 @@ export default function VenueBookingsScreen() {
           <Ionicons name="stats-chart-outline" size={14} color={colors.primaryDark} />
           <Text className="text-primary text-xs font-semibold">Analytics</Text>
         </Pressable>
-      </View>
+      </BrandHeader>
 
       {isLoading || !stats ? (
         <View className="px-5"><SkeletonCardRows /></View>

@@ -2,6 +2,11 @@
 // screens (HOME everyone, MANAGE host-only, omitted entirely for non-hosts
 // rather than relabeled, since there's no non-host alternative content for
 // that slot). Route name/params are unchanged ("EventDetail", { eventId }).
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandGameTile } from "../../components/BrandSportVisual";
+import { BrandPill } from "../../components/HomeWideCards";
+import { BrandButton } from "../../components/BrandForm";
 import { useState } from "react";
 import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, RefreshControl, Modal, Switch } from "react-native";
 import Image from "../../components/images/OptimizedImage";
@@ -58,19 +63,18 @@ type HubTab = (typeof HUB_TABS)[number];
 // ── shared pieces ───────────────────────────────────────────────────────────
 
 function HubTabBar({ tabs, active, onChange }: { tabs: readonly HubTab[]; active: HubTab; onChange: (t: HubTab) => void }) {
+  // Brandbook: tabs inside the dark header.
   return (
-    <View style={{ backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-      <View className="flex-row" style={{ paddingHorizontal: 12 }}>
-        {tabs.map((t) => {
-          const isActive = t === active;
-          return (
-            <Pressable key={t} onPress={() => onChange(t)} style={{ paddingHorizontal: 10, paddingTop: 12, paddingBottom: 10 }}>
-              <Text style={{ fontSize: 12, fontWeight: isActive ? "800" : "600", color: isActive ? colors.ink : colors.muted, letterSpacing: 0.3 }}>{t}</Text>
-              <View style={{ height: 2.5, marginTop: 8, borderRadius: 2, backgroundColor: isActive ? colors.ink : "transparent" }} />
-            </Pressable>
-          );
-        })}
-      </View>
+    <View className="flex-row" style={{ marginTop: 16, marginHorizontal: -16, paddingHorizontal: 16, gap: 18, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
+      {tabs.map((t) => {
+        const isActive = t === active;
+        return (
+          <Pressable key={t} onPress={() => onChange(t)} style={{ paddingTop: 13 }}>
+            <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15, color: isActive ? "#FFFFFF" : "rgba(255,255,255,0.5)", letterSpacing: 1.4, textTransform: "uppercase" }}>{t}</Text>
+            <View style={{ height: 3, marginTop: 10, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -193,12 +197,12 @@ function EventPendingRequestRow({
             {location ?? "Location not set"}
           </Text>
         </View>
-        <Pressable onPress={onReject} disabled={disabled} className="border border-border rounded-lg px-3 py-1.5">
-          <Text className="text-muted text-xs font-semibold">Reject</Text>
+        <Pressable onPress={onReject} disabled={disabled} className="border border-border rounded-[10px] px-3 py-1.5">
+          <Text className="text-muted" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase" }}>Reject</Text>
         </Pressable>
         <Pressable onPress={onApprove} disabled={disabled}>
-          <GradientFill className="rounded-lg px-3 py-1.5">
-            <Text className="text-jazba-white text-xs font-semibold">Approve</Text>
+          <GradientFill className="rounded-[10px] px-3 py-1.5">
+            <Text className="text-jazba-white" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase" }}>Approve</Text>
           </GradientFill>
         </Pressable>
       </View>
@@ -208,6 +212,26 @@ function EventPendingRequestRow({
 
 // Shared by both tabs — each fetches it independently (same cached query
 // key), same pattern TournamentHubScreen/GameHubScreen's tabs already use.
+function InfoRowB({ icon, title, sub, subColor, onPress, right, first }: { icon: keyof typeof Ionicons.glyphMap; title: string; sub?: string | null; subColor?: string; onPress?: () => void; right?: React.ReactNode; first?: boolean }) {
+  return (
+    <Pressable
+      disabled={!onPress}
+      onPress={onPress}
+      className="flex-row items-center"
+      style={{ gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: colors.border }}
+    >
+      <View className="items-center justify-center" style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.primaryLight }}>
+        <Ionicons name={icon} size={17} color={colors.primaryDark} />
+      </View>
+      <View className="flex-1">
+        <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>{title}</Text>
+        {sub ? <Text style={{ fontSize: 11.5, marginTop: 1, color: subColor ?? colors.muted }} numberOfLines={1}>{sub}</Text> : null}
+      </View>
+      {right}
+    </Pressable>
+  );
+}
+
 function useEventCore(eventId: string) {
   const userId = useAuthStore((s) => s.session?.user.id);
   const { data: event, isLoading, error, refetch, isRefetching } = useEventDetail(eventId);
@@ -390,43 +414,10 @@ function EventHomeTab({ eventId }: { eventId: string }) {
 
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: colors.surface }}
+      style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={{ paddingBottom: hasJoined ? 40 : 120 }}
       refreshControl={<RefreshControl refreshing={core.isRefetching} onRefresh={core.refetch} />}
     >
-      <LinearGradient
-        colors={["#07301D", colors.primaryDark, "#18C66A"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ paddingVertical: 26, paddingHorizontal: 18 }}
-      >
-        <MaterialCommunityIcons
-          name="calendar-star"
-          size={90}
-          color="white"
-          style={{ position: "absolute", right: -16, bottom: -14, opacity: 0.14, transform: [{ rotate: "-10deg" }] }}
-        />
-        <Text className="text-jazba-white font-extrabold" style={{ fontSize: 22, letterSpacing: 0.4 }} numberOfLines={2}>{event.name}</Text>
-        <View className="flex-row flex-wrap mt-3" style={{ gap: 8 }}>
-          <View style={{ backgroundColor: "rgba(255,255,255,0.18)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
-            <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>{event.event_type}</Text>
-          </View>
-          {!hasEnded && isClosedToJoins && (
-            <View style={{ backgroundColor: "rgba(0,0,0,0.28)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
-              <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>Closed</Text>
-            </View>
-          )}
-          {hasEnded && (
-            <View style={{ backgroundColor: "rgba(0,0,0,0.28)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
-              <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>Ended</Text>
-            </View>
-          )}
-        </View>
-        <View className="flex-row items-center mt-3" style={{ gap: 6 }}>
-          <Ionicons name="calendar-outline" size={13} color="white" />
-          <Text className="text-jazba-white font-semibold" style={{ fontSize: 12 }}>{dateRange}</Text>
-        </View>
-      </LinearGradient>
 
       {myEventInvite && !isInviteDismissed(myEventInvite.id) && (
         <View className="mx-5 mt-5 bg-blue-50 border border-blue-200 rounded-2xl p-4">
@@ -464,102 +455,85 @@ function EventHomeTab({ eventId }: { eventId: string }) {
         </View>
       )}
 
-      <View className="px-4 pt-4">
-        <Text className="font-extrabold" style={{ color: colors.ink, fontSize: 19 }} numberOfLines={2}>{event.name}</Text>
-        {/* Host-only placeholder — a member sees nothing at all for a field
-            the host hasn't set yet, not even "Set Location". */}
-        {(event.location || canManage) && (
-          <Pressable disabled={!canManage} onPress={() => setLocationModalVisible(true)} className="self-start">
-            <Text className="mt-1" style={{ color: event.location ? colors.muted : colors.primary, fontSize: 13 }} numberOfLines={1}>
-              {event.location || "Set Location"}
-            </Text>
-          </Pressable>
-        )}
-        <Text className="mt-0.5" style={{ color: colors.muted, fontSize: 13 }}>{dateRange}</Text>
-        {(!timeNotSet || canManage) && (
-          <Pressable
-            disabled={!canManage}
-            onPress={() => setTimePickerVisible(true)}
-            className="self-start"
-          >
-            <Text className="mt-0.5" style={{ color: timeNotSet ? colors.primary : colors.muted, fontSize: 13 }}>
-              {timeNotSet ? "Select Time" : timeLine}
-            </Text>
-          </Pressable>
-        )}
-        {(isOwner || hasJoined) && (
-          <View className="flex-row items-center mt-0.5" style={{ gap: 6 }}>
-            <Text style={{ color: colors.muted, fontSize: 12 }}>Event ID: {event.event_code}</Text>
-            <Pressable
-              onPress={handleCopyEventCode}
-              hitSlop={8}
-              className="flex-row items-center px-2 py-1 rounded-lg bg-surface"
-              style={{ gap: 4, borderWidth: 1, borderColor: colors.border }}
-            >
-              <Ionicons name={codeCopied ? "checkmark" : "copy-outline"} size={12} color={codeCopied ? colors.primary : colors.muted} />
-              <Text className={`text-xs font-medium ${codeCopied ? "text-primary" : "text-muted"}`}>{codeCopied ? "Copied" : "Copy"}</Text>
-            </Pressable>
-          </View>
-        )}
-        <View className="flex-row flex-wrap mt-2" style={{ gap: 8 }}>
+      <View className="px-3.5" style={{ paddingTop: 20 }}>
+        <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, overflow: "hidden" }}>
+          <InfoRowB
+            first
+            icon="calendar-outline"
+            title={dateRange}
+            sub={timeNotSet ? (canManage ? "Select Time" : null) : timeLine}
+            subColor={timeNotSet ? colors.primaryDark : undefined}
+            onPress={canManage ? () => setTimePickerVisible(true) : undefined}
+          />
+          {(event.location || canManage) && (
+            <InfoRowB
+              icon="location-outline"
+              title={event.location || "Set Location"}
+              onPress={canManage ? () => setLocationModalVisible(true) : undefined}
+            />
+          )}
           {(event.gender !== "mixed" || canManage) && (
-            <Pressable disabled={!canManage} onPress={() => setGenderPickerVisible(true)} style={{ backgroundColor: genderPillColor, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
-              <Text className="font-bold" style={{ color: "white", fontSize: 11 }}>{genderLabel}</Text>
-            </Pressable>
+            <InfoRowB icon="people-outline" title="Open To" sub={genderLabel} onPress={canManage ? () => setGenderPickerVisible(true) : undefined} />
+          )}
+          {(isOwner || hasJoined) && (
+            <InfoRowB
+              icon="copy-outline"
+              title="Event ID"
+              sub={event.event_code}
+              right={
+                <Pressable onPress={handleCopyEventCode} hitSlop={8}>
+                  <BrandPill label={codeCopied ? "Copied" : "Copy"} kind="soft" />
+                </Pressable>
+              }
+            />
           )}
         </View>
       </View>
 
       {!!event.description && (
         <View className="px-3.5 mt-6">
-          <View className="flex-row items-center bg-surface rounded-2xl p-4" style={{ ...cardShadow, gap: 12 }}>
-            <View className="items-center justify-center rounded-full" style={{ width: 40, height: 40, backgroundColor: colors.primaryLight }}>
-              <Ionicons name="megaphone-outline" size={19} color={colors.primaryDark} />
-            </View>
-            <View className="flex-1">
-              <Text className="text-ink font-bold text-base mb-1">About this event</Text>
-              <Text className="text-muted text-sm leading-relaxed">{event.description}</Text>
-            </View>
+          <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 14 }}>
+            <Text className="text-ink font-black" style={{ fontSize: 17 }}>About this event</Text>
+            <Text className="text-ink mt-1.5" style={{ fontSize: 13, lineHeight: 19 }}>{event.description}</Text>
           </View>
         </View>
       )}
 
       <View className="px-3.5 mt-6">
-        <View className="flex-row items-center justify-between mb-3">
-          <Text className="text-ink font-semibold text-sm">Members ({activeMembers.length})</Text>
-          {(isOwner || hasJoined) && !hasEnded && (
-            <Pressable onPress={() => setShowInviteModal(true)} style={primaryButtonShadow}>
-              <LinearGradient
-                colors={[colors.primaryDark, "#18C66A"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  borderRadius: 999,
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                  gap: 4,
-                }}
+        <View className="flex-row items-center mb-3" style={{ gap: 7 }}>
+          <Ionicons name="people" size={17} color={colors.primaryDark} />
+          <Text className="text-ink font-black flex-1" style={{ fontSize: 18.5 }}>Members · {activeMembers.length}</Text>
+        </View>
+        <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, overflow: "hidden" }}>
+          {activeMembers.map((m, i) => {
+            const nm = m.profiles?.full_name ?? "Member";
+            const ini = nm.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
+            const role = m.user_id === event.event_owner_id ? "Host" : m.role === "host" ? "Co-host" : null;
+            return (
+              <Pressable
+                key={m.id}
+                onPress={() => navigation.navigate("PlayerProfile", { userId: m.user_id })}
+                className="flex-row items-center"
+                style={{ gap: 11, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}
               >
-                <Ionicons name="person-add-outline" size={13} color="white" />
-                <Text className="text-jazba-white text-xs font-bold">Invite</Text>
-              </LinearGradient>
-            </Pressable>
-          )}
+                {m.profiles?.avatar ? (
+                  <Image source={{ uri: m.profiles.avatar }} style={{ width: 38, height: 38, borderRadius: 19 }} />
+                ) : (
+                  <View className="items-center justify-center" style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: ["#2F5BFF", "#C2370A", "#15803D", "#6D28D9", "#B45309", "#0369A1", "#BE185D"][nm.length % 7] }}>
+                    <Text style={{ color: "#FFFFFF", fontSize: 12 }} className="font-extrabold">{ini}</Text>
+                  </View>
+                )}
+                <View className="flex-1">
+                  <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>{nm}</Text>
+                  {role ? <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }}>{role}</Text> : null}
+                </View>
+              </Pressable>
+            );
+          })}
         </View>
-        <View className="flex-row flex-wrap" style={{ gap: 12 }}>
-          {activeMembers.map((m) => (
-            <MemberAvatar
-              key={m.id}
-              name={m.profiles?.full_name ?? null}
-              avatar={m.profiles?.avatar ?? null}
-              isOwner={m.user_id === event.event_owner_id}
-              isHost={m.role === "host"}
-              onPressAvatar={() => navigation.navigate("PlayerProfile", { userId: m.user_id })}
-            />
-          ))}
-        </View>
+        {(isOwner || hasJoined) && !hasEnded && (
+          <BrandButton label="Invite" kind="out" icon="person-add-outline" onPress={() => setShowInviteModal(true)} style={{ marginTop: 12 }} />
+        )}
       </View>
 
       {hasJoined && !isOwner && (
@@ -567,9 +541,7 @@ function EventHomeTab({ eventId }: { eventId: string }) {
           {leaveEvent.isPending ? (
             <ActivityIndicator color={colors.primary} />
           ) : (
-            <Pressable onPress={handleLeave} className="border border-danger rounded-xl py-4 items-center">
-              <Text className="text-danger font-semibold">Leave Event</Text>
-            </Pressable>
+            <BrandButton label="Leave Event" kind="dan" onPress={handleLeave} />
           )}
         </View>
       )}
@@ -580,33 +552,21 @@ function EventHomeTab({ eventId }: { eventId: string }) {
             <ActivityIndicator color={colors.primary} />
           ) : hasRequested ? (
             <View style={{ gap: 8 }}>
-              <View className="bg-orange-50 rounded-xl py-3 items-center">
-                <Text className="text-orange-600 font-semibold">Request Sent — Awaiting Host Approval</Text>
-              </View>
-              <Pressable onPress={handleCancelRequest} className="border border-danger rounded-xl py-3 items-center">
-                <Text className="text-danger font-semibold">Cancel Request</Text>
-              </Pressable>
+              <BrandButton label="Request Sent — Awaiting Host Approval" kind="soft" disabled />
+              <BrandButton label="Cancel Request" kind="dan" onPress={handleCancelRequest} />
             </View>
           ) : hasEnded ? (
-            <View className="bg-gray-100 rounded-xl py-4 items-center">
-              <Text className="text-muted font-semibold">This Event Has Ended</Text>
-            </View>
+            <BrandButton label="This Event Has Ended" kind="mute" disabled />
           ) : isClosedToJoins ? (
-            <View className="bg-gray-100 rounded-xl py-4 items-center">
-              <Text className="text-muted font-semibold">Event is Closed</Text>
-            </View>
+            <BrandButton label="Event is Closed" kind="mute" disabled />
           ) : myGenderRestricted ? (
-            <View className="bg-gray-100 rounded-xl py-4 items-center px-6">
+            <View className="rounded-xl py-4 items-center px-6" style={{ backgroundColor: colors.surfaceRaised }}>
               <Text className="text-muted font-semibold text-center">
                 This event is open to {event.gender === "male" ? "male" : "female"} players only, so you can't request to join.
               </Text>
             </View>
           ) : (
-            <Pressable onPress={handleJoin} style={primaryButtonShadow}>
-              <GradientFill className="rounded-xl py-4 items-center">
-                <Text className="text-jazba-white font-semibold text-base">Request to Join</Text>
-              </GradientFill>
-            </Pressable>
+            <BrandButton label="Request to Join" onPress={handleJoin} />
           )}
         </View>
       )}
@@ -910,21 +870,50 @@ export default function EventDetailScreen() {
   const tabs: readonly HubTab[] = canManage ? HUB_TABS : (["HOME"] as const);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surface }}>
-      <View className="flex-row items-center px-4 pb-3" style={{ paddingTop: insets.top + 10, backgroundColor: colors.surface }}>
-        <Pressable onPress={() => navigation.goBack()} hitSlop={8} className="mr-3">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="font-extrabold flex-1 text-center" style={{ color: colors.ink, fontSize: 17, marginRight: canOpenChat ? 0 : 22 }}>
-          Event
-        </Text>
-        {canOpenChat && (
-          <Pressable onPress={() => navigation.navigate("EventChat", { eventId, eventName: event?.name })} hitSlop={8} className="ml-3">
-            <ChatIcon size={22} unreadCount={chatUnreadCount} />
-          </Pressable>
-        )}
-      </View>
-      <HubTabBar tabs={tabs} active={activeTab} onChange={setActiveTab} />
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <BrandHeaderTitle title="Event" />
+          {canOpenChat && (
+            <Pressable
+              onPress={() => navigation.navigate("EventChat", { eventId, eventName: event?.name })}
+              hitSlop={8}
+              accessibilityLabel="Open chat"
+              className="items-center justify-center"
+              style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.1)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}
+            >
+              <ChatIcon size={20} unreadCount={chatUnreadCount} />
+            </Pressable>
+          )}
+        </View>
+        {event ? (
+          <>
+            <View className="flex-row items-center" style={{ gap: 12, marginTop: 16 }}>
+              <BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={54} />
+              <View className="flex-1">
+                <Text numberOfLines={2} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 26, lineHeight: 26, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 3 }}>
+                  {event.name}
+                </Text>
+                <Text numberOfLines={1} style={{ fontSize: 11.5, color: "rgba(255,255,255,0.7)", marginTop: 3 }}>
+                  {[formatDateOnly(event.event_date), event.location].filter(Boolean).join(" · ")}
+                </Text>
+              </View>
+            </View>
+            <View className="flex-row flex-wrap" style={{ gap: 6, marginTop: 12 }}>
+              {[
+                event.join_requests_blocked ? { label: "Closed", bg: "#5E5E73" } : { label: "Open", bg: "#15803D" },
+                { label: event.gender === "male" ? "Male Only" : event.gender === "female" ? "Female Only" : "Everyone", bg: "rgba(255,255,255,0.12)" },
+              ].map((c) => (
+                <View key={c.label} style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, backgroundColor: c.bg, justifyContent: "center" }}>
+                  <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, letterSpacing: 1.1, textTransform: "uppercase", color: "#FFFFFF" }}>{c.label}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
+        <HubTabBar tabs={tabs} active={activeTab} onChange={setActiveTab} />
+      </BrandHeader>
       <View style={{ flex: 1 }}>
         {activeTab === "HOME" && <EventHomeTab eventId={eventId} />}
         {activeTab === "MANAGE" && canManage && <EventManageTab eventId={eventId} />}

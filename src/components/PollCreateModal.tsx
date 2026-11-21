@@ -64,16 +64,16 @@ export default function PollCreateModal({
             keyboard instead of leaving fields hidden behind it. */}
         <KeyboardAvoidingView behavior="padding">
           <View
-            className="bg-surface rounded-t-3xl"
+            className="bg-sheet rounded-t-[26px]"
             style={{ paddingBottom: 20 + insets.bottom, maxHeight: MODAL_MAX_HEIGHT, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
           >
             <View className="items-center pt-2.5 pb-1">
-              <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border }} />
+              <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border }} />
             </View>
 
             <View className="flex-row items-start justify-between px-5 pt-3 pb-4">
               <View className="flex-1">
-                <Text className="text-ink font-extrabold" style={{ fontSize: 22 }}>
+                <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 25, lineHeight: 27, textTransform: "uppercase" }}>
                   Create Poll
                 </Text>
                 <Text className="text-muted" style={{ fontSize: 13.5, marginTop: 2 }}>

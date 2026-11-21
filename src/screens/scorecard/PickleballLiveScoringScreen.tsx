@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandButton } from "../../components/BrandForm";
+import { OnPrimaryContext } from "../../lib/fontPolyfill";
 import { useQueryClient } from "@tanstack/react-query";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert } from "react-native";
 import Image from "../../components/images/OptimizedImage";
@@ -259,29 +263,29 @@ export default function PickleballLiveScoringScreen() {
   if (state.isComplete && state.winner) {
     const winnerName = state.winner === "A" ? match.team_a_name : match.team_b_name;
     return (
-      <View className="flex-1 bg-app" style={{ paddingTop: insets.top + 16 }}>
-        <View className="flex-row items-center px-4 pb-3" style={{ gap: 6 }}>
-          <Pressable onPress={() => leaveScorecard()} hitSlop={8} className="p-1">
-            <Ionicons name="arrow-back" size={22} color={colors.ink} />
-          </Pressable>
-          <View className="flex-1">
-            <Text className="text-ink font-extrabold text-base" numberOfLines={1}>Match Complete</Text>
-            <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>Pickleball</Text>
+      <View className="flex-1 bg-app">
+        <BrandHeader style={{ paddingTop: insets.top + 16, paddingBottom: 14, marginBottom: 14 }}>
+          <View className="flex-row items-center px-4 pb-3" style={{ gap: 6 }}>
+            <BrandIconButton onPress={() => leaveScorecard()} />
+            <View className="flex-1">
+              <Text className="text-ink font-black" numberOfLines={1} style={{ fontSize: 23 }}>Match Complete</Text>
+              <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>Pickleball</Text>
+            </View>
+            <Pressable onPress={handleGenerateMatchReport} disabled={generatingReport}>
+              <GradientFill className="flex-row items-center rounded-full px-4 py-2.5" style={{ gap: 6 }}>
+                {generatingReport ? (
+                  <ActivityIndicator size="small" color="white" />
+                ) : (
+                  <>
+                    <Ionicons name="document-text-outline" size={18} color="white" />
+                    <Text className="text-jazba-white font-bold text-sm">Generate Match Report</Text>
+                  </>
+                )}
+              </GradientFill>
+            </Pressable>
           </View>
-          <Pressable onPress={handleGenerateMatchReport} disabled={generatingReport}>
-            <GradientFill className="flex-row items-center rounded-full px-4 py-2.5" style={{ gap: 6 }}>
-              {generatingReport ? (
-                <ActivityIndicator size="small" color="white" />
-              ) : (
-                <>
-                  <Ionicons name="document-text-outline" size={18} color="white" />
-                  <Text className="text-jazba-white font-bold text-sm">Generate Match Report</Text>
-                </>
-              )}
-            </GradientFill>
-          </Pressable>
-        </View>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 4, paddingBottom: 40 }}>
+        </BrandHeader>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 0, paddingBottom: 40 }}>
           {/* Team crests + final score, with a winner ribbon */}
           <View className="bg-surface rounded-2xl mb-4 overflow-hidden" style={{ ...cardShadow, position: "relative" }}>
             <View
@@ -295,7 +299,7 @@ export default function PickleballLiveScoringScreen() {
               style={{
                 position: "absolute", top: 0, right: 0, width: 0, height: 0,
                 borderTopWidth: 56, borderLeftWidth: 56,
-                borderTopColor: "#1D4ED8", borderLeftColor: "transparent",
+                borderTopColor: "#2448D6", borderLeftColor: "transparent",
               }}
             />
             <View className="p-5 items-center">
@@ -321,13 +325,13 @@ export default function PickleballLiveScoringScreen() {
                     <Text className="text-muted font-bold" style={{ fontSize: 22 }}>-</Text>
                     <Text className="text-ink font-extrabold" style={{ fontSize: 42 }}>{state.gamesWonB}</Text>
                   </View>
-                  <View className="rounded-full px-3 py-1 mt-2 bg-gray-100">
-                    <Text className="text-muted text-xs font-extrabold" style={{ letterSpacing: 0.5 }}>GAMES</Text>
+                  <View className="rounded-[10px] px-3 py-1 mt-2 bg-gray-100">
+                    <Text className="text-muted" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase" }}>GAMES</Text>
                   </View>
                 </View>
 
                 <View className="items-center" style={{ width: 92 }}>
-                  <TeamCrest color="#1D4ED8" icon="table-tennis" />
+                  <TeamCrest color="#2448D6" icon="table-tennis" />
                   <Text className="text-ink font-bold text-sm mt-2 text-center" numberOfLines={1}>{match.team_b_name}</Text>
                 </View>
               </View>
@@ -340,7 +344,7 @@ export default function PickleballLiveScoringScreen() {
               <View key={i} className="flex-row items-center justify-between bg-gray-50 rounded-xl px-4 py-2.5">
                 <View className="flex-row items-center" style={{ gap: 8 }}>
                   <Ionicons name="time-outline" size={14} color={colors.muted} />
-                  <Text className="text-muted text-xs font-bold" style={{ letterSpacing: 0.5 }}>GAME {i + 1}</Text>
+                  <Text className="text-muted" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15.5, letterSpacing: 0.8, textTransform: "uppercase" }}>GAME {i + 1}</Text>
                 </View>
                 <Text className="text-ink font-bold text-sm">
                   {game.scoreA} - {game.scoreB}
@@ -351,7 +355,7 @@ export default function PickleballLiveScoringScreen() {
 
           <Pressable onPress={() => leaveScorecard()} style={primaryButtonShadow}>
             <LinearGradient
-              colors={[colors.primary, colors.primaryDark]}
+              colors={[colors.primary, colors.primaryDeep]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={{ borderRadius: 16, overflow: "hidden", flexDirection: "row", alignItems: "center", justifyContent: "center", paddingVertical: 16 }}
@@ -366,27 +370,20 @@ export default function PickleballLiveScoringScreen() {
   }
 
   return (
-    <View className="flex-1 bg-app" style={{ paddingTop: insets.top + 16 }}>
-      <View className="flex-row items-center px-4 pb-3" style={{ gap: 8 }}>
-        <Pressable onPress={() => leaveScorecard()} hitSlop={8} className="p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <View className="flex-row items-center px-2.5 py-1 rounded-full bg-red-500" style={{ gap: 5 }}>
-          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: "#FFFFFF" }} />
-          <Text className="text-jazba-white text-xs font-bold">LIVE</Text>
+    <View className="flex-1 bg-app">
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18, marginBottom: 16 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => leaveScorecard()} />
+          <BrandHeaderTitle title="Pickleball" subtitle={`${match.team_a_name} vs ${match.team_b_name} · ${isDoubles ? "Doubles" : "Singles"}`} />
+          <ScoringCodeBadge code={match.scoring_code} variant="dark" />
+          <View className="flex-row items-center" style={{ gap: 5 }}>
+            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.blaze }} />
+            <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14, letterSpacing: 1.2, color: "#FF7A45" }}>LIVE</Text>
+          </View>
         </View>
-        <View className="flex-1">
-          <Text className="text-ink font-extrabold text-base" numberOfLines={1}>
-            {match.team_a_name} vs {match.team_b_name}
-          </Text>
-          <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>
-            {isDoubles ? "Doubles" : "Singles"} · Pickleball
-          </Text>
-        </View>
-        <ScoringCodeBadge code={match.scoring_code} />
-      </View>
+      </BrandHeader>
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 4, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 0, paddingBottom: 40 }}>
         {(!isOnline || pendingCount > 0) && (
           <View
             className="flex-row items-center rounded-2xl px-3.5 py-2.5 mb-4"
@@ -431,7 +428,7 @@ export default function PickleballLiveScoringScreen() {
 
             <View
               className="flex-1 bg-app rounded-2xl overflow-hidden"
-              style={{ ...cardShadow, borderWidth: 1, borderColor: colors.border, borderRightWidth: 4, borderRightColor: "#1D4ED8" }}
+              style={{ ...cardShadow, borderWidth: 1, borderColor: colors.border, borderRightWidth: 4, borderRightColor: "#2448D6" }}
             >
               <View className="p-3" style={{ alignItems: "flex-end" }}>
                 <Text className="text-ink font-extrabold text-base text-right" numberOfLines={1}>{match.team_b_name}</Text>
@@ -440,7 +437,7 @@ export default function PickleballLiveScoringScreen() {
                     {teamBPlayerNames.map((p, i) => (
                       <View key={i} className="flex-row items-center" style={{ gap: 6 }}>
                         <Text className="text-ink text-xs font-medium" numberOfLines={1}>{p}</Text>
-                        <PlayerAvatar name={p} color="#1D4ED8" bg="#DBEAFE" />
+                        <PlayerAvatar name={p} color="#2448D6" bg="#E5EBFF" />
                       </View>
                     ))}
                   </View>
@@ -496,7 +493,7 @@ export default function PickleballLiveScoringScreen() {
           </View>
           <View className="flex-row items-center">
             <View className="flex-row items-center" style={{ flex: 1.4, gap: 6 }}>
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#1D4ED8" }} />
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#2448D6" }} />
               <Text className="text-ink font-semibold text-sm flex-1" numberOfLines={1}>{match.team_b_name}</Text>
             </View>
             {state.games.map((g, i) => (
@@ -518,18 +515,18 @@ export default function PickleballLiveScoringScreen() {
             <View className="flex-row items-center" style={{ gap: 16 }}>
               <ScorePill value={currentGame.scoreA} color={colors.primary} bg={colors.primaryLight} />
               <Text className="text-muted font-bold" style={{ fontSize: 20 }}>-</Text>
-              <ScorePill value={currentGame.scoreB} color="#1D4ED8" bg="#DBEAFE" />
+              <ScorePill value={currentGame.scoreB} color="#2448D6" bg="#E5EBFF" />
             </View>
 
             {traditionalScore && (
-              <View className="rounded-full px-3 py-1 mt-3 border bg-surface" style={{ borderColor: colors.border }}>
-                <Text className="text-ink text-xs font-bold">{traditionalScore}</Text>
+              <View className="rounded-[10px] px-3 py-1 mt-3 border bg-surface" style={{ borderColor: colors.border }}>
+                <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase" }}>{traditionalScore}</Text>
               </View>
             )}
 
             {state.indicator && (
-              <View className="rounded-full px-3 py-1 mt-3" style={{ backgroundColor: colors.primaryLight }}>
-                <Text className="text-xs font-extrabold" style={{ color: colors.primaryDark }}>
+              <View className="rounded-[10px] px-3 py-1 mt-3" style={{ backgroundColor: colors.primaryLight }}>
+                <Text className="" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase", color: colors.primaryDark }}>
                   {INDICATOR_LABEL[state.indicator]}
                   {state.indicatorFor ? ` — ${state.indicatorFor === "A" ? match.team_a_name : match.team_b_name}` : ""}
                 </Text>
@@ -574,12 +571,12 @@ export default function PickleballLiveScoringScreen() {
                         style={{
                           width: 28,
                           height: 28,
-                          backgroundColor: r.winner === "A" ? colors.primaryLight : "#DBEAFE",
+                          backgroundColor: r.winner === "A" ? colors.primaryLight : "#E5EBFF",
                         }}
                       >
                         <Text
                           className="font-bold text-xs"
-                          style={{ color: r.winner === "A" ? colors.primaryDark : "#1D4ED8" }}
+                          style={{ color: r.winner === "A" ? colors.onPrimary : "#FFFFFF" }}
                         >
                           {r.winner}
                         </Text>
@@ -601,31 +598,34 @@ export default function PickleballLiveScoringScreen() {
         {isScorer && (
           <View style={{ gap: 10 }}>
             <View pointerEvents={addRally.isPending ? "none" : "auto"} style={{ gap: 10 }}>
-              <GradientActionButton
-                onPress={() => handleRally("A")}
-                colors={[colors.primary, colors.primaryDark]}
-                icon="add"
-                label={`${match.team_a_name} Point`}
-                watermarkIcon="disc-outline"
-                style={addRally.isPending ? undefined : primaryButtonShadow}
-              />
-              <GradientActionButton
-                onPress={() => handleRally("B")}
-                colors={["#2563EB", "#1D4ED8"]}
-                icon="add"
-                label={`${match.team_b_name} Point`}
-                watermarkIcon="disc-outline"
-                style={addRally.isPending ? undefined : primaryButtonShadow}
-              />
+              <View className="flex-row" style={{ gap: 8 }}>
+              {(["A", "B"] as const).map((team) => (
+                <OnPrimaryContext.Provider key={team} value={team === "A"}>
+                  <Pressable
+                    onPress={() => handleRally(team)}
+                    className="flex-1 items-center justify-center"
+                    style={{
+                      height: 74,
+                      borderRadius: 16,
+                      backgroundColor: team === "A" ? colors.primary : "#2F5BFF",
+                      shadowColor: team === "A" ? colors.primary : "#2F5BFF",
+                      shadowOpacity: 0.35,
+                      shadowRadius: 11,
+                      shadowOffset: { width: 0, height: 8 },
+                      elevation: 6,
+                    }}
+                  >
+                    <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 22, color: team === "A" ? colors.onPrimary : "#FFFFFF" }}>+ POINT</Text>
+                    <Text numberOfLines={1} style={{ fontSize: 9.5, letterSpacing: 1.1, color: team === "A" ? colors.onPrimary : "rgba(255,255,255,0.85)", paddingHorizontal: 8 }} className="font-bold">
+                      {(team === "A" ? match.team_a_name : match.team_b_name).toUpperCase()}
+                    </Text>
+                  </Pressable>
+                </OnPrimaryContext.Provider>
+              ))}
+            </View>
             </View>
 
-            <OutlineActionButton
-              onPress={handleUndo}
-              disabled={rallies.length === 0 || deleteLastRally.isPending}
-              icon="arrow-undo-outline"
-              label="Undo Last Point"
-              style={{ marginTop: 2, opacity: rallies.length === 0 ? 0.5 : 1 }}
-            />
+            <BrandButton kind="out" icon="arrow-undo-outline" label="Undo Last Point" onPress={handleUndo} disabled={rallies.length === 0 || deleteLastRally.isPending} style={{ marginTop: 2 }} />
           </View>
         )}
       </ScrollView>

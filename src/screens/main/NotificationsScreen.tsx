@@ -1,4 +1,7 @@
 import { useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandPill } from "../../components/HomeWideCards";
 import { View, Text, FlatList, Pressable, ActivityIndicator, RefreshControl, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, type CompositeNavigationProp } from "@react-navigation/native";
@@ -25,7 +28,7 @@ import {
 } from "../../hooks/useInvites";
 import { useAcceptFriendRequest, useDeclineFriendRequest, useFriendRequestStatuses } from "../../hooks/useFriends";
 import type { NotificationRow } from "../../lib/api/notifications";
-import { colors } from "../../constants/theme";
+import { colors, cardShadow } from "../../constants/theme";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { resolveNotificationTarget } from "../../lib/notificationTarget";
 import GradientFill from "../../components/GradientFill";
@@ -54,10 +57,10 @@ const TYPE_META: Record<string, { icon: keyof typeof Ionicons.glyphMap; color: s
   team_removed: { icon: "exit-outline", color: "#DC2626", bg: "bg-red-50" },
   game_cancelled: { icon: "alert-circle", color: "#DC2626", bg: "bg-red-50" },
   team_pending_approval: { icon: "hourglass", color: "#D97706", bg: "bg-yellow-50" },
-  game_invite: { icon: "mail", color: "#3B82F6", bg: "bg-blue-50" },
-  squad_invite: { icon: "mail", color: "#3B82F6", bg: "bg-blue-50" },
-  team_invite: { icon: "mail", color: "#3B82F6", bg: "bg-blue-50" },
-  event_invite: { icon: "mail", color: "#3B82F6", bg: "bg-blue-50" },
+  game_invite: { icon: "mail", color: "#4F72FF", bg: "bg-blue-50" },
+  squad_invite: { icon: "mail", color: "#4F72FF", bg: "bg-blue-50" },
+  team_invite: { icon: "mail", color: "#4F72FF", bg: "bg-blue-50" },
+  event_invite: { icon: "mail", color: "#4F72FF", bg: "bg-blue-50" },
   game_invite_accepted: { icon: "checkmark-circle", color: "#16A34A", bg: "bg-green-50" },
   squad_invite_accepted: { icon: "checkmark-circle", color: "#16A34A", bg: "bg-green-50" },
   team_invite_accepted: { icon: "checkmark-circle", color: "#16A34A", bg: "bg-green-50" },
@@ -66,7 +69,7 @@ const TYPE_META: Record<string, { icon: keyof typeof Ionicons.glyphMap; color: s
   squad_invite_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
   team_invite_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
   event_invite_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
-  community_reply: { icon: "chatbubble-ellipses", color: "#3B82F6", bg: "bg-blue-50" },
+  community_reply: { icon: "chatbubble-ellipses", color: "#4F72FF", bg: "bg-blue-50" },
   followed_post: { icon: "chatbubble-ellipses", get color() { return colors.primary; }, bg: "bg-primary-light" },
   team_challenge_received: { icon: "football", get color() { return colors.primary; }, bg: "bg-primary-light" },
   team_challenge_accepted: { icon: "checkmark-circle", get color() { return colors.primary; }, bg: "bg-primary-light" },
@@ -136,71 +139,53 @@ function NotificationCard({
   const meta = TYPE_META[notification.type ?? ""] ?? { icon: "notifications" as const, color: colors.muted, bg: "bg-gray-50" };
   const unread = !notification.is_read;
 
+  // Brandbook notification row: icon circle, bold title, "body · time"
+  // line, inline Approve / Decline pills, and a small trash icon. Unread rows
+  // carry a soft Blaze tint.
   return (
     <Pressable
       onPress={onPress}
-      className="flex-row items-center mb-3.5 px-4 py-3.5"
+      className="flex-row items-start"
       style={{
         gap: 12,
-        minHeight: 112,
-        borderRadius: 24,
+        paddingHorizontal: 14,
+        paddingVertical: 13,
+        marginBottom: 8,
+        borderRadius: 18,
         backgroundColor: unread ? colors.primaryLight : colors.surface,
         borderWidth: 1,
-        borderColor: unread ? `${colors.primary}40` : colors.border,
+        borderColor: unread ? "transparent" : colors.border,
+        ...cardShadow,
       }}
     >
-      <View className="h-11 w-11 rounded-full items-center justify-center" style={{ backgroundColor: colors.infoLight }}>
-        <Ionicons name={meta.icon} size={21} color={meta.color} />
+      <View className="items-center justify-center" style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: colors.surfaceRaised }}>
+        <Ionicons name={meta.icon} size={17} color={colors.primaryDark} />
       </View>
-      <View className="flex-1" style={{ gap: 2 }}>
-        <View className="flex-row items-center" style={{ gap: 8 }}>
-          <Text className="text-ink font-bold flex-1" style={{ fontSize: 16, lineHeight: 22 }} numberOfLines={1}>
-            {notification.title}
-          </Text>
-          {unread && <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colors.primary }} />}
-        </View>
-        {notification.body && (
-          <Text className="text-muted" style={{ fontSize: 14, lineHeight: 19 }} numberOfLines={2}>
-            {notification.body}
-          </Text>
-        )}
-        <Text className="text-muted mt-1" style={{ fontSize: 13 }}>{timeAgo(notification.created_at)}</Text>
+      <View className="flex-1">
+        <Text className="text-ink font-bold" style={{ fontSize: 13.5, lineHeight: 18 }} numberOfLines={2}>
+          {notification.title}
+        </Text>
+        <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 2 }} numberOfLines={2}>
+          {notification.body ? `${notification.body} · ` : ""}{timeAgo(notification.created_at)}
+        </Text>
         {inviteActions && (
-          <View className="flex-row mt-3" style={{ gap: 8 }}>
-            <Pressable
-              onPress={inviteActions.onDecline}
-              disabled={inviteActions.isResponding}
-              className="flex-1 border border-danger rounded-lg py-2 items-center"
-            >
-              <Text className="text-danger text-xs font-semibold">Decline</Text>
+          <View className="flex-row" style={{ gap: 6, marginTop: 9 }}>
+            <Pressable onPress={inviteActions.onApprove} disabled={inviteActions.isResponding}>
+              {inviteActions.isResponding ? <ActivityIndicator size="small" color={colors.primary} /> : <BrandPill label="Approve" kind="pri" />}
             </Pressable>
-            <Pressable
-              onPress={inviteActions.onApprove}
-              disabled={inviteActions.isResponding}
-              className="flex-1"
-            >
-              <GradientFill className="rounded-lg py-2 items-center">
-                {inviteActions.isResponding ? (
-                  <ActivityIndicator size="small" color="white" />
-                ) : (
-                  <Text className="text-jazba-white text-xs font-semibold">Approve</Text>
-                )}
-              </GradientFill>
+            <Pressable onPress={inviteActions.onDecline} disabled={inviteActions.isResponding}>
+              <BrandPill label="Decline" kind="line" />
             </Pressable>
           </View>
         )}
         {resolvedInviteLabel && (
-          <View className="mt-3">
-            <Text
-              className={`text-xs font-semibold ${resolvedInviteLabel === "Approved" ? "text-primary" : "text-danger"}`}
-            >
-              {resolvedInviteLabel}
-            </Text>
+          <View className="flex-row" style={{ marginTop: 8 }}>
+            <BrandPill label={resolvedInviteLabel} kind={resolvedInviteLabel === "Approved" ? "soft" : "mute"} />
           </View>
         )}
       </View>
-      <Pressable onPress={onDelete} hitSlop={10} className="p-1">
-        <Ionicons name="trash-outline" size={22} color={colors.danger} />
+      <Pressable onPress={onDelete} hitSlop={10} accessibilityLabel="Delete notification">
+        <Ionicons name="trash-outline" size={15} color={colors.muted} />
       </Pressable>
     </Pressable>
   );
@@ -389,37 +374,23 @@ export default function NotificationsScreen() {
   };
 
   return (
-    <View className="flex-1 bg-app" style={{ paddingTop: insets.top + 12 }}>
-      <View className="flex-row items-center justify-center px-6 mb-7" style={{ minHeight: 52 }}>
-        <Pressable
-          onPress={() => navigation.goBack()}
-          className="h-12 w-12 items-center justify-center rounded-full border border-border"
-          style={{ position: "absolute", left: 16, backgroundColor: colors.surfaceRaised }}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="text-2xl font-bold text-ink">Notifications</Text>
-      </View>
-
-      <View className="flex-row items-center justify-between px-6 mb-4">
-        <Text className="text-muted" style={{ fontSize: 16 }}>
-          {notifications?.filter((item) => !item.is_read).length ?? 0} unread
-        </Text>
-        <View className="flex-row items-center" style={{ gap: 18 }}>
+    <View className="flex-1 bg-app">
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <BrandHeaderTitle
+            title="Notifications"
+            subtitle={`${notifications?.filter((item) => !item.is_read).length ?? 0} unread`}
+          />
           {hasUnread && (
-            <Pressable onPress={() => markAllRead.mutate()} disabled={markAllRead.isPending}>
-              <Text className="text-primary font-semibold" style={{ fontSize: 16 }}>Mark all read</Text>
-            </Pressable>
+            <BrandHeaderPill label="Mark all read" onPress={() => markAllRead.mutate()} />
           )}
           {(notifications?.length ?? 0) > 0 && (
-            <Pressable onPress={handleDeleteAll} disabled={deleteAll.isPending} hitSlop={8} accessibilityLabel="Delete all notifications">
-              <Ionicons name="trash-outline" size={19} color={colors.danger} />
-            </Pressable>
+            <BrandIconButton icon="trash-outline" accessibilityLabel="Delete all notifications" onPress={deleteAll.isPending ? undefined : handleDeleteAll} />
           )}
         </View>
-      </View>
+      </BrandHeader>
+      <View style={{ height: 18 }} />
 
       {isLoading ? (
         <View className="px-5"><SkeletonCardRows /></View>
@@ -432,7 +403,7 @@ export default function NotificationsScreen() {
           ListEmptyComponent={
             <View className="items-center mt-16" style={{ gap: 12 }}>
               <Ionicons name="notifications-outline" size={48} color={colors.border} />
-              <Text className="text-ink font-semibold text-base">No notifications yet</Text>
+              <Text className="text-ink font-black" style={{ fontSize: 19 }}>No notifications yet</Text>
               <Text className="text-muted text-sm text-center px-8">
                 You'll see updates here when something happens with your games, squads, or
                 tournaments.

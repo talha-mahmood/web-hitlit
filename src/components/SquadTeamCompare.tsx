@@ -42,7 +42,7 @@ function PickTeamModal({
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View className="flex-1 bg-black/40 justify-end">
-        <View className="bg-surface rounded-t-3xl px-5 pt-5" style={{ maxHeight: "80%", paddingBottom: 32 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}>
+        <View className="bg-sheet rounded-t-[26px] px-5 pt-5" style={{ maxHeight: "80%", paddingBottom: 32 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}>
           <View className="flex-row items-center justify-between mb-4">
             <Text className="text-lg font-bold text-ink">Select a Team</Text>
             <Pressable onPress={onClose} hitSlop={8}>

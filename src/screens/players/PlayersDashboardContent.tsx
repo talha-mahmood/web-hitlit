@@ -17,64 +17,50 @@ function PlayerRow({
   player,
   rank,
   onPress,
+  divider = false,
 }: {
   player: TopPlayer;
   rank: number;
   onPress: () => void;
+  divider?: boolean;
 }) {
   const rating = computeRankingRating(player);
   const tier = getRatingTierInfo(rating);
   const initials = (player.fullName ?? "?").charAt(0).toUpperCase();
   const rankLabel = rank < 10 ? `0${rank}` : `${rank}`;
 
+  const avatarBg = ["#2F5BFF", "#C2370A", "#15803D", "#6D28D9", "#B45309", "#0369A1", "#BE185D"][(player.fullName ?? "").length % 7];
+  const twoInitials = (player.fullName ?? "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || initials;
+
+  // Brandbook player row: initials avatar, name, a short sub line and the
+  // condensed rating with its tier flame on the right.
   return (
-    <Bouncy
+    <Pressable
       onPress={onPress}
-      scaleTo={0.98}
-      style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 16 }}
-      className="mb-3"
+      className="flex-row items-center bg-surface"
+      style={{ gap: 11, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: divider ? 1 : 0, borderTopColor: colors.border }}
+      accessibilityLabel={`${player.fullName ?? "Player"}, rank ${rankLabel}`}
     >
-      <View className="flex-row items-center border border-border rounded-2xl bg-surface px-4 py-3">
-        {player.avatar ? (
-          <Image source={{ uri: player.avatar }} className="w-12 h-12 rounded-full bg-primary-light mr-3" />
-        ) : (
-          <View className="w-12 h-12 rounded-full bg-primary-light items-center justify-center mr-3">
-            <Text className="text-primary font-bold">{initials}</Text>
-          </View>
-        )}
-        <View className="flex-1 mr-2">
-          <View className="flex-row items-center" style={{ gap: 6 }}>
-            <GradientFill style={{ width: 7, height: 7, borderRadius: 3.5 }} />
-            <Text className="text-ink font-bold text-sm" numberOfLines={1}>
-              {player.fullName ?? "Player"}
-            </Text>
-          </View>
-          <Text className="text-muted text-xs mt-1" numberOfLines={1}>
-            {player.gamesPlayedTotal} games · {player.tournamentsPlayedTotal} tournaments
-          </Text>
-          <View className="flex-row items-center mt-1" style={{ gap: 6 }}>
-            <View
-              className="items-center justify-center rounded-full"
-              style={{ width: 18, height: 18, backgroundColor: tier.bg }}
-            >
-              <Ionicons name="flame" size={11} color={tier.color} />
-            </View>
-            <Text className="text-muted text-xs" numberOfLines={1} style={{ opacity: 0.8, flexShrink: 1 }}>
-              Rating {rating} · {tier.label}
-            </Text>
-            <View className="flex-row items-center" style={{ gap: 3 }}>
-              <Ionicons name="people-outline" size={12} color={colors.muted} />
-              <Text className="text-muted text-xs" numberOfLines={1} style={{ opacity: 0.8 }}>
-                {player.followerCount} follower{player.followerCount === 1 ? "" : "s"}
-              </Text>
-            </View>
-          </View>
+      {player.avatar ? (
+        <Image source={{ uri: player.avatar }} style={{ width: 38, height: 38, borderRadius: 19 }} />
+      ) : (
+        <View className="items-center justify-center" style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: avatarBg }}>
+          <Text style={{ color: "#FFFFFF", fontSize: 12 }} className="font-extrabold">{twoInitials}</Text>
         </View>
-        <Text className="text-muted font-semibold text-xs">
-          # {rankLabel}
+      )}
+      <View className="flex-1">
+        <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>
+          {player.fullName ?? "Player"}
+        </Text>
+        <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }} numberOfLines={1}>
+          {player.gamesPlayedTotal} games · {tier.label} · {player.followerCount} follower{player.followerCount === 1 ? "" : "s"}
         </Text>
       </View>
-    </Bouncy>
+      <Ionicons name="flame" size={13} color={tier.color} />
+      <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 21, minWidth: 30, textAlign: "right" }}>
+        {rating}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -127,37 +113,32 @@ export default function PlayersDashboardContent({
   // (SquadsListScreen, GamesListScreen, VenuesListScreen, …) rather than a
   // bare spinner replacing the whole screen.
   const searchAndFilterRow = (
-    <View className="mb-1 flex-row items-center px-3.5 pt-1" style={{ gap: 10 }}>
-      <View className="flex-1">
-        <FieldInput
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search players by name or ID"
-          autoCorrect={false}
-          returnKeyType="search"
-          left={<Ionicons name="search-outline" size={18} color={colors.muted} style={{ marginRight: 8 }} />}
-          right={
-            search ? (
-              <Ionicons name="close-circle" size={18} color={colors.muted} onPress={() => setSearch("")} />
-            ) : undefined
-          }
-        />
+    <View className="px-3.5" style={{ paddingTop: 14 }}>
+      <FieldInput
+        value={search}
+        onChangeText={setSearch}
+        placeholder="Search players by name or ID"
+        autoCorrect={false}
+        returnKeyType="search"
+        left={<Ionicons name="search-outline" size={18} color={colors.muted} style={{ marginRight: 8 }} />}
+        right={
+          search ? (
+            <Ionicons name="close-circle" size={18} color={colors.muted} onPress={() => setSearch("")} />
+          ) : undefined
+        }
+      />
+      <View className="flex-row justify-end" style={{ marginTop: 12, marginBottom: 10 }}>
+        <Pressable
+          onPress={() => setSportSheetOpen(true)}
+          className="flex-row items-center bg-surface border border-border"
+          style={{ height: 34, paddingHorizontal: 14, borderRadius: 999, gap: 6, ...cardShadow }}
+        >
+          <Ionicons name="options-outline" size={14} color={colors.primaryDark} />
+          <Text className="font-bold" style={{ fontSize: 12.5, color: colors.inkSecondary }}>
+            {sportId ? (sports ?? []).find((sp) => sp.id === sportId)?.name ?? "Sport" : "Sport"}
+          </Text>
+        </Pressable>
       </View>
-      <Pressable
-        onPress={() => setSportSheetOpen(true)}
-        className="items-center justify-center bg-surface"
-        style={{ width: 48, height: 48, borderRadius: 16, borderWidth: 1.5, borderColor: colors.border, ...cardShadow }}
-      >
-        <Ionicons name="options-outline" size={20} color={colors.ink} />
-        {sportId && (
-          <GradientFill
-            style={{
-              position: "absolute", top: 6, right: 6,
-              width: 8, height: 8, borderRadius: 4,
-            }}
-          />
-        )}
-      </Pressable>
     </View>
   );
 
@@ -173,7 +154,8 @@ export default function PlayersDashboardContent({
         data={visiblePlayers}
         keyboardShouldPersistTaps="handled"
         keyExtractor={(item) => item.player.userId}
-        contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 40 }}
+        style={{ marginHorizontal: 14 }}
+        contentContainerStyle={{ paddingBottom: 40 }}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
         ListEmptyComponent={
           <View className="items-center mt-16" style={{ gap: 12 }}>
@@ -190,13 +172,35 @@ export default function PlayersDashboardContent({
             </Text>
           </View>
         }
-        renderItem={({ item }) => (
-          <PlayerRow
-            player={item.player}
-            rank={item.rank}
-            onPress={() => onPressPlayer(item.player.userId, selectedSport)}
-          />
-        )}
+        renderItem={({ item, index }) => {
+          const first = index === 0;
+          const last = index === visiblePlayers.length - 1;
+          // Rows read as one grouped white card (brandbook): outer border
+          // and rounded corners only on the first and last row.
+          return (
+            <View
+              style={{
+                overflow: "hidden",
+                borderLeftWidth: 1,
+                borderRightWidth: 1,
+                borderTopWidth: first ? 1 : 0,
+                borderBottomWidth: last ? 1 : 0,
+                borderColor: colors.border,
+                borderTopLeftRadius: first ? 18 : 0,
+                borderTopRightRadius: first ? 18 : 0,
+                borderBottomLeftRadius: last ? 18 : 0,
+                borderBottomRightRadius: last ? 18 : 0,
+              }}
+            >
+              <PlayerRow
+                player={item.player}
+                rank={item.rank}
+                divider={!first}
+                onPress={() => onPressPlayer(item.player.userId, selectedSport)}
+              />
+            </View>
+          );
+        }}
       />
     )}
     <SelectSportModal

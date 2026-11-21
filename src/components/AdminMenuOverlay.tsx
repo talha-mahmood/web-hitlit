@@ -1,4 +1,5 @@
 import { Modal, View, Text, Pressable, ScrollView, Alert, Linking } from "react-native";
+import BrandMark from "./BrandMark";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../constants/theme";
@@ -32,48 +33,53 @@ export default function AdminMenuOverlay({
     Alert.alert(label, "This section is coming in a future update.");
   };
 
+  // Brandbook side menu: white drawer over a dimmed screen — logo, menu
+  // rows with soft Blaze icon squares (Sign Out in red), help link.
   return (
-    <Modal visible={visible} animationType="fade" onRequestClose={onClose}>
-      <View className="flex-1 bg-app" style={{ paddingTop: insets.top }}>
-        <View className="flex-row items-center justify-between px-5 py-4">
-          <View className="flex-row items-center" style={{ gap: 8 }}>
-            <Ionicons name="tennisball" size={22} color={colors.primary} />
-            <Text className="text-ink text-lg font-bold">HitLit</Text>
+    <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose} statusBarTranslucent>
+      <View style={{ flex: 1, flexDirection: "row" }}>
+        <View className="bg-sheet" style={{ width: "80%", maxWidth: 340, paddingTop: insets.top + 14, paddingBottom: insets.bottom + 20 }}>
+          <View className="flex-row items-center justify-between" style={{ paddingHorizontal: 18, marginBottom: 14 }}>
+            <View className="flex-row items-center" style={{ gap: 7 }}>
+              <BrandMark size={24} />
+              <Text className="text-ink font-black" style={{ fontSize: 21 }}>
+                Hit<Text style={{ color: colors.blaze }}>Lit</Text>
+              </Text>
+            </View>
+            <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close menu" style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceRaised, alignItems: "center", justifyContent: "center" }}>
+              <Ionicons name="close" size={16} color={colors.ink} />
+            </Pressable>
           </View>
-          <Pressable onPress={onClose} hitSlop={10}>
-            <Ionicons name="close" size={26} color="white" />
-          </Pressable>
-        </View>
 
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 8 }}>
-          {items.map((item) => {
-            const active = item.key === activeKey;
-            return (
-              <Pressable
-                key={item.key}
-                onPress={() => (item.onPress ? item.onPress() : comingSoon(item.label))}
-                className="flex-row items-center rounded-xl px-4 py-3 mb-1"
-                style={{ backgroundColor: active ? colors.primary : "transparent", gap: 14 }}
-              >
-                <Ionicons name={item.icon} size={20} color={active ? "white" : "#9CA3AF"} />
-                <Text className={`text-base ${active ? "text-jazba-white font-semibold" : "text-gray-300"}`}>
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        <View className="px-5" style={{ paddingBottom: insets.bottom + 20 }}>
-          <Pressable
-            onPress={() => Linking.openURL("mailto:mahmoodhamza1261@gmail.com?subject=HitLit%20Support")}
-            className="flex-row items-center"
-            style={{ gap: 10 }}
-          >
-            <Ionicons name="help-circle-outline" size={20} color="#9CA3AF" />
-            <Text className="text-gray-300 text-sm">Need Help? Visit Help Center</Text>
-          </Pressable>
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 14 }}>
+            {items.map((item, i) => {
+              const active = item.key === activeKey;
+              const danger = /sign ?out|log ?out/i.test(item.label);
+              return (
+                <Pressable
+                  key={item.key}
+                  onPress={() => (item.onPress ? item.onPress() : comingSoon(item.label))}
+                  className="flex-row items-center"
+                  style={{ gap: 12, paddingVertical: 12, paddingHorizontal: 2, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}
+                >
+                  <View className="items-center justify-center" style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: danger ? "rgba(225,29,72,0.14)" : colors.primaryLight }}>
+                    <Ionicons name={item.icon} size={17} color={danger ? "#F43F5E" : colors.primaryDark} />
+                  </View>
+                  <Text className="font-semibold" style={{ fontSize: 13.5, color: danger ? "#F43F5E" : active ? colors.primaryDark : colors.ink }}>
+                    {item.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+            <Pressable
+              onPress={() => Linking.openURL("mailto:mahmoodhamza1261@gmail.com?subject=HitLit%20Support")}
+              style={{ marginTop: 14, paddingHorizontal: 2 }}
+            >
+              <Text className="font-bold" style={{ fontSize: 12.5, color: colors.primaryDark }}>Need Help? Visit Help Center</Text>
+            </Pressable>
+          </ScrollView>
         </View>
+        <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(5,5,10,0.62)" }} accessibilityLabel="Close menu" />
       </View>
     </Modal>
   );

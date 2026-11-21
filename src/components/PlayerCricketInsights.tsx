@@ -72,7 +72,7 @@ const PIE_COLORS: Record<string, string> = {
   "3": "#F59E0B",
   "4": "#F59E0B",
   "6": "#7C3AED",
-  Ex: "#3B82F6",
+  Ex: "#4F72FF",
 };
 
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {

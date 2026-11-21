@@ -1,4 +1,7 @@
 import { useEffect, useMemo } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandButton, BrandVsRow } from "../../components/BrandForm";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -9,7 +12,7 @@ import { SkeletonBlock } from "../../components/Skeleton";
 import { useCancelTeamChallenge, useRespondToTeamChallenge, useTeamChallenges } from "../../hooks/useSquads";
 import { useMyOwnedSquads } from "../../hooks/useSquadTeamFill";
 import { useAuthStore } from "../../store/authStore";
-import { colors } from "../../constants/theme";
+import { colors, cardShadow } from "../../constants/theme";
 import type { HomeStackParamList } from "../../navigation/HomeStackNavigator";
 import { challengeFormatsForSport } from "../../lib/teamChallengeFormats";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
@@ -79,12 +82,14 @@ export default function TeamChallengeDetailsScreen() {
   const loading = !userId || squadsLoading || (managerIds.length > 0 && (isLoading || (isFetching && !challenge)));
 
   return (
-    <View className="flex-1 bg-app" style={{ paddingTop: insets.top + 16 }}>
-      <View className="flex-row items-center px-4" style={{ minHeight: 58, paddingBottom: 8, gap: 10 }}>
-        <Pressable onPress={() => navigation.goBack()} hitSlop={8} className="h-9 w-8 items-center justify-center"><Ionicons name="arrow-back" size={21} color={colors.ink} /></Pressable>
-        <View className="flex-1"><Text className="text-ink font-extrabold" style={{ fontSize: 18 }}>Challenge details</Text><Text className="text-muted" style={{ fontSize: 12 }}>Team match request</Text></View>
-      </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}>
+    <View className="flex-1 bg-app">
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18, marginBottom: 20 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <BrandHeaderTitle title="Challenge Details" subtitle="Team match request" />
+        </View>
+      </BrandHeader>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 32 }}>
         {loading ? (
           <View className="rounded-3xl border border-border bg-surface p-5">
             <View className="flex-row items-center">
@@ -119,38 +124,39 @@ export default function TeamChallengeDetailsScreen() {
           <View className="items-center rounded-2xl border border-border bg-surface p-6"><Ionicons name="alert-circle-outline" size={38} color={colors.muted} /><Text className="mt-3 text-ink font-bold">Challenge unavailable</Text><Text className="mt-1 text-center text-muted">It may have been removed or you may no longer manage either team.</Text></View>
         ) : (
           <>
-            <View className="rounded-3xl border border-border bg-surface p-5">
-              <View className="flex-row items-center">
-                {[challenge.sender, challenge.receiver].map((team) => {
-                  return (
-                  <View key={team.id} className="flex-1 items-center" style={{ gap: 8 }}>
-                    <GeneratedEntityVisual id={team.id} name={team.name} sport={team.sports?.name} kind="team" imageUrl={team.icon_url} size={68} />
-                    <Text className="text-center text-ink font-bold" numberOfLines={2}>{team.name}</Text>
-                  </View>
-                  );
-                })}
-              </View>
-              <View className="mt-5 items-center rounded-xl px-3 py-2" style={{ backgroundColor: colors.primaryLight }}><Text className="text-primary font-bold capitalize">{challenge.status}</Text></View>
-              <View className="mt-5" style={{ gap: 16 }}>
-                <View className="flex-row items-center" style={{ gap: 12 }}><Ionicons name="location" size={19} color={colors.primary} /><View><Text className="text-muted text-xs">Venue</Text><Text className="text-ink font-semibold">{challenge.venue}</Text></View></View>
-                <View className="flex-row items-center" style={{ gap: 12 }}><Ionicons name="calendar" size={19} color={colors.primary} /><View><Text className="text-muted text-xs">Date and time</Text><Text className="text-ink font-semibold">{dateTime(challenge.scheduled_at)}</Text></View></View>
-                <View className="flex-row items-center" style={{ gap: 12 }}><Ionicons name="trophy" size={19} color={colors.primary} /><View><Text className="text-muted text-xs">Sport and format</Text><Text className="text-ink font-semibold">{challenge.sender.sports?.name ?? "Sport"} · {challenge.match_format}</Text></View></View>
-                <View className="flex-row items-center" style={{ gap: 12 }}><Ionicons name="time-outline" size={19} color={colors.primary} /><View><Text className="text-muted text-xs">Sent</Text><Text className="text-ink font-semibold">{dateTime(challenge.created_at)}</Text></View></View>
-              </View>
+            <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 14 }}>
+              <BrandVsRow home={challenge.sender.name} away={challenge.receiver.name} />
             </View>
-            {challenge.status === "accepted" && challenge.fixture?.game_id ? (
-              <Pressable onPress={() => navigation.navigate("GameDetail", { gameId: challenge.fixture!.game_id! })} className="mt-4 items-center rounded-2xl py-4" style={{ backgroundColor: colors.primary }}>
-                <Text className="text-white font-bold">Go to Game</Text>
-              </Pressable>
-            ) : null}
+            <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, marginTop: 12, overflow: "hidden" }}>
+              {([
+                { icon: "location-outline", label: "Venue", value: challenge.venue },
+                { icon: "calendar-outline", label: "Date and time", value: dateTime(challenge.scheduled_at) },
+                { icon: "trophy-outline", label: "Sport and format", value: `${challenge.sender.sports?.name ?? "Sport"} · ${challenge.match_format}` },
+                { icon: "time-outline", label: "Sent", value: dateTime(challenge.created_at) },
+                { icon: "flag-outline", label: "Status", value: challenge.status.charAt(0).toUpperCase() + challenge.status.slice(1) },
+              ] as const).map((row, i) => (
+                <View key={row.label} className="flex-row items-center" style={{ gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}>
+                  <View className="items-center justify-center" style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.primaryLight }}>
+                    <Ionicons name={row.icon} size={17} color={colors.primaryDark} />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-ink font-bold" style={{ fontSize: 13.5 }}>{row.label}</Text>
+                    <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }} numberOfLines={1}>{row.value}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
             {challenge.status === "pending" && isReceiver ? (
-              <View className="mt-4 flex-row" style={{ gap: 10 }}>
-                <Pressable disabled={respond.isPending} onPress={() => void handleResponse(false)} className="flex-1 items-center rounded-2xl border border-border bg-surfaceRaised py-4"><Text className="text-ink font-bold">Decline</Text></Pressable>
-                <Pressable disabled={respond.isPending} onPress={() => void handleResponse(true)} className="flex-1 items-center rounded-2xl py-4" style={{ backgroundColor: colors.primary }}><Text className="text-white font-bold">Accept challenge</Text></Pressable>
+              <View className="flex-row" style={{ gap: 8, marginTop: 12 }}>
+                <BrandButton label="Decline" kind="out" disabled={respond.isPending} onPress={() => void handleResponse(false)} style={{ flex: 1 }} />
+                <BrandButton label="Accept Challenge" disabled={respond.isPending} onPress={() => void handleResponse(true)} style={{ flex: 1.4 }} />
               </View>
             ) : null}
             {challenge.status === "pending" && isSender ? (
-              <Pressable disabled={cancel.isPending} onPress={() => void handleCancel()} className="mt-4 items-center rounded-2xl border border-border bg-surfaceRaised py-4"><Text className="text-ink font-bold">Cancel challenge</Text></Pressable>
+              <BrandButton label="Cancel Challenge" kind="dan" disabled={cancel.isPending} onPress={() => void handleCancel()} style={{ marginTop: 12 }} />
+            ) : null}
+            {challenge.status === "accepted" && challenge.fixture?.game_id ? (
+              <BrandButton label="Go to Game" kind="soft" onPress={() => navigation.navigate("GameDetail", { gameId: challenge.fixture!.game_id! })} style={{ marginTop: 12 }} />
             ) : null}
           </>
         )}

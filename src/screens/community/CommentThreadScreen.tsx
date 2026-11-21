@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
 import {
   View,
   Text,
@@ -312,15 +314,13 @@ export default function CommentThreadScreen() {
       behavior="padding"
       keyboardVerticalOffset={insets.top}
     >
-      <GradientFill
+      <BrandHeader
         className="flex-row items-center px-4 pb-4"
         style={{ paddingTop: insets.top + 16, gap: 12 }}
       >
-        <Pressable onPress={() => navigation.goBack()} hitSlop={8}>
-          <Ionicons name="arrow-back" size={22} color="white" />
-        </Pressable>
-        <Text className="text-jazba-white font-extrabold text-lg flex-1">Comment</Text>
-      </GradientFill>
+        <BrandIconButton onPress={() => navigation.goBack()} />
+        <Text className="text-jazba-white flex-1 font-black" style={{ fontSize: 23 }}>Comment</Text>
+      </BrandHeader>
 
       {isLoading ? (
         <ActivityIndicator color={colors.primary} className="mt-8" />

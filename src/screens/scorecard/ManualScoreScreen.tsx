@@ -1,4 +1,6 @@
 import { useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, ScrollView, Alert, ActivityIndicator, KeyboardAvoidingView, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -27,12 +29,11 @@ function IconBadge({ icon }: { icon: keyof typeof Ionicons.glyphMap }) {
 }
 
 function CardSection({ icon, title, children }: { icon: keyof typeof Ionicons.glyphMap; title: string; children: React.ReactNode }) {
+  // Brandbook form section: small caps label above the control (no card).
+  void icon;
   return (
-    <View className="bg-surface rounded-2xl p-4 mb-4" style={cardShadow}>
-      <View className="flex-row items-center mb-3" style={{ gap: 10 }}>
-        <IconBadge icon={icon} />
-        <Text className="text-ink font-bold text-base">{title}</Text>
-      </View>
+    <View style={{ marginBottom: 14 }}>
+      <Text className="text-muted font-bold" style={{ fontSize: 10.5, letterSpacing: 1.3, textTransform: "uppercase", marginBottom: 7 }}>{title}</Text>
       {children}
     </View>
   );
@@ -221,17 +222,15 @@ export default function ManualScoreScreen() {
 
   return (
     <KeyboardAvoidingView className="flex-1 bg-app" behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <View className="px-4 flex-row items-center" style={{ paddingTop: insets.top + 16, paddingBottom: 16, gap: 6 }}>
-        <Pressable onPress={() => navigation.goBack()} hitSlop={8} className="p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
+      <BrandHeader className="px-4 flex-row items-center" style={{ paddingTop: insets.top + 16, paddingBottom: 16, gap: 6 }}>
+        <BrandIconButton onPress={() => navigation.goBack()} />
         <View className="flex-1">
-          <Text className="text-2xl font-bold text-ink">Enter Score</Text>
+          <Text className="text-ink font-black" style={{ fontSize: 23 }}>Enter Score</Text>
           <Text className="text-muted text-sm mt-0.5">Record the final score</Text>
         </View>
-      </View>
+      </BrandHeader>
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 4, paddingBottom: 260 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 20, paddingBottom: 260 }} keyboardShouldPersistTaps="handled">
         {/* Team names, players and venue already come from the tournament
             match and can't be changed here — shown as plain read-only
             context instead of locked, grayed-out form fields, since

@@ -1,5 +1,9 @@
 import { useMemo, useState } from "react";
-import { View, Text, Pressable, FlatList, Alert, RefreshControl } from "react-native";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandButton, BrandCrest } from "../../components/BrandForm";
+import { BrandPill } from "../../components/HomeWideCards";
+import { View, Text, Pressable, FlatList, Alert, RefreshControl, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -60,48 +64,38 @@ function MatchCard({
       onPress={onPress}
       onLongPress={onDelete}
       scaleTo={0.98}
-      style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 20 }}
+      style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 18 }}
     >
-      <View className="rounded-[20px] bg-surface overflow-hidden" style={{ position: "relative" }}>
-        {/* Corner accent triangles, team-colored — same as the football screens */}
-        <View
-          style={{
-            position: "absolute", top: 0, left: 0, width: 0, height: 0,
-            borderTopWidth: 26, borderRightWidth: 26,
-            borderTopColor: colors.primary, borderRightColor: "transparent",
-          }}
-        />
-        <View
-          style={{
-            position: "absolute", top: 0, right: 0, width: 0, height: 0,
-            borderTopWidth: 26, borderLeftWidth: 26,
-            borderTopColor: "#1D4ED8", borderLeftColor: "transparent",
-          }}
-        />
+      <View className="bg-surface border border-border overflow-hidden" style={{ borderRadius: 18, position: "relative" }}>
 
         <View className="flex-row items-center justify-between px-4 pt-3 pb-2">
-          <View className={`flex-row items-center px-2.5 py-1 rounded-full ${isLive ? "bg-red-500" : "bg-green-50"}`} style={{ gap: 5 }}>
-            {isLive ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: "#FFFFFF" }} /> : null}
-            <Text className={`text-xs font-bold ${isLive ? "text-jazba-white" : "text-green-700"}`}>
-              {isLive ? "LIVE" : "COMPLETED"}
-            </Text>
-          </View>
+          {isLive ? (
+            <View className="flex-row items-center" style={{ gap: 5 }}>
+              <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.blaze }} />
+              <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14, letterSpacing: 1.2, color: colors.primaryDark }}>LIVE</Text>
+            </View>
+          ) : (
+            <BrandPill label="Completed" kind="line" />
+          )}
           <View className="flex-row items-center" style={{ gap: 4 }}>
             <Text className="text-muted text-sm">{match.play_mode === "DOUBLES" ? "Doubles" : "Singles"}</Text>
             <Ionicons name="chevron-forward" size={16} color={colors.muted} />
           </View>
+          <Pressable onPress={onDelete} hitSlop={8} accessibilityLabel="Delete match" style={{ marginLeft: 10 }}>
+            <Ionicons name="trash-outline" size={15} color={colors.muted} />
+          </Pressable>
         </View>
 
         <View className="flex-row items-center justify-between px-6 pb-2">
           <View className="items-center" style={{ width: 76 }}>
-            <TeamCrest color={colors.primary} size={42} icon="table-tennis" />
+            <BrandCrest name={match.team_a_name} size={34} />
             <Text className="text-ink font-bold text-sm mt-1 text-center" numberOfLines={1}>
               {match.team_a_name}
             </Text>
           </View>
 
           <View className="items-center flex-1">
-            <Text className="text-ink font-extrabold" style={{ fontSize: 25 }}>
+            <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 24, color: colors.primaryDark }}>
               {state.gamesWonA} - {state.gamesWonB}
             </Text>
             <Text className="text-muted text-xs mt-0.5">
@@ -110,7 +104,7 @@ function MatchCard({
           </View>
 
           <View className="items-center" style={{ width: 76 }}>
-            <TeamCrest color="#1D4ED8" size={42} icon="table-tennis" />
+            <BrandCrest name={match.team_b_name} size={34} />
             <Text className="text-ink font-bold text-sm mt-1 text-center" numberOfLines={1}>
               {match.team_b_name}
             </Text>
@@ -183,59 +177,34 @@ export default function PickleballHomeScreen() {
   });
 
   return (
-    <View className="flex-1 bg-app" style={{ paddingTop: insets.top + 16 }}>
-      <View className="flex-row items-center px-3.5 mb-4" style={{ gap: 8 }}>
-        <Pressable onPress={() => navigation.navigate("ScorecardHome")} hitSlop={8}>
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <View className="flex-1">
-          <Text className="text-2xl font-bold text-ink">Pickleball</Text>
-          <Text className="text-muted text-sm mt-0.5">Track and manage matches</Text>
+    <View className="flex-1 bg-app">
+      {/* Brandbook header: title, New Match pill and the tabs inside the
+          dark banner. */}
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, marginBottom: 20 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => navigation.navigate("ScorecardHome")} />
+          <BrandHeaderTitle title="Pickleball" subtitle="Track and manage matches" />
+          <BrandHeaderPill active icon="add" label="New Match" onPress={() => navigation.navigate("ScorecardHome")} />
         </View>
-        <Pressable onPress={() => navigation.navigate("PickleballNewMatch")} style={primaryButtonShadow}>
-          <GradientFill className="flex-row items-center rounded-full px-4 py-2.5" style={{ gap: 6 }}>
-            <Ionicons name="add" size={18} color="white" />
-            <Text className="text-jazba-white font-bold text-sm">New Match</Text>
-          </GradientFill>
-        </Pressable>
-      </View>
-
-      <View className="px-3.5 mb-4">
-        <View className="flex-row items-center bg-surface rounded-2xl p-1.5" style={cardShadow}>
-          {TABS.map((tab) => {
-            const selected = activeTab === tab.key;
-            return (
-              <Pressable
-                key={tab.key}
-                onPress={() => setActiveTab(tab.key)}
-                className="flex-1 flex-row items-center justify-center rounded-xl py-2"
-                style={{ gap: 5, borderBottomWidth: 3, borderBottomColor: selected ? colors.primary : "transparent" }}
-              >
-                {tab.key === "live" ? (
-                  <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: "#EF4444" }} />
-                ) : null}
-                <Text
-                  className={`text-xs ${selected ? "font-bold" : "font-medium"}`}
-                  style={{ color: selected ? colors.primaryDark : colors.muted }}
-                  numberOfLines={1}
-                >
-                  {tab.label}
-                </Text>
-                {tab.key === "all" && allMatches.length > 0 ? (
-                  <GradientFill
-                    className="items-center justify-center rounded-full"
-                    style={{ minWidth: 16, height: 16, paddingHorizontal: 3 }}
-                  >
-                    <Text className="text-jazba-white font-bold" style={{ fontSize: 10 }}>
-                      {allMatches.length}
+        <View style={{ marginTop: 16, marginHorizontal: -16, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 18 }}>
+            {TABS.map((tab) => {
+              const selected = activeTab === tab.key;
+              return (
+                <Pressable key={tab.key} onPress={() => setActiveTab(tab.key)} style={{ paddingTop: 13 }}>
+                  <View className="flex-row items-center" style={{ gap: 5 }}>
+                    {tab.key === "live" ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.blaze }} /> : null}
+                    <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15, letterSpacing: 1.4, textTransform: "uppercase", color: selected ? "#FFFFFF" : "rgba(255,255,255,0.5)" }} numberOfLines={1}>
+                      {tab.label}
                     </Text>
-                  </GradientFill>
-                ) : null}
-              </Pressable>
-            );
-          })}
+                  </View>
+                  <View style={{ height: 3, marginTop: 10, borderRadius: 2, backgroundColor: selected ? colors.blaze : "transparent" }} />
+                </Pressable>
+              );
+            })}
+          </ScrollView>
         </View>
-      </View>
+      </BrandHeader>
 
       {activeTab === "view" ? (
         <ViewScoringPanel onLookup={handleLookupScoringCode} />
@@ -251,43 +220,21 @@ export default function PickleballHomeScreen() {
           // recycling is off — otherwise Android can leave that card drawn blank.
           keyExtractor={(item) => `${item.id}:${item.status}`}
           removeClippedSubviews={false}
-          contentContainerStyle={{ padding: 20, paddingTop: 0, gap: 14 }}
+          contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 30, gap: 10 }}
           refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
           ListFooterComponent={
-            <View className="items-center" style={{ gap: 4, marginTop: filteredMatches.length > 0 ? 24 : 64 }}>
-              <View
-                className="items-center justify-center rounded-full"
-                style={{ width: 200, height: 200, backgroundColor: colors.primaryLight, opacity: 0.5 }}
-              >
-                <Ionicons
-                  name="sparkles"
-                  size={16}
-                  color={colors.primaryDark}
-                  style={{ position: "absolute", top: 34, left: 46, opacity: 0.7 }}
-                />
-                <Ionicons
-                  name="sparkles"
-                  size={12}
-                  color={colors.primaryDark}
-                  style={{ position: "absolute", bottom: 46, right: 40, opacity: 0.6 }}
-                />
-                <MaterialCommunityIcons
-                  name="racquetball"
-                  size={110}
-                  color={colors.primaryDark}
-                  style={{ opacity: 0.85, transform: [{ rotate: "-12deg" }] }}
-                />
+            <View
+              className="items-center"
+              style={{ marginTop: filteredMatches.length > 0 ? 4 : 8, paddingVertical: 26, paddingHorizontal: 18, borderRadius: 18, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.border }}
+            >
+              <View className="items-center justify-center" style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: colors.primaryLight, marginBottom: 10 }}>
+                <Ionicons name="trophy-outline" size={24} color={colors.primaryDark} />
               </View>
-              <Text className="text-ink font-bold text-lg mt-2">No more matches yet</Text>
-              <Text className="text-muted text-sm text-center px-10">
-                Create a new match to start keeping score{"\n"}and track your games here.
+              <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 21, textTransform: "uppercase" }}>No more matches yet</Text>
+              <Text className="text-muted text-center" style={{ fontSize: 12, lineHeight: 17, marginTop: 6 }}>
+                Create a new match to start keeping score and track your games here.
               </Text>
-              <Pressable onPress={() => navigation.navigate("PickleballNewMatch")} style={primaryButtonShadow}>
-                <GradientFill className="flex-row items-center rounded-full px-6 py-3.5 mt-3" style={{ gap: 8 }}>
-                  <Ionicons name="add" size={18} color="white" />
-                  <Text className="text-jazba-white font-bold text-sm">New Match</Text>
-                </GradientFill>
-              </Pressable>
+              <BrandButton label="New Match" icon="add" small onPress={() => navigation.navigate("ScorecardHome")} style={{ marginTop: 14, paddingHorizontal: 18 }} />
             </View>
           }
           renderItem={({ item }) => (

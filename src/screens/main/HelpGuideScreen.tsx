@@ -1,4 +1,7 @@
 import { useMemo, useRef, useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
+import { LinearGradient } from "expo-linear-gradient";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -45,68 +48,48 @@ export default function HelpGuideScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      <View style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 12 }}>
-        <View className="flex-row items-center" style={{ gap: 12 }}>
-          <Pressable
-            onPress={() => navigation.goBack()}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            hitSlop={8}
-            className="items-center justify-center rounded-full bg-surfaceRaised"
-            style={{ width: 42, height: 42 }}
-          >
-            <Ionicons name="arrow-back" size={21} color={colors.ink} />
-          </Pressable>
-          <View className="flex-1">
-            <Text className="text-ink text-xl font-extrabold">Help & User Guide</Text>
-            <Text className="text-muted text-xs mt-0.5">Learn your way around HitLit</Text>
-          </View>
-          <View className="items-center justify-center rounded-full" style={{ width: 42, height: 42, backgroundColor: colors.primaryLight }}>
-            <Ionicons name="book-outline" size={20} color={colors.primary} />
-          </View>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 16 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <BrandHeaderTitle title="Help & User Guide" subtitle="Learn your way around HitLit" />
         </View>
-      </View>
-
-      <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 36 }}>
-        <View className="bg-surface rounded-2xl p-4 mb-4 border border-border" style={cardShadow}>
-          <View className="flex-row items-start" style={{ gap: 12 }}>
-            <View className="items-center justify-center rounded-2xl" style={{ width: 48, height: 48, backgroundColor: colors.primaryLight }}>
-              <Ionicons name="football-outline" size={24} color={colors.primary} />
-            </View>
-            <View className="flex-1">
-              <Text className="text-ink text-lg font-extrabold">Your HitLit playbook</Text>
-              <Text className="text-muted text-sm leading-5 mt-1">
-                A practical guide to finding games, organizing teams, following scores, booking venues, and using your account.
-              </Text>
-            </View>
-          </View>
-          <View className="flex-row items-center mt-4 rounded-xl px-3 py-2.5" style={{ backgroundColor: colors.infoLight, gap: 8 }}>
-            <Ionicons name="information-circle-outline" size={17} color={colors.primary} />
-            <Text className="text-muted text-xs flex-1">This guide reflects features currently available in the app. Search it or choose a chapter below.</Text>
-          </View>
-        </View>
-
-        <View className="flex-row items-center bg-surface border border-border rounded-2xl px-3 mb-3" style={{ minHeight: 48, gap: 9 }}>
-          <Ionicons name="search-outline" size={19} color={colors.muted} />
+        <View className="flex-row items-center" style={{ ...brandHeaderSearchStyle, marginTop: 14, paddingHorizontal: 13, gap: 10 }}>
+          <Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.6)" />
           <TextInput
             value={query}
             onChangeText={setQuery}
             placeholder="Search the guide..."
-            placeholderTextColor={colors.muted}
+            placeholderTextColor="rgba(255,255,255,0.6)"
             accessibilityLabel="Search the user guide"
             returnKeyType="search"
-            className="flex-1 text-ink text-sm py-3"
+            style={{ flex: 1, color: "#FFFFFF", fontSize: 14, paddingVertical: 10 }}
           />
           {query.length > 0 && (
             <Pressable onPress={() => setQuery("")} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8}>
-              <Ionicons name="close-circle" size={19} color={colors.muted} />
+              <Ionicons name="close-circle" size={18} color="rgba(255,255,255,0.6)" />
             </Pressable>
           )}
+        </View>
+      </BrandHeader>
+
+      <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 20, paddingBottom: 36 }}>
+        {/* Brandbook playbook card: white with a soft Blaze glow corner. */}
+        <View className="bg-surface border border-border mb-3" style={{ ...cardShadow, borderRadius: 18, padding: 14, overflow: "hidden" }}>
+          <LinearGradient
+            colors={["rgba(255,90,31,0.28)", "rgba(255,90,31,0)"]}
+            start={{ x: 1, y: 0 }}
+            end={{ x: 0.45, y: 0.8 }}
+            style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+          />
+          <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 24, textTransform: "uppercase", paddingTop: 2 }}>Your HitLit playbook</Text>
+          <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 2 }}>
+            A practical guide to finding games, organizing teams, following scores, booking venues, and using your account.
+          </Text>
         </View>
 
         {!query.trim() && (
           <View className="mb-5">
-            <Text className="text-ink font-bold text-sm mb-2">Browse chapters</Text>
+            <Text className="text-muted font-bold" style={{ fontSize: 10.5, letterSpacing: 1.3, marginBottom: 8 }}>BROWSE CHAPTERS</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
               {USER_GUIDE.map((chapter, index) => (
                 <Pressable
@@ -114,11 +97,10 @@ export default function HelpGuideScreen() {
                   onPress={() => openChapter(chapter)}
                   accessibilityRole="button"
                   accessibilityLabel={`Open chapter ${index + 1}: ${chapter.title}`}
-                  className="flex-row items-center rounded-full border border-border bg-surface px-3 py-2"
-                  style={{ gap: 6 }}
+                  className="flex-row items-center"
+                  style={{ gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 999, backgroundColor: expandedId === chapter.id ? colors.primary : colors.surface, borderWidth: expandedId === chapter.id ? 0 : 1, borderColor: colors.border }}
                 >
-                  <Text className="text-primary font-bold text-xs">{String(index + 1).padStart(2, "0")}</Text>
-                  <Text className="text-ink text-xs font-semibold">{chapter.title}</Text>
+                  <Text className="font-bold" style={{ fontSize: 12.5, color: expandedId === chapter.id ? colors.onPrimary : colors.inkSecondary }}>{chapter.title}</Text>
                 </Pressable>
               ))}
             </ScrollView>
@@ -126,7 +108,7 @@ export default function HelpGuideScreen() {
         )}
 
         <View className="flex-row items-center justify-between mb-2">
-          <Text className="text-ink font-bold text-sm">{query.trim() ? "Search results" : "Guide chapters"}</Text>
+          <Text className="text-ink font-black" style={{ fontSize: 18.5 }}>{query.trim() ? "Search results" : "Guide chapters"}</Text>
           <Text className="text-muted text-xs">{chapters.length} {chapters.length === 1 ? "chapter" : "chapters"}</Text>
         </View>
 
@@ -146,8 +128,8 @@ export default function HelpGuideScreen() {
               <View
                 key={chapter.id}
                 onLayout={(event) => { chapterOffsets.current[chapter.id] = event.nativeEvent.layout.y; }}
-                className="bg-surface rounded-2xl border border-border mb-3 overflow-hidden"
-                style={cardShadow}
+                className="bg-surface border border-border mb-3 overflow-hidden"
+                style={{ ...cardShadow, borderRadius: 18 }}
               >
                 <Pressable
                   onPress={() => setExpandedId(expanded ? null : chapter.id)}
@@ -161,7 +143,7 @@ export default function HelpGuideScreen() {
                   </View>
                   <View className="flex-1">
                     <Text className="text-primary text-[10px] font-bold tracking-wider">CHAPTER {String(originalIndex + 1).padStart(2, "0")}</Text>
-                    <Text className="text-ink font-bold text-base mt-0.5">{chapter.title}</Text>
+                    <Text className="text-ink font-black mt-0.5" style={{ fontSize: 17 }}>{chapter.title}</Text>
                     {!expanded && <Text className="text-muted text-xs mt-1" numberOfLines={2}>{chapter.intro}</Text>}
                   </View>
                   <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />

@@ -1,4 +1,9 @@
 import { View, Text, FlatList, ScrollView, Pressable, RefreshControl, Alert } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
+import { BrandGameTile } from "../../components/BrandSportVisual";
+import { BrandPill } from "../../components/HomeWideCards";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -63,105 +68,36 @@ function EventCard({
     <Animated.View entering={FadeInDown.duration(400).delay(Math.min(index, 8) * 60)}>
       <Bouncy
         onPress={onPress}
-        style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 24 }}
+        style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 18 }}
         scaleTo={0.98}
       >
-        <View className="border border-border overflow-hidden bg-surface" style={{ borderRadius: 24, position: "relative", minHeight: LIST_CARD_MIN_HEIGHT }}>
-          {/* Join/Joined/Requested CTA — pinned to the card's top-right corner. */}
-          <View style={{ position: "absolute", top: 10, right: 10, zIndex: 5 }}>
-            {isClosedToJoins && !hasJoined ? (
-              <View className="bg-gray-100 rounded-2xl px-2 py-1">
-                <Text className="text-muted font-bold" style={{ fontSize: 11.5 }}>Closed</Text>
-              </View>
-            ) : !isMyEvent && isGenderRestricted ? (
-              <View className="bg-gray-100 rounded-2xl px-2 py-1">
-                <Text className="text-muted font-bold" style={{ fontSize: 11.5 }}>
-                  {event.gender === "male" ? "Male Only" : "Female Only"}
-                </Text>
-              </View>
-            ) : (
-              <Bouncy onPress={hasJoined || isMyEvent ? undefined : onJoinPress} scaleTo={0.94}>
-                {hasJoined || isMyEvent ? (
-                  <View className="flex-row items-center justify-center bg-green-50 rounded-2xl px-2 py-1" style={{ gap: 3, minWidth: 60 }}>
-                    <Ionicons name="checkmark-circle" size={13} color={colors.primary} />
-                    <Text className="text-primary font-semibold" style={{ fontSize: 11.5 }}>Joined</Text>
-                  </View>
-                ) : hasRequested ? (
-                  <View className="items-center justify-center bg-orange-50 rounded-2xl px-2 py-1" style={{ minWidth: 60 }}>
-                    <Text className="text-orange-600 font-semibold" style={{ fontSize: 11.5 }}>Requested</Text>
-                  </View>
-                ) : (
-                  <GradientFill className="items-center justify-center rounded-2xl px-2 py-1" style={{ minWidth: 60, ...primaryButtonShadow }}>
-                    <Text className="text-jazba-white font-bold" style={{ fontSize: 11.5 }}>Join</Text>
-                  </GradientFill>
-                )}
-              </Bouncy>
-            )}
-          </View>
-
-          {/* Generated event visual in a soft green disc, tucked into the right edge. */}
-          <View
-            pointerEvents="none"
-            className="items-center justify-center overflow-hidden"
-            style={{ position: "absolute", right: -28, top: 44, width: 82, height: 82, borderRadius: 41, backgroundColor: colors.primaryLight }}
-          >
-            <GeneratedEntityVisual
-              id={event.id}
-              name={event.name}
-              sport={event.event_type}
-              kind="event"
-              imageUrl={event.icon_url}
-              size={48}
-              style={{ marginRight: 17 }}
-            />
-          </View>
-
-          <View className="px-2.5 pt-2 pb-2">
-            {/* Row 2: Icon (if the owner set a custom one) + Name */}
-            <View className="flex-row items-center mb-1" style={{ gap: 6, paddingRight: 80 }}>
-              <View
-                className="items-center justify-center overflow-hidden"
-                style={{ width: 22, height: 22, borderRadius: 22 * 0.2, backgroundColor: colors.primaryLight }}
-              >
-                <Ionicons name="calendar" size={13} color={colors.primary} style={{ opacity: 0.8 }} />
-              </View>
-              <Text className="text-ink font-extrabold flex-1" style={{ fontSize: 14 }} numberOfLines={1}>
-                {event.name}
-              </Text>
-            </View>
-
-            {/* Row 3: Location */}
-            <View className="flex-row items-center mb-1" style={{ gap: 4, ...rightGutter }}>
-              <Ionicons name="location-outline" size={12} color={colors.muted} />
-              <Text className="text-muted flex-1" style={{ fontSize: 11.5 }} numberOfLines={1}>
-                {event.location ?? "Location not set"}
-              </Text>
-            </View>
-
-            {/* Row 4: avatar stack + member count */}
-            <View className="flex-row items-center mb-1.5" style={{ gap: 5, ...rightGutter }}>
-              <AvatarStack
-                people={active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }))}
-                size={20}
-              />
-              <Text className="text-muted font-medium" style={{ fontSize: 11.5 }}>
-                {active.length} member{active.length !== 1 ? "s" : ""}
-              </Text>
-            </View>
-
-            {/* Row 5: Event type badge */}
-            <View className="flex-row items-center flex-wrap" style={{ gap: 8 }}>
-              <View className="bg-primary-light px-2 py-0.5 rounded-full">
-                <Text className="text-primary text-xs font-bold">{event.event_type}</Text>
-              </View>
-            </View>
-
-            {/* Row 6: host name */}
-            <View className="flex-row items-center mt-1.5" style={{ ...rightGutter }}>
-              <Ionicons name="person-outline" size={13} color={colors.muted} style={{ marginRight: 4 }} />
-              <Text className="text-muted flex-1" style={{ fontSize: 12 }} numberOfLines={1}>
-                {event.profiles?.full_name ?? "Unknown"}
-              </Text>
+        {/* Brandbook list card: tile · condensed name · type/place line ·
+            status pill. */}
+        <View className="border border-border bg-surface flex-row" style={{ borderRadius: 18, padding: 12, gap: 12, alignItems: "center" }}>
+          <BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={60} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text className="text-ink font-black" style={{ fontSize: 17 }} numberOfLines={1}>
+              {event.name}
+            </Text>
+            <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
+              {event.event_type}{event.location ? ` · ${event.location}` : ""} · {active.length} member{active.length !== 1 ? "s" : ""}
+            </Text>
+            <View className="flex-row" style={{ marginTop: 8 }}>
+              {isClosedToJoins && !hasJoined ? (
+                <BrandPill label="Closed" kind="mute" />
+              ) : !isMyEvent && isGenderRestricted ? (
+                <BrandPill label={event.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
+              ) : (
+                <Bouncy onPress={hasJoined || isMyEvent ? undefined : onJoinPress} scaleTo={0.94}>
+                  {hasJoined || isMyEvent ? (
+                    <BrandPill label="Joined" kind="soft" />
+                  ) : hasRequested ? (
+                    <BrandPill label="Requested" kind="mute" />
+                  ) : (
+                    <BrandPill label="Join" kind="pri" />
+                  )}
+                </Bouncy>
+              )}
             </View>
           </View>
         </View>
@@ -247,149 +183,70 @@ export default function ExploreEventsScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      {/* Compact dark header; search, hosting, and filtering stay intact. */}
-      <View
-        style={{
-          paddingTop: insets.top + 8,
-          paddingBottom: 12,
-          paddingHorizontal: 14,
-          backgroundColor: colors.background,
-        }}
-      >
-        <View className="flex-row items-center justify-between">
-          <View className="flex-row items-center flex-1" style={{ gap: 10 }}>
-            {navigation.canGoBack() && (
-              <Pressable onPress={() => navigation.goBack()} hitSlop={8}>
-                <Ionicons name="arrow-back" size={22} color={colors.ink} />
-              </Pressable>
-            )}
-            <View className="flex-1">
-              <Text className="text-ink font-extrabold" style={{ fontSize: 19 }}>
-                Events
-              </Text>
-              <Text className="text-muted" style={{ fontSize: 10.5, marginTop: 1 }} numberOfLines={1}>
-                Find and join events nearby
-              </Text>
-            </View>
-          </View>
-          <Pressable
-            onPress={() => navigation.navigate("HostEvent")}
-            className="flex-row items-center bg-surface rounded-full px-3.5 py-2"
-            style={{ gap: 4, ...cardShadow }}
-          >
-            <Ionicons name="add" size={16} color={colors.primaryDark} />
-            <Text className="font-bold" style={{ fontSize: 13, color: colors.primaryDark }}>
-              Host
-            </Text>
-          </Pressable>
+      {/* Brandbook header: title, Host, search and filter pills inside the
+          dark banner. Search, hosting and filtering are unchanged. */}
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingBottom: 14, paddingHorizontal: 16 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          {navigation.canGoBack() && <BrandIconButton onPress={() => navigation.goBack()} />}
+          <BrandHeaderTitle title="Events" subtitle="Find and join events nearby" />
+          <BrandHeaderPill active icon="add" label="Host" onPress={() => navigation.navigate("HostEvent")} />
         </View>
-      </View>
-
-      <View style={{ paddingTop: 16 }}>
-        <View className="px-3.5 mb-3">
+        <View style={{ marginTop: 14 }}>
           <FieldInput
             value={searchInput}
             onChangeText={setSearchInput}
             placeholder="Search events..."
+            placeholderTextColor="rgba(255,255,255,0.6)"
             autoCapitalize="none"
             autoCorrect={false}
-            containerStyle={{ borderRadius: 28, height: 52 }}
-            left={<Ionicons name="search-outline" size={20} color={colors.muted} style={{ marginRight: 8 }} />}
+            containerStyle={brandHeaderSearchStyle}
+            style={{ fontSize: 14 }}
+            left={<Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.6)" style={{ marginRight: 10 }} />}
           />
         </View>
-
-        <View style={{ position: "relative", zIndex: 20 }}>
-          <View style={{ marginBottom: 12 }}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 8 }}
-            >
-              {(
-                [
-                  { key: "all", label: "All" },
-                  { key: "upcoming", label: "Upcoming" },
-                  { key: "live", label: "Live" },
-                  { key: "completed", label: "Completed" },
-                  { key: "mine", label: "My Events" },
-                ] as const
-              ).map((p) => {
-                const active = listFilter === p.key;
-                return (
-                  <Pressable
-                    key={p.key}
-                    onPress={() => {
-                      setDistanceOpen(false);
-                      setListFilter(active && p.key !== "all" ? "all" : p.key);
-                    }}
-                    className="rounded-full"
-                    style={{ borderWidth: 1, borderColor: active ? colors.primary : colors.border }}
-                  >
-                    {active ? (
-                      <GradientFill className="rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5 }}>
-                        <Text className="font-medium" style={{ fontSize: 11.5, color: "white" }}>
-                          {p.label}
-                        </Text>
-                      </GradientFill>
-                    ) : (
-                      <View className="rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, backgroundColor: colors.surface }}>
-                        <Text className="font-medium" style={{ fontSize: 11.5, color: colors.muted }}>
-                          {p.label}
-                        </Text>
-                      </View>
-                    )}
-                  </Pressable>
-                );
-              })}
-              <Pressable
-                onPress={() => setLocationOpen(true)}
-                className="rounded-full"
-                style={{ borderWidth: 1, borderColor: locationTags.length > 0 ? colors.primary : colors.border }}
-              >
-                {locationTags.length > 0 ? (
-                  <GradientFill className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5 }}>
-                    <Ionicons name="location-outline" size={14} color="white" />
-                    <Text className="font-medium" style={{ fontSize: 11.5, color: "white" }} numberOfLines={1}>
-                      {locationTags.length === 1 ? locationTags[0] : `${locationTags.length} locations`}
-                    </Text>
-                  </GradientFill>
-                ) : (
-                  <View className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5, backgroundColor: colors.surface }}>
-                    <Ionicons name="location-outline" size={14} color={colors.muted} />
-                    <Text className="font-medium" style={{ fontSize: 11.5, color: colors.muted }} numberOfLines={1}>
-                      Location
-                    </Text>
-                  </View>
-                )}
-              </Pressable>
-              <Pressable
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+          {(
+            [
+              { key: "all", label: "All" },
+              { key: "upcoming", label: "Upcoming" },
+              { key: "live", label: "Live" },
+              { key: "completed", label: "Completed" },
+              { key: "mine", label: "My Events" },
+            ] as const
+          ).map((p) => {
+            const active = listFilter === p.key;
+            return (
+              <BrandHeaderPill
+                key={p.key}
+                label={p.label}
+                active={active}
                 onPress={() => {
-                  if (locationStatus !== "granted") requestLocation();
-                  setDistanceOpen(true);
+                  setDistanceOpen(false);
+                  setListFilter(active && p.key !== "all" ? "all" : p.key);
                 }}
-                className="rounded-full"
-                style={{ borderWidth: 1, borderColor: distanceKmFilter != null ? colors.primary : colors.border }}
-              >
-                {distanceKmFilter != null ? (
-                  <GradientFill className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5 }}>
-                    <Ionicons name="navigate-outline" size={14} color="white" />
-                    <Text className="font-medium" style={{ fontSize: 11.5, color: "white" }} numberOfLines={1}>
-                      {`${distanceKmFilter} km`}
-                    </Text>
-                  </GradientFill>
-                ) : (
-                  <View className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5, backgroundColor: colors.surface }}>
-                    <Ionicons name="navigate-outline" size={14} color={colors.muted} />
-                    <Text className="font-medium" style={{ fontSize: 11.5, color: colors.muted }} numberOfLines={1}>
-                      Distance
-                    </Text>
-                  </View>
-                )}
-              </Pressable>
-            </ScrollView>
-          </View>
-        </View>
-      </View>
+              />
+            );
+          })}
+        </ScrollView>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+          <BrandHeaderPill
+            icon="location-outline"
+            active={locationTags.length > 0}
+            label={locationTags.length === 0 ? "Location" : locationTags.length === 1 ? locationTags[0] : `${locationTags.length} locations`}
+            onPress={() => setLocationOpen(true)}
+          />
+          <BrandHeaderPill
+            label={distanceKmFilter != null ? `${distanceKmFilter} km` : "Distance"}
+            trailingIcon="chevron-down"
+            active={distanceKmFilter != null}
+            onPress={() => {
+              if (locationStatus !== "granted") requestLocation();
+              setDistanceOpen(true);
+            }}
+          />
+        </ScrollView>
+      </BrandHeader>
+      <View style={{ height: 16 }} />
 
       <SelectDistanceModal
         visible={distanceOpen}
@@ -427,7 +284,7 @@ export default function ExploreEventsScreen() {
             debouncedSearch || locationTags.length > 0 || listFilter !== "all" || distanceKmFilter != null ? (
               <View className="items-center mt-16" style={{ gap: 12 }}>
                 <Ionicons name="search-outline" size={48} color={colors.border} />
-                <Text className="text-ink font-semibold text-base">No events found</Text>
+                <Text className="text-ink font-black" style={{ fontSize: 19 }}>No events found</Text>
                 <Text className="text-muted text-sm text-center px-8">
                   {debouncedSearch && locationTags.length > 0
                     ? `No events match "${debouncedSearch}" near "${locationTags.join(", ")}".`
@@ -449,7 +306,7 @@ export default function ExploreEventsScreen() {
             ) : (
               <View className="items-center mt-16" style={{ gap: 12 }}>
                 <Ionicons name="calendar-outline" size={48} color={colors.border} />
-                <Text className="text-ink font-semibold text-base">No events yet</Text>
+                <Text className="text-ink font-black" style={{ fontSize: 19 }}>No events yet</Text>
                 <Text className="text-muted text-sm text-center px-8">
                   Host an event to bring players together near you!
                 </Text>

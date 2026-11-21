@@ -1,4 +1,7 @@
 import { useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandButton, BrandVsRow } from "../../components/BrandForm";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { CommonActions, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -11,7 +14,7 @@ import { useMyOwnedSquads } from "../../hooks/useSquadTeamFill";
 import { useMySquads } from "../../hooks/useSquadTeamFill";
 import { useTeamFixture } from "../../hooks/useSquads";
 import { useAuthStore } from "../../store/authStore";
-import { colors } from "../../constants/theme";
+import { colors, cardShadow } from "../../constants/theme";
 import type { HomeStackParamList } from "../../navigation/HomeStackNavigator";
 import { linkTeamFixtureScorecard, type TeamFixturePrefill } from "../../lib/api/teamChallenges";
 import { fetchMatchesForTournament, type ScorecardPrefill } from "../../lib/api/tournamentMatches";
@@ -131,12 +134,14 @@ export default function TeamFixtureDetailsScreen() {
   };
 
   return (
-    <View className="flex-1 bg-app" style={{ paddingTop: insets.top + 16 }}>
-      <View className="flex-row items-center px-4" style={{ minHeight: 58, paddingBottom: 8, gap: 10 }}>
-        <Pressable onPress={() => navigation.goBack()} hitSlop={8} className="h-9 w-8 items-center justify-center"><Ionicons name="arrow-back" size={21} color={colors.ink} /></Pressable>
-        <View className="flex-1"><Text className="text-ink font-extrabold" style={{ fontSize: 18 }}>Team fixture</Text><Text className="text-muted" style={{ fontSize: 12 }}>Confirmed match details</Text></View>
-      </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 30 }}>
+    <View className="flex-1 bg-app">
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18, marginBottom: 20 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <BrandHeaderTitle title="Team Fixture" subtitle="Confirmed match details" />
+        </View>
+      </BrandHeader>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 30 }}>
         {isLoading ? (
           <View className="rounded-3xl border border-border bg-surface p-5">
             <View className="flex-row items-center">
@@ -169,30 +174,35 @@ export default function TeamFixtureDetailsScreen() {
         ) : !fixture || error || !memberOfFixture ? (
           <View className="items-center rounded-2xl border border-border bg-surface p-6"><Ionicons name="alert-circle-outline" size={38} color={colors.muted} /><Text className="mt-3 text-ink font-bold">Fixture unavailable</Text><Text className="mt-1 text-center text-muted">{error ? getFriendlyErrorMessage(error, "This fixture is only visible to members of either team.") : "This fixture is only visible to members of either team."}</Text></View>
         ) : (
-          <View className="rounded-3xl border border-border bg-surface p-5">
-            <View className="flex-row items-center">
-              {[fixture.home, fixture.away].map((team) => {
-                return (
-                <View key={team.id} className="flex-1 items-center" style={{ gap: 8 }}>
-                  <GeneratedEntityVisual id={team.id} name={team.name} sport={fixture.sportName} kind="team" imageUrl={team.icon_url} size={68} />
-                  <Text className="text-center text-ink font-bold" numberOfLines={2}>{team.name}</Text>
+          <View>
+            <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 14 }}>
+              <BrandVsRow home={fixture.home.name} away={fixture.away.name} />
+            </View>
+            <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, marginTop: 12, overflow: "hidden" }}>
+              {([
+                { icon: "location-outline", label: "Venue", value: fixture.venue },
+                { icon: "calendar-outline", label: "Date and time", value: dateTime(fixture.scheduled_at) },
+                { icon: "trophy-outline", label: "Sport and format", value: `${fixture.sportName} · ${fixture.match_format}` },
+                { icon: "flag-outline", label: "Status", value: fixture.status.charAt(0).toUpperCase() + fixture.status.slice(1) },
+                ...(fixture.result ? [{ icon: "ribbon-outline" as const, label: "Final result", value: fixture.result }] : []),
+              ] as const).map((row, i) => (
+                <View key={row.label} className="flex-row items-center" style={{ gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}>
+                  <View className="items-center justify-center" style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.primaryLight }}>
+                    <Ionicons name={row.icon} size={17} color={colors.primaryDark} />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-ink font-bold" style={{ fontSize: 13.5 }}>{row.label}</Text>
+                    <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }}>{row.value}</Text>
+                  </View>
                 </View>
-                );
-              })}
+              ))}
             </View>
-            <View className="mt-5 items-center rounded-xl px-3 py-2" style={{ backgroundColor: colors.primaryLight }}><Text className="text-primary font-bold capitalize">{fixture.status}</Text></View>
-            <View className="mt-5" style={{ gap: 16 }}>
-              <View className="flex-row items-center" style={{ gap: 12 }}><Ionicons name="location" size={19} color={colors.primary} /><View><Text className="text-muted text-xs">Venue</Text><Text className="text-ink font-semibold">{fixture.venue}</Text></View></View>
-              <View className="flex-row items-center" style={{ gap: 12 }}><Ionicons name="calendar" size={19} color={colors.primary} /><View><Text className="text-muted text-xs">Date and time</Text><Text className="text-ink font-semibold">{dateTime(fixture.scheduled_at)}</Text></View></View>
-              <View className="flex-row items-center" style={{ gap: 12 }}><Ionicons name="trophy" size={19} color={colors.primary} /><View><Text className="text-muted text-xs">Sport and format</Text><Text className="text-ink font-semibold">{fixture.sportName} · {fixture.match_format}</Text></View></View>
-            </View>
-            {fixture.result ? <View className="mt-5 rounded-xl bg-surfaceRaised p-3"><Text className="text-muted text-xs">Final result</Text><Text className="mt-1 text-ink font-bold">{fixture.result}</Text></View> : null}
             {isManager && linkedTable && linkedMatchId ? (
-              <Pressable onPress={() => navigation.dispatch(CommonActions.navigate(liveRoute(linkedTable), { matchId: linkedMatchId }))} className="mt-5 items-center rounded-xl py-3" style={{ backgroundColor: colors.primary }}><Text className="text-white font-bold">Open Scorecard</Text></Pressable>
+              <BrandButton label="Open Scorecard" onPress={() => navigation.dispatch(CommonActions.navigate(liveRoute(linkedTable), { matchId: linkedMatchId }))} style={{ marginTop: 12 }} />
             ) : isManager && canStart ? (
-              <Pressable disabled={startingScorecard} onPress={handleStartScorecard} className="mt-5 items-center rounded-xl py-3" style={{ backgroundColor: colors.primary, opacity: startingScorecard ? 0.6 : 1 }}><Text className="text-white font-bold">{startingScorecard ? "Starting…" : `Start ${fixture.sportName} Scorecard`}</Text></Pressable>
+              <BrandButton label={startingScorecard ? "Starting…" : `Start ${fixture.sportName} Scorecard`} disabled={startingScorecard} onPress={handleStartScorecard} style={{ marginTop: 12 }} />
             ) : isManager && fixture.status === "scheduled" ? (
-              <Text className="mt-5 text-center text-muted text-xs">The match scorecard will be available at the scheduled time.</Text>
+              <Text className="mt-4 text-center text-muted text-xs">The match scorecard will be available at the scheduled time.</Text>
             ) : null}
           </View>
         )}

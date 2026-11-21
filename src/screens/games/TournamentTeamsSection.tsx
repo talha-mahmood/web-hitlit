@@ -267,7 +267,7 @@ function TeamCard({
     <View className="border border-border rounded-2xl bg-surface" style={{ ...cardShadow, overflow: "hidden" }}>
       <View style={{ position: "relative" }}>
         <LinearGradient
-          colors={[colors.primaryDark, "#18C66A"]}
+          colors={colors.heroGradient}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={{ padding: 16, paddingBottom: 28 }}
@@ -725,8 +725,8 @@ function HeadToHeadMatchCard({
           </View>
           <View className="flex-row items-center justify-between mt-2">
             <Text className="text-muted text-xs">{match?.scheduled_at ? new Date(match.scheduled_at).toLocaleString("en-PK", { dateStyle: "medium", timeStyle: "short" }) : "Head-to-head"}</Text>
-            <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: match?.status === "COMPLETED" ? colors.primaryLight : isLive ? colors.dangerLight : colors.infoLight }}>
-              <Text className="text-xs font-bold" style={{ color: match?.status === "COMPLETED" ? colors.primaryDark : isLive ? "#DC2626" : "#2563EB" }}>
+            <View className="rounded-[10px] px-2.5 py-1" style={{ backgroundColor: match?.status === "COMPLETED" ? colors.primaryLight : isLive ? colors.dangerLight : colors.infoLight }}>
+              <Text className="" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase", color: match?.status === "COMPLETED" ? colors.primaryDark : isLive ? "#DC2626" : "#2F5BFF" }}>
                 {match?.status === "COMPLETED" ? "Completed" : isLive ? "LIVE" : "Upcoming"}
               </Text>
             </View>
@@ -1039,8 +1039,7 @@ export default function TournamentTeamsSection({
               (see myTeam); leaving that team brings this back. */}
           {isHost && !myTeam && !isCompleted && (
             <Pressable onPress={() => setShowJoinTeamModal(true)} style={primaryButtonShadow}>
-              <LinearGradient
-                colors={[colors.primaryDark, "#18C66A"]}
+              <GradientFill
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={{
@@ -1054,14 +1053,14 @@ export default function TournamentTeamsSection({
               >
                 <Ionicons name="person-add-outline" size={16} color="white" />
                 <Text className="text-jazba-white text-sm font-bold">Add Myself</Text>
-              </LinearGradient>
+              </GradientFill>
             </Pressable>
           )}
           {canCreateTeam && (
             <Pressable onPress={() => setShowCreateModal(true)}>
-              <GradientFill className="flex-row items-center rounded-full px-3 py-1.5" style={{ gap: 4 }}>
+              <GradientFill className="flex-row items-center rounded-[10px] px-3 py-1.5" style={{ gap: 4 }}>
                 <Ionicons name="add" size={14} color="white" />
-                <Text className="text-jazba-white text-xs font-semibold">Create Team</Text>
+                <Text className="text-jazba-white" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase" }}>Create Team</Text>
               </GradientFill>
             </Pressable>
           )}

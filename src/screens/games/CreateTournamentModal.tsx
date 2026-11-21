@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import BrandHeader from "../../components/BrandHeader";
 import { Modal, View, Text, Pressable, ScrollView, TextInput, Alert, ActivityIndicator } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -6,6 +7,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors, primaryButtonShadow } from "../../constants/theme";
+import { BrandButton, BrandInputBox, BrandLabel, BrandSeg, BrandSegRow, BrandSheet, BrandStepper } from "../../components/BrandForm";
 import GradientFill from "../../components/GradientFill";
 import { getSportIcon } from "../../lib/sportIcons";
 import LocationChoiceModal, { type LocationChoiceResult } from "../../components/LocationChoiceModal";
@@ -324,122 +326,100 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
     }
   };
 
+  const teamOptions = NUMBER_OF_TEAMS_OPTIONS.filter((n) => (tournamentFormat === "POOL" ? n >= 4 : true));
+  const teamsIdx = numberOfTeams == null ? -1 : teamOptions.indexOf(numberOfTeams);
+  const sizeIdx = playersPerTeam == null ? -1 : playersPerTeamOptions.indexOf(playersPerTeam);
+
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={handleClose}>
-      <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
-        <View className="flex-row items-center px-4 py-3" style={{ gap: 12 }}>
-          <Pressable onPress={handleClose} hitSlop={8}>
-            <Ionicons name="chevron-back" size={24} color={colors.ink} />
-          </Pressable>
-          <Text className="font-extrabold flex-1" style={{ color: colors.ink, fontSize: 18 }}>
-            Create Tournament
+    <>
+      <BrandSheet
+        visible={visible}
+        onClose={handleClose}
+        title="Create Tournament"
+        footer={<BrandButton label="Create Tournament" onPress={handleCreate} loading={submitting} />}
+      >
+        <BrandLabel required>Tournament Name</BrandLabel>
+        <BrandInputBox>
+          <TextInput
+            value={title}
+            onChangeText={setTitle}
+            placeholder="e.g. Summer Premier League"
+            placeholderTextColor={colors.muted}
+            style={{ color: colors.ink, fontSize: 13.5, paddingVertical: 12 }}
+          />
+        </BrandInputBox>
+
+        <BrandLabel required style={{ marginTop: 14 }}>Sport Type</BrandLabel>
+        <BrandSegRow>
+          {(sports ?? []).map((s) => (
+            <BrandSeg key={s.id} label={s.name} selected={sportId === s.id} onPress={() => setSportId(s.id)} style={{ flexGrow: 1 }} />
+          ))}
+        </BrandSegRow>
+
+        <BrandLabel style={{ marginTop: 14 }}>Location</BrandLabel>
+        <BrandInputBox icon="location-outline" onPress={() => setLocationModalVisible(true)}>
+          <Text numberOfLines={1} style={{ fontSize: 13.5, color: locationLabel ? colors.ink : colors.muted }}>
+            {locationLabel ?? "Tap to set location"}
           </Text>
+        </BrandInputBox>
+
+        <View className="flex-row" style={{ gap: 8, marginTop: 14 }}>
+          <View style={{ flex: 1 }}>
+            <BrandLabel>Start Date</BrandLabel>
+            <BrandInputBox icon="calendar-outline" onPress={() => setStartDatePickerVisible(true)}>
+              <Text numberOfLines={1} className="text-ink" style={{ fontSize: 13.5 }}>{formatDateDisplay(startDate)}</Text>
+            </BrandInputBox>
+          </View>
+          <View style={{ flex: 1 }}>
+            <BrandLabel required>End Date</BrandLabel>
+            <BrandInputBox icon="calendar-outline" onPress={() => setEndDatePickerVisible(true)}>
+              <Text numberOfLines={1} style={{ fontSize: 13.5, color: endDate ? colors.ink : colors.muted }}>
+                {endDate ? formatDateDisplay(endDate) : "Select"}
+              </Text>
+            </BrandInputBox>
+          </View>
         </View>
 
-        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <FieldLabel label="Tournament Name" required />
-          <UnderlineRow>
-            <TextInput
-              value={title}
-              onChangeText={setTitle}
-              placeholder="e.g. Summer Premier League"
-              placeholderTextColor={colors.muted}
-              style={{ color: colors.ink, fontSize: 16, fontWeight: "600", padding: 0 }}
+        <BrandLabel required style={{ marginTop: 14 }}>Tournament Type</BrandLabel>
+        <BrandSegRow>
+          {FORMAT_OPTIONS.map((f) => (
+            <BrandSeg
+              key={f.value}
+              label={f.label}
+              selected={tournamentFormat === f.value}
+              onPress={() => setTournamentFormat(f.value)}
+              style={{ flexGrow: 1 }}
             />
-          </UnderlineRow>
+          ))}
+        </BrandSegRow>
 
-          <View style={{ marginTop: 18 }}>
-            <FieldLabel label="Sport Type" required />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              {(sports ?? []).map((s) => {
-                const ic = getSportIcon(s.name);
-                return (
-                  <CompactChip
-                    key={s.id}
-                    icon={ic.icon}
-                    iconSet="mci"
-                    label={s.name}
-                    selected={sportId === s.id}
-                    onPress={() => setSportId(s.id)}
-                  />
-                );
-              })}
-            </ScrollView>
-          </View>
-
-          <View style={{ marginTop: 16 }}>
-            <FieldLabel label="Location" />
-            <UnderlineRow>
-              <TapField value={locationLabel} placeholder="Tap to set location" onPress={() => setLocationModalVisible(true)} />
-            </UnderlineRow>
-          </View>
-
-          <View className="flex-row" style={{ gap: 16, marginTop: 16 }}>
-            <View style={{ flex: 1 }}>
-              <FieldLabel label="Start Date" />
-              <UnderlineRow>
-                <TapField value={formatDateDisplay(startDate)} placeholder="Select" onPress={() => setStartDatePickerVisible(true)} />
-              </UnderlineRow>
-            </View>
-            <View style={{ flex: 1 }}>
-              <FieldLabel label="End Date" required />
-              <UnderlineRow>
-                <TapField value={endDate ? formatDateDisplay(endDate) : null} placeholder="Select" onPress={() => setEndDatePickerVisible(true)} />
-              </UnderlineRow>
-            </View>
-          </View>
-
-          <View style={{ marginTop: 18 }}>
-            <FieldLabel label="Tournament Type" required />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              {FORMAT_OPTIONS.map((f) => (
-                <CompactChip
-                  key={f.value}
-                  icon={f.icon}
-                  iconSet="ion"
-                  label={f.label}
-                  selected={tournamentFormat === f.value}
-                  onPress={() => setTournamentFormat(f.value)}
-                />
-              ))}
-            </ScrollView>
-          </View>
-
-          <View style={{ marginTop: 18 }}>
-            <FieldLabel label="Total Teams" required />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-              {NUMBER_OF_TEAMS_OPTIONS.filter((n) => (tournamentFormat === "POOL" ? n >= 4 : true)).map((n) => (
-                <CountChip key={n} n={n} selected={numberOfTeams === n} onPress={() => setNumberOfTeams(n)} />
-              ))}
-            </ScrollView>
-          </View>
-
-          <View style={{ marginTop: 18 }}>
-            <FieldLabel label="Team Size" required />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-              {playersPerTeamOptions.map((n) => (
-                <CountChip key={n} n={n} suffix="p" selected={playersPerTeam === n} onPress={() => setPlayersPerTeam(n)} />
-              ))}
-            </ScrollView>
-          </View>
-
-          <Pressable
-            onPress={handleCreate}
-            disabled={submitting}
-            style={[{ marginTop: 22 }, primaryButtonShadow]}
-          >
-            <GradientFill className="items-center justify-center rounded-2xl" style={{ height: 54 }}>
-              {submitting ? (
-                <ActivityIndicator color="white" />
-              ) : (
-                <Text className="text-jazba-white font-bold" style={{ fontSize: 16 }}>
-                  Create Tournament
-                </Text>
-              )}
-            </GradientFill>
-          </Pressable>
-        </ScrollView>
-      </View>
+        <BrandStepper
+          label="Total Teams"
+          style={{ marginTop: 10, paddingLeft: 0 }}
+          value={numberOfTeams ?? "–"}
+          minusDisabled={teamsIdx <= 0}
+          plusDisabled={teamsIdx >= teamOptions.length - 1}
+          onMinus={() => {
+            if (teamsIdx > 0) setNumberOfTeams(teamOptions[teamsIdx - 1]);
+          }}
+          onPlus={() => {
+            if (teamsIdx < teamOptions.length - 1) setNumberOfTeams(teamOptions[teamsIdx + 1]);
+          }}
+        />
+        <BrandStepper
+          label="Team Size"
+          style={{ paddingLeft: 0 }}
+          value={playersPerTeam ?? "–"}
+          minusDisabled={sizeIdx <= 0}
+          plusDisabled={sizeIdx >= playersPerTeamOptions.length - 1}
+          onMinus={() => {
+            if (sizeIdx > 0) setPlayersPerTeam(playersPerTeamOptions[sizeIdx - 1]);
+          }}
+          onPlus={() => {
+            if (sizeIdx < playersPerTeamOptions.length - 1) setPlayersPerTeam(playersPerTeamOptions[sizeIdx + 1]);
+          }}
+        />
+      </BrandSheet>
 
       <LocationChoiceModal
         visible={locationModalVisible}
@@ -465,6 +445,6 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
         minDateIso={startDate}
         onConfirm={(iso) => setEndDate(iso)}
       />
-    </Modal>
+    </>
   );
 }

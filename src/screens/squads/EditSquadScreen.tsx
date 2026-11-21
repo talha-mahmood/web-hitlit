@@ -1,4 +1,6 @@
 import { useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandIconButton } from "../../components/BrandHeaderParts";
 import {
   View,
   Text,
@@ -131,21 +133,11 @@ function EditSquadForm({ squad }: { squad: SquadDetail }) {
   return (
     <KeyboardAvoidingView className="flex-1 bg-app" behavior={Platform.OS === "ios" ? "padding" : "height"}>
       {/* Header */}
-      <View className="flex-row items-center px-4 pb-4 border-b border-border" style={{ paddingTop: insets.top + 16 }}>
-        <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="text-base font-bold text-ink flex-1">Edit {noun}</Text>
-        <Pressable onPress={handleSave} disabled={updateSquad.isPending} style={primaryButtonShadow}>
-          <GradientFill className="rounded-xl px-4 py-2">
-            {updateSquad.isPending ? (
-              <ActivityIndicator size="small" color="white" />
-            ) : (
-              <Text className="text-jazba-white font-semibold text-sm">Save</Text>
-            )}
-          </GradientFill>
-        </Pressable>
-      </View>
+      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
+        <BrandIconButton onPress={() => navigation.goBack()} />
+        <Text className="text-ink flex-1 font-black" style={{ fontSize: 23 }}>Edit {noun}</Text>
+        <BrandHeaderPill active label="Save" onPress={(updateSquad.isPending) ? undefined : handleSave} />
+      </BrandHeader>
 
       <ScrollView
         className="flex-1"
@@ -240,7 +232,7 @@ export default function EditSquadScreen() {
   if (error || !squad) {
     return (
       <View className="flex-1 bg-app items-center justify-center px-6">
-        <Text className="text-ink font-semibold text-base mb-2">Not found</Text>
+        <Text className="text-ink font-black mb-2" style={{ fontSize: 19 }}>Not found</Text>
         <Pressable onPress={() => navigation.goBack()}>
           <Text className="text-primary font-medium">Go back</Text>
         </Pressable>
@@ -256,12 +248,10 @@ export default function EditSquadScreen() {
     const noun = squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Team";
     return (
       <View className="flex-1 bg-app">
-        <View className="flex-row items-center px-4 pb-4 border-b border-border" style={{ paddingTop: insets.top + 16 }}>
-          <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
-            <Ionicons name="arrow-back" size={22} color={colors.ink} />
-          </Pressable>
-          <Text className="text-base font-bold text-ink">Edit {noun}</Text>
-        </View>
+        <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <Text className="text-ink font-black" style={{ fontSize: 23 }}>Edit {noun}</Text>
+        </BrandHeader>
         <View className="flex-1 items-center justify-center px-6">
           <Text className="text-ink font-semibold text-base mb-2 text-center">
             Only the captain or a host can edit this {noun.toLowerCase()}

@@ -13,7 +13,7 @@ import { colors } from "../constants/theme";
 import { getResolvedTheme, useThemeStore } from "../store/themeStore";
 
 const DOT_COUNT = 4;
-const DOT_COLOR = "#6EE7B0";
+const DOT_COLOR = "#FF5A1F";
 const CYCLE_STAGGER = 180;
 const PULSE_DURATION = 380;
 

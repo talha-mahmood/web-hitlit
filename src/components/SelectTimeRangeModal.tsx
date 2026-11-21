@@ -275,7 +275,7 @@ export default function SelectTimeRangeModal({
               className="flex-1 items-center justify-center rounded-2xl"
               style={{ backgroundColor: colors.primary, paddingVertical: 15, opacity: submitting ? 0.7 : 1 }}
             >
-              <Text className="font-bold text-sm text-jazba-white">{submitting ? "Saving…" : "Save"}</Text>
+              <Text className="text-[#0B0B14]" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 17, letterSpacing: 0.8, textTransform: "uppercase" }}>{submitting ? "Saving…" : "Save"}</Text>
             </Pressable>
           </View>
         </View>

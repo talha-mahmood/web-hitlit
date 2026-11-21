@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { LinearGradient } from "expo-linear-gradient";
+import { StatusBar } from "expo-status-bar";
+import BrandMark from "../../components/BrandMark";
 import { View, Text, Pressable, Alert, Platform, Modal, ScrollView } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import * as AppleAuthentication from "expo-apple-authentication";
@@ -81,8 +84,25 @@ export default function LoginScreen() {
   }
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.surface }}>
+    <View className="flex-1" style={{ backgroundColor: colors.obsidian }}>
+      <StatusBar style="light" />
+      {/* Brand floodlight: a Blaze glow behind the mark. */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={["rgba(255,90,31,0.45)", "rgba(255,90,31,0.08)", "rgba(255,90,31,0)"]}
+        locations={[0, 0.45, 0.8]}
+        start={{ x: 0.5, y: 0.1 }}
+        end={{ x: 0.5, y: 0.75 }}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+      />
       <View className="flex-1 items-center justify-center px-6">
+        <View className="items-center" style={{ marginBottom: 28 }}>
+          <BrandMark size={92} />
+          <Text style={{ color: colors.chalk, fontSize: 60, fontWeight: "900", marginTop: 10 }}>
+            Hit<Text style={{ color: colors.blaze }}>Lit</Text>
+          </Text>
+          <Text style={{ color: "#A6A6BC", fontSize: 16, fontWeight: "800", marginTop: 2 }}>Play hard. Light it up.</Text>
+        </View>
         <View
           className="w-full items-center rounded-3xl px-6 py-8"
           style={{
@@ -91,7 +111,7 @@ export default function LoginScreen() {
             // cardShadow — gives the sign-in card a raised, 3D look against
             // the now-white page instead of just floating on green.
             borderWidth: 1.5,
-            borderColor: "rgba(15, 23, 42, 0.12)",
+            borderColor: "rgba(255, 255, 255, 0.10)",
             shadowColor: "#000",
             shadowOffset: { width: 0, height: 14 },
             shadowOpacity: 0.28,
@@ -150,7 +170,7 @@ export default function LoginScreen() {
       <Modal visible={termsOpen} animationType="slide" transparent onRequestClose={() => setTermsOpen(false)}>
         <View className="flex-1 bg-black/40 justify-end">
           <View
-            className="bg-surface rounded-t-3xl px-5 pt-5"
+            className="bg-sheet rounded-t-[26px] px-5 pt-5"
             style={{ paddingBottom: 24 + insets.bottom, maxHeight: "80%", ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
           >
             <View className="flex-row items-center justify-between mb-3">

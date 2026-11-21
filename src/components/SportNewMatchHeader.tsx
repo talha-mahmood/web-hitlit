@@ -1,4 +1,7 @@
 import type { ReactNode } from "react";
+import BrandHeader from "./BrandHeader";
+import { BrandHeaderTitle, BrandIconButton } from "./BrandHeaderParts";
+import { BrandGameTile } from "./BrandSportVisual";
 import { View, Text, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, ClipPath, Defs, G, Line, Polygon } from "react-native-svg";
@@ -9,7 +12,7 @@ export type NewMatchSport = "padel" | "tennis" | "badminton" | "pickleball" | "t
 
 // The shapes behind the illustration use exactly the cricket New Match screen's
 // colours: the soft top-right circle and the green mound at the bottom-right.
-const MOUND_COLOR = "#4ADE80";
+const MOUND_COLOR = "#C2370A";
 
 // --- Small drawing helpers (plain Views, like the cricket stumps and ball) ---
 
@@ -261,7 +264,7 @@ function FootballArt() {
 function PadelArt() {
   return (
     <>
-      <Paddle faceW={38} faceH={44} radius={17} face="#1D4ED8" rim="#1E3A8A" handle="#0F172A" holes rotate="-16deg" style={{ left: 18, bottom: 0 }} />
+      <Paddle faceW={38} faceH={44} radius={17} face="#2448D6" rim="#142A80" handle="#0F172A" holes rotate="-16deg" style={{ left: 18, bottom: 0 }} />
       <Ball size={24} color="#FDE047" border="#CA8A04" style={{ right: 4, bottom: 2 }} />
     </>
   );
@@ -354,6 +357,15 @@ const ART: Record<NewMatchSport, () => ReactNode> = {
 // Header for a sport's "New Match" screen — same layout as the cricket one: a
 // soft circle at the top-right, a coloured mound rising from the bottom-right
 // corner, and that sport's equipment standing on it.
+const SPORT_INFO: Record<NewMatchSport, { name: string; rules: string }> = {
+  padel: { name: "Padel", rules: "Points, games & sets — FIP rules" },
+  tennis: { name: "Tennis", rules: "Points, games & sets" },
+  badminton: { name: "Badminton", rules: "Rally scoring to 21, with the 29-29 golden point rule" },
+  pickleball: { name: "Pickleball", rules: "Side-out or rally scoring, singles & doubles" },
+  tableTennis: { name: "Table Tennis", rules: "11-point games, best of 5 or 7" },
+  football: { name: "Football", rules: "Live match clock, halves, extra time & penalties" },
+};
+
 export default function SportNewMatchHeader({
   sport,
   title,
@@ -367,48 +379,26 @@ export default function SportNewMatchHeader({
 }) {
   const insets = useSafeAreaInsets();
   const Art = ART[sport];
-  const blobColor = colors.primaryLight;
+  const blobColor = "rgba(255,90,31,0.35)";
 
+  const info = SPORT_INFO[sport];
+  void Art;
+
+  // Brandbook: back + title in the dark header, then the sport tile with its
+  // name and a one-line rules summary.
   return (
-    <View className="overflow-hidden" style={{ paddingTop: insets.top + 16, paddingBottom: 16 }}>
-      <View
-        pointerEvents="none"
-        style={{
-          position: "absolute",
-          width: 220,
-          height: 220,
-          borderRadius: 110,
-          backgroundColor: blobColor,
-          opacity: 0.5,
-          top: -110,
-          right: -60,
-        }}
-      />
-      <View
-        pointerEvents="none"
-        style={{
-          position: "absolute",
-          width: 280,
-          height: 280,
-          borderRadius: 140,
-          backgroundColor: MOUND_COLOR,
-          bottom: -230,
-          right: -70,
-        }}
-      />
-      <View pointerEvents="none" style={{ position: "absolute", right: 28, bottom: 6, width: 112, height: 66 }}>
-        <Art />
+    <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18 }}>
+      <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+        <BrandIconButton onPress={onBack} />
+        <BrandHeaderTitle title={title} subtitle={subtitle} />
       </View>
-
-      <View className="flex-row items-center px-4" style={{ gap: 6 }}>
-        <Pressable onPress={onBack} hitSlop={8} className="p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
+      <View className="flex-row items-center" style={{ gap: 12, marginTop: 16 }}>
+        <BrandGameTile id={`new-${sport}`} sport={info.name} size={54} />
         <View className="flex-1">
-          <Text className="text-2xl font-bold text-ink">{title}</Text>
-          <Text className="text-muted text-sm mt-0.5">{subtitle}</Text>
+          <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 26, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 2 }}>{info.name}</Text>
+          <Text style={{ fontSize: 11.5, color: "rgba(255,255,255,0.7)", marginTop: 1 }} numberOfLines={2}>{info.rules}</Text>
         </View>
       </View>
-    </View>
+    </BrandHeader>
   );
 }

@@ -1,4 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandCourtArt } from "../../components/BrandSportVisual";
+import { BrandPill } from "../../components/HomeWideCards";
+import { BrandButton } from "../../components/BrandForm";
 import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, RefreshControl, Modal, Switch } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -220,13 +225,13 @@ function SquadPendingRequestRow({
         <Pressable
           onPress={onReject}
           disabled={disabled}
-          className="border border-border rounded-lg px-3 py-1.5"
+          className="border border-border rounded-[10px] px-3 py-1.5"
         >
-          <Text className="text-muted text-xs font-semibold">Reject</Text>
+          <Text className="text-muted" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase" }}>Reject</Text>
         </Pressable>
         <Pressable onPress={onApprove} disabled={disabled}>
-          <GradientFill className="rounded-lg px-3 py-1.5">
-            <Text className="text-jazba-white text-xs font-semibold">Approve</Text>
+          <GradientFill className="rounded-[10px] px-3 py-1.5">
+            <Text className="text-jazba-white" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase" }}>Approve</Text>
           </GradientFill>
         </Pressable>
       </View>
@@ -355,7 +360,7 @@ export default function SquadDetailScreen() {
   if (error || !squad) {
     return (
       <View className="flex-1 bg-app items-center justify-center px-6">
-        <Text className="text-ink font-semibold text-base mb-2">Not found</Text>
+        <Text className="text-ink font-black mb-2" style={{ fontSize: 19 }}>Not found</Text>
         <Pressable onPress={() => navigation.goBack()}>
           <Text className="text-primary font-medium">Go back</Text>
         </Pressable>
@@ -751,35 +756,65 @@ export default function SquadDetailScreen() {
   const nounLower = screenLabel.toLowerCase();
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surface }}>
-      {/* Same plain top bar + underlined tab bar shell EventDetailScreen
-          uses — the gradient hero lives inside the scrollable content below,
-          not fixed behind this bar. */}
-      <View className="flex-row items-center px-4 pb-3" style={{ paddingTop: insets.top + 10, backgroundColor: colors.surface }}>
-        <Pressable onPress={() => navigation.goBack()} hitSlop={8} className="mr-3">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="font-extrabold flex-1 text-center" style={{ color: colors.ink, fontSize: 17, marginRight: isOwner || hasJoined ? 0 : 22 }}>
-          {screenLabel}
-        </Text>
-        {(isOwner || hasJoined) && (
-          <Pressable
-            onPress={() => navigation.navigate("SquadChat", { squadId: squad.id, squadName: squad.name })}
-            hitSlop={8}
-            className="ml-3"
-          >
-            <ChatIcon size={22} unreadCount={chatUnreadCount} />
-          </Pressable>
-        )}
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      {/* Brandbook hero: court illustration + sport cut-out, glass buttons,
+          status chips, condensed name, location and the tabs. */}
+      <View style={{ borderBottomLeftRadius: 26, borderBottomRightRadius: 26, overflow: "hidden", backgroundColor: "#0B0B14", zIndex: 5 }}>
+        <BrandCourtArt sport={squad.sports?.name} />
+        <LinearGradient
+          colors={["rgba(11,11,20,0.3)", "rgba(11,11,20,0.45)", "rgba(11,11,20,0.94)"]}
+          locations={[0, 0.4, 1]}
+          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+        />
+        <View style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }}>
+          <View className="flex-row items-center" style={{ gap: 8 }}>
+            <BrandIconButton onPress={() => navigation.goBack()} style={{ backgroundColor: "rgba(11,11,20,0.55)" }} />
+            <View className="flex-1" />
+            {(isOwner || hasJoined) && (
+              <Pressable
+                onPress={() => navigation.navigate("SquadChat", { squadId: squad.id, squadName: squad.name })}
+                hitSlop={8}
+                accessibilityLabel="Open chat"
+                className="items-center justify-center"
+                style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "rgba(11,11,20,0.55)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}
+              >
+                <ChatIcon size={20} unreadCount={chatUnreadCount} />
+              </Pressable>
+            )}
+          </View>
+          <View style={{ marginTop: 44 }}>
+            <View className="flex-row flex-wrap" style={{ gap: 6, marginBottom: 8 }}>
+              {[
+                hasEnded ? { label: "Ended", bg: "#5E5E73" } : isClosedToJoins ? { label: "Full", bg: "#B45309" } : { label: "Open", bg: "#15803D" },
+                { label: [screenLabel, squad.sports?.name, squad.training_camp_type].filter(Boolean).join(" · "), bg: "rgba(11,11,20,0.7)" },
+              ].map((c) => (
+                <View key={c.label} style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, backgroundColor: c.bg, justifyContent: "center", borderWidth: c.bg.startsWith("rgba") ? 1 : 0, borderColor: "rgba(255,255,255,0.25)" }}>
+                  <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, letterSpacing: 1.1, textTransform: "uppercase", color: "#FFFFFF" }}>{c.label}</Text>
+                </View>
+              ))}
+            </View>
+            <Text numberOfLines={2} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 36, lineHeight: 34, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 4 }}>
+              {squad.name}
+            </Text>
+            {(squad.location || canManage) && (
+              <Pressable disabled={!canManage} onPress={() => setLocationModalVisible(true)} className="flex-row items-center self-start" style={{ gap: 5, marginTop: 6 }}>
+                <Ionicons name="location-outline" size={12} color="rgba(255,255,255,0.7)" />
+                <Text style={{ fontSize: 11.5, color: squad.location ? "rgba(255,255,255,0.7)" : "#FF7A45" }} numberOfLines={1}>
+                  {squad.location || "Set Location"}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+          <SquadTeamTabBar
+            dark
+            value={teamTab}
+            onChange={setTeamTab}
+            showStatistics={teamSportKind === "cricket"}
+            showManage={canManage}
+            fullTeamTabs={isTeamGroup}
+          />
+        </View>
       </View>
-
-      <SquadTeamTabBar
-        value={teamTab}
-        onChange={setTeamTab}
-        showStatistics={teamSportKind === "cricket"}
-        showManage={canManage}
-        fullTeamTabs={isTeamGroup}
-      />
 
       {effectiveTeamTab === "detail" && (
       <>
@@ -788,50 +823,6 @@ export default function SquadDetailScreen() {
         contentContainerStyle={{ paddingBottom: hasJoined ? 40 : 120 }}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
       >
-        <LinearGradient
-          colors={["#07301D", colors.primaryDark, "#18C66A"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{ paddingVertical: 26, paddingHorizontal: 18 }}
-        >
-          {sportIconInfo && (
-            <MaterialCommunityIcons
-              name={sportIconInfo.icon}
-              size={90}
-              color="white"
-              style={{ position: "absolute", right: -16, bottom: -14, opacity: 0.14, transform: [{ rotate: "-10deg" }] }}
-            />
-          )}
-          <Text className="text-jazba-white font-extrabold" style={{ fontSize: 22, letterSpacing: 0.4 }} numberOfLines={2}>{squad.name}</Text>
-          <View className="flex-row flex-wrap mt-3" style={{ gap: 8 }}>
-            {squad.sports?.name && (
-              <View style={{ backgroundColor: "rgba(255,255,255,0.18)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
-                <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>{squad.sports.name}</Text>
-              </View>
-            )}
-            {!!squad.training_camp_type && (
-              <View style={{ backgroundColor: "rgba(255,255,255,0.18)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
-                <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>{squad.training_camp_type}</Text>
-              </View>
-            )}
-            {!hasEnded && isClosedToJoins && (
-              <View style={{ backgroundColor: "rgba(0,0,0,0.28)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
-                <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>Full</Text>
-              </View>
-            )}
-            {hasEnded && (
-              <View style={{ backgroundColor: "rgba(0,0,0,0.28)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
-                <Text className="text-jazba-white font-bold" style={{ fontSize: 11 }}>Ended</Text>
-              </View>
-            )}
-          </View>
-          {!!dateRange && (
-            <View className="flex-row items-center mt-3" style={{ gap: 6 }}>
-              <Ionicons name="calendar-outline" size={13} color="white" />
-              <Text className="text-jazba-white font-semibold" style={{ fontSize: 12 }}>{dateRange}</Text>
-            </View>
-          )}
-        </LinearGradient>
 
         {mySquadInvite && !isInviteDismissed(mySquadInvite.id) && (
           <View className="mx-5 mt-5 bg-blue-50 border border-blue-200 rounded-2xl p-4">
@@ -869,134 +860,131 @@ export default function SquadDetailScreen() {
           </View>
         )}
 
-        {/* Squad details — shown inline, same as Event/Tournament's own hub
-            (no collapsible accordion hiding them behind a tap). */}
-        <View className="px-4 pt-4">
-          <Text className="font-extrabold" style={{ color: colors.ink, fontSize: 19 }} numberOfLines={2}>{squad.name}</Text>
-          {/* Host-only placeholder — a member sees nothing at all for a
-              field the host hasn't set yet, not even "Set Location". */}
-          {(squad.location || canManage) && (
-            <Pressable disabled={!canManage} onPress={() => setLocationModalVisible(true)} className="self-start">
-              <Text className="mt-1" style={{ color: squad.location ? colors.muted : colors.primary, fontSize: 13 }} numberOfLines={1}>
-                {squad.location || "Set Location"}
+        {/* Brandbook: stat card, then the info rows card. */}
+        <View className="px-3.5" style={{ paddingTop: 20 }}>
+          <View className="flex-row" style={{ gap: 10 }}>
+            <View className="bg-surface border border-border flex-1" style={{ ...cardShadow, borderRadius: 18, padding: 12 }}>
+              <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 28 }}>
+                {activeMembers.length}
+                {squad.max_players ? <Text className="text-muted" style={{ fontFamily: undefined, fontSize: 11 }}>/{squad.max_players}</Text> : null}
               </Text>
-            </Pressable>
-          )}
-          {isTrainingCamp && (!timeNotSet || canManage) && (
-            <Pressable
-              disabled={!canManage}
-              onPress={() => setTimePickerVisible(true)}
-              className="self-start"
-            >
-              <Text className="mt-0.5" style={{ color: timeNotSet ? colors.primary : colors.muted, fontSize: 13 }}>
-                {timeNotSet ? "Select Time" : timeLine}
-              </Text>
-            </Pressable>
-          )}
-          {/* The ID/code is only meaningful (and only shown) to people
-              already in the squad — a non-member has nothing to do with it. */}
-          {(isOwner || hasJoined) && (
-            <View className="flex-row items-center mt-0.5" style={{ gap: 6 }}>
-              <Text style={{ color: colors.muted, fontSize: 12 }}>{screenLabel} ID: {squad.squad_code}</Text>
-              <Pressable
-                onPress={handleCopySquadCode}
-                hitSlop={8}
-                className="flex-row items-center px-2 py-1 rounded-lg bg-surface"
-                style={{ gap: 4, borderWidth: 1, borderColor: colors.border }}
-              >
-                <Ionicons name={codeCopied ? "checkmark" : "copy-outline"} size={12} color={codeCopied ? colors.primary : colors.muted} />
-                <Text className={`text-xs font-medium ${codeCopied ? "text-primary" : "text-muted"}`}>{codeCopied ? "Copied" : "Copy"}</Text>
-              </Pressable>
+              <Text className="text-muted font-bold" style={{ fontSize: 10, letterSpacing: 1.2, textTransform: "uppercase", marginTop: 4 }}>Members</Text>
             </View>
-          )}
-          <View className="flex-row flex-wrap mt-2" style={{ gap: 8 }}>
-            {(!!squad.skill_level || canManage) && (
-              <Pressable disabled={!canManage} onPress={() => setLevelPickerVisible(true)} style={{ backgroundColor: squadSkillColor, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
-                <Text className="font-bold" style={{ color: "white", fontSize: 11 }}>{squadSkillLabel}</Text>
-              </Pressable>
-            )}
-            {(squad.gender !== "mixed" || canManage) && (
-              <Pressable disabled={!canManage} onPress={() => setGenderPickerVisible(true)} style={{ backgroundColor: genderPillColor, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
-                <Text className="font-bold" style={{ color: "white", fontSize: 11 }}>{genderLabel}</Text>
-              </Pressable>
+            {!!squad.max_players && (
+              <View className="bg-surface border border-border flex-1" style={{ ...cardShadow, borderRadius: 18, padding: 12 }}>
+                <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 28, color: emptySlots > 0 ? colors.primaryDark : colors.muted }}>{emptySlots}</Text>
+                <Text className="text-muted font-bold" style={{ fontSize: 10, letterSpacing: 1.2, textTransform: "uppercase", marginTop: 4 }}>Spots Left</Text>
+              </View>
             )}
           </View>
+
+          {(isOwner || hasJoined) && !hasEnded && (
+            <BrandButton label="Invite" kind="out" icon="person-add-outline" onPress={() => setShowInviteModal(true)} style={{ marginTop: 12 }} />
+          )}
+
+          <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, marginTop: 12, overflow: "hidden" }}>
+            <Pressable
+              disabled={!canManage}
+              onPress={() => setLevelPickerVisible(true)}
+              className="flex-row items-center"
+              style={{ gap: 12, paddingHorizontal: 14, paddingVertical: 12 }}
+            >
+              <View className="items-center justify-center" style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.primaryLight }}>
+                <Ionicons name="flash" size={17} color={colors.primaryDark} />
+              </View>
+              <View className="flex-1">
+                <Text className="text-ink font-bold" style={{ fontSize: 13.5 }}>Skill Level · Open To</Text>
+                <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }}>{squadSkillLabel} · {genderLabel}</Text>
+              </View>
+              {canManage ? (
+                <Pressable onPress={() => setGenderPickerVisible(true)} hitSlop={8}>
+                  <BrandPill label="Open To" kind="soft" />
+                </Pressable>
+              ) : null}
+            </Pressable>
+            {isTrainingCamp && (!timeNotSet || canManage) && (
+              <Pressable
+                disabled={!canManage}
+                onPress={() => setTimePickerVisible(true)}
+                className="flex-row items-center"
+                style={{ gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.border }}
+              >
+                <View className="items-center justify-center" style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.primaryLight }}>
+                  <Ionicons name="calendar-outline" size={17} color={colors.primaryDark} />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-ink font-bold" style={{ fontSize: 13.5 }}>Training time</Text>
+                  <Text style={{ fontSize: 11.5, marginTop: 1, color: timeNotSet ? colors.primaryDark : colors.muted }}>{timeNotSet ? "Select Time" : timeLine}</Text>
+                </View>
+              </Pressable>
+            )}
+            {(isOwner || hasJoined) && (
+              <View className="flex-row items-center" style={{ gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.border }}>
+                <View className="items-center justify-center" style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.primaryLight }}>
+                  <Ionicons name="copy-outline" size={17} color={colors.primaryDark} />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-ink font-bold" style={{ fontSize: 13.5 }}>{screenLabel} ID</Text>
+                  <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }}>{squad.squad_code}</Text>
+                </View>
+                <Pressable onPress={handleCopySquadCode} hitSlop={8}>
+                  <BrandPill label={codeCopied ? "Copied" : "Copy"} kind="soft" />
+                </Pressable>
+              </View>
+            )}
+          </View>
+          {!!dateRange && (
+            <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 8 }}>{dateRange}</Text>
+          )}
         </View>
 
         {/* Description */}
         {!!squad.description && (
           <View className="px-3.5 mt-6">
-            <View className="flex-row items-center bg-surface rounded-2xl p-4" style={{ ...cardShadow, gap: 12 }}>
-              <View
-                className="items-center justify-center rounded-full"
-                style={{ width: 40, height: 40, backgroundColor: colors.primaryLight }}
-              >
-                <Ionicons name="megaphone-outline" size={19} color={colors.primaryDark} />
-              </View>
-              <View className="flex-1">
-                <Text className="text-ink font-bold text-base mb-1">About this {nounLower}</Text>
-                <Text className="text-muted text-sm leading-relaxed">{squad.description}</Text>
-              </View>
+            <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 14 }}>
+              <Text className="text-ink font-black" style={{ fontSize: 17 }}>About this {nounLower}</Text>
+              <Text className="text-ink mt-1.5" style={{ fontSize: 13, lineHeight: 19 }}>{squad.description}</Text>
             </View>
           </View>
         )}
 
-        {/* Members */}
+        {/* Members — brandbook list rows. */}
         <View className="px-3.5 mt-6">
-          <View className="flex-row items-center justify-between mb-3">
-            <Text className="text-ink font-semibold text-sm">
-              Members ({activeMembers.length}{squad.max_players ? `/${squad.max_players}` : ""})
+          <View className="flex-row items-center mb-3" style={{ gap: 7 }}>
+            <Ionicons name="people" size={17} color={colors.primaryDark} />
+            <Text className="text-ink font-black flex-1" style={{ fontSize: 18.5 }}>
+              Members · {activeMembers.length}{squad.max_players ? `/${squad.max_players}` : ""}
             </Text>
-            <View className="flex-row items-center" style={{ gap: 8 }}>
-              {!!squad.max_players && (
-                emptySlots > 0 ? (
-                  <View className="bg-green-50 px-2 py-0.5 rounded-full">
-                    <Text className="text-primary text-xs font-medium">
-                      {emptySlots} spot{emptySlots !== 1 ? "s" : ""} left
-                    </Text>
-                  </View>
-                ) : (
-                  <View className="bg-red-50 px-2 py-0.5 rounded-full">
-                    <Text className="text-red-600 text-xs font-medium">Full</Text>
-                  </View>
-                )
-              )}
-              {(isOwner || hasJoined) && !hasEnded && (
-                <Pressable onPress={() => setShowInviteModal(true)} style={primaryButtonShadow}>
-                  <LinearGradient
-                    colors={[colors.primaryDark, "#18C66A"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      borderRadius: 999,
-                      paddingHorizontal: 10,
-                      paddingVertical: 6,
-                      gap: 4,
-                    }}
-                  >
-                    <Ionicons name="person-add-outline" size={13} color="white" />
-                    <Text className="text-jazba-white text-xs font-bold">Invite</Text>
-                  </LinearGradient>
-                </Pressable>
-              )}
-            </View>
+            {!!squad.max_players && (emptySlots > 0 ? <BrandPill label={`${emptySlots} spot${emptySlots !== 1 ? "s" : ""} left`} kind="soft" /> : <BrandPill label="Full" kind="mute" />)}
           </View>
-          <View className="flex-row flex-wrap" style={{ gap: 12 }}>
-            {activeMembers.map((m) => (
-              <MemberAvatar
-                key={m.id}
-                name={m.profiles?.full_name ?? null}
-                avatar={m.profiles?.avatar ?? null}
-                isOwner={m.user_id === squad.squad_owner_id}
-                isHost={m.role === "host"}
-                onPressAvatar={() => navigation.navigate("PlayerProfile", { userId: m.user_id })}
-              />
-            ))}
-            {Array.from({ length: Math.min(emptySlots, 8) }).map((_, i) => (
-              <EmptySlot key={`empty-${i}`} />
-            ))}
+          <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, overflow: "hidden" }}>
+            {activeMembers.map((m, i) => {
+              const nm = m.profiles?.full_name ?? "Member";
+              const ini = nm.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
+              const isCap = m.user_id === squad.squad_owner_id;
+              const isHostRole = m.role === "host";
+              return (
+                <Pressable
+                  key={m.id}
+                  onPress={() => navigation.navigate("PlayerProfile", { userId: m.user_id })}
+                  className="flex-row items-center"
+                  style={{ gap: 11, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}
+                >
+                  {m.profiles?.avatar ? (
+                    <Image source={{ uri: m.profiles.avatar }} style={{ width: 38, height: 38, borderRadius: 19 }} />
+                  ) : (
+                    <View className="items-center justify-center" style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: ["#2F5BFF", "#C2370A", "#15803D", "#6D28D9", "#B45309", "#0369A1", "#BE185D"][nm.length % 7] }}>
+                      <Text style={{ color: "#FFFFFF", fontSize: 12 }} className="font-extrabold">{ini}</Text>
+                    </View>
+                  )}
+                  <View className="flex-1">
+                    <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>{nm}</Text>
+                    <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }} numberOfLines={1}>{isCap ? "Captain" : isHostRole ? "Host" : "Member"}</Text>
+                  </View>
+                  {isCap ? <BrandPill label="Captain" kind="soft" /> : isHostRole ? <BrandPill label="Host" kind="line" /> : null}
+                </Pressable>
+              );
+            })}
           </View>
         </View>
 
@@ -1008,9 +996,7 @@ export default function SquadDetailScreen() {
             {leaveSquad.isPending ? (
               <ActivityIndicator color={colors.primary} />
             ) : (
-              <Pressable onPress={handleLeave} className="border border-danger rounded-xl py-4 items-center">
-                <Text className="text-danger font-semibold">Leave {screenLabel}</Text>
-              </Pressable>
+              <BrandButton label={`Leave ${screenLabel}`} kind="dan" onPress={handleLeave} />
             )}
           </View>
         )}
@@ -1019,56 +1005,33 @@ export default function SquadDetailScreen() {
       {/* CTA — only for people who aren't members yet (Delete/Leave moved
           inline above, under "Captained by"). */}
       {!hasJoined && (
-      <View className="absolute bottom-0 left-0 right-0 bg-surface border-t border-border px-3.5 pt-3 pb-3">
+      <View className="absolute bottom-0 left-0 right-0 bg-app px-3.5 pt-3 pb-3">
         {params.showChallengeCta ? (
           challengePending ? (
-            <View className="bg-gray-100 rounded-xl py-4 items-center">
-              <Text className="text-muted font-semibold">Challenge Pending</Text>
-            </View>
+            <BrandButton label="Challenge Pending" kind="mute" disabled />
           ) : (
-            <Pressable onPress={handleChallenge} style={primaryButtonShadow}>
-              <GradientFill className="rounded-xl py-4 items-center">
-                <Text className="text-jazba-white font-semibold text-base">Challenge</Text>
-              </GradientFill>
-            </Pressable>
+            <BrandButton label="Challenge" icon="flash" onPress={handleChallenge} />
           )
         ) : isBusy ? (
           <ActivityIndicator color={colors.primary} />
         ) : hasRequested ? (
           <View style={{ gap: 8 }}>
-            <View className="bg-orange-50 rounded-xl py-3 items-center">
-              <Text className="text-orange-600 font-semibold">
-                Request Sent — Awaiting Captain Approval
-              </Text>
-            </View>
-            <Pressable
-              onPress={handleCancelRequest}
-              className="border border-danger rounded-xl py-3 items-center"
-            >
-              <Text className="text-danger font-semibold">Cancel Request</Text>
-            </Pressable>
+            <BrandButton label="Request Sent — Awaiting Captain Approval" kind="soft" disabled />
+            <BrandButton label="Cancel Request" kind="dan" onPress={handleCancelRequest} />
           </View>
         ) : hasEnded ? (
-          <View className="bg-gray-100 rounded-xl py-4 items-center">
-            <Text className="text-muted font-semibold">This {screenLabel} Has Ended</Text>
-          </View>
+          <BrandButton label={`This ${screenLabel} Has Ended`} kind="mute" disabled />
         ) : isClosedToJoins ? (
-          <View className="bg-gray-100 rounded-xl py-4 items-center">
-            <Text className="text-muted font-semibold">{screenLabel} is Full</Text>
-          </View>
+          <BrandButton label={`${screenLabel} is Full`} kind="mute" disabled />
         ) : isGenderRestricted ? (
-          <View className="bg-gray-100 rounded-xl py-4 items-center px-6">
+          <View className="rounded-xl py-4 items-center px-6" style={{ backgroundColor: colors.surfaceRaised }}>
             <Text className="text-muted font-semibold text-center">
               This {nounLower} is open to {squad.gender === "male" ? "male" : "female"} players only, so you can't
               request to join.
             </Text>
           </View>
         ) : (
-          <Pressable onPress={handleJoin} style={primaryButtonShadow}>
-            <GradientFill className="rounded-xl py-4 items-center">
-              <Text className="text-jazba-white font-semibold text-base">Request to Join</Text>
-            </GradientFill>
-          </Pressable>
+          <BrandButton label="Request to Join" kind="soft" onPress={handleJoin} />
         )}
       </View>
       )}

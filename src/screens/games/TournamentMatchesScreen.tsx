@@ -1,4 +1,6 @@
 import { useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, Alert, ActivityIndicator, ScrollView, RefreshControl, Modal, TextInput, KeyboardAvoidingView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -163,8 +165,8 @@ function ManageSection({
           {description && <Text className="text-muted text-xs mt-0.5">{description}</Text>}
         </View>
         {badge && (
-          <View className="rounded-full px-2.5 py-1 mr-2" style={{ backgroundColor: colors.primaryLight }}>
-            <Text className="text-xs font-bold" style={{ color: colors.primaryDark }}>{badge}</Text>
+          <View className="rounded-[10px] px-2.5 py-1 mr-2" style={{ backgroundColor: colors.primaryLight }}>
+            <Text className="" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase", color: colors.primaryDark }}>{badge}</Text>
           </View>
         )}
         <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={20} color={colors.muted} />
@@ -185,9 +187,9 @@ function TeamStatusIcon({ status }: { status: Database["public"]["Enums"]["tourn
   return (
     <View
       className="items-center justify-center rounded-lg"
-      style={{ width: 28, height: 28, backgroundColor: pending ? "#FFEDD5" : "#DBEAFE" }}
+      style={{ width: 28, height: 28, backgroundColor: pending ? "#FFEDD5" : "#E5EBFF" }}
     >
-      <Ionicons name={pending ? "hourglass" : "person"} size={14} color={pending ? "#C2410C" : "#2563EB"} />
+      <Ionicons name={pending ? "hourglass" : "person"} size={14} color={pending ? "#C2410C" : "#2F5BFF"} />
     </View>
   );
 }
@@ -342,7 +344,7 @@ export function formatMatchSchedule(iso: string): string {
 // now, not its status.
 export function StatusPill({ completed, live }: { completed: boolean; live?: boolean }) {
   const label = completed ? "Completed" : live ? "Live" : "Upcoming";
-  const color = completed ? colors.primaryDark : live ? "#DC2626" : "#2563EB";
+  const color = completed ? colors.primaryDark : live ? "#DC2626" : "#2F5BFF";
   const bg = completed ? colors.primaryLight : live ? colors.dangerLight : colors.infoLight;
   return (
     <View className="px-2.5 py-1 rounded-full" style={{ backgroundColor: bg }}>
@@ -1034,7 +1036,7 @@ function MatchesPanel({
 
       {isChampionDecided && bracketWinners && (
         <View className="bg-primary-light rounded-xl py-3 items-center mt-4">
-          <Text className="text-primary-dark text-xs font-semibold">🏆 Champion: {bracketWinners[0].name}</Text>
+          <Text className="text-primary-dark" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15.5, letterSpacing: 0.8, textTransform: "uppercase" }}>🏆 Champion: {bracketWinners[0].name}</Text>
         </View>
       )}
     </View>
@@ -1081,20 +1083,20 @@ function SelectMatchTeamModal({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View className="flex-1 bg-black/40 justify-end">
         <View
-          className="bg-surface rounded-t-3xl"
+          className="bg-sheet rounded-t-[26px]"
           style={{ paddingBottom: 20 + insets.bottom, maxHeight: "75%", ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
         >
           <View className="items-center pt-2.5 pb-1">
-            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border }} />
+            <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border }} />
           </View>
           <View className="flex-row items-start justify-between px-5 pt-3 pb-4">
-            <Text className="text-ink font-extrabold" style={{ fontSize: 22 }}>
+            <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 25, lineHeight: 27, textTransform: "uppercase" }}>
               Select Team
             </Text>
             <Pressable
               onPress={onClose}
-              className="items-center justify-center rounded-full"
-              style={{ width: 34, height: 34, backgroundColor: colors.surfaceOverlay }}
+              className="items-center justify-center"
+              style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceRaised }}
               hitSlop={6}
             >
               <Ionicons name="close" size={18} color={colors.ink} />
@@ -1206,7 +1208,7 @@ function ManualMatchEditorModal({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View className="flex-1 bg-black/40 justify-end">
         <View
-          className="bg-surface rounded-t-3xl px-5 pt-5"
+          className="bg-sheet rounded-t-[26px] px-5 pt-5"
           style={{ paddingBottom: 24 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
         >
           <View className="flex-row items-center justify-between mb-4">
@@ -1263,11 +1265,11 @@ function ManualTeamStatusModal({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View className="flex-1 bg-black/40 justify-end">
         <View
-          className="bg-surface rounded-t-3xl"
+          className="bg-sheet rounded-t-[26px]"
           style={{ paddingBottom: 20 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
         >
           <View className="items-center pt-2.5 pb-1">
-            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border }} />
+            <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border }} />
           </View>
           <View className="flex-row items-start justify-between px-5 pt-3 pb-4">
             <View className="flex-1">
@@ -1280,8 +1282,8 @@ function ManualTeamStatusModal({
             </View>
             <Pressable
               onPress={onClose}
-              className="items-center justify-center rounded-full"
-              style={{ width: 34, height: 34, backgroundColor: colors.surfaceOverlay }}
+              className="items-center justify-center"
+              style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceRaised }}
               hitSlop={6}
             >
               <Ionicons name="close" size={18} color={colors.ink} />
@@ -1360,7 +1362,7 @@ function CreateGroupModal({
       <View className="flex-1 bg-black/40 justify-end">
         <KeyboardAvoidingView behavior="padding">
           <View
-            className="bg-surface rounded-t-3xl px-5 pt-5"
+            className="bg-sheet rounded-t-[26px] px-5 pt-5"
             style={{ paddingBottom: 32 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
           >
             <View className="flex-row items-center justify-between mb-1">
@@ -1388,7 +1390,7 @@ function CreateGroupModal({
                 </GradientFill>
               ) : (
                 <View className="rounded-xl py-4 items-center bg-gray-200">
-                  {submitting ? <ActivityIndicator color="white" /> : <Text className="font-semibold text-base text-muted">Add Group</Text>}
+                  {submitting ? <ActivityIndicator color="white" /> : <Text className="text-muted" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 18.5, letterSpacing: 0.8, textTransform: "uppercase" }}>Add Group</Text>}
                 </View>
               )}
             </Pressable>
@@ -1629,7 +1631,7 @@ function ManualGroupsPanel({
         <ManageSection icon="people-outline" title="Qualified Teams" description="Choose and manage the teams that qualified for this tournament.">
           {champion && (
             <View className="bg-primary-light rounded-xl py-3 items-center mb-3">
-              <Text className="text-primary-dark text-xs font-semibold">🏆 Tournament Champion: {champion.name}</Text>
+              <Text className="text-primary-dark" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15.5, letterSpacing: 0.8, textTransform: "uppercase" }}>🏆 Tournament Champion: {champion.name}</Text>
             </View>
           )}
           <View>{teams.map((t) => renderTeamRow(t, false, "list"))}</View>
@@ -1981,7 +1983,7 @@ function ManualMatchesPanel({
       <View className="flex-1 bg-black/40 justify-end">
         <KeyboardAvoidingView behavior="padding">
           <ScrollView
-            className="bg-surface rounded-t-3xl px-5 pt-5"
+            className="bg-sheet rounded-t-[26px] px-5 pt-5"
             style={{ maxHeight: "85%" }}
             contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
           >
@@ -2028,7 +2030,7 @@ function ManualMatchesPanel({
                 className="self-start rounded-full px-4 py-2 mb-3"
                 style={{ backgroundColor: colors.primaryDark }}
               >
-                <Text className="text-jazba-white text-sm font-bold">{stageKey}</Text>
+                <Text className="text-[#0B0B14]" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 16, letterSpacing: 0.8, textTransform: "uppercase" }}>{stageKey}</Text>
               </View>
               <View style={{ gap: 8 }}>
                 {visibleMatches.map((m, mi) => (
@@ -2141,10 +2143,10 @@ export function StandingsPanel({
         {onShare && (
           <Pressable
             onPress={onShare}
-            className="rounded-full px-3 py-1.5 mb-3"
+            className="rounded-[10px] px-3 py-1.5 mb-3"
             style={{ backgroundColor: colors.primaryLight }}
           >
-            <Text className="text-xs font-bold" style={{ color: colors.primaryDark }}>Share</Text>
+            <Text className="" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase", color: colors.primaryDark }}>Share</Text>
           </Pressable>
         )}
       </View>
@@ -2658,7 +2660,7 @@ function PoolPlayoffPanel({
 
       {isChampionDecided && bracketWinners && (
         <View className="bg-primary-light rounded-xl py-3 items-center mt-4">
-          <Text className="text-primary-dark text-xs font-semibold">🏆 Champion: {bracketWinners[0].name}</Text>
+          <Text className="text-primary-dark" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15.5, letterSpacing: 0.8, textTransform: "uppercase" }}>🏆 Champion: {bracketWinners[0].name}</Text>
         </View>
       )}
     </View>
@@ -3224,7 +3226,7 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
           tab, since the Hub's own persistent header already provides back
           navigation and this would otherwise duplicate it. */}
       {!embedded && (
-        <View
+        <BrandHeader
           style={{
             paddingTop: insets.top + 8,
             paddingBottom: 12,
@@ -3233,19 +3235,17 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
           }}
         >
           <View className="flex-row items-center" style={{ gap: 10 }}>
-            <Pressable onPress={() => navigation.goBack()} hitSlop={8}>
-              <Ionicons name="arrow-back" size={22} color={colors.ink} />
-            </Pressable>
+            <BrandIconButton onPress={() => navigation.goBack()} />
             <View className="flex-1">
               <Text className="text-muted" style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.5 }}>
                 TOURNAMENT DASHBOARD
               </Text>
-              <Text className="text-ink font-extrabold" style={{ fontSize: 22 }} numberOfLines={1}>
+              <Text className="text-ink font-black" style={{ fontSize: 23 }} numberOfLines={1}>
                 {game.title}
               </Text>
               <View className="flex-row items-center mt-1.5 flex-wrap" style={{ gap: 8 }}>
-                <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: colors.surfaceOverlay }}>
-                  <Text className="text-ink text-xs font-semibold">
+                <View className="rounded-[10px] px-2.5 py-1" style={{ backgroundColor: "rgba(255,255,255,0.12)" }}>
+                  <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase" }}>
                     {game.tournament_format ? TOURNAMENT_FORMAT_LABEL[game.tournament_format] : "—"}
                   </Text>
                 </View>
@@ -3255,7 +3255,7 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
               </View>
             </View>
           </View>
-        </View>
+        </BrandHeader>
       )}
 
       {/* Live Now — any match a scorer has actually started, surfaced

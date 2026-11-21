@@ -143,8 +143,8 @@ export default function PlayerStatCards({
           style={{ backgroundColor: colors.surface, ...cardShadow, ...darkCardBorder, borderRadius: 16, padding: 16, marginBottom: 24, position: "relative" }}
         >
           <View style={{ position: "absolute", right: 14, top: 16, alignItems: "flex-end" }}>
-            <View className="rounded-full px-3 py-1.5" style={{ backgroundColor: ratingTier.bg }}>
-              <Text className="text-xs font-bold" style={{ color: ratingTier.color }}>
+            <View className="rounded-[10px] px-3 py-1.5" style={{ backgroundColor: ratingTier.bg }}>
+              <Text className="" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase", color: ratingTier.color }}>
                 {ratingTier.label}
               </Text>
             </View>
@@ -210,7 +210,7 @@ export default function PlayerStatCards({
                     className="items-center justify-center rounded-full"
                     style={{ width: 34, height: 34, backgroundColor: colors.primaryLight }}
                   >
-                    <Ionicons name="locate" size={17} color="#18C66A" />
+                    <Ionicons name="locate" size={17} color="#FF5A1F" />
                   </View>
                   <View className="items-end">
                     {isLoading ? (
@@ -248,7 +248,7 @@ export default function PlayerStatCards({
                     className="items-center justify-center rounded-full"
                     style={{ width: 34, height: 34, backgroundColor: colors.infoLight }}
                   >
-                    <Ionicons name="people" size={17} color="#2563EB" />
+                    <Ionicons name="people" size={17} color="#2F5BFF" />
                   </View>
                 </View>
                 {isLoading ? (
@@ -264,11 +264,11 @@ export default function PlayerStatCards({
 
             {/* Stat grid */}
             <View className="flex-row flex-wrap justify-between mb-6" style={{ rowGap: 12 }}>
-              <StatCard icon="football-outline" bg={colors.infoLight} fg="#2563EB" value={gamesPlayed} label="Games Played" loading={isLoading} />
+              <StatCard icon="football-outline" bg={colors.infoLight} fg="#2F5BFF" value={gamesPlayed} label="Games Played" loading={isLoading} />
               <StatCard icon="trophy-outline" bg="#FFFBEB" fg="#D97706" value={tournamentsPlayed} label="Tournaments Played" loading={isLoading} />
               <StatCard icon="star-outline" bg="#FFF1F2" fg="#E11D48" value={gamesHosted} label="Games Hosted" loading={isLoading} />
-              <StatCard icon="people-outline" bg={colors.primaryLight} fg="#18C66A" value={activeSquads} label="Active Groups" loading={isLoading} />
-              <StatCard icon="time-outline" bg={colors.infoLight} fg="#2563EB" value={hoursPlayed} label="Hours Played" loading={isLoading} />
+              <StatCard icon="people-outline" bg={colors.primaryLight} fg="#FF5A1F" value={activeSquads} label="Active Groups" loading={isLoading} />
+              <StatCard icon="time-outline" bg={colors.infoLight} fg="#2F5BFF" value={hoursPlayed} label="Hours Played" loading={isLoading} />
               <StatCard icon="pulse-outline" bg="#F5F3FF" fg="#7C3AED" value={participationScore} label="Participation Score" loading={isLoading} />
             </View>
 

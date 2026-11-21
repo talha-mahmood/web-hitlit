@@ -59,7 +59,7 @@ function MatchRow({ match }: { match: CricketMatchDetail }) {
         </View>
         <View className="flex-row items-center justify-between mt-2">
           <View className="flex-row items-center flex-1" style={{ gap: 10 }}>
-            <TeamCrest color="#1D4ED8" size={32} icon="cricket" />
+            <TeamCrest color="#2448D6" size={32} icon="cricket" />
             <Text className="text-ink font-bold text-sm flex-1" numberOfLines={1}>{match.team_b_name}</Text>
           </View>
           <Text className="text-ink font-bold text-sm">

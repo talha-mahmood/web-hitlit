@@ -1,4 +1,9 @@
 import { View, Text, FlatList, ScrollView, Pressable, ActivityIndicator, RefreshControl, Alert } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
+import { BrandGameTile } from "../../components/BrandSportVisual";
+import { BrandPill } from "../../components/HomeWideCards";
 import Image from "../../components/images/OptimizedImage";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -91,155 +96,37 @@ function SquadCard({
         // Bouncy's explicit style prop (needed for the press animation)
         // takes priority over a className-derived margin, so a margin set
         // here never actually showed up.
-        style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 24 }}
+        style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 18 }}
         scaleTo={0.98}
       >
-        <View className="border border-border overflow-hidden bg-surface" style={{ borderRadius: 24, position: "relative", minHeight: LIST_CARD_MIN_HEIGHT }}>
-          {/* Join/Joined/Requested CTA — pinned to the card's top-right
-              corner. Nested Bouncy so a tap here doesn't also trigger the
-              card's own onPress. */}
-          <View style={{ position: "absolute", top: 10, right: 10, zIndex: 5 }}>
-            {isClosedToJoins && !hasJoined ? (
-              <View className="bg-red-50 rounded-2xl px-2 py-1">
-                <Text className="text-red-600 font-bold" style={{ fontSize: 11.5 }}>Full</Text>
-              </View>
-            ) : !isMySquad && isGenderRestricted ? (
-              <View className="bg-gray-100 rounded-2xl px-2 py-1">
-                <Text className="text-muted font-bold" style={{ fontSize: 11.5 }}>
-                  {squad.gender === "male" ? "Male Only" : "Female Only"}
-                </Text>
-              </View>
-            ) : (
-              <Bouncy onPress={hasJoined || isMySquad ? undefined : onJoinPress} scaleTo={0.94}>
-                {hasJoined || isMySquad ? (
-                  <View
-                    className="flex-row items-center justify-center bg-green-50 rounded-2xl px-2 py-1"
-                    style={{ gap: 3, minWidth: 60 }}
-                  >
-                    <Ionicons name="checkmark-circle" size={13} color={colors.primary} />
-                    <Text className="text-primary font-semibold" style={{ fontSize: 11.5 }}>Joined</Text>
-                  </View>
-                ) : hasRequested ? (
-                  <View className="items-center justify-center bg-orange-50 rounded-2xl px-2 py-1" style={{ minWidth: 60 }}>
-                    <Text className="text-orange-600 font-semibold" style={{ fontSize: 11.5 }}>Requested</Text>
-                  </View>
-                ) : (
-                  <GradientFill
-                    className="items-center justify-center rounded-2xl px-2 py-1"
-                    style={{ minWidth: 60, ...primaryButtonShadow }}
-                  >
-                    <Text className="text-jazba-white font-bold" style={{ fontSize: 11.5 }}>Join</Text>
-                  </GradientFill>
-                )}
-              </Bouncy>
-            )}
-          </View>
+        {/* Brandbook list card: sport tile · condensed name · type/sport/
+            members line · status pill. */}
+        <View className="border border-border bg-surface flex-row" style={{ borderRadius: 18, padding: 12, gap: 12, alignItems: "center" }}>
+          <BrandGameTile id={squad.id} sport={sportName} imageUrl={squad.icon_url} size={60} />
 
-          {/* Generated squad visual in a soft green disc, tucked into the right edge
-              — pushed down (and slightly further off-card) below the CTA
-              badge above it, since a longer badge ("Male Only", "Female
-              Only") is wider than "Join"/"Full" and was overlapping this
-              disc when the two sat closer together. */}
-          <View
-            pointerEvents="none"
-            className="items-center justify-center overflow-hidden"
-            style={{
-              position: "absolute",
-              right: -28,
-              top: 44,
-              width: 82,
-              height: 82,
-              borderRadius: 41,
-              backgroundColor: colors.primaryLight,
-            }}
-          >
-            <GeneratedEntityVisual
-              id={squad.id}
-              name={squad.name}
-              sport={sportName}
-              kind={squad.group_type === "team" ? "team" : "squad"}
-              imageUrl={squad.icon_url}
-              size={48}
-              style={{ marginRight: 17 }}
-            />
-          </View>
-
-          <View className="px-2.5 pt-2 pb-2">
-            {/* Row 2: Icon (if the owner set a custom one) + Name — kept
-                clear of the corner CTA above via a wider right gutter, and
-                truncates to one line if there isn't room. */}
-            <View className="flex-row items-center mb-1" style={{ gap: 6, paddingRight: 80 }}>
-              <View
-                className="items-center justify-center overflow-hidden"
-                style={{ width: 22, height: 22, borderRadius: 22 * 0.2, backgroundColor: colors.primaryLight }}
-              >
-                {sportPhoto ? (
-                  <Image source={sportPhoto} style={{ width: 22, height: 13 }} resizeMode="contain" />
-                ) : sportName ? (
-                  <MaterialCommunityIcons name={sportGlyph.icon} size={14} color={sportGlyph.fg} style={{ opacity: 0.8 }} />
-                ) : (
-                  <Ionicons name="people" size={13} color={colors.primary} style={{ opacity: 0.8 }} />
-                )}
-              </View>
-              <Text className="text-ink font-extrabold flex-1" style={{ fontSize: 14 }} numberOfLines={1}>
-                {squad.name}
-              </Text>
-            </View>
-
-            {/* Row 3: Location */}
-            <View className="flex-row items-center mb-1" style={{ gap: 4, ...rightGutter }}>
-              <Ionicons name="location-outline" size={12} color={colors.muted} />
-              <Text className="text-muted flex-1" style={{ fontSize: 11.5 }} numberOfLines={1}>
-                {squad.location ?? "Location not set"}
-              </Text>
-            </View>
-
-            {/* Row 4: avatar stack + member count */}
-            <View className="flex-row items-center mb-1.5" style={{ gap: 5, ...rightGutter }}>
-              <AvatarStack
-                people={active.map((m) => ({
-                  avatar: m.profiles?.avatar ?? null,
-                  name: m.profiles?.full_name ?? null,
-                }))}
-                size={20}
-              />
-              <Text className="text-muted font-medium" style={{ fontSize: 11.5 }}>
-                {active.length} member{active.length !== 1 ? "s" : ""}
-                {!!squad.max_players ? ` · ${active.length}/${squad.max_players}` : ""}
-              </Text>
-            </View>
-
-            {/* Row 5: Sport badge */}
-            {squad.sports && (
-              <View className="flex-row items-center flex-wrap" style={{ gap: 8 }}>
-                <View className="bg-primary-light px-2 py-0.5 rounded-full">
-                  <Text className="text-primary text-xs font-bold">{squad.sports.name}</Text>
-                </View>
-              </View>
-            )}
-
-            {/* Row 6: skill pill + creator — rightGutter keeps the name
-                from ever growing under the sport-picture disc tucked into
-                the card's right edge. */}
-            <View className="flex-row items-center mt-1.5" style={{ ...rightGutter }}>
-              {skillColor && skill && (
-                <View
-                  className="flex-row items-center"
-                  style={{ backgroundColor: skillColor, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, gap: 4 }}
-                >
-                  <Ionicons name="stats-chart" size={11} color="white" />
-                  <Text style={{ color: "white", fontSize: 11, fontWeight: "700" }}>
-                    {skill.charAt(0).toUpperCase() + skill.slice(1)}
-                  </Text>
-                </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text className="text-ink font-black" style={{ fontSize: 17 }} numberOfLines={1}>
+              {squad.name}
+            </Text>
+            <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
+              {squad.group_type === "team" ? "Team" : squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Squad"}{squad.sports ? ` · ${squad.sports.name}` : ""} · {active.length}{!!squad.max_players ? `/${squad.max_players}` : ""}
+            </Text>
+            <View className="flex-row" style={{ marginTop: 8 }}>
+              {isClosedToJoins && !hasJoined ? (
+                <BrandPill label="Full" kind="mute" />
+              ) : !isMySquad && isGenderRestricted ? (
+                <BrandPill label={squad.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
+              ) : (
+                <Bouncy onPress={hasJoined || isMySquad ? undefined : onJoinPress} scaleTo={0.94}>
+                  {hasJoined || isMySquad ? (
+                    <BrandPill label="Joined" kind="soft" />
+                  ) : hasRequested ? (
+                    <BrandPill label="Requested" kind="mute" />
+                  ) : (
+                    <BrandPill label="Join" kind="soft" />
+                  )}
+                </Bouncy>
               )}
-              {skillColor && skill ? (
-                <View style={{ width: 1, height: 16, backgroundColor: colors.border, marginHorizontal: 8 }} />
-              ) : null}
-              <Ionicons name="person-outline" size={13} color={colors.muted} style={{ marginRight: 4 }} />
-              <Text className="text-muted flex-1" style={{ fontSize: 12 }} numberOfLines={1}>
-                {squad.profiles?.full_name ?? "Unknown"}
-              </Text>
             </View>
           </View>
         </View>
@@ -348,218 +235,109 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
 
   return (
     <View className="flex-1 bg-app">
-      {/* Compact dark header; filters and group actions are unchanged. */}
-      <View
-        style={{
-          paddingTop: insets.top + 8,
-          paddingBottom: 12,
-          paddingHorizontal: 14,
-          backgroundColor: colors.background,
-        }}
-      >
-        <View className="flex-row items-center justify-between">
-          <View className="flex-row items-center flex-1" style={{ gap: 10 }}>
-            {navigation.canGoBack() && (
-              <Pressable onPress={() => navigation.goBack()} hitSlop={8}>
-                <Ionicons name="arrow-back" size={22} color={colors.ink} />
-              </Pressable>
-            )}
-            <View className="flex-1">
-              <Text className="text-ink font-extrabold" style={{ fontSize: 19 }}>
-                {kindLabelPlural}
-              </Text>
-              <Text className="text-muted" style={{ fontSize: 10.5, marginTop: 1 }} numberOfLines={1}>
-                Find and join {kindLabelPluralLower} nearby
-              </Text>
-            </View>
-          </View>
-          <Pressable
+      {/* Brandbook header: title, Create, search and the filter pills all
+          sit inside the dark banner. Filters and actions are unchanged. */}
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingBottom: 14, paddingHorizontal: 16 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          {navigation.canGoBack() && <BrandIconButton onPress={() => navigation.goBack()} />}
+          <BrandHeaderTitle title={kindLabelPlural} subtitle={`Find and join ${kindLabelPluralLower} nearby`} />
+          <BrandHeaderPill
+            active
+            icon="add"
+            label="Create"
             onPress={() => navigation.navigate("CreateSquad", lockedGroupType ? { presetType: lockedGroupType, lockType: true } : undefined)}
-            className="flex-row items-center bg-surface rounded-full px-3.5 py-2"
-            style={{ gap: 4, ...cardShadow }}
-          >
-            <Ionicons name="add" size={16} color={colors.primaryDark} />
-            <Text className="font-bold" style={{ fontSize: 13, color: colors.primaryDark }}>
-              Create
-            </Text>
-          </Pressable>
+          />
         </View>
-      </View>
 
-      <View style={{ paddingTop: 16 }}>
-      {/* Search — the sport filter used to sit as an icon button here; it's
-          now the "Sports" pill in the filter row below instead. */}
-      <View className="px-3.5 mb-3">
-        <FieldInput
-          value={searchInput}
-          onChangeText={setSearchInput}
-          placeholder={`Search ${kindLabelPluralLower}...`}
-          autoCapitalize="none"
-          autoCorrect={false}
-          containerStyle={{ borderRadius: 28, height: 52 }}
-          left={<Ionicons name="search-outline" size={20} color={colors.muted} style={{ marginRight: 8 }} />}
-        />
-      </View>
+        <View style={{ marginTop: 14 }}>
+          <FieldInput
+            value={searchInput}
+            onChangeText={setSearchInput}
+            placeholder={`Search ${kindLabelPluralLower}...`}
+            placeholderTextColor="rgba(255,255,255,0.6)"
+            autoCapitalize="none"
+            autoCorrect={false}
+            containerStyle={brandHeaderSearchStyle}
+            style={{ fontSize: 14 }}
+            left={<Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.6)" style={{ marginRight: 10 }} />}
+          />
+        </View>
 
-      {/* All / My Squads / Distance — one row, evenly spaced. Wrapped in a
-          relatively-positioned box so the Distance dropdown below can float
-          over "Filter by location" instead of pushing it down. */}
-      <View style={{ position: "relative", zIndex: 20 }}>
-        <View style={{ marginBottom: 12 }}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 8 }}
-          >
-            {(
-              [
-                { key: "all", label: "All" },
-                { key: "mine", label: `My ${kindLabelPlural}` },
-              ] as const
-            ).map((p) => {
-              const active = listFilter === p.key;
-              return (
-                <Pressable
-                  key={p.key}
-                  onPress={() => {
-                    setDistanceOpen(false);
-                    // Tapping the already-active pill again clears it back
-                    // to "All" instead of re-selecting itself.
-                    setListFilter(active && p.key !== "all" ? "all" : p.key);
-                  }}
-                  className="rounded-full"
-                  style={{ borderWidth: 1, borderColor: active ? colors.primary : colors.border }}
-                >
-                  {active ? (
-                    <GradientFill className="rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5 }}>
-                      <Text className="font-medium" style={{ fontSize: 11.5, color: "white" }}>
-                        {p.label}
-                      </Text>
-                    </GradientFill>
-                  ) : (
-                    <View className="rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, backgroundColor: colors.surface }}>
-                      <Text className="font-medium" style={{ fontSize: 11.5, color: colors.muted }}>
-                        {p.label}
-                      </Text>
-                    </View>
-                  )}
-                </Pressable>
-              );
-            })}
-            {/* "Squad Type" — opens a multi-select popup (Team/Club) rather
-                than two separate single-select toggle pills. Hidden entirely
-                on a lockedGroupType screen — there's nothing to pick. */}
-            {!lockedGroupType && (
-              <Pressable
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginTop: 14, marginHorizontal: -16 }}
+          contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
+        >
+          {(
+            [
+              { key: "all", label: "All" },
+              { key: "mine", label: `My ${kindLabelPlural}` },
+            ] as const
+          ).map((p) => {
+            const active = listFilter === p.key;
+            return (
+              <BrandHeaderPill
+                key={p.key}
+                label={p.label}
+                active={active}
                 onPress={() => {
                   setDistanceOpen(false);
-                  setGroupTypeOpen(true);
+                  // Tapping the already-active pill again clears it back
+                  // to "All" instead of re-selecting itself.
+                  setListFilter(active && p.key !== "all" ? "all" : p.key);
                 }}
-                className="rounded-full"
-                style={{ borderWidth: 1, borderColor: groupTypeFilters.length > 0 ? colors.primary : colors.border }}
-              >
-                {groupTypeFilters.length > 0 ? (
-                  <GradientFill className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5 }}>
-                    <Text className="font-medium" style={{ fontSize: 11.5, color: "white" }} numberOfLines={1}>
-                      {groupTypeFilters.length === 1
-                        ? GROUP_TYPE_LABELS[groupTypeFilters[0]]
-                        : `${groupTypeFilters.length} types`}
-                    </Text>
-                    <Ionicons name="chevron-down" size={14} color="white" />
-                  </GradientFill>
-                ) : (
-                  <View className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5, backgroundColor: colors.surface }}>
-                    <Text className="font-medium" style={{ fontSize: 11.5, color: colors.muted }}>
-                      Group Type
-                    </Text>
-                    <Ionicons name="chevron-down" size={14} color={colors.muted} />
-                  </View>
-                )}
-              </Pressable>
-            )}
-            {/* "Location" — opens a bottom sheet with a free-text field plus
-                city suggestions (multi-select), in place of the old
-                always-visible inline field. Right after All/My Squads. */}
-            <Pressable
-              onPress={() => setLocationOpen(true)}
-              className="rounded-full"
-              style={{ borderWidth: 1, borderColor: locationTags.length > 0 ? colors.primary : colors.border }}
-            >
-              {locationTags.length > 0 ? (
-                <GradientFill className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5 }}>
-                  <Ionicons name="location-outline" size={14} color="white" />
-                  <Text className="font-medium" style={{ fontSize: 11.5, color: "white" }} numberOfLines={1}>
-                    {locationTags.length === 1 ? locationTags[0] : `${locationTags.length} locations`}
-                  </Text>
-                </GradientFill>
-              ) : (
-                <View className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5, backgroundColor: colors.surface }}>
-                  <Ionicons name="location-outline" size={14} color={colors.muted} />
-                  <Text className="font-medium" style={{ fontSize: 11.5, color: colors.muted }} numberOfLines={1}>
-                    Location
-                  </Text>
-                </View>
-              )}
-            </Pressable>
-            {/* "Sports" — opens the same sport-select sheet the filter icon
-                next to the search box used to open. Hidden on the Training
-                Camps list, which isn't scoped to one sport. */}
-            {lockedGroupType !== "training_camp" && (
-              <Pressable
-                onPress={() => {
-                  setDistanceOpen(false);
-                  setSportSheetOpen(true);
-                }}
-                className="rounded-full"
-                style={{ borderWidth: 1, borderColor: selectedSportId ? colors.primary : colors.border }}
-              >
-                {selectedSportId ? (
-                  <GradientFill className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5 }}>
-                    <Ionicons name="options-outline" size={14} color="white" />
-                    <Text className="font-medium" style={{ fontSize: 11.5, color: "white" }} numberOfLines={1}>
-                      Sports
-                    </Text>
-                  </GradientFill>
-                ) : (
-                  <View className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5, backgroundColor: colors.surface }}>
-                    <Ionicons name="options-outline" size={14} color={colors.muted} />
-                    <Text className="font-medium" style={{ fontSize: 11.5, color: colors.muted }} numberOfLines={1}>
-                      Sports
-                    </Text>
-                  </View>
-                )}
-              </Pressable>
-            )}
-            {/* "Distance" — plain pill like Sports, opening a bottom sheet
-                instead of the small inline dropdown it used to expand into. */}
-            <Pressable
+              />
+            );
+          })}
+          {/* "Group Type" — multi-select popup; hidden on a locked screen. */}
+          {!lockedGroupType && (
+            <BrandHeaderPill
+              active={groupTypeFilters.length > 0}
+              trailingIcon="chevron-down"
+              label={
+                groupTypeFilters.length === 0
+                  ? "Group Type"
+                  : groupTypeFilters.length === 1
+                    ? GROUP_TYPE_LABELS[groupTypeFilters[0]]
+                    : `${groupTypeFilters.length} types`
+              }
               onPress={() => {
-                if (locationStatus !== "granted") requestLocation();
-                setDistanceOpen(true);
+                setDistanceOpen(false);
+                setGroupTypeOpen(true);
               }}
-              className="rounded-full"
-              style={{ borderWidth: 1, borderColor: distanceKmFilter != null ? colors.primary : colors.border }}
-            >
-              {distanceKmFilter != null ? (
-                <GradientFill className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5 }}>
-                  <Ionicons name="navigate-outline" size={14} color="white" />
-                  <Text className="font-medium" style={{ fontSize: 11.5, color: "white" }} numberOfLines={1}>
-                    {`${distanceKmFilter} km`}
-                  </Text>
-                </GradientFill>
-              ) : (
-                <View className="flex-row items-center rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5, backgroundColor: colors.surface }}>
-                  <Ionicons name="navigate-outline" size={14} color={colors.muted} />
-                  <Text className="font-medium" style={{ fontSize: 11.5, color: colors.muted }} numberOfLines={1}>
-                    Distance
-                  </Text>
-                </View>
-              )}
-            </Pressable>
-          </ScrollView>
-        </View>
-      </View>
-      </View>
+            />
+          )}
+          <BrandHeaderPill
+            icon="location-outline"
+            active={locationTags.length > 0}
+            label={locationTags.length === 0 ? "Location" : locationTags.length === 1 ? locationTags[0] : `${locationTags.length} locations`}
+            onPress={() => setLocationOpen(true)}
+          />
+          {/* "Sports" — hidden on the Training Camps list. */}
+          {lockedGroupType !== "training_camp" && (
+            <BrandHeaderPill
+              label="Sports"
+              trailingIcon="chevron-down"
+              active={!!selectedSportId}
+              onPress={() => {
+                setDistanceOpen(false);
+                setSportSheetOpen(true);
+              }}
+            />
+          )}
+          <BrandHeaderPill
+            label={distanceKmFilter != null ? `${distanceKmFilter} km` : "Distance"}
+            trailingIcon="chevron-down"
+            active={distanceKmFilter != null}
+            onPress={() => {
+              if (locationStatus !== "granted") requestLocation();
+              setDistanceOpen(true);
+            }}
+          />
+        </ScrollView>
+      </BrandHeader>
+      <View style={{ height: 16 }} />
 
       <SelectDistanceModal
         visible={distanceOpen}

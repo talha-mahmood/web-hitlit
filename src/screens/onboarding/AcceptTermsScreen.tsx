@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { StatusBar } from "expo-status-bar";
 import { View, Text, Pressable, ActivityIndicator, Alert, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -74,7 +75,8 @@ export default function AcceptTermsScreen() {
   };
 
   return (
-    <GradientFill className="flex-1">
+    <View className="flex-1" style={{ backgroundColor: colors.obsidian }}>
+        <StatusBar style="light" />
       <View style={{ flex: 1, paddingTop: insets.top + 24, paddingHorizontal: 24, paddingBottom: insets.bottom + 24 }}>
         <View
           className="flex-1 rounded-3xl px-6 py-6"
@@ -184,6 +186,6 @@ export default function AcceptTermsScreen() {
           </Pressable>
         </View>
       </View>
-    </GradientFill>
+    </View>
   );
 }

@@ -60,18 +60,18 @@ export default function SetMatchTimeModal({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View className="flex-1 bg-black/40 justify-end">
         <View
-          className="bg-surface rounded-t-3xl px-5 pt-5"
+          className="bg-sheet rounded-t-[26px] px-5 pt-5"
           style={{ paddingBottom: 20 + insets.bottom, maxHeight: "75%", ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
         >
           <View className="flex-row items-start justify-between mb-1">
             <View className="flex-1 mr-3">
-              <Text className="text-ink font-extrabold" style={{ fontSize: 20 }}>
+              <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 25, lineHeight: 27, textTransform: "uppercase", paddingTop: 2 }}>
                 Set Match Time & Venue
               </Text>
               <Text className="text-muted text-xs mt-0.5">Shown on the match card — doesn't book the venue</Text>
             </View>
-            <Pressable onPress={onClose} hitSlop={8}>
-              <Ionicons name="close" size={22} color={colors.muted} />
+            <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Close" style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceRaised, alignItems: "center", justifyContent: "center" }}>
+              <Ionicons name="close" size={16} color={colors.ink} />
             </Pressable>
           </View>
 

@@ -1,43 +1,40 @@
 import { View, Text, Pressable, FlatList } from "react-native";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandAvatar, brandGroupedRow } from "../../components/BrandForm";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
-import OptimizedAvatar from "../../components/images/OptimizedAvatar";
 import { useAuthStore } from "../../store/authStore";
 import { useFriendsList } from "../../hooks/useFriends";
-import { colors, cardShadow } from "../../constants/theme";
+import { colors } from "../../constants/theme";
 import type { ProfileStackParamList } from "../../navigation/ProfileStackNavigator";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import type { Friend } from "../../lib/api/friends";
 
 type Nav = NativeStackNavigationProp<ProfileStackParamList, "FriendsList">;
 
-function FriendRow({ friend, onPress, onChat }: { friend: Friend; onPress: () => void; onChat: () => void }) {
+function FriendRow({ friend, onPress, onChat, rowStyle }: { friend: Friend; onPress: () => void; onChat: () => void; rowStyle: object }) {
   return (
-    <Pressable
-      onPress={onPress}
-      className="flex-row items-center bg-surface rounded-2xl px-4 py-3 mb-3"
-      style={{ gap: 12, ...cardShadow }}
-    >
-      <OptimizedAvatar uri={friend.avatar} size={48} />
+    <Pressable onPress={onPress} style={rowStyle}>
+      <BrandAvatar name={friend.fullName} uri={friend.avatar} />
       <View className="flex-1">
-        <Text className="text-ink font-bold text-base" numberOfLines={1}>
+        <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>
           {friend.fullName ?? "Player"}
         </Text>
-        {friend.userCode ? (
-          <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>
-            ID: {friend.userCode}
-          </Text>
-        ) : null}
+        <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }} numberOfLines={1}>
+          {friend.userCode ? `Friend · ID ${friend.userCode}` : "Friend"}
+        </Text>
       </View>
       <Pressable
         onPress={onChat}
         hitSlop={8}
-        className="items-center justify-center rounded-full bg-primary-light"
-        style={{ width: 38, height: 38 }}
+        accessibilityLabel="Message"
+        className="items-center justify-center"
+        style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.primaryLight }}
       >
-        <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.primaryDark} />
+        <Ionicons name="chatbox-outline" size={16} color={colors.primaryDark} />
       </Pressable>
     </Pressable>
   );
@@ -50,13 +47,13 @@ export default function FriendsListScreen() {
   const { data: friends, isLoading } = useFriendsList(userId);
 
   return (
-    <View className="flex-1 bg-app" style={{ paddingTop: insets.top + 12 }}>
-      <View className="flex-row items-center px-6 mb-6" style={{ minHeight: 44 }}>
-        <Pressable onPress={() => navigation.goBack()} hitSlop={8} className="mr-3">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="text-2xl font-bold text-ink">Friends</Text>
-      </View>
+    <View className="flex-1 bg-app">
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18, marginBottom: 20 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <BrandHeaderTitle title="Friends" subtitle={`${friends?.length ?? 0} friend${(friends?.length ?? 0) === 1 ? "" : "s"}`} />
+        </View>
+      </BrandHeader>
 
       {isLoading ? (
         <View className="px-5">
@@ -66,10 +63,11 @@ export default function FriendsListScreen() {
         <FlatList
           data={friends ?? []}
           keyExtractor={(item) => item.friendshipId}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
-          renderItem={({ item }) => (
+          contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 24 }}
+          renderItem={({ item, index }) => (
             <FriendRow
               friend={item}
+              rowStyle={brandGroupedRow(index, friends?.length ?? 0)}
               onPress={() => navigation.navigate("PlayerProfile", { userId: item.userId })}
               onChat={() =>
                 navigation.navigate("DirectChat", {
@@ -83,7 +81,7 @@ export default function FriendsListScreen() {
           ListEmptyComponent={
             <View className="items-center mt-16" style={{ gap: 12 }}>
               <Ionicons name="people-outline" size={48} color={colors.border} />
-              <Text className="text-ink font-semibold text-base">No friends yet</Text>
+              <Text className="text-ink font-black" style={{ fontSize: 19 }}>No friends yet</Text>
               <Text className="text-muted text-sm text-center px-8">
                 Send a friend request from a player's profile to get started.
               </Text>

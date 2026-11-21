@@ -1,4 +1,6 @@
 import { useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, Modal, KeyboardAvoidingView, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -65,21 +67,14 @@ export default function ManageFacilitiesScreen() {
 
   return (
     <View className="flex-1 bg-gray-100">
-      <View
-        className="flex-row items-center px-4 pb-4 border-b border-border"
+      <BrandHeader
+        className="flex-row items-center px-4 pb-4"
         style={{ paddingTop: insets.top + 16 }}
       >
-        <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="text-base font-bold text-ink flex-1">Amenities</Text>
-        <Pressable onPress={() => setShowAdd(true)} style={primaryButtonShadow}>
-          <GradientFill className="flex-row items-center rounded-lg px-3 py-1.5" style={{ gap: 4 }}>
-            <Ionicons name="add" size={14} color="white" />
-            <Text className="text-jazba-white text-xs font-semibold">Add</Text>
-          </GradientFill>
-        </Pressable>
-      </View>
+        <BrandIconButton onPress={() => navigation.goBack()} />
+        <Text className="text-ink flex-1 font-black" style={{ fontSize: 23 }}>Amenities</Text>
+        <BrandHeaderPill active icon="add" label="Add" onPress={() => setShowAdd(true)} />
+      </BrandHeader>
 
       <ScrollView contentContainerStyle={{ padding: 20, gap: 10, paddingBottom: 60 }}>
         {isLoading ? (
@@ -112,7 +107,7 @@ export default function ManageFacilitiesScreen() {
             {/* Shadow points up (negative height) since this sheet rises
                 from the bottom of the screen. */}
             <View
-              className="bg-surface rounded-t-3xl px-5 pt-5"
+              className="bg-sheet rounded-t-[26px] px-5 pt-5"
               style={{ paddingBottom: 32, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
             >
               <View className="flex-row items-center justify-between mb-3">

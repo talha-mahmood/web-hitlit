@@ -1,4 +1,7 @@
 import { useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandButton } from "../../components/BrandForm";
 import {
   View,
   Text,
@@ -53,60 +56,67 @@ function SettingsRow({
     <Pressable
       onPress={onPress}
       disabled={!onPress}
-      className={`flex-row items-center px-4 py-3.5 ${isLast ? "" : "border-b border-border"}`}
-      style={{ gap: 12 }}
+      className={`flex-row items-center ${isLast ? "" : "border-b border-border"}`}
+      style={{ gap: 12, paddingHorizontal: 14, paddingVertical: subtitle && !showChevron ? 11 : 12 }}
     >
-      <View
-        className="items-center justify-center rounded-xl"
-        style={{ width: 36, height: 36, backgroundColor: iconBg }}
-      >
-        <Ionicons name={icon} size={18} color={iconFg} />
-      </View>
-      <View className="flex-1">
-        <Text className="text-ink font-semibold text-base" numberOfLines={1}>
-          {label}
-        </Text>
-        {subtitle ? (
-          <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-      {showChevron && <Ionicons name="chevron-forward" size={18} color={colors.muted} />}
+      {subtitle && !showChevron ? (
+        // Key / value row (e.g. Email).
+        <>
+          <Text className="text-muted font-medium flex-1" style={{ fontSize: 12.5 }}>{label}</Text>
+          <Text className="text-ink font-bold" style={{ fontSize: 12.5 }} numberOfLines={1}>{subtitle}</Text>
+        </>
+      ) : (
+        <>
+          <View className="items-center justify-center" style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: iconBg }}>
+            <Ionicons name={icon} size={17} color={iconFg} />
+          </View>
+          <View className="flex-1">
+            <Text className="text-ink font-semibold" style={{ fontSize: 13.5 }} numberOfLines={1}>
+              {label}
+            </Text>
+            {subtitle ? (
+              <Text className="text-muted" style={{ fontSize: 11, marginTop: 1 }} numberOfLines={1}>
+                {subtitle}
+              </Text>
+            ) : null}
+          </View>
+          {showChevron && <Ionicons name="chevron-forward" size={15} color={colors.muted} />}
+        </>
+      )}
     </Pressable>
   );
 }
 
 function SectionCard({
-  icon,
-  iconBg = colors.primaryLight,
-  iconFg = colors.primaryDark,
   title,
   subtitle,
   children,
+  danger,
 }: {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon?: keyof typeof Ionicons.glyphMap;
   iconBg?: string;
   iconFg?: string;
   title: string;
   subtitle: string;
   children: React.ReactNode;
+  danger?: boolean;
 }) {
+  // Brandbook settings card: small caps label (or a red condensed title for
+  // the danger zone), the control, and the helper line.
   return (
-    <View className="bg-surface rounded-2xl p-4 mb-4" style={cardShadow}>
-      <View className="flex-row items-start mb-4" style={{ gap: 12 }}>
-        <View
-          className="items-center justify-center rounded-full"
-          style={{ width: 44, height: 44, backgroundColor: iconBg }}
-        >
-          <Ionicons name={icon} size={20} color={iconFg} />
-        </View>
-        <View className="flex-1">
-          <Text className="text-ink font-bold text-base">{title}</Text>
-          <Text className="text-muted text-sm mt-0.5">{subtitle}</Text>
-        </View>
-      </View>
-      {children}
+    <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 14, marginBottom: 12 }}>
+      {danger ? (
+        <>
+          <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 19, color: "#F43F5E", textTransform: "uppercase" }}>{title}</Text>
+          <Text className="text-muted" style={{ fontSize: 12, lineHeight: 17, marginTop: 4, marginBottom: 12 }}>{subtitle}</Text>
+          {children}
+        </>
+      ) : (
+        <>
+          {title ? <Text className="text-muted font-bold" style={{ fontSize: 10.5, letterSpacing: 1.3, textTransform: "uppercase", marginBottom: 8 }}>{title}</Text> : null}
+          {children}
+        </>
+      )}
     </View>
   );
 }
@@ -202,44 +212,33 @@ export default function AccountSettingsScreen() {
 
   return (
     <KeyboardAvoidingView className="flex-1 bg-app" behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <View
+      <BrandHeader
         style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 16 }}
       >
-        <View className="flex-row items-center" style={{ gap: 12 }}>
-          <Pressable
-            onPress={() => navigation.goBack()}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            className="items-center justify-center rounded-full bg-surfaceRaised"
-            style={{ width: 42, height: 42 }}
-          >
-            <Ionicons name="arrow-back" size={21} color={colors.ink} />
-          </Pressable>
-          <Text className="flex-1 text-ink font-extrabold" style={{ fontSize: 20 }}>
-            Profile
-          </Text>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <BrandHeaderTitle title="Profile" subtitle="Account settings" />
           <Pressable
             onPress={async () => {
               await signOutGoogle();
               signOutWithPushCleanup();
             }}
-            className="flex-row items-center rounded-full"
-            style={{ gap: 6, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: isLightTheme ? "#FFFFFF" : colors.surfaceRaised }}
+            className="flex-row items-center"
+            style={{ gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.1)", borderWidth: 1, borderColor: "rgba(255,255,255,0.14)" }}
           >
-            <Ionicons name="power" size={18} color={colors.danger} />
-            <Text className="text-ink font-extrabold" style={{ fontSize: 15 }}>Logout</Text>
+            <Ionicons name="power" size={15} color="#FF7A45" />
+            <Text style={{ fontSize: 12.5, color: "#FFFFFF" }} className="font-bold">Logout</Text>
           </Pressable>
         </View>
-      </View>
+      </BrandHeader>
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-        <Text className="font-bold mb-2" style={{ color: colors.muted, fontSize: 12, letterSpacing: 0.8 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <Text className="text-muted font-bold" style={{ fontSize: 10.5, letterSpacing: 1.3, marginBottom: 7 }}>
           ACCOUNT
         </Text>
         {/* My Bookings is hidden for now — no payment method is integrated
             yet, so there's nothing real to show here. */}
-        <View className="bg-surface rounded-2xl border border-border mb-6" style={cardShadow}>
+        <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, overflow: "hidden", marginBottom: 12 }}>
           <SettingsRow
             icon="mail-outline"
             iconBg={colors.primaryLight}
@@ -267,24 +266,19 @@ export default function AccountSettingsScreen() {
 
         <SectionCard icon="person-outline" title="Display Name" subtitle="This name will be visible to other players.">
           <FieldInput value={name} onChangeText={setName} placeholder="Your name" maxLength={60} />
+          <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 8 }}>This name will be visible to other players.</Text>
           {!nameValid && name.length > 0 && (
             <Text className="text-red-500 text-xs mt-2">Name must be {NAME_REQUIREMENT_HINT}.</Text>
           )}
-          <Pressable onPress={handleSaveName} disabled={!nameChanged || !nameValid || savingName}>
-            {nameChanged && nameValid ? (
-              <GradientFill className="relative rounded-2xl py-3.5 flex-row items-center justify-center mt-3">
-                {savingName ? (
-                  <ActivityIndicator color="white" />
-                ) : (
-                  <Text className="font-bold text-jazba-white">Save Name</Text>
-                )}
-              </GradientFill>
-            ) : (
-              <View className="relative rounded-2xl py-3.5 flex-row items-center justify-center mt-3 bg-gray-200">
-                <Text className="font-bold text-muted">Save Name</Text>
-              </View>
-            )}
-          </Pressable>
+          <BrandButton
+            label="Save Name"
+            kind={nameChanged && nameValid ? "pri" : "mute"}
+            small
+            onPress={handleSaveName}
+            disabled={!(nameChanged && nameValid) || savingName}
+            loading={savingName}
+            style={{ marginTop: 12 }}
+          />
         </SectionCard>
 
         <SectionCard icon="shirt-outline" title="Jersey Number" subtitle="Shown on your profile and player card.">
@@ -295,99 +289,61 @@ export default function AccountSettingsScreen() {
             keyboardType="number-pad"
             maxLength={3}
           />
+          <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 8 }}>Shown on your profile and player card.</Text>
           {!jerseyValid && (
             <Text className="text-red-500 text-xs mt-2">Jersey number must be up to 3 digits.</Text>
           )}
-          <Pressable onPress={handleSaveJersey} disabled={!jerseyChanged || !jerseyValid || savingJersey}>
-            {jerseyChanged && jerseyValid ? (
-              <GradientFill className="relative rounded-2xl py-3.5 flex-row items-center justify-center mt-3">
-                {savingJersey ? (
-                  <ActivityIndicator color="white" />
-                ) : (
-                  <Text className="font-bold text-jazba-white">Save Jersey Number</Text>
-                )}
-              </GradientFill>
+          <BrandButton
+            label="Save Jersey Number"
+            kind={jerseyChanged && jerseyValid ? "pri" : "mute"}
+            small
+            onPress={handleSaveJersey}
+            disabled={!(jerseyChanged && jerseyValid) || savingJersey}
+            loading={savingJersey}
+            style={{ marginTop: 12 }}
+          />
+        </SectionCard>
+
+        <SectionCard
+          icon="eye-outline"
+          title=""
+          subtitle="Public players can be found and invited to teams/clubs. Private players are hidden from Invite Players search."
+        >
+          <Pressable
+            onPress={() => handleChangeVisibility(visibility === "public" ? "private" : "public")}
+            disabled={savingVisibility}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: visibility === "public" }}
+            className="flex-row items-center"
+            style={{ gap: 12 }}
+          >
+            <View className="flex-1">
+              <Text className="text-ink font-bold" style={{ fontSize: 13.5 }}>
+                Profile Visibility: {visibility === "public" ? "Public" : "Private"}
+              </Text>
+              <Text className="text-muted" style={{ fontSize: 11.5, lineHeight: 15, marginTop: 2 }}>
+                Public players can be found and invited to teams/clubs. Private players are hidden from Invite Players search.
+              </Text>
+            </View>
+            {savingVisibility ? (
+              <ActivityIndicator size="small" color={colors.primary} />
             ) : (
-              <View className="relative rounded-2xl py-3.5 flex-row items-center justify-center mt-3 bg-gray-200">
-                <Text className="font-bold text-muted">Save Jersey Number</Text>
+              <View style={{ width: 44, height: 26, borderRadius: 13, backgroundColor: visibility === "public" ? colors.primary : colors.surfaceRaised, borderWidth: visibility === "public" ? 0 : 1, borderColor: colors.border, justifyContent: "center", paddingHorizontal: 3, alignItems: visibility === "public" ? "flex-end" : "flex-start" }}>
+                <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: "#FFFFFF", shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 2 }} />
               </View>
             )}
           </Pressable>
         </SectionCard>
 
         <SectionCard
-          icon="eye-outline"
-          title="Profile Visibility"
-          subtitle="Public players can be found and invited to teams/clubs. Private players are hidden from Invite Players search."
-        >
-          <View className="flex-row bg-gray-100 rounded-2xl p-1" style={{ gap: 4 }}>
-            {(["public", "private"] as const).map((option) => {
-              const selected = visibility === option;
-              return (
-                <Pressable
-                  key={option}
-                  onPress={() => handleChangeVisibility(option)}
-                  disabled={savingVisibility}
-                  className="flex-1"
-                >
-                  {selected ? (
-                    <GradientFill
-                      className="flex-row items-center justify-center rounded-xl py-2.5"
-                      style={{ gap: 6 }}
-                    >
-                      {savingVisibility ? (
-                        <ActivityIndicator size="small" color="white" />
-                      ) : (
-                        <>
-                          <Ionicons
-                            name={option === "public" ? "eye-outline" : "eye-off-outline"}
-                            size={15}
-                            color="white"
-                          />
-                          <Text className="text-sm font-bold text-jazba-white">
-                            {option === "public" ? "Public" : "Private"}
-                          </Text>
-                        </>
-                      )}
-                    </GradientFill>
-                  ) : (
-                    <View
-                      className="flex-row items-center justify-center rounded-xl py-2.5"
-                      style={{ gap: 6 }}
-                    >
-                      <Ionicons
-                        name={option === "public" ? "eye-outline" : "eye-off-outline"}
-                        size={15}
-                        color={colors.muted}
-                      />
-                      <Text className="text-sm font-bold text-muted">
-                        {option === "public" ? "Public" : "Private"}
-                      </Text>
-                    </View>
-                  )}
-                </Pressable>
-              );
-            })}
-          </View>
-        </SectionCard>
-
-        <SectionCard
           icon="warning-outline"
           iconBg={colors.dangerLight}
           iconFg={colors.danger}
+          danger
           title="Danger Zone"
           subtitle="Permanently delete your account and everything tied to it. This can't be undone."
         >
-          <Pressable
-            onPress={() => setDeleteModalOpen(true)}
-            className="flex-row items-center justify-center rounded-xl py-3"
-            style={{ backgroundColor: colors.dangerLight, borderWidth: 1, borderColor: "#7F2531", gap: 8 }}
-          >
-            <Ionicons name="trash-outline" size={16} color={colors.danger} />
-            <Text className="font-semibold" style={{ color: colors.danger }}>
-              Delete Account
-            </Text>
-          </Pressable>
+          <BrandButton label="Delete Account" kind="dan" icon="trash-outline" onPress={() => setDeleteModalOpen(true)} />
         </SectionCard>
       </ScrollView>
 
@@ -415,7 +371,7 @@ export default function AccountSettingsScreen() {
             >
               <Ionicons name="warning-outline" size={26} color={colors.danger} />
             </View>
-            <Text className="text-ink font-bold text-lg mb-1">Delete Account</Text>
+            <Text className="text-ink font-black mb-1" style={{ fontSize: 21 }}>Delete Account</Text>
             <Text className="text-muted text-sm mb-4 text-center">
               This permanently deletes your account and everything tied to it — games you've hosted, squads you've
               created, bookings, and messages. This can't be undone.

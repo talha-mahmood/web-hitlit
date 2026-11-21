@@ -1,4 +1,6 @@
 import { useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -89,27 +91,14 @@ export default function ManageVenueImagesScreen() {
 
   return (
     <View className="flex-1 bg-gray-100">
-      <View
-        className="flex-row items-center px-4 pb-4 border-b border-border"
+      <BrandHeader
+        className="flex-row items-center px-4 pb-4"
         style={{ paddingTop: insets.top + 16 }}
       >
-        <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="text-base font-bold text-ink flex-1">Venue Photos</Text>
-        <Pressable onPress={handleAddPhotos} disabled={uploading}>
-          <GradientFill className="flex-row items-center rounded-lg px-3 py-1.5" style={{ gap: 4 }}>
-            {uploading ? (
-              <ActivityIndicator size="small" color="white" />
-            ) : (
-              <>
-                <Ionicons name="add" size={14} color="white" />
-                <Text className="text-jazba-white text-xs font-semibold">Add</Text>
-              </>
-            )}
-          </GradientFill>
-        </Pressable>
-      </View>
+        <BrandIconButton onPress={() => navigation.goBack()} />
+        <Text className="text-ink flex-1 font-black" style={{ fontSize: 23 }}>Venue Photos</Text>
+        <BrandHeaderPill active icon="add" label="Add" onPress={(uploading) ? undefined : handleAddPhotos} />
+      </BrandHeader>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 60 }}>
         {isLoading ? (

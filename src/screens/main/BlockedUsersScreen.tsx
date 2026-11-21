@@ -1,4 +1,8 @@
 import { View, Text, FlatList, Pressable, Alert } from "react-native";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandAvatar, brandGroupedRow } from "../../components/BrandForm";
+import { BrandPill } from "../../components/HomeWideCards";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -37,12 +41,12 @@ export default function BlockedUsersScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      <View className="flex-row items-center px-4 pb-4 border-b border-border bg-surface" style={{ paddingTop: insets.top + 16 }}>
-        <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="text-base font-bold text-ink">Blocked Users</Text>
-      </View>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18, marginBottom: 20 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <BrandHeaderTitle title="Blocked Users" />
+        </View>
+      </BrandHeader>
 
       {isLoading ? (
         <View className="p-4">
@@ -52,23 +56,17 @@ export default function BlockedUsersScreen() {
         <FlatList
           data={blocked ?? []}
           keyExtractor={(u) => u.blocked_id}
-          contentContainerStyle={{ padding: 16, flexGrow: 1 }}
-          renderItem={({ item }) => {
+          contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 16, flexGrow: 1 }}
+          renderItem={({ item, index }) => {
             const name = item.profiles?.full_name ?? "Player";
             return (
-              <View className="flex-row items-center bg-surface rounded-xl px-4 py-3 mb-2 border border-border">
+              <View style={brandGroupedRow(index, blocked?.length ?? 0)}>
                 <Pressable onPress={() => navigation.navigate("PlayerProfile", { userId: item.blocked_id })}>
-                  {item.profiles?.avatar ? (
-                    <Image source={{ uri: item.profiles.avatar }} className="w-10 h-10 rounded-full bg-primary-light mr-3" />
-                  ) : (
-                    <View className="w-10 h-10 rounded-full bg-primary-light items-center justify-center mr-3">
-                      <Text className="text-primary font-bold">{name.charAt(0).toUpperCase()}</Text>
-                    </View>
-                  )}
+                  <BrandAvatar name={name} uri={item.profiles?.avatar} />
                 </Pressable>
-                <Text className="flex-1 text-ink font-medium">{name}</Text>
-                <Pressable onPress={() => handleUnblock(item)} className="px-3 py-1.5 rounded-full border border-border">
-                  <Text className="text-ink text-sm font-medium">Unblock</Text>
+                <Text className="flex-1 text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>{name}</Text>
+                <Pressable onPress={() => handleUnblock(item)}>
+                  <BrandPill label="Unblock" kind="soft" />
                 </Pressable>
               </View>
             );

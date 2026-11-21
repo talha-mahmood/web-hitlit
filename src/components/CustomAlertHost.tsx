@@ -45,7 +45,7 @@ export default function CustomAlertHost() {
           alignItems: "center",
           justifyContent: "center",
           paddingHorizontal: 28,
-          backgroundColor: "rgba(15,23,42,0.5)",
+          backgroundColor: "rgba(5,5,10,0.62)",
         }}
       >
         <Pressable
@@ -54,9 +54,11 @@ export default function CustomAlertHost() {
         />
         <View
           style={{
-            backgroundColor: colors.surface,
-            borderRadius: 26,
-            padding: 24,
+            backgroundColor: colors.dialog,
+            borderRadius: 22,
+            padding: 22,
+            borderWidth: 1,
+            borderColor: colors.dialogBorder,
             width: "100%",
             maxWidth: 360,
             alignItems: "center",
@@ -65,18 +67,18 @@ export default function CustomAlertHost() {
         >
           <View
             style={{
-              width: 72,
-              height: 72,
-              borderRadius: 36,
+              width: 64,
+              height: 64,
+              borderRadius: 20,
               backgroundColor: iconBg,
               alignItems: "center",
               justifyContent: "center",
               marginBottom: 16,
             }}
           >
-            <Ionicons name={iconName} size={34} color={iconColor} />
+            <Ionicons name={iconName} size={30} color={iconColor} />
           </View>
-          <Text style={{ color: colors.ink, fontWeight: "800", fontSize: 20, textAlign: "center" }}>
+          <Text style={{ color: colors.ink, fontWeight: "900", fontSize: 22, textAlign: "center" }}>
             {state.title}
           </Text>
           {!!state.message && (
@@ -90,8 +92,8 @@ export default function CustomAlertHost() {
             {state.buttons.map((b, i) => {
               const isCancel = b.style === "cancel";
               const isDanger = b.style === "destructive";
-              const bg = isCancel ? "white" : isDanger ? colors.danger : colors.primary;
-              const textColor = isCancel ? colors.inkSecondary : "white";
+              const bg = isCancel ? "transparent" : isDanger ? "#E11D48" : colors.primary;
+              const textColor = isCancel ? colors.ink : isDanger ? "#FFFFFF" : colors.onPrimary;
               return (
                 <Pressable
                   key={i}
@@ -101,14 +103,14 @@ export default function CustomAlertHost() {
                     width: stacked ? "100%" : undefined,
                     alignItems: "center",
                     justifyContent: "center",
-                    borderRadius: 18,
-                    paddingVertical: 14,
+                    borderRadius: 14,
+                    minHeight: 48,
                     backgroundColor: bg,
-                    borderWidth: isCancel ? 1.5 : 0,
+                    borderWidth: isCancel ? 2 : 0,
                     borderColor: colors.border,
                   }}
                 >
-                  <Text style={{ color: textColor, fontWeight: "700", fontSize: 16 }}>{b.text ?? "OK"}</Text>
+                  <Text style={{ color: textColor, fontWeight: "800", fontSize: 16 }}>{b.text ?? "OK"}</Text>
                 </Pressable>
               );
             })}

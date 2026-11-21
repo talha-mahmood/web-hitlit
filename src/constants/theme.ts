@@ -2,17 +2,18 @@
 // NativeWind variables let the shared utility classes respond to a runtime
 // theme change without creating parallel screen implementations.
 export const themePalettes = {
+  // HitLit 2.0 brand — Obsidian base, Blaze orange action colour.
   dark: {
-    app: "#050B12", surface: "#0A1723", surfaceRaised: "#0D1C29", border: "#1C2D3A",
-    ink: "#F5F7FA", muted: "#9AA8B7", primary: "#18C66A", primaryDark: "#0F9F58", primaryDeep: "#0B6C3C", primaryLight: "#103A2A",
-    surfaceOverlay: "#142533", surfaceSelection: "#111827", inkSecondary: "#CBD4DD", dangerLight: "#351419", warningLight: "#352A13",
-    infoLight: "#102638", purpleLight: "#271C3B", imageCanvas: "#F5F7FA",
+    app: "#0B0B14", surface: "#14141F", surfaceRaised: "#1E1E2C", border: "#2A2A3B",
+    ink: "#F4F3F0", muted: "#9A9AB2", primary: "#FF5A1F", primaryDark: "#FF7A45", primaryDeep: "#C2370A", primaryLight: "#3A1609",
+    surfaceOverlay: "#232333", surfaceSelection: "#1A1A27", inkSecondary: "#D4D4E0", dangerLight: "#3A1219", warningLight: "#3A2E0B",
+    infoLight: "#131C42", purpleLight: "#261C3B", imageCanvas: "#F4F3F0",
   },
   light: {
-    app: "#F5F7FA", surface: "#FFFFFF", surfaceRaised: "#EEF2F6", border: "#E0E6ED",
-    ink: "#152238", muted: "#64748B", primary: "#129B53", primaryDark: "#087A3D", primaryDeep: "#066333", primaryLight: "#E3F5EA",
-    surfaceOverlay: "#E8EDF3", surfaceSelection: "#EEF2F6", inkSecondary: "#334155", dangerLight: "#FEF2F2", warningLight: "#FFFBEB",
-    infoLight: "#EFF6FF", purpleLight: "#FAF5FF", imageCanvas: "#FFFFFF",
+    app: "#F4F3F0", surface: "#FFFFFF", surfaceRaised: "#ECEAE4", border: "#E4E2DC",
+    ink: "#0B0B14", muted: "#5E5E73", primary: "#FF5A1F", primaryDark: "#C2370A", primaryDeep: "#9E2C07", primaryLight: "#FFE8DE",
+    surfaceOverlay: "#ECEAE4", surfaceSelection: "#F0EEE9", inkSecondary: "#34344A", dangerLight: "#FDECEF", warningLight: "#FFF4D1",
+    infoLight: "#E5EBFF", purpleLight: "#F3EEFF", imageCanvas: "#FFFFFF",
   },
 } as const;
 
@@ -46,6 +47,25 @@ export const colors = {
   get imageCanvas() { return activePalette.imageCanvas; },
   danger: "#EF4444",
   warning: "#F59E0B",
+  // Fixed brand colours (same in both themes).
+  obsidian: "#0B0B14",
+  blaze: "#FF5A1F",
+  ember: "#FFC21A",
+  court: "#2F5BFF",
+  chalk: "#F4F3F0",
+  // Text/icon colour on a Blaze fill — the brand never puts white on Blaze.
+  onPrimary: "#0B0B14",
+  // Header banners: Obsidian in light mode; a lighter raised slate in dark
+  // mode so the banner never blends into the near-black page.
+  get header() { return isLightTheme() ? "#0B0B14" : "#232338"; },
+  // Hero banners on detail screens: Obsidian (slate in dark mode) with a
+  // Blaze "floodlight" glow in the far corner. White text sits on it.
+  get heroGradient(): [string, string, string] { return isLightTheme() ? ["#0B0B14", "#1A1A28", "#7A2A0E"] : ["#2C2C44", "#1E1E30", "#7A2A0E"]; },
+  // Pop-ups and bottom sheets: white in light mode; a raised slate in dark
+  // mode so they lift off the page.
+  get dialog() { return isLightTheme() ? "#FFFFFF" : "#1E1E30"; },
+  get dialogBorder() { return isLightTheme() ? "transparent" : "rgba(255,255,255,0.10)"; },
+  get headerEdge() { return isLightTheme() ? "transparent" : "rgba(255,90,31,0.55)"; },
 };
 
 export const spacing = {

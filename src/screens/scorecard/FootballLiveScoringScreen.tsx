@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { useQueryClient } from "@tanstack/react-query";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -10,6 +12,8 @@ import { useAudioPlayer } from "expo-audio";
 import { colors, cardShadow, primaryButtonShadow } from "../../constants/theme";
 import TeamCrest from "../../components/TeamCrest";
 import GradientFill from "../../components/GradientFill";
+import { BrandButton, BrandNote } from "../../components/BrandForm";
+import { OnPrimaryContext } from "../../lib/fontPolyfill";
 import SelectMatchPlayerModal from "../../components/SelectMatchPlayerModal";
 import {
   useFootballMatch,
@@ -101,8 +105,8 @@ function GoalHistoryCard({ goals, teamAName, teamBName }: { goals: GoalEvent[]; 
         showsVerticalScrollIndicator={scrollable}
       >
         {goals.map((g, i) => {
-          const teamColor = g.team === "A" ? colors.primary : "#1D4ED8";
-          const teamBg = g.team === "A" ? colors.primaryLight : "#DBEAFE";
+          const teamColor = g.team === "A" ? colors.primary : "#2448D6";
+          const teamBg = g.team === "A" ? colors.primaryLight : "#E5EBFF";
           return (
             <View key={g.seq} className="flex-row items-start" style={{ paddingVertical: 8 }}>
               <Text className="text-muted text-xs font-semibold" style={{ width: 44, marginTop: 8 }}>
@@ -527,31 +531,31 @@ export default function FootballLiveScoringScreen() {
       }
     };
     return (
-      <View className="flex-1 bg-app" style={{ paddingTop: insets.top + 16 }}>
-        <View className="flex-row items-center px-4 pb-3" style={{ gap: 6 }}>
-          <Pressable onPress={() => leaveScorecard()} hitSlop={8} className="p-1">
-            <Ionicons name="arrow-back" size={22} color={colors.ink} />
-          </Pressable>
-          <View className="flex-1">
-            <Text className="text-ink font-extrabold text-base" numberOfLines={1}>Match Complete</Text>
-            <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>Football</Text>
+      <View className="flex-1 bg-app">
+        <BrandHeader style={{ paddingTop: insets.top + 16, paddingBottom: 14, marginBottom: 14 }}>
+          <View className="flex-row items-center px-4 pb-3" style={{ gap: 6 }}>
+            <BrandIconButton onPress={() => leaveScorecard()} />
+            <View className="flex-1">
+              <Text className="text-ink font-black" numberOfLines={1} style={{ fontSize: 23 }}>Match Complete</Text>
+              <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>Football</Text>
+            </View>
+            <Pressable
+              onPress={handleGenerateMatchReport}
+              disabled={generatingReport}
+            >
+              <GradientFill className="flex-row items-center rounded-full px-4 py-2.5" style={{ gap: 6 }}>
+                {generatingReport ? (
+                  <ActivityIndicator size="small" color="white" />
+                ) : (
+                  <>
+                    <Ionicons name="document-text-outline" size={18} color="white" />
+                    <Text className="text-jazba-white font-bold text-sm">Generate Match Report</Text>
+                  </>
+                )}
+              </GradientFill>
+            </Pressable>
           </View>
-          <Pressable
-            onPress={handleGenerateMatchReport}
-            disabled={generatingReport}
-          >
-            <GradientFill className="flex-row items-center rounded-full px-4 py-2.5" style={{ gap: 6 }}>
-              {generatingReport ? (
-                <ActivityIndicator size="small" color="white" />
-              ) : (
-                <>
-                  <Ionicons name="document-text-outline" size={18} color="white" />
-                  <Text className="text-jazba-white font-bold text-sm">Generate Match Report</Text>
-                </>
-              )}
-            </GradientFill>
-          </Pressable>
-        </View>
+        </BrandHeader>
         <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 4, paddingBottom: 40 }}>
           {/* Team crests + final score, with a winner ribbon */}
           <View className="bg-surface rounded-2xl mb-4 overflow-hidden" style={{ ...cardShadow, position: "relative" }}>
@@ -566,7 +570,7 @@ export default function FootballLiveScoringScreen() {
               style={{
                 position: "absolute", top: 0, right: 0, width: 0, height: 0,
                 borderTopWidth: 56, borderLeftWidth: 56,
-                borderTopColor: "#1D4ED8", borderLeftColor: "transparent",
+                borderTopColor: "#2448D6", borderLeftColor: "transparent",
               }}
             />
             <View className="p-5 items-center">
@@ -592,13 +596,13 @@ export default function FootballLiveScoringScreen() {
                     <Text className="text-muted font-bold" style={{ fontSize: 22 }}>-</Text>
                     <Text className="text-ink font-extrabold" style={{ fontSize: 42 }}>{scoreSummary.current.b}</Text>
                   </View>
-                  <View className="rounded-full px-3 py-1 mt-2 bg-gray-100">
-                    <Text className="text-muted text-xs font-extrabold" style={{ letterSpacing: 0.5 }}>FULL-TIME</Text>
+                  <View className="rounded-[10px] px-3 py-1 mt-2 bg-gray-100">
+                    <Text className="text-muted" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase" }}>FULL-TIME</Text>
                   </View>
                 </View>
 
                 <View className="items-center" style={{ width: 92 }}>
-                  <TeamCrest color="#1D4ED8" />
+                  <TeamCrest color="#2448D6" />
                   <Text className="text-ink font-bold text-sm mt-2 text-center" numberOfLines={1}>{match.team_b_name}</Text>
                 </View>
               </View>
@@ -622,7 +626,7 @@ export default function FootballLiveScoringScreen() {
 
           <Pressable onPress={() => leaveScorecard()} style={primaryButtonShadow}>
             <LinearGradient
-              colors={[colors.primary, colors.primaryDark]}
+              colors={[colors.primary, colors.primaryDeep]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={{ borderRadius: 16, overflow: "hidden", flexDirection: "row", alignItems: "center", justifyContent: "center", paddingVertical: 16 }}
@@ -636,116 +640,71 @@ export default function FootballLiveScoringScreen() {
     );
   }
 
+  const scoreTile = (n: number, accent?: boolean) => (
+    <View style={{ minWidth: 44, height: 56, borderRadius: 11, paddingHorizontal: 6, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.08)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}>
+      <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 40, color: accent ? colors.blaze : "#FFFFFF" }}>{n}</Text>
+    </View>
+  );
+
   return (
-    <View className="flex-1 bg-app" style={{ paddingTop: insets.top + 16 }}>
-      <View className="flex-row items-center px-4 pb-3" style={{ gap: 8 }}>
-        <Pressable onPress={() => leaveScorecard()} hitSlop={8} className="p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <View className="flex-row items-center px-2.5 py-1 rounded-full bg-red-500" style={{ gap: 5 }}>
-          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: "#FFFFFF" }} />
-          <Text className="text-jazba-white text-xs font-bold">LIVE</Text>
+    <View className="flex-1 bg-app">
+      {/* Brandbook header: title, LIVE tag and the clock + score card. */}
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18, marginBottom: 16 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => leaveScorecard()} />
+          <BrandHeaderTitle title="Football" subtitle={`${match.team_a_name} vs ${match.team_b_name}`} />
+          <ScoringCodeBadge code={match.scoring_code} variant="dark" />
+          <View className="flex-row items-center" style={{ gap: 5 }}>
+            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.blaze }} />
+            <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14, letterSpacing: 1.2, color: "#FF7A45" }}>LIVE</Text>
+          </View>
         </View>
-        <View className="flex-1">
-          <Text className="text-ink font-extrabold text-base" numberOfLines={1}>
-            {match.team_a_name} vs {match.team_b_name}
-          </Text>
-          <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>Football</Text>
+        <View style={{ marginTop: 14, borderRadius: 16, padding: 14, backgroundColor: "rgba(11,11,20,0.55)", borderWidth: 1, borderColor: "rgba(255,255,255,0.1)" }}>
+          <View className="flex-row items-center justify-between">
+            <Text style={{ fontSize: 10.5, letterSpacing: 1.3, color: "rgba(255,255,255,0.7)" }} className="font-bold">{(PHASE_LABEL[phase] ?? phase).toUpperCase()}</Text>
+            {isRinging ? (
+              <View className="flex-row items-center" style={{ gap: 4 }}>
+                <Ionicons name="notifications-outline" size={11} color="rgba(255,255,255,0.7)" />
+                <Text style={{ fontSize: 10.5, letterSpacing: 1.3, color: "rgba(255,255,255,0.7)" }} className="font-bold">ALARM ON</Text>
+              </View>
+            ) : isPaused ? (
+              <Text style={{ fontSize: 10.5, letterSpacing: 1.3, color: "rgba(255,255,255,0.7)" }} className="font-bold">PAUSED</Text>
+            ) : null}
+          </View>
+          {isRunning && (
+            <Text className="text-center" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 56, color: "#FFFFFF", marginTop: 4 }}>{clock}</Text>
+          )}
+          <View className="flex-row items-center" style={{ gap: 10, marginTop: isRunning ? 4 : 12 }}>
+            <Text numberOfLines={1} style={{ flex: 1, fontFamily: "BarlowCondensed-BlackItalic", fontSize: 19, color: "#FFFFFF", textTransform: "uppercase" }}>{match.team_a_name}</Text>
+            {scoreTile(scoreSummary.current.a)}
+            <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 24, color: "rgba(255,255,255,0.35)" }}>-</Text>
+            {scoreTile(scoreSummary.current.b, true)}
+            <Text numberOfLines={1} style={{ flex: 1, textAlign: "right", fontFamily: "BarlowCondensed-BlackItalic", fontSize: 19, color: "#FFFFFF", textTransform: "uppercase" }}>{match.team_b_name}</Text>
+          </View>
         </View>
-        <ScoringCodeBadge code={match.scoring_code} />
-      </View>
+      </BrandHeader>
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 4, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 0, paddingBottom: 40 }}>
         {(!isOnline || pendingCount > 0) && (
-          <View
-            className="flex-row items-center rounded-2xl px-3.5 py-2.5 mb-4"
-            style={{ backgroundColor: isOnline ? colors.primaryLight : colors.warningLight, gap: 8 }}
-          >
-            <Ionicons
-              name={isOnline ? "cloud-upload-outline" : "cloud-offline-outline"}
-              size={16}
-              color={isOnline ? colors.primaryDark : "#92400E"}
-            />
-            <Text className="flex-1 text-xs font-semibold" style={{ color: isOnline ? colors.primaryDark : "#92400E" }}>
-              {isOnline
-                ? `Syncing ${pendingCount} event${pendingCount === 1 ? "" : "s"}…`
-                : pendingCount > 0
-                  ? `Offline — ${pendingCount} event${pendingCount === 1 ? "" : "s"} saved, will sync when back online`
-                  : "Offline — goals are saved on this device and will sync when back online"}
-            </Text>
-          </View>
+          <BrandNote tone={isOnline ? "pri" : "blue"} icon={isOnline ? "cloud-upload-outline" : "cloud-offline-outline"}>
+            {isOnline
+              ? `Syncing ${pendingCount} event${pendingCount === 1 ? "" : "s"}…`
+              : pendingCount > 0
+                ? `Offline — ${pendingCount} event${pendingCount === 1 ? "" : "s"} saved, will sync when back online`
+                : "Offline — goals are saved on this device and will sync when back online"}
+          </BrandNote>
         )}
-
-        {/* Team crests + score */}
-        <View className="bg-surface rounded-2xl mb-4 overflow-hidden" style={{ ...cardShadow, position: "relative" }}>
-          {/* Corner accent triangles, team-colored */}
-          <View
-            style={{
-              position: "absolute", top: 0, left: 0, width: 0, height: 0,
-              borderTopWidth: 56, borderRightWidth: 56,
-              borderTopColor: colors.primary, borderRightColor: "transparent",
-            }}
-          />
-          <View
-            style={{
-              position: "absolute", top: 0, right: 0, width: 0, height: 0,
-              borderTopWidth: 56, borderLeftWidth: 56,
-              borderTopColor: "#1D4ED8", borderLeftColor: "transparent",
-            }}
-          />
-
-          <View className="p-5 items-center">
-            <View className="flex-row items-center justify-between w-full">
-              <View className="items-center" style={{ width: 92 }}>
-                <TeamCrest color={colors.primary} />
-                <Text className="text-ink font-bold text-sm mt-2 text-center" numberOfLines={1}>{match.team_a_name}</Text>
-              </View>
-
-              <View className="items-center" style={{ flex: 1 }}>
-                <View className="flex-row items-center" style={{ gap: 16 }}>
-                  <Text className="text-ink font-extrabold" style={{ fontSize: 42 }}>{scoreSummary.current.a}</Text>
-                  <Text className="text-muted font-bold" style={{ fontSize: 22 }}>-</Text>
-                  <Text className="text-ink font-extrabold" style={{ fontSize: 42 }}>{scoreSummary.current.b}</Text>
-                </View>
-                {isRunning && (
-                  <View className="bg-surface rounded-full px-3 py-1.5 mt-2" style={cardShadow}>
-                    <Text className="text-ink font-extrabold" style={{ fontSize: 15 }}>{clock}</Text>
-                  </View>
-                )}
-                <View className="rounded-full px-3 py-1 mt-2" style={{ backgroundColor: colors.primaryLight }}>
-                  <Text className="text-xs font-extrabold" style={{ color: colors.primaryDark }}>
-                    {PHASE_LABEL[phase] ?? phase}
-                  </Text>
-                </View>
-              </View>
-
-              <View className="items-center" style={{ width: 92 }}>
-                <TeamCrest color="#1D4ED8" />
-                <Text className="text-ink font-bold text-sm mt-2 text-center" numberOfLines={1}>{match.team_b_name}</Text>
-              </View>
-            </View>
-
-            {/* Pitch halfway line + ball, purely decorative */}
-            <View style={{ width: "100%", height: 1, backgroundColor: "rgba(255,255,255,0.7)", marginTop: 20 }} />
-            <Ionicons
-              name="football"
-              size={28}
-              color={colors.ink}
-              style={{ position: "absolute", right: 14, bottom: -8, opacity: 0.9 }}
-            />
-          </View>
-        </View>
 
         {/* Half-time snapshot, once known */}
         {(phase === "SECOND_HALF" || phase === "FULL_TIME" || phase === "EXTRA_TIME_FIRST" || phase === "EXTRA_TIME_BREAK" || phase === "EXTRA_TIME_SECOND" || phase === "EXTRA_TIME_FULL_TIME" || phase === "PENALTIES") && (
           <View className="flex-row items-center justify-between bg-surface rounded-2xl px-4 py-3 mb-4" style={cardShadow}>
-            <Text className="text-muted text-xs font-semibold">HALF-TIME</Text>
+            <Text className="text-muted" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15.5, letterSpacing: 0.8, textTransform: "uppercase" }}>HALF-TIME</Text>
             <Text className="text-ink font-bold text-sm">{scoreSummary.halfTime.a} - {scoreSummary.halfTime.b}</Text>
           </View>
         )}
         {phase === "PENALTIES" && (
           <View className="flex-row items-center justify-between bg-surface rounded-2xl px-4 py-3 mb-4" style={cardShadow}>
-            <Text className="text-muted text-xs font-semibold">PENALTY SHOOTOUT</Text>
+            <Text className="text-muted" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15.5, letterSpacing: 0.8, textTransform: "uppercase" }}>PENALTY SHOOTOUT</Text>
             <Text className="text-ink font-bold text-sm">{shootout?.scoreA ?? 0} - {shootout?.scoreB ?? 0}</Text>
           </View>
         )}
@@ -775,158 +734,99 @@ export default function FootballLiveScoringScreen() {
         <>
         {isRunning && (
           <>
-            <View
-              pointerEvents={addGoal.isPending || isPaused || isRinging ? "none" : "auto"}
-              style={{ opacity: isPaused || isRinging ? 0.5 : 1, gap: 10 }}
-            >
-              <Pressable onPress={() => handleGoalTap("A")} style={addGoal.isPending || isPaused || isRinging ? undefined : primaryButtonShadow}>
-                <LinearGradient
-                  colors={[colors.primary, colors.primaryDark]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={{ borderRadius: 16, overflow: "hidden", flexDirection: "row", alignItems: "center", paddingVertical: 14, paddingHorizontal: 14 }}
-                >
-                  <View className="items-center justify-center rounded-full" style={{ width: 34, height: 34, backgroundColor: "rgba(255,255,255,0.25)" }}>
-                    <Ionicons name="football" size={18} color="white" />
-                  </View>
-                  <View style={{ width: 1, height: 26, backgroundColor: "rgba(255,255,255,0.35)", marginHorizontal: 14 }} />
-                  <Text className="text-jazba-white font-bold text-base flex-1" numberOfLines={1}>{match.team_a_name} Goal</Text>
-                  <Ionicons name="football-outline" size={44} color="white" style={{ position: "absolute", right: 40, opacity: 0.15 }} />
-                  <Ionicons name="chevron-forward" size={20} color="white" />
-                </LinearGradient>
-              </Pressable>
-              <Pressable onPress={() => handleGoalTap("B")} style={addGoal.isPending || isPaused || isRinging ? undefined : primaryButtonShadow}>
-                <LinearGradient
-                  colors={["#2563EB", "#1D4ED8"]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={{ borderRadius: 16, overflow: "hidden", flexDirection: "row", alignItems: "center", paddingVertical: 14, paddingHorizontal: 14 }}
-                >
-                  <View className="items-center justify-center rounded-full" style={{ width: 34, height: 34, backgroundColor: "rgba(255,255,255,0.25)" }}>
-                    <Ionicons name="football" size={18} color="white" />
-                  </View>
-                  <View style={{ width: 1, height: 26, backgroundColor: "rgba(255,255,255,0.35)", marginHorizontal: 14 }} />
-                  <Text className="text-jazba-white font-bold text-base flex-1" numberOfLines={1}>{match.team_b_name} Goal</Text>
-                  <Ionicons name="football-outline" size={44} color="white" style={{ position: "absolute", right: 40, opacity: 0.15 }} />
-                  <Ionicons name="chevron-forward" size={20} color="white" />
-                </LinearGradient>
-              </Pressable>
-            </View>
-
             {isRinging ? (
-              <Pressable
+              <BrandButton
+                kind="danf"
+                icon="notifications-off"
                 onPress={handleEndPeriodPress}
                 disabled={endRunningPeriod.isPending}
-                style={{ marginTop: 12 }}
-              >
-                <LinearGradient
-                  colors={[colors.danger, "#B91C1C"]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={{ borderRadius: 16, overflow: "hidden", flexDirection: "row", alignItems: "center", paddingVertical: 14, paddingHorizontal: 14 }}
-                >
-                  <View className="items-center justify-center rounded-full" style={{ width: 34, height: 34, backgroundColor: "rgba(255,255,255,0.25)" }}>
-                    <Ionicons name="notifications-off" size={17} color="white" />
-                  </View>
-                  <View style={{ width: 1, height: 26, backgroundColor: "rgba(255,255,255,0.35)", marginHorizontal: 14 }} />
-                  <View style={{ flex: 1 }}>
-                    <Text className="text-jazba-white font-bold text-base" numberOfLines={1}>
-                      {phase === "FIRST_HALF" && "End First Half"}
-                      {phase === "SECOND_HALF" && "End Second Half"}
-                      {phase === "EXTRA_TIME_FIRST" && "End Extra Time (1st Half)"}
-                      {phase === "EXTRA_TIME_SECOND" && "End Extra Time (2nd Half)"}
-                    </Text>
-                    <Text className="text-jazba-white text-xs mt-0.5" style={{ opacity: 0.85 }}>Tap to stop the alarm</Text>
-                  </View>
-                  <Ionicons name="notifications" size={40} color="white" style={{ position: "absolute", right: 18, opacity: 0.2 }} />
-                </LinearGradient>
-              </Pressable>
-            ) : (
-              <Pressable
-                onPress={handleToggleClock}
-                disabled={pauseMatch.isPending || resumeMatch.isPending}
-                style={{ marginTop: 12 }}
-              >
-                <LinearGradient
-                  colors={isPaused ? [colors.primary, colors.primaryDark] : ["#F59E0B", "#D97706"]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={{ borderRadius: 16, overflow: "hidden", flexDirection: "row", alignItems: "center", paddingVertical: 14, paddingHorizontal: 14 }}
-                >
-                  <View className="items-center justify-center rounded-full" style={{ width: 34, height: 34, backgroundColor: "rgba(255,255,255,0.25)" }}>
-                    <Ionicons name={isPaused ? "play" : "pause"} size={16} color="white" />
-                  </View>
-                  <View style={{ width: 1, height: 26, backgroundColor: "rgba(255,255,255,0.35)", marginHorizontal: 14 }} />
-                  <Text className="text-jazba-white font-bold text-base flex-1">{isPaused ? "Start Time" : "Stop Time"}</Text>
-                  <Ionicons name="stopwatch-outline" size={40} color="white" style={{ position: "absolute", right: 18, opacity: 0.25 }} />
-                </LinearGradient>
-              </Pressable>
-            )}
-
-            <Pressable
-              onPress={handleUndo}
-              disabled={goals.length === 0 || deleteLastGoal.isPending || isPaused || isRinging}
-              className="flex-row items-center rounded-2xl py-3.5 px-4 mt-2 bg-surface"
-              style={{ borderWidth: 1.5, borderColor: colors.primary, opacity: goals.length === 0 || isPaused || isRinging ? 0.5 : 1 }}
+                label={
+                  phase === "FIRST_HALF" ? "End First Half"
+                  : phase === "SECOND_HALF" ? "End Second Half"
+                  : phase === "EXTRA_TIME_FIRST" ? "End Extra Time (1st Half)"
+                  : "End Extra Time (2nd Half)"
+                }
+                style={{ marginBottom: 10 }}
+              />
+            ) : null}
+            <View className="flex-row" style={{ gap: 8 }}>
+              {!isRinging ? (
+                <BrandButton
+                  kind="out"
+                  icon={isPaused ? "play-outline" : "time-outline"}
+                  label={isPaused ? "Start Time" : "Stop Time"}
+                  onPress={handleToggleClock}
+                  disabled={pauseMatch.isPending || resumeMatch.isPending}
+                  style={{ flex: 1 }}
+                />
+              ) : null}
+              <BrandButton
+                kind="out"
+                icon="arrow-undo-outline"
+                label="Undo Last Goal"
+                onPress={handleUndo}
+                disabled={goals.length === 0 || deleteLastGoal.isPending || isPaused || isRinging}
+                style={{ flex: 1.2 }}
+              />
+            </View>
+            <View
+              className="flex-row"
+              pointerEvents={addGoal.isPending || isPaused || isRinging ? "none" : "auto"}
+              style={{ gap: 8, marginTop: 10, opacity: isPaused || isRinging ? 0.5 : 1 }}
             >
-              <View className="items-center justify-center rounded-full" style={{ width: 30, height: 30, backgroundColor: colors.primaryLight }}>
-                <Ionicons name="refresh" size={15} color={colors.primaryDark} />
-              </View>
-              <View style={{ width: 1, height: 22, backgroundColor: colors.border, marginHorizontal: 12 }} />
-              <Text className="font-bold text-base flex-1" style={{ color: colors.primaryDark }}>Undo Last Goal</Text>
-              <Ionicons name="chevron-forward" size={18} color={colors.primaryDark} />
-            </Pressable>
+              {(["A", "B"] as const).map((team) => (
+                <OnPrimaryContext.Provider key={team} value={team === "A"}>
+                  <Pressable
+                    onPress={() => handleGoalTap(team)}
+                    className="flex-1 items-center justify-center"
+                    style={{
+                      height: 74,
+                      borderRadius: 16,
+                      backgroundColor: team === "A" ? colors.primary : "#2F5BFF",
+                      shadowColor: team === "A" ? colors.primary : "#2F5BFF",
+                      shadowOpacity: 0.35,
+                      shadowRadius: 11,
+                      shadowOffset: { width: 0, height: 8 },
+                      elevation: 6,
+                    }}
+                  >
+                    <Ionicons name="football-outline" size={18} color={team === "A" ? colors.onPrimary : "#FFFFFF"} />
+                    <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 22, color: team === "A" ? colors.onPrimary : "#FFFFFF" }}>GOAL</Text>
+                    <Text numberOfLines={1} style={{ fontSize: 9.5, letterSpacing: 1.1, color: team === "A" ? colors.onPrimary : "rgba(255,255,255,0.85)", paddingHorizontal: 8 }} className="font-bold">
+                      {(team === "A" ? match.team_a_name : match.team_b_name).toUpperCase()}
+                    </Text>
+                  </Pressable>
+                </OnPrimaryContext.Provider>
+              ))}
+            </View>
+            <View style={{ height: 12 }} />
           </>
         )}
 
         {phase === "HALF_TIME" && (
-          <Pressable onPress={handleStartSecondHalf} style={primaryButtonShadow}>
-            <GradientFill className="rounded-2xl py-4 items-center">
-              {startRunningPeriod.isPending ? <ActivityIndicator color="white" /> : <Text className="text-jazba-white font-bold text-base">Start Second Half</Text>}
-            </GradientFill>
-          </Pressable>
+          <BrandButton label="Start Second Half" kind="soft" onPress={handleStartSecondHalf} loading={startRunningPeriod.isPending} />
         )}
 
         {phase === "FULL_TIME" && (
           <View style={{ gap: 10 }}>
             {scoreSummary.current.a === scoreSummary.current.b && match.requires_winner ? (
-              <Pressable onPress={handleStartExtraTime} style={primaryButtonShadow}>
-                <GradientFill className="rounded-2xl py-4 items-center">
-                  {startRunningPeriod.isPending ? <ActivityIndicator color="white" /> : <Text className="text-jazba-white font-bold text-base">Start Extra Time</Text>}
-                </GradientFill>
-              </Pressable>
+              <BrandButton label="Start Extra Time" kind="out" onPress={handleStartExtraTime} loading={startRunningPeriod.isPending} />
             ) : (
-              <Pressable onPress={handleFinishAsIs} style={primaryButtonShadow}>
-                <GradientFill className="rounded-2xl py-4 items-center">
-                  {completeMatch.isPending ? <ActivityIndicator color="white" /> : <Text className="text-jazba-white font-bold text-base">Finish Match</Text>}
-                </GradientFill>
-              </Pressable>
+              <BrandButton label="Finish Match" kind="out" onPress={handleFinishAsIs} loading={completeMatch.isPending} />
             )}
           </View>
         )}
 
         {phase === "EXTRA_TIME_BREAK" && (
-          <Pressable onPress={handleStartExtraTimeSecond} style={primaryButtonShadow}>
-            <GradientFill className="rounded-2xl py-4 items-center">
-              {startRunningPeriod.isPending ? <ActivityIndicator color="white" /> : <Text className="text-jazba-white font-bold text-base">Start Extra Time (2nd Half)</Text>}
-            </GradientFill>
-          </Pressable>
+          <BrandButton label="Start Extra Time (2nd Half)" kind="out" onPress={handleStartExtraTimeSecond} loading={startRunningPeriod.isPending} />
         )}
 
         {phase === "EXTRA_TIME_FULL_TIME" && (
           <View style={{ gap: 10 }}>
             {scoreSummary.current.a === scoreSummary.current.b ? (
-              <Pressable onPress={handleStartPenalties} style={primaryButtonShadow}>
-                <GradientFill className="rounded-2xl py-4 items-center">
-                  {startPenalties.isPending ? <ActivityIndicator color="white" /> : <Text className="text-jazba-white font-bold text-base">Start Penalty Shootout</Text>}
-                </GradientFill>
-              </Pressable>
+              <BrandButton label="Start Penalty Shootout" kind="out" onPress={handleStartPenalties} loading={startPenalties.isPending} />
             ) : (
-              <Pressable onPress={handleFinishAsIs} style={primaryButtonShadow}>
-                <GradientFill className="rounded-2xl py-4 items-center">
-                  {completeMatch.isPending ? <ActivityIndicator color="white" /> : <Text className="text-jazba-white font-bold text-base">Finish Match</Text>}
-                </GradientFill>
-              </Pressable>
+              <BrandButton label="Finish Match" kind="out" onPress={handleFinishAsIs} loading={completeMatch.isPending} />
             )}
           </View>
         )}

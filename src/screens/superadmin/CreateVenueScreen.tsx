@@ -1,4 +1,6 @@
 import { useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -60,28 +62,14 @@ export default function CreateVenueScreen() {
 
   return (
     <KeyboardAvoidingView className="flex-1 bg-gray-100" behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <View
-        className="flex-row items-center px-4 pb-4 border-b border-border"
+      <BrandHeader
+        className="flex-row items-center px-4 pb-4"
         style={{ paddingTop: insets.top + 16 }}
       >
-        <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="text-base font-bold text-ink flex-1">Create Venue</Text>
-        <Pressable
-          onPress={handleCreate}
-          disabled={createVenue.isPending}
-          style={primaryButtonShadow}
-        >
-          <GradientFill className="rounded-xl px-4 py-2">
-            {createVenue.isPending ? (
-              <ActivityIndicator size="small" color="white" />
-            ) : (
-              <Text className="text-jazba-white font-semibold text-sm">Create</Text>
-            )}
-          </GradientFill>
-        </Pressable>
-      </View>
+        <BrandIconButton onPress={() => navigation.goBack()} />
+        <Text className="text-ink flex-1 font-black" style={{ fontSize: 23 }}>Create Venue</Text>
+        <BrandHeaderPill active label="Create" onPress={(createVenue.isPending) ? undefined : handleCreate} />
+      </BrandHeader>
 
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 20, paddingBottom: 260 }}

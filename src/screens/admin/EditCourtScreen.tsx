@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandIconButton } from "../../components/BrandHeaderParts";
 import {
   View,
   Text,
@@ -269,20 +271,14 @@ export default function EditCourtScreen() {
 
   return (
     <KeyboardAvoidingView className="flex-1 bg-gray-100" behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <View
-        className="flex-row items-center px-4 pb-4 border-b border-border"
+      <BrandHeader
+        className="flex-row items-center px-4 pb-4"
         style={{ paddingTop: insets.top + 16 }}
       >
-        <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="text-base font-bold text-ink flex-1">{isEditing ? "Edit Court" : "Add Court"}</Text>
-        <Pressable onPress={handleSave} disabled={isPending} style={primaryButtonShadow}>
-          <GradientFill className="rounded-xl px-4 py-2">
-            {isPending ? <ActivityIndicator size="small" color="white" /> : <Text className="text-jazba-white font-semibold text-sm">Save</Text>}
-          </GradientFill>
-        </Pressable>
-      </View>
+        <BrandIconButton onPress={() => navigation.goBack()} />
+        <Text className="text-ink flex-1 font-black" style={{ fontSize: 23 }}>{isEditing ? "Edit Court" : "Add Court"}</Text>
+        <BrandHeaderPill active label="Save" onPress={(isPending) ? undefined : handleSave} />
+      </BrandHeader>
 
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 20, paddingBottom: 480 }}

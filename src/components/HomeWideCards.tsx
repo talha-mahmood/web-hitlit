@@ -1,6 +1,6 @@
 import { View, Text, Pressable } from "react-native";
 import Image from "./images/OptimizedImage";
-import GeneratedEntityVisual from "./GeneratedEntityVisual";
+import { BrandSquadTile, BrandEventTile, BrandGameTile } from "./BrandSportVisual";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors, cardShadow } from "../constants/theme";
 import { getSportIcon } from "../lib/sportIcons";
@@ -13,36 +13,69 @@ import type { GameListItem } from "../lib/api/games";
 import type { SquadListItem } from "../lib/api/squads";
 import type { EventListItem } from "../lib/api/events";
 
+// Brandbook status pill: 30px tall, 10px corners, condensed caps label.
+export type PillKind = "pri" | "soft" | "mute" | "line";
+function pillColors(kind: PillKind) {
+  switch (kind) {
+    case "pri":
+      return { bg: colors.primary, fg: colors.onPrimary, border: "transparent" };
+    case "soft":
+      return { bg: colors.primaryLight, fg: colors.primaryDark, border: "transparent" };
+    case "line":
+      return { bg: colors.surfaceRaised, fg: colors.muted, border: colors.border };
+    default:
+      return { bg: colors.surfaceOverlay, fg: colors.muted, border: "transparent" };
+  }
+}
+export function BrandPill({ label, kind }: { label: string; kind: PillKind }) {
+  const c = pillColors(kind);
+  return (
+    <View
+      className="items-center justify-center"
+      style={{ height: 30, paddingHorizontal: 11, borderRadius: 10, backgroundColor: c.bg, borderWidth: kind === "line" ? 1 : 0, borderColor: c.border }}
+    >
+      <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14.5, letterSpacing: 0.8, textTransform: "uppercase", color: c.fg }}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
 // Shared square sport image tile used on Home and Create Group. Photo tiles
 // use the full square canvas so no dark inset frame remains around the image.
 export function HomeSportTile({
   name,
   selected,
   width,
+  labelWidth,
   onPress,
 }: {
   name: string;
   selected: boolean;
   width: number;
+  // Optional wider label column (Home) so longer sport names fit.
+  labelWidth?: number;
   onPress: () => void;
 }) {
   const photo = getSportImage(name);
   const { icon, bg, fg } = getSportIcon(name);
 
   return (
-    <Pressable onPress={onPress} style={{ width, alignItems: "center" }}>
+    <Pressable onPress={onPress} style={{ width: labelWidth ?? width, alignItems: "center" }}>
       <View
         className="items-center justify-center overflow-hidden"
         style={{
           width,
           height: width,
-          borderRadius: 14,
-          padding: photo ? 0 : 10,
-          backgroundColor: photo ? "transparent" : colors.surface,
-          // Only the selected tile has a visible border. Unselected tiles keep
-          // the same width but transparent, so nothing shifts on select.
-          borderWidth: 2.5,
-          borderColor: selected ? colors.primary : "transparent",
+          borderRadius: 16,
+          padding: photo ? 7 : 10,
+          // Brand sport tile: surface tile, the selected one filled with Blaze.
+          backgroundColor: selected ? colors.primary : colors.surface,
+          borderWidth: 1,
+          borderColor: selected ? colors.primary : colors.border,
+          ...(selected
+            ? { shadowColor: colors.primary, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.35, shadowRadius: 12, elevation: 6 }
+            : cardShadow),
         }}
       >
         {photo ? (
@@ -57,8 +90,8 @@ export function HomeSportTile({
         )}
       </View>
       <Text
-        className={`text-center mt-1.5 ${selected ? "text-primary font-bold" : "text-ink font-semibold"}`}
-        style={{ fontSize: 12 }}
+        className={`text-center mt-1.5 ${selected ? "font-extrabold" : "font-semibold"}`}
+        style={{ fontSize: 11.5, color: selected ? colors.primaryDark : colors.inkSecondary }}
         numberOfLines={1}
       >
         {name}
@@ -109,58 +142,49 @@ export function HomeSquadCard({
       : hasJoined
         ? "Joined"
         : "Join";
-  const statusColor = isClosedToJoins || isGenderRestricted ? colors.muted : hasJoined ? colors.primary : colors.primary;
-  const statusBg = isClosedToJoins || isGenderRestricted ? colors.surfaceOverlay : hasJoined ? colors.primaryLight : colors.primaryLight;
+  const statusKind: PillKind = isClosedToJoins || isGenderRestricted ? "mute" : "soft";
 
   return (
     <Bouncy
       onPress={onPress}
-      style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 16, flex: 1 }}
+      style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 18, flex: 1 }}
       scaleTo={0.98}
     >
-      <View className="border border-border rounded-2xl bg-surface p-3">
+      <View className="border border-border bg-surface" style={{ borderRadius: 18, padding: 12 }}>
         <View className="flex-row items-center" style={{ gap: 8 }}>
-          <GeneratedEntityVisual id={squad.id} name={squad.name} sport={squad.sports?.name} kind={squad.group_type === "team" ? "team" : "squad"} imageUrl={squad.icon_url} size={36} />
+          <BrandSquadTile id={squad.id} sport={squad.sports?.name} imageUrl={squad.icon_url} size={38} />
           <View className="flex-1">
-            <Text className="text-ink font-bold text-sm" numberOfLines={1}>
+            <Text className="text-ink font-bold" style={{ fontSize: 13 }} numberOfLines={1}>
               {squad.name}
             </Text>
-            <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>
+            <Text className="text-muted" style={{ fontSize: 11, marginTop: 2 }} numberOfLines={1}>
               {active.length}{squad.max_players ? `/${squad.max_players}` : ""} members
             </Text>
           </View>
-          {distanceLabel ? (
-            <View className="flex-row items-center" style={{ gap: 4 }}>
-              <Ionicons name="navigate-outline" size={13} color={colors.primary} />
-              <Text className="text-muted text-xs">{distanceLabel} away</Text>
-            </View>
-          ) : null}
         </View>
-        <View className="flex-row items-center justify-between mt-3">
+        {distanceLabel ? (
+          <View className="flex-row items-center" style={{ gap: 5, marginTop: 8 }}>
+            <Ionicons name="navigate-outline" size={12} color={colors.primaryDark} />
+            <Text className="text-muted flex-1" style={{ fontSize: 11.5 }} numberOfLines={1}>{distanceLabel} away</Text>
+          </View>
+        ) : null}
+        <View className="flex-row items-center justify-between" style={{ marginTop: 10 }}>
           <AvatarStack
             people={active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }))}
-            size={22}
+            size={24}
           />
           {onChallenge && challengePending ? (
-            <View className="rounded-full px-3 py-1 border border-border" style={{ backgroundColor: colors.surfaceRaised, minHeight: 30, justifyContent: "center" }}>
-              <Text className="text-muted font-bold" style={{ fontSize: 12 }}>Pending</Text>
-            </View>
+            <BrandPill label="Pending" kind="line" />
           ) : onChallenge ? (
             <Pressable
               onPress={(event) => { event.stopPropagation(); onChallenge(); }}
-              className="rounded-full px-3 py-1"
-              style={{ backgroundColor: colors.primary, minHeight: 30, justifyContent: "center" }}
               accessibilityRole="button"
               accessibilityLabel={`Challenge ${squad.name}`}
             >
-              <Text className="text-white font-bold" style={{ fontSize: 12 }}>Challenge</Text>
+              <BrandPill label="Challenge" kind="pri" />
             </Pressable>
           ) : (
-            <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: statusBg }}>
-              <Text className="text-xs font-bold" style={{ color: statusColor }}>
-                {statusLabel}
-              </Text>
-            </View>
+            <BrandPill label={statusLabel} kind={statusKind} />
           )}
         </View>
       </View>
@@ -198,37 +222,32 @@ export function HomeEventCard({
       : hasJoined
         ? "Joined"
         : "Join";
-  const statusColor = isClosedToJoins || isGenderRestricted ? colors.muted : colors.primary;
-  const statusBg = isClosedToJoins || isGenderRestricted ? colors.surfaceOverlay : colors.primaryLight;
+  const statusKind: PillKind = isClosedToJoins || isGenderRestricted ? "mute" : "soft";
 
   return (
     <Bouncy
       onPress={onPress}
-      style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 16, flex: 1 }}
+      style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 18, flex: 1 }}
       scaleTo={0.98}
     >
-      <View className="border border-border rounded-2xl bg-surface p-3">
+      <View className="border border-border bg-surface" style={{ borderRadius: 18, padding: 12 }}>
         <View className="flex-row items-center" style={{ gap: 8 }}>
-          <GeneratedEntityVisual id={event.id} name={event.name} sport={event.event_type} kind="event" imageUrl={event.icon_url} size={36} />
+          <BrandEventTile id={event.id} imageUrl={event.icon_url} size={38} />
           <View className="flex-1">
-            <Text className="text-ink font-bold text-sm" numberOfLines={1}>
+            <Text className="text-ink font-bold" style={{ fontSize: 13 }} numberOfLines={1}>
               {event.name}
             </Text>
-            <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>
+            <Text className="text-muted" style={{ fontSize: 11, marginTop: 2 }} numberOfLines={1}>
               {active.length} member{active.length !== 1 ? "s" : ""}
             </Text>
           </View>
         </View>
-        <View className="flex-row items-center justify-between mt-3">
+        <View className="flex-row items-center justify-between" style={{ marginTop: 10 }}>
           <AvatarStack
             people={active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }))}
-            size={22}
+            size={24}
           />
-          <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: statusBg }}>
-            <Text className="text-xs font-bold" style={{ color: statusColor }}>
-              {statusLabel}
-            </Text>
-          </View>
+          <BrandPill label={statusLabel} kind={statusKind} />
         </View>
       </View>
     </Bouncy>
@@ -272,59 +291,46 @@ export function HomeGameRowCard({
   return (
     <Bouncy
       onPress={onPress}
-      style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 16 }}
+      style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 18, marginBottom: 10 }}
       scaleTo={0.98}
-      className="mb-3"
     >
-      <View className="flex-row items-center border border-border rounded-2xl bg-surface p-3" style={{ gap: 12 }}>
-        <GeneratedEntityVisual
-          id={game.id}
-          name={game.title}
-          sport={game.sports?.name}
-          kind={isTournament ? "tournament" : "game"}
-          imageUrl={game.icon_url}
-          size={60}
-          style={{ borderRadius: 14 }}
-        />
+      <View className="flex-row items-center border border-border bg-surface" style={{ gap: 12, borderRadius: 18, padding: 12 }}>
+        <BrandGameTile id={game.id} sport={game.sports?.name} imageUrl={game.icon_url} size={62} />
         <View className="flex-1">
           <View className="flex-row items-center" style={{ gap: 6 }}>
-            <Text className="text-ink font-bold text-sm flex-1" numberOfLines={1}>
+            <Text className="text-ink font-bold flex-1" style={{ fontSize: 13.5 }} numberOfLines={1}>
               {game.title}
             </Text>
-            <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: badgeColor }}>
-              <Text className="text-jazba-white text-[10px] font-bold">{dayLabel(game.game_date)}</Text>
+            <View className="items-center justify-center" style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, backgroundColor: badgeColor }}>
+              <Text style={{ color: "#FFFFFF", fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, textTransform: "uppercase", letterSpacing: 1.1 }}>{dayLabel(game.game_date)}</Text>
             </View>
           </View>
-          <View className="flex-row items-center mt-1" style={{ gap: 4 }}>
+          <View className="flex-row items-center" style={{ gap: 5, marginTop: 3 }}>
             <Ionicons name="location-outline" size={12} color={colors.muted} />
-            <Text className="text-muted text-xs flex-1" numberOfLines={1}>
+            <Text className="text-muted flex-1" style={{ fontSize: 11.5 }} numberOfLines={1}>
               {placeName}
               {distanceKm !== null ? ` · ${formatDistanceKm(distanceKm)}` : ""}
             </Text>
           </View>
-          <View className="flex-row items-center mt-1" style={{ gap: 4 }}>
+          <View className="flex-row items-center" style={{ gap: 5, marginTop: 3 }}>
             <Ionicons name="time-outline" size={12} color={colors.muted} />
-            <Text className="text-muted text-xs">{formatTimeRange(game.start_time)}</Text>
+            <Text className="text-muted" style={{ fontSize: 11.5 }}>{formatTimeRange(game.start_time)}</Text>
           </View>
-          <View className="flex-row items-center justify-between mt-2">
-            <View className="flex-row items-center" style={{ gap: 6 }}>
+          <View className="flex-row items-center justify-between" style={{ marginTop: 8 }}>
+            <View className="flex-row items-center flex-1" style={{ gap: 6 }}>
               <AvatarStack
                 people={joined.map((p) => ({ avatar: p.profiles?.avatar ?? null, name: p.profiles?.full_name ?? null }))}
-                size={20}
+                size={24}
               />
-              <Text className="text-muted text-[11px] font-medium">
-                {joined.length}
-                {!isTeamBased ? `/${game.max_players}` : ""} joined
+              <Text className="text-muted font-semibold" style={{ fontSize: 11 }} numberOfLines={1}>
+                <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 17 }}>
+                  {joined.length}
+                  {!isTeamBased ? `/${game.max_players}` : ""}
+                </Text>{" "}
+                joined
               </Text>
             </View>
-            <View
-              className="rounded-full px-3 py-1"
-              style={{ backgroundColor: isFull ? colors.surfaceOverlay : colors.primaryLight }}
-            >
-              <Text className="text-xs font-bold" style={{ color: isFull ? colors.muted : colors.primary }}>
-                {isTeamBased ? "View Details" : isFull ? "Full" : "Join"}
-              </Text>
-            </View>
+            <BrandPill label={isTeamBased ? "View Details" : isFull ? "Full" : "Join"} kind={isTeamBased ? "soft" : isFull ? "mute" : "pri"} />
           </View>
         </View>
       </View>

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { View, Text, Pressable, Modal } from "react-native";
+import { View, Text, Pressable, Modal, ScrollView } from "react-native";
+import { BrandHeaderPill } from "./BrandHeaderParts";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -108,5 +109,37 @@ export default function SuperAdminSectionSwitcher({ active }: { active: SectionK
         </Pressable>
       </Modal>
     </>
+  );
+}
+
+// Brandbook superadmin header pieces: the scrollable section pill row and
+// the "Sign Out" glass pill — same destinations / sign-out as the drawer.
+export function SuperAdminSectionPills({ active }: { active: SectionKey }) {
+  const navigation = useNavigation<Nav>();
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+      {ITEMS.map((item) => (
+        <BrandHeaderPill
+          key={item.key}
+          label={item.label}
+          active={item.key === active}
+          onPress={() => {
+            if (item.key !== active) navigation.navigate(item.screen);
+          }}
+        />
+      ))}
+    </ScrollView>
+  );
+}
+
+export function SuperAdminSignOutPill() {
+  return (
+    <BrandHeaderPill
+      label="Sign Out"
+      onPress={async () => {
+        await signOutGoogle();
+        signOutWithPushCleanup();
+      }}
+    />
   );
 }

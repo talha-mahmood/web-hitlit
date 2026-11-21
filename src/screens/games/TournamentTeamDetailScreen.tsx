@@ -10,6 +10,8 @@
 // Deliberately read-only: no join/leave/approve/invite actions here — those
 // already live on the Game Details page's Teams section (TournamentTeamsSection
 // .tsx's TeamCard), which stays the one place that mutates team membership.
+import BrandHeader from "../../components/BrandHeader";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -49,12 +51,10 @@ export default function TournamentTeamDetailScreen() {
   if (!team) {
     return (
       <View className="flex-1 bg-surface">
-        <View className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
-          <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
-            <Ionicons name="arrow-back" size={22} color={colors.ink} />
-          </Pressable>
-          <Text className="text-base font-bold text-ink">Team</Text>
-        </View>
+        <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <Text className="text-ink font-black" style={{ fontSize: 23 }}>Team</Text>
+        </BrandHeader>
         <View className="flex-1 items-center justify-center px-6">
           <Text className="text-ink font-semibold text-base text-center">Team not found</Text>
         </View>
@@ -72,18 +72,16 @@ export default function TournamentTeamDetailScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ paddingBottom: 40 }}>
-      <View className="flex-row items-center px-4" style={{ paddingTop: insets.top + 16, paddingBottom: 10 }}>
-        <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="text-base font-bold text-ink flex-1" numberOfLines={1}>Team Details</Text>
-      </View>
+      <BrandHeader className="flex-row items-center px-4" style={{ paddingTop: insets.top + 16, paddingBottom: 10 }}>
+        <BrandIconButton onPress={() => navigation.goBack()} />
+        <Text className="text-ink flex-1 font-black" numberOfLines={1} style={{ fontSize: 23 }}>Team Details</Text>
+      </BrandHeader>
 
       <View className="px-4">
         <View className="rounded-2xl bg-surface" style={{ ...cardShadow, overflow: "hidden" }}>
           <View style={{ position: "relative" }}>
             <LinearGradient
-              colors={[colors.primaryDark, "#18C66A"]}
+              colors={colors.heroGradient}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={{ padding: 16, paddingBottom: 28 }}

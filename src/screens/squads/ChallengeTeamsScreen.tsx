@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
+import { BrandGameTile } from "../../components/BrandSportVisual";
+import { BrandPill } from "../../components/HomeWideCards";
 import { FlatList, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useIsFocused, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -123,48 +127,25 @@ export default function ChallengeTeamsScreen() {
 
   const selectedOpponent = opponent;
   return (
-    <View className="flex-1 bg-app" style={{ paddingTop: insets.top }}>
-      <View className="flex-row items-center justify-center px-[68px]" style={{ minHeight: 58 }}>
-        <Pressable onPress={() => navigation.goBack()} accessibilityLabel="Go back" className="absolute left-4 h-10 w-10 items-center justify-center rounded-full border border-border bg-surfaceRaised">
-          <Ionicons name="arrow-back" size={21} color={colors.ink} />
-        </Pressable>
-        <Text className="text-ink text-center font-extrabold" numberOfLines={1} style={{ fontSize: 20 }}>Challenge a Team</Text>
-      </View>
-
-      <View className="flex-row items-center justify-between px-4 pb-2 pt-2">
-        <Text className="text-ink font-bold" style={{ fontSize: 16 }}>Pick a team to challenge</Text>
-        <Pressable onPress={() => setExpanded((value) => !value)} className="h-9 w-9 items-center justify-center rounded-full border border-border bg-surfaceRaised" accessibilityLabel={expanded ? "Collapse filters" : "Expand filters"}>
-          <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={19} color={colors.ink} />
-        </Pressable>
-      </View>
-
-      {expanded ? (
-        <View className="mx-3 mb-3 rounded-3xl border border-border bg-surface p-2.5" style={cardShadow}>
-          <View className="flex-row items-center rounded-2xl border border-border bg-surfaceRaised px-3" style={{ minHeight: 46 }}>
-            <Ionicons name="search-outline" size={19} color={colors.muted} />
-            <TextInput value={search} onChangeText={setSearch} placeholder="Team name or ID..." placeholderTextColor={colors.muted} className="ml-2 flex-1 text-ink" style={{ fontSize: 14 }} returnKeyType="search" autoCapitalize="none" />
-            {search ? <Pressable onPress={() => setSearch("")} hitSlop={8}><Ionicons name="close-circle" size={19} color={colors.muted} /></Pressable> : null}
-          </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-2.5" contentContainerStyle={{ gap: 6 }}>
-            <Pressable onPress={() => navigation.navigate("TeamChallenges", undefined)} className="flex-row items-center justify-center rounded-full border py-1.5 px-3" style={{ borderColor: colors.border, backgroundColor: colors.surfaceRaised }}>
-              <Ionicons name="list-outline" size={15} color={colors.muted} />
-              <Text className="ml-1 font-medium" numberOfLines={1} style={{ fontSize: 12, color: colors.muted }}>My Challenges</Text>
-            </Pressable>
-            <Pressable onPress={() => setSportPickerVisible(true)} className="flex-row items-center justify-center rounded-full border py-1.5 px-3" style={{ borderColor: sportId ? colors.primary : colors.border, backgroundColor: sportId ? colors.primaryLight : colors.surfaceRaised }}>
-              <Ionicons name="options-outline" size={15} color={sportId ? colors.primary : colors.muted} />
-              <Text className="ml-1 font-medium" numberOfLines={1} style={{ fontSize: 12, color: sportId ? colors.primary : colors.muted }}>{sport?.name ?? "Sport"}</Text>
-            </Pressable>
-            <Pressable onPress={() => { setScope("near"); setSelectedCity(null); }} className="flex-row items-center justify-center rounded-full border py-1.5 px-3" style={{ borderColor: scope === "near" ? colors.primary : colors.border, backgroundColor: scope === "near" ? colors.primaryLight : colors.surfaceRaised }}>
-              <Ionicons name="navigate-outline" size={15} color={scope === "near" ? colors.primary : colors.muted} />
-              <Text className="ml-1 font-bold" numberOfLines={1} style={{ fontSize: 12, color: scope === "near" ? colors.primary : colors.muted }}>Near me</Text>
-            </Pressable>
-            <Pressable onPress={() => setCityPickerVisible(true)} className="flex-row items-center justify-center rounded-full border py-1.5 px-3" style={{ borderColor: selectedCity ? colors.primary : colors.border, backgroundColor: selectedCity ? colors.primaryLight : colors.surfaceRaised }}>
-              <Ionicons name="business-outline" size={16} color={selectedCity ? colors.primary : colors.muted} />
-              <Text className="ml-1 font-medium" numberOfLines={1} style={{ fontSize: 12, color: selectedCity ? colors.primary : colors.muted }}>{selectedCity ?? "City"}</Text>
-            </Pressable>
-          </ScrollView>
+    <View className="flex-1 bg-app">
+      {/* Brandbook header: title, My Challenges, search and filter pills. */}
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 14, marginBottom: 16 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <BrandHeaderTitle title="Challenge a Team" subtitle="Pick a team to challenge" />
+          <BrandHeaderPill icon="list-outline" label="My Challenges" onPress={() => navigation.navigate("TeamChallenges", undefined)} />
         </View>
-      ) : null}
+        <View className="flex-row items-center" style={{ ...brandHeaderSearchStyle, marginTop: 14, paddingHorizontal: 13, gap: 10 }}>
+          <Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.6)" />
+          <TextInput value={search} onChangeText={setSearch} placeholder="Team name or ID..." placeholderTextColor="rgba(255,255,255,0.6)" style={{ flex: 1, color: "#FFFFFF", fontSize: 14, paddingVertical: 10 }} returnKeyType="search" autoCapitalize="none" />
+          {search ? <Pressable onPress={() => setSearch("")} hitSlop={8}><Ionicons name="close-circle" size={18} color="rgba(255,255,255,0.6)" /></Pressable> : null}
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+          <BrandHeaderPill icon="navigate-outline" label="Near me" active={scope === "near"} onPress={() => { setScope("near"); setSelectedCity(null); }} />
+          <BrandHeaderPill label={selectedCity ?? "City"} trailingIcon="chevron-down" active={!!selectedCity} onPress={() => setCityPickerVisible(true)} />
+          <BrandHeaderPill label={sport?.name ?? "Sports"} trailingIcon="chevron-down" active={!!sportId} onPress={() => setSportPickerVisible(true)} />
+        </ScrollView>
+      </BrandHeader>
 
       {sportsLoading || isLoading ? (
         <View style={{ paddingHorizontal: 12, paddingTop: 2 }}>
@@ -197,7 +178,7 @@ export default function ChallengeTeamsScreen() {
         keyExtractor={({ team }) => team.id}
         onRefresh={() => void refetch()}
         refreshing={isFetching && !isLoading}
-        contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 20, flexGrow: 1 }}
+        contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 20, flexGrow: 1 }}
         ListHeaderComponent={error ? <Text className="mb-3 text-center" style={{ color: colors.danger }}>Could not load teams. Pull to refresh and try again.</Text> : null}
         ListEmptyComponent={<View className="flex-1 items-center justify-center py-16"><Ionicons name="search-outline" size={38} color={colors.muted} /><Text className="mt-3 text-ink font-semibold">No teams found</Text><Text className="mt-1 text-center text-muted">Try another name, sport, or location filter.</Text></View>}
         renderItem={({ item: { team, km } }) => {
@@ -205,24 +186,25 @@ export default function ChallengeTeamsScreen() {
           return (
             <Pressable
               onPress={() => navigation.navigate("SquadDetail", { squadId: team.id, showChallengeCta: true })}
-              className="mb-1.5 flex-row items-center rounded-2xl border border-border bg-surface px-2 py-1.5"
-              style={{ minHeight: 56, ...cardShadow }}
+              className="flex-row items-center border border-border bg-surface"
+              style={{ ...cardShadow, borderRadius: 18, padding: 12, gap: 12, marginBottom: 10 }}
             >
-              <GeneratedEntityVisual id={team.id} name={team.name} sport={team.sports?.name} kind="team" imageUrl={team.icon_url} size={36} />
-              <View className="ml-2 mr-1.5 flex-1 justify-center">
-                <Text className="text-ink font-semibold" numberOfLines={1} style={{ fontSize: 14 }}>{team.name}</Text>
-                <View className="mt-0.5 flex-row items-center">
-                  <Ionicons name="location" size={12} color={colors.muted} />
-                  <Text className="ml-1 flex-1 text-muted" numberOfLines={1} style={{ fontSize: 11.5 }}>{team.location || team.profiles?.city || "Location not set"}{km !== null ? ` · ${formatDistanceKm(km)}` : ""}</Text>
+              <BrandGameTile id={team.id} sport={team.sports?.name} imageUrl={team.icon_url} size={60} />
+              <View className="flex-1">
+                <Text className="text-ink font-black" numberOfLines={1} style={{ fontSize: 17 }}>{team.name}</Text>
+                <Text className="text-muted" numberOfLines={1} style={{ fontSize: 11.5, marginTop: 2 }}>
+                  {[team.sports?.name, `${team.squad_members.filter((m) => m.status === "ACTIVE").length}${team.max_players ? `/${team.max_players}` : ""}`, km !== null ? formatDistanceKm(km) : team.location || team.profiles?.city].filter(Boolean).join(" · ")}
+                </Text>
+                <View className="flex-row" style={{ marginTop: 8 }}>
+                  {alreadyPending ? (
+                    <BrandPill label="Pending" kind="line" />
+                  ) : (
+                    <Pressable onPress={() => startChallenge(team)}>
+                      <BrandPill label="Challenge" kind="pri" />
+                    </Pressable>
+                  )}
                 </View>
               </View>
-              {alreadyPending ? (
-                <View className="items-center justify-center rounded-lg px-2.5 border border-border bg-surfaceRaised" style={{ minHeight: 32 }}>
-                  <Text className="text-muted font-bold" style={{ fontSize: 11.5 }}>Pending</Text>
-                </View>
-              ) : (
-                <Pressable onPress={() => startChallenge(team)} className="items-center justify-center rounded-lg px-2.5" style={{ minHeight: 32, backgroundColor: colors.primary }}><Text className="text-white font-bold" style={{ fontSize: 11.5 }}>Challenge</Text></Pressable>
-              )}
             </Pressable>
           );
         }}

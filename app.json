@@ -23,7 +23,7 @@
       "versionCode": 12,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "backgroundColor": "#000000",
+        "backgroundColor": "#0B0B14",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -86,7 +86,7 @@
         "expo-notifications",
         {
           "icon": "./assets/android-icon-monochrome.png",
-          "color": "#18C66A"
+          "color": "#FF5A1F"
         }
       ],
       [
@@ -103,10 +103,10 @@
         {
           "image": "./assets/android-icon-foreground.png",
           "imageWidth": 160,
-          "backgroundColor": "#F5F7FA",
+          "backgroundColor": "#F4F3F0",
           "dark": {
             "image": "./assets/android-icon-foreground.png",
-            "backgroundColor": "#050B12"
+            "backgroundColor": "#0B0B14"
           }
         }
       ]
