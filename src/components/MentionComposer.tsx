@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View, Text, TextInput, Pressable, ActivityIndicator, Alert } from "react-native";
 import Image from "./images/OptimizedImage";
 import { Ionicons } from "@expo/vector-icons";
@@ -79,6 +79,15 @@ export default function MentionComposer({
   const [forcedSelection, setForcedSelection] = useState<{ start: number; end: number } | undefined>(undefined);
   const [confirmedTokens, setConfirmedTokens] = useState<MentionCandidate[]>([]);
   const [activeType, setActiveType] = useState<MentionFilterType | undefined>(undefined);
+  const inputRef = useRef<TextInput>(null);
+  // Tapping a filter pill in the @mention dropdown must keep the cursor in
+  // this composer — on Android the tap could pull focus off this input,
+  // and Android then hands it to the next text field on screen (Community
+  // Chat's "Search by name or keyword..." box right below).
+  const handleChangeType = (type: MentionFilterType | undefined) => {
+    setActiveType(type);
+    inputRef.current?.focus();
+  };
   // Cursor position right after a mention we just inserted — suppresses the
   // dropdown from immediately reopening for it. insertMention's own
   // trailing space isn't enough on its own: findActiveMentionTrigger only
@@ -165,7 +174,7 @@ export default function MentionComposer({
       position={dropdownPosition}
       query={trigger?.query ?? ""}
       activeType={activeType}
-      onChangeType={setActiveType}
+      onChangeType={handleChangeType}
       suggestions={suggestions ?? []}
       isLoading={isLoading}
       isError={isError}
@@ -217,6 +226,7 @@ export default function MentionComposer({
         )}
         <View className="flex-1" style={{ position: "relative" }}>
           <TextInput
+            ref={inputRef}
             value={text}
             onChangeText={handleChangeText}
             onSelectionChange={(e) => {
