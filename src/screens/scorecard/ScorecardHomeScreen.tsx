@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
-import { BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, ScrollView, Pressable, BackHandler } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import Svg, { Circle, Path, Rect, Text as SvgText } from "react-native-svg";
@@ -185,28 +185,11 @@ export default function ScorecardHomeScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      {/* Compact dark header matching the Jazba screen chrome. */}
-      <BrandHeader
-        style={{
-          paddingTop: insets.top + 8,
-          paddingBottom: 12,
-          paddingHorizontal: 14,
-          backgroundColor: colors.background,
-          position: "relative",
-        }}
-      >
-        <View pointerEvents="none" style={{ position: "absolute", right: 12, top: insets.top + 12, bottom: 20, justifyContent: "center" }}>
-          <HeaderArt />
-        </View>
-
-        <View className="flex-row items-center" style={{ gap: 8 }}>
+      {/* Brandbook 061 header: back button, title and subtitle only. */}
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => navigation.getParent<BottomTabNavigationProp<MainTabParamList>>()?.navigate("Home")} />
-          <View className="flex-1" style={{ paddingRight: 130 }}>
-            <Text className="text-ink font-black" style={{ fontSize: 23 }} numberOfLines={1}>Scorecard</Text>
-            <Text className="text-muted" style={{ fontSize: 10.5, marginTop: 1 }} numberOfLines={1}>
-              Live score your game
-            </Text>
-          </View>
+          <BrandHeaderTitle title="Scorecard" subtitle="Live score your game" />
         </View>
       </BrandHeader>
 
@@ -214,7 +197,7 @@ export default function ScorecardHomeScreen() {
           ≈ 18px) — any tighter and a card's shadow gets painted over by the
           next card's opaque white background instead of actually being
           visible. */}
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, paddingTop: 14, gap: 15 }} style={{ marginTop: 0 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 24, paddingTop: 20, gap: 10 }} style={{ marginTop: 0 }}>
         <SportCard
           sportName="cricket"
           title="Cricket"
