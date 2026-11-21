@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Modal, View, Text, Pressable, ScrollView, TextInput, Alert, ActivityIndicator } from "react-native";
+import { Modal, View, Text, Pressable, ScrollView, TextInput, Alert, ActivityIndicator, Keyboard } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -155,6 +155,26 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
     onClose();
   };
 
+  // Close the Game Name keyboard before the Location popup opens — opening
+  // it while the keyboard is still up makes the popup's keyboard-avoiding
+  // layout resize back and forth (visible blinking).
+  const openLocationModal = () => {
+    if (!Keyboard.isVisible()) {
+      setLocationModalVisible(true);
+      return;
+    }
+    let opened = false;
+    const open = () => {
+      if (opened) return;
+      opened = true;
+      sub.remove();
+      setLocationModalVisible(true);
+    };
+    const sub = Keyboard.addListener("keyboardDidHide", open);
+    setTimeout(open, 350);
+    Keyboard.dismiss();
+  };
+
   const locationLabel = location?.kind === "venue" ? location.label : location?.kind === "manual" ? location.name : null;
 
   const handleCreate = async () => {
@@ -257,7 +277,7 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
         </BrandSegRow>
 
         <BrandLabel style={{ marginTop: 14 }}>Location</BrandLabel>
-        <BrandInputBox icon="location-outline" onPress={() => setLocationModalVisible(true)}>
+        <BrandInputBox icon="location-outline" onPress={openLocationModal}>
           <Text numberOfLines={1} style={{ fontSize: 13.5, color: locationLabel ? colors.ink : colors.muted }}>
             {locationLabel ?? "Tap to set location"}
           </Text>
