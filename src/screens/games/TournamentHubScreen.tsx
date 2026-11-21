@@ -30,7 +30,7 @@
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandGameTile } from "../../components/BrandSportVisual";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal, TextInput, Share, Alert } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -1326,7 +1326,22 @@ export default function TournamentHubScreen() {
   // (no scoring-assignment setup to watch, unlike a tournament's Scoring
   // tab) — its tab list just omits MANAGE entirely for everyone but the
   // host, rather than relabeling it.
-  const visibleTabs: readonly HubTab[] = !isTournament && !isHost ? HUB_TABS.filter((t) => t !== "MANAGE") : HUB_TABS;
+  const isCompletedTournament = isTournament && game?.status === "COMPLETED";
+  // A completed tournament has nothing left to manage/score and no more
+  // teams to join — drop both tabs for host and non-host alike once it's
+  // done, same as a regular completed game's own "nothing left to do" state.
+  const visibleTabs: readonly HubTab[] = isCompletedTournament
+    ? HUB_TABS.filter((t) => t !== "MANAGE" && t !== "JOIN")
+    : !isTournament && !isHost
+      ? HUB_TABS.filter((t) => t !== "MANAGE")
+      : HUB_TABS;
+
+  // If the tournament completes while this screen is already open on a tab
+  // that just dropped out of visibleTabs (JOIN/MANAGE), fall back to HOME
+  // instead of leaving that tab's content rendered with no way back to it.
+  useEffect(() => {
+    if (!visibleTabs.includes(activeTab)) setActiveTab("HOME");
+  }, [visibleTabs, activeTab]);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>

@@ -1,10 +1,14 @@
 import { View, Text, Pressable, ActivityIndicator, useWindowDimensions } from "react-native";
 import Image from "./images/OptimizedImage";
-// Keep the same native ScrollView behavior as the game-list filter row, but
-// use Gesture Handler's wrapper because this dropdown is absolutely placed
-// outside the composer's bounds. Activating the native handler on touch-down
-// lets a horizontal drag begin from any chip instead of requiring a swipe at
-// the far edge of the row.
+// Gesture Handler's ScrollView (not RN's) because this dropdown is
+// absolutely placed outside the composer's bounds, and a plain RN
+// ScrollView there has been unreliable for drags on Android. Deliberately
+// *not* using `shouldActivateOnStart` here (an earlier attempt did): that
+// flag makes the native pan handler activate immediately on touch-down,
+// before a child Pressable's own tap gesture ever gets to complete — it
+// fixed drags starting anywhere on the row, but it also broke every pill's
+// onPress except the very first one. Plain RN Pressable children (same as
+// every other filter row in the app) work correctly without it.
 import { ScrollView } from "react-native-gesture-handler";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors, heroShadow } from "../constants/theme";
@@ -125,7 +129,6 @@ export default function MentionSuggestionsList({
     >
       <ScrollView
         horizontal
-        shouldActivateOnStart
         directionalLockEnabled
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"

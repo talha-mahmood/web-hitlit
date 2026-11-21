@@ -235,7 +235,15 @@ export default function MentionComposer({
               // with the input surface while the rich overlay renders the
               // visible, colored mention text. The text-ink utility is omitted
               // in this state so it cannot override this native color.
-              color: hasConfirmedMentions ? colors.surface : undefined,
+              // The `color` key itself is only present at all when there's a
+              // confirmed mention to hide — RN's style flattening copies a
+              // key verbatim even when its value is `undefined`, which would
+              // otherwise wipe out the text-ink className's color and fall
+              // back to the platform's own default text color (black on
+              // Android) instead of the active theme's ink color. Harmless
+              // in light theme (ink is already near-black) but made typed
+              // text invisible in dark theme (black-on-black).
+              ...(hasConfirmedMentions ? { color: colors.surface } : null),
               textAlignVertical: "top",
               includeFontPadding: false,
             }}
