@@ -19,9 +19,7 @@ import { isCricketFamily } from "../../lib/api/sports";
 import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
 import { PLAYERS_PER_TEAM_OPTIONS, addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
 import { createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
-import { supabase } from "../../lib/supabase";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
-import { saveGeneratedVisualAsset } from "../../services/assets/assetGenerator";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 
 type Nav = NativeStackNavigationProp<GamesStackParamList>;
@@ -218,16 +216,6 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
       onClose();
 
       await createTournamentTeamPlaceholders(game.id, ["Team A", "Team B"]);
-
-      try {
-        const publicUrl = await saveGeneratedVisualAsset(
-          { id: game.id, name: game.title, sport: selectedSportName, kind: "game" },
-          { bucket: "game-icons", folder: game.id }
-        );
-        await supabase.from("games").update({ icon_url: publicUrl }).eq("id", game.id);
-      } catch {
-        // Use the same deterministic local design if storage is unavailable.
-      }
     } catch (err) {
       Alert.alert(
         "Error",

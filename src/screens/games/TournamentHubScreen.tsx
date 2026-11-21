@@ -31,7 +31,8 @@ import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandGameTile } from "../../components/BrandSportVisual";
 import { useEffect, useState } from "react";
-import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal, TextInput, Share, Alert } from "react-native";
+import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal, TextInput, Alert } from "react-native";
+import { buildGameShareUrl, shareWithLink } from "../../lib/shareLinks";
 import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -433,7 +434,7 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   const totalFours = players.reduce((s, p) => s + p.batting.fours, 0);
 
   const handleShare = () => {
-    Share.share({ message: `${game.title}${locationLine ? ` at ${locationLine}` : ""} — ${dateRange}` }).catch(() => {});
+    shareWithLink(buildGameShareUrl(game.id), `${game.title}${locationLine ? ` at ${locationLine}` : ""} — ${dateRange}`);
   };
 
   const handleCopyCode = async () => {
@@ -858,7 +859,7 @@ function TournamentPointsTab({ gameId }: { gameId: string }) {
 
   const shareStandings = (label: string, teamIds: string[]) => {
     const rows = teamIds.map((id) => teams.find((t) => t.id === id)?.name ?? "").filter(Boolean);
-    Share.share({ message: `${label}\n${rows.join("\n")}` }).catch(() => {});
+    shareWithLink(buildGameShareUrl(gameId), `${label}\n${rows.join("\n")}`);
   };
 
   return (
@@ -931,7 +932,7 @@ function StatAvatar({ seed, size = 40 }: { seed: string; size?: number }) {
   return <GeneratedEntityVisual id={seed} name={seed} kind="player" size={size} style={{ borderRadius: size / 2 }} />;
 }
 
-function StatisticsDetailModal({ visible, onClose, categories }: { visible: boolean; onClose: () => void; categories: StatCategory[] }) {
+function StatisticsDetailModal({ visible, onClose, categories, gameId }: { visible: boolean; onClose: () => void; categories: StatCategory[]; gameId: string }) {
   const [activeKey, setActiveKey] = useState(categories[0]?.key ?? "");
   const active = categories.find((c) => c.key === activeKey) ?? categories[0];
 
@@ -948,7 +949,7 @@ function StatisticsDetailModal({ visible, onClose, categories }: { visible: bool
               onPress={() => {
                 if (!active) return;
                 const text = active.rows.map((r, i) => `${i + 1}. ${r.name} (${r.team}) — ${r.value}`).join("\n");
-                Share.share({ message: `${active.label}\n${text}` }).catch(() => {});
+                shareWithLink(buildGameShareUrl(gameId), `${active.label}\n${text}`);
               }}
               hitSlop={10}
             >
@@ -1034,7 +1035,7 @@ function TournamentStatisticsTab({ gameId }: { gameId: string }) {
           <Text className="font-semibold" style={{ color: colors.ink, fontSize: 13 }}>More Statistics</Text>
         </Pressable>
       </ScrollView>
-      <StatisticsDetailModal visible={showMore} onClose={() => setShowMore(false)} categories={categories} />
+      <StatisticsDetailModal visible={showMore} onClose={() => setShowMore(false)} categories={categories} gameId={gameId} />
     </View>
   );
 }

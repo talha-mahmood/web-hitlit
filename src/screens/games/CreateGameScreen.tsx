@@ -780,22 +780,12 @@ export default function CreateGameScreen() {
       // The icon bucket's RLS requires the game to already exist (it checks
       // creator_id via the game row), so the upload can only happen after
       // creation succeeds — a picked icon sits as a local asset until now.
+      // Left null (no auto-generated fallback image) when the host didn't
+      // pick one — the game's own detail screens already render a plain
+      // placeholder for a null icon_url.
       if (iconAsset) {
         const { publicUrl } = await uploadImage(iconAsset, { bucket: "game-icons", pathPrefix: game.id });
         await supabase.from("games").update({ icon_url: publicUrl }).eq("id", game.id);
-      } else {
-        try {
-          const publicUrl = await saveGeneratedVisualAsset({
-            id: game.id,
-            name: game.title,
-            sport: selectedSportName,
-            kind: isTournament ? "tournament" : "game",
-          }, { bucket: "game-icons", folder: game.id });
-          const { error: iconUpdateError } = await supabase.from("games").update({ icon_url: publicUrl }).eq("id", game.id);
-          if (iconUpdateError) throw iconUpdateError;
-        } catch {
-          // Use the same deterministic local design if storage is unavailable.
-        }
       }
     } catch (err) {
       Alert.alert(

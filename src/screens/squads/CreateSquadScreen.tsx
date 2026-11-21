@@ -16,13 +16,11 @@ import LocationMapPicker from "../../components/LocationMapPicker";
 import CalendarPickerModal from "../../components/CalendarPickerModal";
 import GradientFill from "../../components/GradientFill";
 import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
-import { supabase } from "../../lib/supabase";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import { addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
 import type { SquadGroupType } from "../../lib/api/squads";
 import type { AddTeamParams } from "../../navigation/addTeamTypes";
-import { saveGeneratedVisualAsset } from "../../services/assets/assetGenerator";
 
 // This screen is registered identically in the Squads/Community/Home/Games
 // stacks (same pattern as PlayerProfile etc.) — typed against
@@ -215,28 +213,15 @@ export default function CreateSquadScreen() {
         dailyHours: null,
         trainingCampType: isTrainingCampLocked ? trainingCampType.trim() : null,
       });
-      // Navigate the instant the group exists — the icon generation below
-      // finishes in the background while the detail screen is already
-      // open, same as before.
+      // Navigate the instant the group exists — no icon is auto-generated;
+      // it's left null (a plain placeholder shows instead) until the owner
+      // picks or generates one from Edit.
       if (params?.returnTo) {
         navigation.replace("AddTeam", { ...params.returnTo, squadId: squad.id });
       } else {
         navigation.replace("SquadDetail", { squadId: squad.id });
       }
       navigatedAway = true;
-
-      try {
-        const publicUrl = await saveGeneratedVisualAsset({
-          id: squad.id,
-          name: squad.name,
-          sport: isTrainingCampLocked ? trainingCampType.trim() : selectedSportName,
-          kind: groupType === "team" ? "team" : "squad",
-        }, { bucket: "squad-icons", folder: squad.id });
-        await supabase.from("squads").update({ icon_url: publicUrl }).eq("id", squad.id);
-      } catch {
-        // The deterministic local SVG remains available if storage is
-        // temporarily unavailable; generation never blocks creation.
-      }
     } catch (err) {
       Alert.alert(
         "Error",

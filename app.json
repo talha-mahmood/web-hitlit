@@ -15,6 +15,7 @@
         "ITSAppUsesNonExemptEncryption": false
       },
       "associatedDomains": [
+        "applinks:www.hitlit.pk",
         "applinks:hitlit.pk"
       ]
     },
@@ -34,11 +35,14 @@
           "action": "VIEW",
           "autoVerify": true,
           "data": [
-            {
-              "scheme": "https",
-              "host": "hitlit.pk",
-              "pathPrefix": "/comment"
-            }
+            { "scheme": "https", "host": "www.hitlit.pk", "pathPrefix": "/comment" },
+            { "scheme": "https", "host": "www.hitlit.pk", "pathPrefix": "/game" },
+            { "scheme": "https", "host": "www.hitlit.pk", "pathPrefix": "/event" },
+            { "scheme": "https", "host": "www.hitlit.pk", "pathPrefix": "/squad" },
+            { "scheme": "https", "host": "hitlit.pk", "pathPrefix": "/comment" },
+            { "scheme": "https", "host": "hitlit.pk", "pathPrefix": "/game" },
+            { "scheme": "https", "host": "hitlit.pk", "pathPrefix": "/event" },
+            { "scheme": "https", "host": "hitlit.pk", "pathPrefix": "/squad" }
           ],
           "category": [
             "BROWSABLE",

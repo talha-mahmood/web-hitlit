@@ -22,9 +22,7 @@ import { distributeTeamsIntoGroups } from "../../lib/tournamentFixtures";
 import { createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
 import { createPools } from "../../lib/api/tournamentPools";
 import { generateMatches, generatePoolMatches } from "../../lib/api/tournamentMatches";
-import { supabase } from "../../lib/supabase";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
-import { saveGeneratedVisualAsset } from "../../services/assets/assetGenerator";
 import { useSelectPulse } from "../../lib/useSelectPulse";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import type { Database } from "../../types/database.types";
@@ -303,16 +301,6 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
       } else {
         const createdTeams = await createTournamentTeamPlaceholders(game.id, teamNames);
         await generateMatches(game.id, tournamentFormat, createdTeams.map((t) => ({ id: t.id, name: t.name })));
-      }
-
-      try {
-        const publicUrl = await saveGeneratedVisualAsset(
-          { id: game.id, name: game.title, sport: selectedSportName, kind: "tournament" },
-          { bucket: "game-icons", folder: game.id }
-        );
-        await supabase.from("games").update({ icon_url: publicUrl }).eq("id", game.id);
-      } catch {
-        // Use the same deterministic local design if storage is unavailable.
       }
     } catch (err) {
       Alert.alert(

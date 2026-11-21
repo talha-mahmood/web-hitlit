@@ -24,6 +24,7 @@ import { setActiveThemePalette, themePalettes } from "../constants/theme";
 import { getResolvedTheme, hydrateThemePreference, useThemeStore } from "../store/themeStore";
 import InAppNotificationBanner from "../components/InAppNotificationBanner";
 import { fetchNotificationById } from "../lib/api/notifications";
+import { fetchGameDetail } from "../lib/api/games";
 import { resolveNotificationRecordId, resolveNotificationTarget } from "../lib/notificationTarget";
 
 const navigationRef = createNavigationContainerRef<ParamListBase>();
@@ -349,37 +350,77 @@ export default function RootNavigator() {
     };
   }, [lastResponse, pushReady, profile?.type]);
 
-  // A shared "comment/<rootId>" link (see CommentThreadScreen's Share
-  // button) opens that comment thread directly, scrolled to and flashing
-  // the specific reply if one was shared — same retry-until-ready pattern
-  // as the push-notification handler above, since the nav tree may not be
+  // A shared https://www.hitlit.pk/<kind>/<id> link (comment/game/event/
+  // squad — see src/lib/shareLinks.ts and commentShareLink.ts) opens that
+  // entity directly instead of a browser. Same retry-until-ready pattern as
+  // the push-notification handler above, since the nav tree may not be
   // mounted yet (cold start) when the link arrives.
   useEffect(() => {
-    const openCommentLink = (url: string) => {
-      const { path, queryParams } = Linking.parse(url);
-      const match = path?.match(/^comment\/([^/?]+)/);
-      if (!match) return;
-      const rootId = match[1];
-      const highlightId = typeof queryParams?.highlight === "string" ? queryParams.highlight : undefined;
-
+    const openWithRetry = (navigate: () => void) => {
       let retry: ReturnType<typeof setTimeout> | undefined;
-      const open = () => {
+      const attempt = () => {
         if (!navigationRef.isReady()) {
-          retry = setTimeout(open, 300);
+          retry = setTimeout(attempt, 300);
           return;
         }
-        navigateIntoTab("Community", "CommentThread", { rootId, highlightId });
+        navigate();
       };
-      open();
+      attempt();
       return () => {
         if (retry) clearTimeout(retry);
       };
     };
 
+    const openSharedLink = async (url: string) => {
+      const { path, queryParams } = Linking.parse(url);
+
+      const commentMatch = path?.match(/^comment\/([^/?]+)/);
+      if (commentMatch) {
+        const rootId = commentMatch[1];
+        const highlightId = typeof queryParams?.highlight === "string" ? queryParams.highlight : undefined;
+        openWithRetry(() => navigateIntoTab("Community", "CommentThread", { rootId, highlightId }));
+        return;
+      }
+
+      const eventMatch = path?.match(/^event\/([^/?]+)/);
+      if (eventMatch) {
+        openWithRetry(() => navigateIntoTab("Home", "EventDetail", { eventId: eventMatch[1] }));
+        return;
+      }
+
+      const squadMatch = path?.match(/^squad\/([^/?]+)/);
+      if (squadMatch) {
+        openWithRetry(() => navigateIntoTab("Home", "SquadDetail", { squadId: squadMatch[1] }));
+        return;
+      }
+
+      // A "game" link covers both plain games and tournaments (one shared
+      // `games` table) — which screen it opens depends on number_of_teams,
+      // same branching GamesListScreen's own card tap already uses: any
+      // team-based game (tournament or team-based regular game) opens the
+      // Hub ("TournamentMatches"), an old-style flat player-list game opens
+      // the simpler GameDetail screen.
+      const gameMatch = path?.match(/^game\/([^/?]+)/);
+      if (gameMatch) {
+        const gameId = gameMatch[1];
+        let isTeamBased = false;
+        try {
+          const game = await fetchGameDetail(gameId);
+          isTeamBased = game.number_of_teams != null;
+        } catch {
+          // If the lookup fails, fall through to the plain GameDetail
+          // screen — it has its own "not found"/error state to show.
+        }
+        openWithRetry(() =>
+          navigateIntoTab("Home", isTeamBased ? "TournamentMatches" : "GameDetail", { gameId })
+        );
+      }
+    };
+
     Linking.getInitialURL().then((url) => {
-      if (url) openCommentLink(url);
+      if (url) openSharedLink(url);
     });
-    const subscription = Linking.addEventListener("url", (event) => openCommentLink(event.url));
+    const subscription = Linking.addEventListener("url", (event) => openSharedLink(event.url));
     return () => subscription.remove();
   }, []);
 

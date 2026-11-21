@@ -14,10 +14,8 @@ import LocationMapPicker from "../../components/LocationMapPicker";
 import CalendarPickerModal from "../../components/CalendarPickerModal";
 import GradientFill from "../../components/GradientFill";
 import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
-import { supabase } from "../../lib/supabase";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
-import { saveGeneratedVisualAsset } from "../../services/assets/assetGenerator";
 import { addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
 
 type Nav = NativeStackNavigationProp<CommunityStackParamList, "HostEvent">;
@@ -139,17 +137,9 @@ export default function HostEventScreen() {
         dailyHours: null,
       });
 
+      // No icon is auto-generated; it's left null (a plain placeholder
+      // shows instead) until the host picks or generates one from Edit.
       navigation.replace("EventDetail", { eventId: event.id });
-
-      try {
-        const iconUrl = await saveGeneratedVisualAsset(
-          { id: event.id, name: finalName, sport: eventType.trim(), kind: "event" },
-          { bucket: "event-icons", folder: event.id },
-        );
-        await supabase.from("events").update({ icon_url: iconUrl }).eq("id", event.id);
-      } catch {
-        // Use the same deterministic local design if storage is unavailable.
-      }
     } catch (err) {
       Alert.alert("Error", getFriendlyErrorMessage(err, "Could not create event. Please try again."));
     } finally {

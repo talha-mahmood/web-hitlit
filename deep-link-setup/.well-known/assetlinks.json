@@ -4,7 +4,7 @@
     "target": {
       "namespace": "android_app",
       "package_name": "com.playoye.app",
-      "sha256_cert_fingerprints": ["REPLACE_WITH_ANDROID_SHA256_FINGERPRINT"]
+      "sha256_cert_fingerprints": ["24:C7:B6:22:86:73:86:85:C6:67:C8:FC:AC:AB:00:FD:5D:16:B6:07:00:1C:E4:A0:E4:B8:36:AD:3A:90:A0:82"]
     }
   }
 ]
