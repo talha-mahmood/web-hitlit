@@ -159,6 +159,20 @@ export default function MentionComposer({
   const mentionSegments = splitTextWithMentions(text, renderedMentions);
   const hasConfirmedMentions = renderedMentions.length > 0;
 
+  const suggestionsList = (
+    <MentionSuggestionsList
+      visible={!!trigger}
+      position={dropdownPosition}
+      query={trigger?.query ?? ""}
+      activeType={activeType}
+      onChangeType={setActiveType}
+      suggestions={suggestions ?? []}
+      isLoading={isLoading}
+      isError={isError}
+      onSelect={handleSelect}
+    />
+  );
+
   return (
     <View
       className={`bg-surface ${dropdownPosition === "above" ? "border-t" : "border-b"} border-border`}
@@ -169,6 +183,8 @@ export default function MentionComposer({
       // "above" instead, where default paint order already puts this on top.
       style={{ zIndex: 20, elevation: trigger ? 20 : 0 }}
     >
+      {/* Opening upward: same in-box layout, placed above the input row. */}
+      {dropdownPosition === "above" && suggestionsList}
       {editing && (
         <View className="flex-row items-center justify-between px-4 pt-2.5 pb-1.5" style={{ backgroundColor: colors.primaryLight }}>
           <View className="flex-row items-center" style={{ gap: 6 }}>
@@ -297,21 +313,10 @@ export default function MentionComposer({
           )}
         </Pressable>
       </View>
-      {/* Rendered as a sibling of the row above (not nested inside the
-          TextInput's own narrow flex-1 column) so left:0/right:0 inside it
-          resolves against this full-width root instead of just the text
-          column — that's what lets it span the whole composer width. */}
-      <MentionSuggestionsList
-        visible={!!trigger}
-        position={dropdownPosition}
-        query={trigger?.query ?? ""}
-        activeType={activeType}
-        onChangeType={setActiveType}
-        suggestions={suggestions ?? []}
-        isLoading={isLoading}
-        isError={isError}
-        onSelect={handleSelect}
-      />
+      {/* Opening downward: laid out inside this composer's own box (not
+          hanging outside it) so native touches — including the filter
+          row's horizontal drag — actually reach it on Android/iOS. */}
+      {dropdownPosition === "below" && suggestionsList}
     </View>
   );
 }

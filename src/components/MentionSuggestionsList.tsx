@@ -1,4 +1,4 @@
-import { View, Text, Pressable, ActivityIndicator, useWindowDimensions } from "react-native";
+import { View, Text, Pressable, ActivityIndicator, useWindowDimensions, ScrollView as RNScrollView } from "react-native";
 import { SunsetBackdrop } from "./GradientFill";
 import Image from "./images/OptimizedImage";
 // Gesture Handler's ScrollView (not RN's) because this dropdown is
@@ -110,15 +110,17 @@ export default function MentionSuggestionsList({
 
   if (!visible) return null;
 
-  const anchorStyle = position === "above" ? { bottom: "100%" as const, marginBottom: 8 } : { top: "100%" as const, marginTop: 8 };
+  // Laid out in normal flow inside the composer's own box (the composer
+  // renders it above or below its input row) — an absolutely placed
+  // dropdown hanging outside the composer's bounds still got taps, but
+  // native drags never reached its horizontal filter row, so it couldn't
+  // scroll.
+  const anchorStyle = position === "above" ? { marginTop: 8 } : { marginBottom: 8 };
 
   return (
     <View
       className="bg-surface"
       style={{
-        position: "absolute",
-        left: 0,
-        right: 0,
         ...anchorStyle,
         borderRadius: 16,
         height: windowHeight * 0.32,
@@ -128,9 +130,12 @@ export default function MentionSuggestionsList({
         ...heroShadow,
       }}
     >
-      <ScrollView
+      {/* Filter pills scroll exactly like the Clubs listing's filter row
+          (SquadsListScreen): plain RN horizontal ScrollView, no directional
+          lock. keyboardShouldPersistTaps stays so tapping a pill doesn't
+          close the composer's keyboard. */}
+      <RNScrollView
         horizontal
-        directionalLockEnabled
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 8, gap: 8, alignItems: "center" }}
@@ -158,7 +163,7 @@ export default function MentionSuggestionsList({
             </Pressable>
           );
         })}
-      </ScrollView>
+      </RNScrollView>
 
       {isLoading ? (
         <View className="flex-1 items-center justify-center">
