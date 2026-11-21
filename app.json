@@ -107,7 +107,7 @@
         {
           "image": "./assets/android-icon-foreground.png",
           "imageWidth": 160,
-          "backgroundColor": "#F4F3F0",
+          "backgroundColor": "#0B0B14",
           "dark": {
             "image": "./assets/android-icon-foreground.png",
             "backgroundColor": "#0B0B14"

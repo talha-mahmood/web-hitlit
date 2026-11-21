@@ -1,77 +1,71 @@
 import { useEffect } from "react";
-import { View, Text, ImageBackground } from "react-native";
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from "react-native-reanimated";
+import { View, Text, useWindowDimensions } from "react-native";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+import { LinearGradient } from "expo-linear-gradient";
+import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
+import BrandMark from "../components/BrandMark";
 import { colors } from "../constants/theme";
-import { getResolvedTheme, useThemeStore } from "../store/themeStore";
 
-const DOT_COUNT = 4;
-const DOT_COLOR = "#FF5A1F";
-const CYCLE_STAGGER = 180;
-const PULSE_DURATION = 380;
+// Brandbook 001 "Splash": Obsidian with a Blaze floodlight glow and faint
+// diagonal stripes, the Strike logo, the HITLIT wordmark and a sunset
+// loading bar. Always dark (same in light and dark mode), as in the
+// brandbook. Shown while the session loads — no buttons.
+const BAR_WIDTH = 120;
+const FILL_WIDTH = Math.round(BAR_WIDTH * 0.45);
 
-function LoadingDot({ index }: { index: number }) {
-  const t = useSharedValue(0);
-
+function LoadingBar() {
+  const x = useSharedValue(-FILL_WIDTH);
   useEffect(() => {
-    const restDelay = (DOT_COUNT - 1 - index) * CYCLE_STAGGER + 260;
-    t.value = withDelay(
-      index * CYCLE_STAGGER,
-      withRepeat(
-        withSequence(
-          withTiming(1, { duration: PULSE_DURATION, easing: Easing.inOut(Easing.ease) }),
-          withTiming(0, { duration: PULSE_DURATION, easing: Easing.inOut(Easing.ease) }),
-          withDelay(restDelay, withTiming(0, { duration: 1 }))
-        ),
-        -1
-      )
-    );
-  }, [t, index]);
-
-  const style = useAnimatedStyle(() => ({
-    opacity: 0.3 + t.value * 0.7,
-    transform: [{ scale: 1 + t.value * 0.35 }],
-  }));
-
+    x.value = withRepeat(withTiming(BAR_WIDTH, { duration: 1100, easing: Easing.inOut(Easing.ease) }), -1, false);
+  }, [x]);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (
-    <Animated.View
-      style={[
-        { width: 12, height: 12, borderRadius: 6, backgroundColor: DOT_COLOR, marginHorizontal: 6 },
-        style,
-      ]}
-    />
+    <View style={{ width: BAR_WIDTH, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.12)", overflow: "hidden" }}>
+      <Animated.View style={[{ width: FILL_WIDTH, height: 4, borderRadius: 2, overflow: "hidden" }, style]}>
+        <LinearGradient colors={colors.sunset} locations={colors.sunsetLocations} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }} />
+      </Animated.View>
+    </View>
   );
 }
 
 export default function SplashScreen() {
-  const preference = useThemeStore((s) => s.preference);
-  const systemTheme = useThemeStore((s) => s.systemTheme);
-  const isDarkTheme = getResolvedTheme({ ...useThemeStore.getState(), preference, systemTheme }) === "dark";
+  const { width, height } = useWindowDimensions();
+  const stripeCount = Math.ceil(height / 42) + 12;
 
   return (
-    <ImageBackground
-      source={isDarkTheme ? require("../../assets/splash-background-dark.png") : require("../../assets/splash-background.png")}
-      className="flex-1"
-      resizeMode="cover"
-    >
-      <View className="flex-1 items-center justify-end" style={{ paddingBottom: 72 }}>
-        <View className="flex-row items-center">
-          {Array.from({ length: DOT_COUNT }).map((_, i) => (
-            <LoadingDot key={i} index={i} />
-          ))}
-        </View>
-
-        <Text className="mt-4 font-medium" style={{ color: colors.muted, fontSize: 13 }}>
-          Loading
-        </Text>
+    <View style={{ flex: 1, backgroundColor: "#0B0B14", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+      {/* Floodlight glow — radial, centred 28% from the top. */}
+      <Svg width={width} height={height} style={{ position: "absolute", top: 0, left: 0 }}>
+        <Defs>
+          <RadialGradient id="flood" cx="50%" cy="28%" rx="70%" ry="45%" fx="50%" fy="28%">
+            <Stop offset="0" stopColor="#FF5A1F" stopOpacity={0.5} />
+            <Stop offset="0.7" stopColor="#FF5A1F" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect x="0" y="0" width={width} height={height} fill="url(#flood)" />
+      </Svg>
+      {/* Faint diagonal stripes. */}
+      <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
+        {Array.from({ length: stripeCount }).map((_, i) => (
+          <View
+            key={i}
+            style={{ position: "absolute", left: -width, top: -240 + i * 42, width: width * 3, height: 2, backgroundColor: "rgba(255,255,255,0.035)", transform: [{ rotate: "-18deg" }] }}
+          />
+        ))}
       </View>
-    </ImageBackground>
+
+      <View style={{ shadowColor: colors.blaze, shadowOpacity: 0.6, shadowRadius: 20, shadowOffset: { width: 0, height: 16 } }}>
+        <BrandMark size={120} />
+      </View>
+      <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 56, lineHeight: 52, color: "#FFFFFF", textTransform: "uppercase", marginTop: 16, paddingTop: 6 }}>
+        Hit<Text style={{ color: colors.blaze }}>Lit</Text>
+      </Text>
+      <View style={{ marginTop: 28 }}>
+        <LoadingBar />
+      </View>
+      <Text style={{ marginTop: 10, fontSize: 11, letterSpacing: 2.2, color: "#8A8AA3" }} className="font-bold">
+        LOADING
+      </Text>
+    </View>
   );
 }
