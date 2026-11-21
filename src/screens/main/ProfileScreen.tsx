@@ -457,7 +457,7 @@ export default function ProfileScreen() {
             {activeTab === "statistics" && <PlayerCricketStatistics fullName={player.fullName} sportId={filterSportId} userId={userId} />}
             {activeTab === "matches" && <PlayerCricketMatches fullName={player.fullName} sportId={filterSportId} />}
             {activeTab === "teams" && userId && <PlayerTeamSquadsList userId={userId} sportId={filterSportId} />}
-            {activeTab === "tournaments" && <PlayerCricketTournaments fullName={player.fullName} sportId={filterSportId} />}
+            {activeTab === "tournaments" && <PlayerCricketTournaments fullName={player.fullName} sportId={filterSportId} userId={userId} />}
             {activeTab === "clubs" && userId && <PlayerCricketClubs userId={userId} />}
             {activeTab === "insights" && <PlayerCricketInsights fullName={player.fullName} sportId={filterSportId} />}
             {activeTab === "compare" && (
@@ -470,7 +470,7 @@ export default function ProfileScreen() {
             {activeTab === "statistics" && <PlayerSportStatistics sport={genericSport} fullName={player.fullName} />}
             {activeTab === "matches" && <PlayerSportMatches sport={genericSport} fullName={player.fullName} />}
             {activeTab === "teams" && userId && <PlayerTeamSquadsList userId={userId} sportId={filterSportId} />}
-            {activeTab === "tournaments" && <PlayerSportTournaments sport={genericSport} fullName={player.fullName} />}
+            {activeTab === "tournaments" && <PlayerSportTournaments sport={genericSport} fullName={player.fullName} userId={userId} sportId={filterSportId} />}
             {activeTab === "clubs" && userId && <PlayerSportClubs sport={genericSport} userId={userId} />}
             {activeTab === "insights" && <PlayerSportInsights sport={genericSport} fullName={player.fullName} />}
             {activeTab === "compare" && (

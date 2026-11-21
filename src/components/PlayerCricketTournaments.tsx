@@ -6,6 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../constants/theme";
 import PlayerCricketEntityCard from "./PlayerCricketEntityCard";
 import { supabase } from "../lib/supabase";
+import { fetchMemberTournaments, mergeTournamentEntries } from "../lib/api/playerTournaments";
 import { usePlayerCricketMatches } from "./PlayerCricketOverview";
 import type { HomeStackParamList } from "../navigation/HomeStackNavigator";
 import { SkeletonCardRows } from "./Skeleton";
@@ -39,7 +40,7 @@ export async function fetchTournamentsForMatches(cricketMatchIds: string[]): Pro
   return (games ?? []).map((g) => ({ gameId: g.id, title: g.title ?? "Tournament", iconUrl: g.icon_url, gameDate: g.game_date }));
 }
 
-export default function PlayerCricketTournaments({ fullName, sportId }: { fullName: string; sportId?: string | null }) {
+export default function PlayerCricketTournaments({ fullName, sportId, userId }: { fullName: string; sportId?: string | null; userId?: string | null }) {
   const navigation = useNavigation<Nav>();
   const { data: matches, isLoading: matchesLoading } = usePlayerCricketMatches(fullName, sportId);
   const [tournaments, setTournaments] = useState<TournamentEntry[] | null>(null);
@@ -47,13 +48,18 @@ export default function PlayerCricketTournaments({ fullName, sportId }: { fullNa
   useEffect(() => {
     if (!matches) return;
     let cancelled = false;
-    fetchTournamentsForMatches(matches.map((m) => m.id)).then((rows) => {
-      if (!cancelled) setTournaments(rows);
+    Promise.all([
+      fetchTournamentsForMatches(matches.map((m) => m.id)),
+      // Also tournaments the player hosts or is a member of, even when no
+      // scored match links them back yet.
+      userId ? fetchMemberTournaments(userId, sportId).catch(() => []) : Promise.resolve([]),
+    ]).then(([fromMatches, fromMembership]) => {
+      if (!cancelled) setTournaments(mergeTournamentEntries(fromMatches, fromMembership));
     });
     return () => {
       cancelled = true;
     };
-  }, [matches]);
+  }, [matches, userId, sportId]);
 
   if (matchesLoading || tournaments === null) return <View className="mt-4"><SkeletonCardRows count={3} /></View>;
 

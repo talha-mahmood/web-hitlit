@@ -531,7 +531,7 @@ export default function PlayerProfileScreen() {
                   {activeTab === "statistics" && <PlayerCricketStatistics fullName={player.fullName} sportId={filterSportId} userId={route.params.userId} />}
                   {activeTab === "matches" && <PlayerCricketMatches fullName={player.fullName} sportId={filterSportId} />}
                   {activeTab === "teams" && <PlayerTeamSquadsList userId={route.params.userId} sportId={filterSportId} />}
-                  {activeTab === "tournaments" && <PlayerCricketTournaments fullName={player.fullName} sportId={filterSportId} />}
+                  {activeTab === "tournaments" && <PlayerCricketTournaments fullName={player.fullName} sportId={filterSportId} userId={route.params.userId} />}
                   {activeTab === "clubs" && <PlayerCricketClubs userId={route.params.userId} />}
                   {activeTab === "insights" && <PlayerCricketInsights fullName={player.fullName} sportId={filterSportId} />}
                   {activeTab === "compare" && (
@@ -544,7 +544,7 @@ export default function PlayerProfileScreen() {
                   {activeTab === "statistics" && <PlayerSportStatistics sport={genericSport} fullName={player.fullName} />}
                   {activeTab === "matches" && <PlayerSportMatches sport={genericSport} fullName={player.fullName} />}
                   {activeTab === "teams" && <PlayerTeamSquadsList userId={route.params.userId} sportId={filterSportId} />}
-                  {activeTab === "tournaments" && <PlayerSportTournaments sport={genericSport} fullName={player.fullName} />}
+                  {activeTab === "tournaments" && <PlayerSportTournaments sport={genericSport} fullName={player.fullName} userId={route.params.userId} sportId={filterSportId} />}
                   {activeTab === "clubs" && <PlayerSportClubs sport={genericSport} userId={route.params.userId} />}
                   {activeTab === "insights" && <PlayerSportInsights sport={genericSport} fullName={player.fullName} />}
                   {activeTab === "compare" && (

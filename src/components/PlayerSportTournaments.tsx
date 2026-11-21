@@ -6,6 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../constants/theme";
 import PlayerCricketEntityCard from "./PlayerCricketEntityCard";
 import { supabase } from "../lib/supabase";
+import { fetchMemberTournaments, mergeTournamentEntries } from "../lib/api/playerTournaments";
 import { usePlayerGenericMatches } from "./PlayerSportOverview";
 import { SPORT_CONFIGS, type GenericSport } from "../lib/genericSportStats";
 import type { HomeStackParamList } from "../navigation/HomeStackNavigator";
@@ -32,7 +33,17 @@ export async function fetchTournamentsForMatches(sport: GenericSport, matchIds: 
   return (games ?? []).map((g) => ({ gameId: g.id, title: g.title ?? "Tournament", iconUrl: g.icon_url, gameDate: g.game_date }));
 }
 
-export default function PlayerSportTournaments({ sport, fullName }: { sport: GenericSport; fullName: string }) {
+export default function PlayerSportTournaments({
+  sport,
+  fullName,
+  userId,
+  sportId,
+}: {
+  sport: GenericSport;
+  fullName: string;
+  userId?: string | null;
+  sportId?: string | null;
+}) {
   const navigation = useNavigation<Nav>();
   const { data: matches, isLoading: matchesLoading } = usePlayerGenericMatches(sport, fullName);
   const [tournaments, setTournaments] = useState<TournamentEntry[] | null>(null);
@@ -41,13 +52,18 @@ export default function PlayerSportTournaments({ sport, fullName }: { sport: Gen
   useEffect(() => {
     if (!matches) return;
     let cancelled = false;
-    fetchTournamentsForMatches(sport, matches.map((m) => m.id)).then((rows) => {
-      if (!cancelled) setTournaments(rows);
+    Promise.all([
+      fetchTournamentsForMatches(sport, matches.map((m) => m.id)),
+      // Also tournaments the player hosts or is a member of, even when no
+      // scored match links them back yet.
+      userId ? fetchMemberTournaments(userId, sportId).catch(() => []) : Promise.resolve([]),
+    ]).then(([fromMatches, fromMembership]) => {
+      if (!cancelled) setTournaments(mergeTournamentEntries(fromMatches, fromMembership));
     });
     return () => {
       cancelled = true;
     };
-  }, [matches, sport]);
+  }, [matches, sport, userId, sportId]);
 
   if (matchesLoading || tournaments === null) return <View className="mt-4"><SkeletonCardRows count={3} /></View>;
 
