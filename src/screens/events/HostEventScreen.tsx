@@ -12,7 +12,7 @@ import { colors, primaryButtonShadow } from "../../constants/theme";
 import type { CommunityStackParamList } from "../../navigation/CommunityStackNavigator";
 import LocationMapPicker from "../../components/LocationMapPicker";
 import CalendarPickerModal from "../../components/CalendarPickerModal";
-import GradientFill from "../../components/GradientFill";
+import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
@@ -257,6 +257,7 @@ export default function HostEventScreen() {
               className="items-center justify-center rounded-2xl py-3.5 mt-3"
               style={{ backgroundColor: location ? colors.primary : colors.border }}
             >
+              {location ? <SunsetBackdrop radius={16} /> : null}
               <Text className="font-bold text-sm text-jazba-white">Confirm Location</Text>
             </Pressable>
           </View>

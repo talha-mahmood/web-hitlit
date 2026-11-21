@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Modal, View, Text, Pressable } from "react-native";
+import { SunsetBackdrop } from "./GradientFill";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, cardShadow } from "../constants/theme";
 import { BrandButton, BrandSheet } from "./BrandForm";
@@ -134,6 +135,7 @@ export default function CalendarPickerModal({
                 className="items-center justify-center"
                 style={{ width: 34, height: 32, borderRadius: 10, backgroundColor: isSelected ? colors.primary : "transparent" }}
               >
+                {isSelected ? <SunsetBackdrop radius={10} /> : null}
                 <Text className="font-bold" style={{ fontSize: 12, color: isSelected ? colors.onPrimary : disabled ? colors.border : colors.ink }}>
                   {day}
                 </Text>

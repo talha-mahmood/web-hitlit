@@ -1,4 +1,5 @@
 import { View, Text, Pressable } from "react-native";
+import { SunsetBackdrop } from "./GradientFill";
 import Image from "./images/OptimizedImage";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
@@ -92,6 +93,7 @@ export default function VenueCard({
                 className="absolute items-center justify-center"
                 style={{ right: 8, bottom: 8, height: 24, paddingHorizontal: 8, borderRadius: 8, backgroundColor: colors.blaze }}
               >
+                <SunsetBackdrop radius={8} />
                 <Text style={{ color: colors.onPrimary, fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14.5, letterSpacing: 0.5 }}>{distanceLabel}</Text>
               </View>
             ) : null}
@@ -157,11 +159,13 @@ export default function VenueCard({
               className="absolute items-center justify-center"
               style={{ right: 8, bottom: 8, height: 24, paddingHorizontal: 8, borderRadius: 8, backgroundColor: colors.blaze }}
             >
+              <SunsetBackdrop radius={8} />
               <Text style={{ color: colors.onPrimary, fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14, letterSpacing: 0.5 }}>{distanceLabel}</Text>
             </View>
           ) : null}
           {!minimal && distanceLabel ? (
             <View className="absolute bottom-2 right-2 rounded-lg px-2 py-1" style={{ backgroundColor: colors.blaze }}>
+              <SunsetBackdrop radius={8} />
               <Text style={{ color: colors.onPrimary, fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14, letterSpacing: 0.5 }}>{distanceLabel}</Text>
             </View>
           ) : null}

@@ -3,6 +3,7 @@ import { View, Text } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Polygon } from "react-native-svg";
 import { Ionicons } from "@expo/vector-icons";
+import { colors } from "../constants/theme";
 
 // Captured off-screen by react-native-view-shot and shared as a PNG (see
 // handleShareMatchSummary in LiveScoringScreen) — built at a fixed design
@@ -125,7 +126,8 @@ const MatchSummaryShareCard = forwardRef<View, MatchSummaryShareCardProps>(funct
         </View>
 
         <LinearGradient
-          colors={["#FF5A1F", "#C2370A"]}
+          colors={colors.sunset}
+          locations={colors.sunsetLocations}
           start={{ x: 0, y: 0.5 }}
           end={{ x: 1, y: 0.5 }}
           style={{ marginTop: 28, paddingVertical: 26, alignItems: "center" }}

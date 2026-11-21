@@ -25,8 +25,24 @@ type Props = Omit<ComponentProps<typeof LinearGradient>, "colors"> & { className
 // because the brand never puts white on Blaze.
 export default function GradientFill({ start = { x: 0, y: 0 }, end = { x: 1, y: 1 }, children, ...rest }: Props) {
   return (
-    <LinearGradient colors={[colors.primaryDeep, colors.primary, colors.primary]} locations={[0, 0.55, 1]} start={start} end={end} {...rest}>
+    <LinearGradient colors={colors.sunset} locations={colors.sunsetLocations} start={start} end={end} {...rest}>
       <OnPrimaryContext.Provider value>{children}</OnPrimaryContext.Provider>
     </LinearGradient>
+  );
+}
+
+// Absolute-fill sunset gradient to drop in as the FIRST child of any view
+// that used a flat Blaze background — the parent keeps its layout/radius,
+// this paints the brandbook sunset gradient behind its content.
+export function SunsetBackdrop({ radius = 0 }: { radius?: number }) {
+  return (
+    <LinearGradient
+      pointerEvents="none"
+      colors={colors.sunset}
+      locations={colors.sunsetLocations}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderRadius: radius }}
+    />
   );
 }

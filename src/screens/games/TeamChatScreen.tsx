@@ -31,7 +31,7 @@ import ChatIcon from "../../components/ChatIcon";
 import SeenByModal from "../../components/SeenByModal";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { getSportIcon } from "../../lib/sportIcons";
-import GradientFill from "../../components/GradientFill";
+import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import PollCreateModal from "../../components/PollCreateModal";
 import PollMessageCard from "../../components/PollMessageCard";
 import { useCreatePoll } from "../../hooks/usePolls";
@@ -161,6 +161,7 @@ function MessageBubble({
                 ...cardShadow,
               }}
             >
+              {isOwn && !isDeleted ? <SunsetBackdrop radius={16} /> : null}
               {!isOwn && !isDeleted && (
                 <Text className="font-bold" style={{ fontSize: 11.5, color: colors.primaryDark, marginBottom: 2 }} numberOfLines={1}>
                   {name}

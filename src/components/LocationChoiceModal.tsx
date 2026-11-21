@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Modal, View, Text, Pressable, ScrollView, Alert, KeyboardAvoidingView, Platform } from "react-native";
+import { SunsetBackdrop } from "./GradientFill";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, heroShadow } from "../constants/theme";
@@ -170,6 +171,7 @@ export default function LocationChoiceModal({
                   className="items-center justify-center rounded-2xl py-3.5"
                   style={{ backgroundColor: venueId ? colors.primary : colors.border }}
                 >
+                  {venueId ? <SunsetBackdrop radius={16} /> : null}
                   <Text className="font-bold text-sm text-jazba-white">Confirm Venue</Text>
                 </Pressable>
               </View>
@@ -192,6 +194,7 @@ export default function LocationChoiceModal({
                   className="items-center justify-center rounded-2xl py-3.5"
                   style={{ backgroundColor: manualName ? colors.primary : colors.border }}
                 >
+                  {manualName ? <SunsetBackdrop radius={16} /> : null}
                   <Text className="font-bold text-sm text-jazba-white">Confirm Location</Text>
                 </Pressable>
               </View>

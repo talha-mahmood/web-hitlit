@@ -2420,6 +2420,61 @@ export type Database = {
           },
         ]
       }
+      player_imported_cricket_stats: {
+        Row: {
+          created_at: string
+          id: string
+          imported_by: string | null
+          source_file_name: string | null
+          sport_id: string
+          stats: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          imported_by?: string | null
+          source_file_name?: string | null
+          sport_id: string
+          stats: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          imported_by?: string | null
+          source_file_name?: string | null
+          sport_id?: string
+          stats?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_imported_cricket_stats_imported_by_fkey"
+            columns: ["imported_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_imported_cricket_stats_sport_id_fkey"
+            columns: ["sport_id"]
+            isOneToOne: false
+            referencedRelation: "sports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_imported_cricket_stats_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       poll_options: {
         Row: {
           display_order: number

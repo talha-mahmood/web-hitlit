@@ -60,6 +60,10 @@ export const colors = {
   get header() { return isLightTheme() ? "#0B0B14" : "#232338"; },
   // Hero banners on detail screens: Obsidian (slate in dark mode) with a
   // Blaze "floodlight" glow in the far corner. White text sits on it.
+  // Brandbook "Blaze Sunset": the sun at sunset — golden amber through warm
+  // orange to deep red-orange, 135° (top-left → bottom-right).
+  sunset: ["#FFC049", "#FF8A2A", "#F2541D", "#D93A16"] as const,
+  sunsetLocations: [0, 0.42, 0.78, 1] as const,
   get heroGradient(): [string, string, string] { return isLightTheme() ? ["#0B0B14", "#1A1A28", "#7A2A0E"] : ["#2C2C44", "#1E1E30", "#7A2A0E"]; },
   // Pop-ups and bottom sheets: white in light mode; a raised slate in dark
   // mode so they lift off the page.

@@ -8,6 +8,7 @@ import {
   Pressable,
   RefreshControl,
 } from "react-native";
+import { SunsetBackdrop } from "../../components/GradientFill";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -156,6 +157,7 @@ export default function MyBookingsScreen() {
                 ...(active ? cardShadow : null),
               }}
             >
+              {active ? <SunsetBackdrop radius={999} /> : null}
               <Ionicons
                 name={t === "upcoming" ? "calendar-outline" : "time-outline"}
                 size={16}

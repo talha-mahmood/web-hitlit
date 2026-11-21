@@ -38,7 +38,7 @@ import {
 import { describeBallCommentary, computePartnerships, computePlayerOfTheMatch } from "../../lib/cricketCommentary";
 import type { ScorecardStackParamList } from "../../navigation/ScorecardStackNavigator";
 import ScoringCodeBadge from "../../components/ScoringCodeBadge";
-import GradientFill from "../../components/GradientFill";
+import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import { captureRef } from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
 import MatchSummaryShareCard, { type ShareCardInningsEntry } from "../../components/MatchSummaryShareCard";
@@ -169,6 +169,7 @@ function SegmentedPill({
           className="flex-1 items-center rounded-full py-2.5"
           style={{ backgroundColor: selected === o.key ? colors.primary : "transparent" }}
         >
+          {selected === o.key ? <SunsetBackdrop radius={999} /> : null}
           <Text
             className="text-xs font-bold"
             numberOfLines={1}
@@ -996,6 +997,7 @@ function ToggleOption({ label, selected, onPress }: { label: string; selected: b
         backgroundColor: selected ? colors.primary : colors.surface,
       }}
     >
+      {selected ? <SunsetBackdrop radius={12} /> : null}
       <Text className="font-bold text-sm" style={{ color: selected ? "white" : colors.ink }}>
         {label}
       </Text>
@@ -1131,6 +1133,7 @@ function RunOutPanel({
                   backgroundColor: runs === n ? colors.primary : colors.surface,
                 }}
               >
+                {runs === n ? <SunsetBackdrop radius={12} /> : null}
                 <Text className="font-bold" style={{ color: runs === n ? "white" : colors.ink }}>
                   {n}
                 </Text>
@@ -2512,6 +2515,7 @@ export default function LiveScoringScreen() {
                         ...cardShadow,
                       }}
                     >
+                      {k.bg === colors.primary ? <SunsetBackdrop radius={12} /> : null}
                       <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: k.small ? 18 : 26, color: k.fg ?? colors.ink }}>{k.label}</Text>
                     </Pressable>
                   ))}
@@ -3103,6 +3107,7 @@ export default function LiveScoringScreen() {
                   backgroundColor: stumpedWide ? colors.primary : colors.surface,
                 }}
               >
+                {stumpedWide ? <SunsetBackdrop radius={12} /> : null}
                 <Text className="font-bold text-sm" style={{ color: stumpedWide ? "white" : colors.ink }}>
                   Wide
                 </Text>

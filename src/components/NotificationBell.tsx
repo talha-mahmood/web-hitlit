@@ -1,4 +1,5 @@
 import { View, Text, Pressable } from "react-native";
+import { SunsetBackdrop } from "./GradientFill";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../constants/theme";
 
@@ -38,6 +39,7 @@ export default function NotificationBell({
             justifyContent: "center",
           }}
         >
+          <SunsetBackdrop radius={9} />
           <Text style={{ color: "#0B0B14", fontSize: 10, fontWeight: "700", lineHeight: 12 }}>
             {badgeLabel}
           </Text>

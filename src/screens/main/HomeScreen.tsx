@@ -321,7 +321,7 @@ export default function HomeScreen() {
       cta: "Explore Venues",
       icon: "flash",
       bgColor: "#FF5A1F",
-      bgGradient: ["#FF5A1F", "#C2370A"],
+      bgGradient: [...colors.sunset],
       accentColor: "#0B0B14",
       textColor: "#0B0B14",
       art: require("../../../assets/sport-icons/box-cricket-transparent.png"),

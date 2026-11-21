@@ -19,7 +19,7 @@ import { useBookedSlots } from "../../hooks/useBookings";
 import { useCourtPriceRules } from "../../hooks/useVenues";
 import { getSportIcon } from "../../lib/sportIcons";
 import { colors, cardShadow } from "../../constants/theme";
-import GradientFill from "../../components/GradientFill";
+import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import type { VenuesStackParamList } from "../../navigation/VenuesStackNavigator";
 import {
   toLocalDateStr,
@@ -134,6 +134,7 @@ export default function SlotPickerScreen() {
                     ...(isSelected ? { shadowColor: colors.primary, shadowOpacity: 0.35, shadowRadius: 9, shadowOffset: { width: 0, height: 6 }, elevation: 5 } : cardShadow),
                   }}
                 >
+                  {isSelected ? <SunsetBackdrop radius={14} /> : null}
                   <Text className="font-bold" style={{ fontSize: 10, letterSpacing: 0.8, color: isSelected ? colors.onPrimary : day === todayStr ? colors.primaryDark : colors.muted }}>{dayLabel}</Text>
                   <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 24, marginTop: 1, color: isSelected ? colors.onPrimary : colors.ink }}>{d.getDate()}</Text>
                 </Pressable>
@@ -178,6 +179,7 @@ export default function SlotPickerScreen() {
                         borderColor: colors.border,
                       }}
                     >
+                      {isSelected && !booked ? <SunsetBackdrop radius={12} /> : null}
                       <Text
                         style={{
                           fontFamily: "BarlowCondensed-ExtraBoldItalic",

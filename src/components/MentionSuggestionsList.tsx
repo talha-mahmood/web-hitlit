@@ -1,4 +1,5 @@
 import { View, Text, Pressable, ActivityIndicator, useWindowDimensions } from "react-native";
+import { SunsetBackdrop } from "./GradientFill";
 import Image from "./images/OptimizedImage";
 // Gesture Handler's ScrollView (not RN's) because this dropdown is
 // absolutely placed outside the composer's bounds, and a plain RN
@@ -149,6 +150,7 @@ export default function MentionSuggestionsList({
                 backgroundColor: active ? colors.primary : colors.surfaceOverlay,
               }}
             >
+              {active ? <SunsetBackdrop radius={999} /> : null}
               <Ionicons name={f.icon} size={13} color={active ? "white" : colors.muted} />
               <Text className="text-xs font-semibold" style={{ color: active ? "white" : colors.muted }}>
                 {f.label}

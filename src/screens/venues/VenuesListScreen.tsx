@@ -22,7 +22,7 @@ import SelectSportModal from "../../components/SelectSportModal";
 import SelectDistanceModal from "../../components/SelectDistanceModal";
 import SelectPriceModal, { type PriceRange } from "../../components/SelectPriceModal";
 import SelectLocationModal from "../../components/SelectLocationModal";
-import GradientFill from "../../components/GradientFill";
+import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import { colors, cardShadow, primaryButtonShadow } from "../../constants/theme";
 import type { VenuesStackParamList } from "../../navigation/VenuesStackNavigator";
@@ -91,6 +91,7 @@ function VenueListCard({
                 className="absolute items-center justify-center"
                 style={{ right: 8, bottom: 8, height: 24, paddingHorizontal: 8, borderRadius: 8, backgroundColor: colors.blaze }}
               >
+                <SunsetBackdrop radius={8} />
                 <Text style={{ color: colors.onPrimary, fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14, letterSpacing: 0.5 }}>{distanceLabel}</Text>
               </View>
             ) : null}

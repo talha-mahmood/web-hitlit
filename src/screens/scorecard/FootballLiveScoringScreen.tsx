@@ -11,7 +11,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useAudioPlayer } from "expo-audio";
 import { colors, cardShadow, primaryButtonShadow } from "../../constants/theme";
 import TeamCrest from "../../components/TeamCrest";
-import GradientFill from "../../components/GradientFill";
+import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import { BrandButton, BrandNote } from "../../components/BrandForm";
 import { OnPrimaryContext } from "../../lib/fontPolyfill";
 import SelectMatchPlayerModal from "../../components/SelectMatchPlayerModal";
@@ -626,7 +626,8 @@ export default function FootballLiveScoringScreen() {
 
           <Pressable onPress={() => leaveScorecard()} style={primaryButtonShadow}>
             <LinearGradient
-              colors={[colors.primary, colors.primaryDeep]}
+              colors={colors.sunset}
+              locations={colors.sunsetLocations}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={{ borderRadius: 16, overflow: "hidden", flexDirection: "row", alignItems: "center", justifyContent: "center", paddingVertical: 16 }}
@@ -790,6 +791,7 @@ export default function FootballLiveScoringScreen() {
                       elevation: 6,
                     }}
                   >
+                    {team === "A" ? <SunsetBackdrop radius={16} /> : null}
                     <Ionicons name="football-outline" size={18} color={team === "A" ? colors.onPrimary : "#FFFFFF"} />
                     <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 22, color: team === "A" ? colors.onPrimary : "#FFFFFF" }}>GOAL</Text>
                     <Text numberOfLines={1} style={{ fontSize: 9.5, letterSpacing: 1.1, color: team === "A" ? colors.onPrimary : "rgba(255,255,255,0.85)", paddingHorizontal: 8 }} className="font-bold">

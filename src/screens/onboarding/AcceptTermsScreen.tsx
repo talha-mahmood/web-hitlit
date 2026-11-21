@@ -6,7 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useAuthStore } from "../../store/authStore";
 import { useProfileStore } from "../../store/profileStore";
 import { colors } from "../../constants/theme";
-import GradientFill from "../../components/GradientFill";
+import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import TermsContent from "../../components/TermsContent";
 import { signOutGoogle } from "../../lib/googleAuth";
 import { signOutWithPushCleanup } from "../../lib/pushNotifications";
@@ -155,6 +155,7 @@ export default function AcceptTermsScreen() {
                   backgroundColor: agreed ? colors.primary : colors.surface,
                 }}
               >
+                {agreed ? <SunsetBackdrop radius={7} /> : null}
                 {agreed && <Ionicons name="checkmark" size={15} color="white" />}
               </View>
               <Text className="flex-1 text-ink" style={{ fontSize: 13.5, lineHeight: 19 }}>

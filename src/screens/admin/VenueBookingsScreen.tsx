@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, RefreshControl } from "react-native";
+import { SunsetBackdrop } from "../../components/GradientFill";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -218,6 +219,7 @@ export default function VenueBookingsScreen() {
                   backgroundColor: !selectedSport ? colors.primary : colors.surface,
                 }}
               >
+                {!selectedSport ? <SunsetBackdrop radius={12} /> : null}
                 <Text className={`text-sm font-medium ${!selectedSport ? "text-jazba-white" : "text-ink"}`}>
                   All Sports
                 </Text>
@@ -235,6 +237,7 @@ export default function VenueBookingsScreen() {
                       backgroundColor: selected ? colors.primary : colors.surface,
                     }}
                   >
+                    {selected ? <SunsetBackdrop radius={12} /> : null}
                     <Text className={`text-sm font-medium ${selected ? "text-jazba-white" : "text-ink"}`}>{sport}</Text>
                   </Pressable>
                 );

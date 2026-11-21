@@ -23,7 +23,7 @@ import { signOutGoogle } from "../../lib/googleAuth";
 import { useProfileStore } from "../../store/profileStore";
 import { useAuthStore } from "../../store/authStore";
 import { colors, cardShadow } from "../../constants/theme";
-import GradientFill from "../../components/GradientFill";
+import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
 import FieldInput from "../../components/FieldInput";
 import type { ProfileStackParamList } from "../../navigation/ProfileStackNavigator";
@@ -329,6 +329,7 @@ export default function AccountSettingsScreen() {
               <ActivityIndicator size="small" color={colors.primary} />
             ) : (
               <View style={{ width: 44, height: 26, borderRadius: 13, backgroundColor: visibility === "public" ? colors.primary : colors.surfaceRaised, borderWidth: visibility === "public" ? 0 : 1, borderColor: colors.border, justifyContent: "center", paddingHorizontal: 3, alignItems: visibility === "public" ? "flex-end" : "flex-start" }}>
+                {visibility === "public" ? <SunsetBackdrop radius={13} /> : null}
                 <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: "#FFFFFF", shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 2 }} />
               </View>
             )}

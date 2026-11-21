@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors, cardShadow } from "../constants/theme";
 import { OnPrimaryContext } from "../lib/fontPolyfill";
 import OptimizedImage from "./images/OptimizedImage";
+import { SunsetBackdrop } from "./GradientFill";
 
 // Brandbook v2 "in-screen kit": labels, input boxes, segmented choices,
 // steppers, buttons, notes and the bottom sheet. Visual only — every piece
@@ -109,6 +110,7 @@ export function BrandSeg({
           style,
         ]}
       >
+        {selected ? <SunsetBackdrop radius={11} /> : null}
         {icon}
         <Text numberOfLines={1} className="font-bold" style={{ fontSize: 12, color: selected ? colors.onPrimary : colors.inkSecondary }}>
           {label}
@@ -160,6 +162,7 @@ export function BrandStepper({
             accessibilityLabel={`Increase ${label}`}
             style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center", opacity: plusDisabled ? 0.45 : 1 }}
           >
+            <SunsetBackdrop radius={10} />
             <Ionicons name="add" size={18} color={colors.onPrimary} />
           </Pressable>
         </OnPrimaryContext.Provider>
@@ -223,6 +226,7 @@ export function BrandButton({
           style,
         ]}
       >
+        {kind === "pri" && !disabled ? <SunsetBackdrop radius={small ? 11 : 14} /> : null}
         {loading ? (
           <ActivityIndicator color={c.fg} />
         ) : (
@@ -370,6 +374,7 @@ export function BrandCrest({ name, size = 32 }: { name?: string | null; size?: n
   const bg = palette[n.length % palette.length];
   return (
     <View style={{ width: size, height: size, borderRadius: Math.round(size * 0.31), backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
+      {bg === "#FF5A1F" ? <SunsetBackdrop radius={Math.round(size * 0.31)} /> : null}
       <Text style={{ fontFamily: COND, fontSize: Math.round(size * 0.4), color: bg === "#FF5A1F" ? "#0B0B14" : "#FFFFFF", textTransform: "uppercase" }}>{initials}</Text>
     </View>
   );

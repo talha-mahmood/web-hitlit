@@ -26,7 +26,7 @@ import { showReportBlockActions } from "../../lib/moderationActions";
 import { useAuthStore } from "../../store/authStore";
 import { OnPrimaryContext } from "../../lib/fontPolyfill";
 import { colors, cardShadow } from "../../constants/theme";
-import GradientFill from "../../components/GradientFill";
+import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import type { SquadsStackParamList } from "../../navigation/SquadsStackNavigator";
 import { markSquadChatRead, type SquadMessage } from "../../lib/api/squadMessages";
 import ChatIcon from "../../components/ChatIcon";
@@ -134,6 +134,7 @@ function MessageBubble({
                 ...cardShadow,
               }}
             >
+              {isOwn && !isDeleted ? <SunsetBackdrop radius={16} /> : null}
               {!isOwn && !isDeleted && (
                 <Text className="font-bold" style={{ fontSize: 11.5, color: colors.primaryDark, marginBottom: 2 }} numberOfLines={1}>
                   {name}

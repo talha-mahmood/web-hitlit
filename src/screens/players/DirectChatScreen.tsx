@@ -31,7 +31,7 @@ import { markDirectChatRead, type DirectMessage } from "../../lib/api/directMess
 import ChatIcon from "../../components/ChatIcon";
 import SeenByModal from "../../components/SeenByModal";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
-import GradientFill from "../../components/GradientFill";
+import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import { containsObjectionableContent } from "../../lib/contentFilter";
 
 type ChatRoute = RouteProp<ProfileStackParamList, "DirectChat">;
@@ -136,6 +136,7 @@ function MessageBubble({
                 ...cardShadow,
               }}
             >
+              {isOwn && !isDeleted ? <SunsetBackdrop radius={16} /> : null}
               {isDeleted ? (
                 <Text className="text-muted" style={{ fontSize: 13, fontStyle: "italic" }}>
                   This message was deleted

@@ -18,6 +18,8 @@ import { uniqueChannelName } from "../lib/realtimeChannel";
 import GradientFill from "./GradientFill";
 import { SkeletonCardRows } from "./Skeleton";
 import { useThemeStore, getResolvedTheme } from "../store/themeStore";
+import { useImportedCricketStats } from "../hooks/useImportedCricketStats";
+import { combineFormats, hasImportedData, mergeBatting, mergeBowling, mergeFielding } from "../lib/importedCricketStats";
 
 // Every match (any status) this player appears in — shared cache key so the
 // Overview/Statistics/Matches tabs all reuse the same single fetch.
@@ -162,8 +164,14 @@ function TableHeader({ cols }: { cols: string[] }) {
   );
 }
 
-export default function PlayerCricketOverview({ fullName, sportId }: { fullName: string; sportId?: string | null }) {
-  const { data: figures, isLoading } = usePlayerCricketFigures(fullName, sportId);
+export default function PlayerCricketOverview({ fullName, sportId, userId }: { fullName: string; sportId?: string | null; userId?: string | null }) {
+  const { data: matchFigures, isLoading: figuresLoading } = usePlayerCricketFigures(fullName, sportId);
+  // Career stats a superadmin imported from Excel (Super Admin → Import
+  // Profile) — added to the Batting/Bowling/Fielding totals only; Recent
+  // Form, Yearly and Best Against Team stay match-based.
+  const { data: imported, isLoading: importedLoading } = useImportedCricketStats(userId, sportId);
+  const isLoading = figuresLoading || importedLoading;
+  const figures = matchFigures ?? [];
   const [yearlyTab, setYearlyTab] = useState<"Batting" | "Bowling">("Batting");
   const [opponentTab, setOpponentTab] = useState<"Batting" | "Bowling">("Batting");
   const [formPage, setFormPage] = useState(0);
@@ -171,7 +179,7 @@ export default function PlayerCricketOverview({ fullName, sportId }: { fullName:
   if (isLoading) {
     return <View className="mt-4"><SkeletonCardRows count={3} /></View>;
   }
-  if (!figures || figures.length === 0) {
+  if (figures.length === 0 && !hasImportedData(imported)) {
     return (
       <View className="items-center py-10">
         <Ionicons name="stats-chart-outline" size={32} color={colors.muted} />
@@ -180,9 +188,10 @@ export default function PlayerCricketOverview({ fullName, sportId }: { fullName:
     );
   }
 
-  const bat = aggregateBatting(figures);
-  const bowl = aggregateBowling(figures);
-  const field = aggregateFielding(figures);
+  const importedAll = combineFormats(imported);
+  const bat = mergeBatting(aggregateBatting(figures), importedAll?.batting);
+  const bowl = mergeBowling(aggregateBowling(figures), importedAll?.bowling);
+  const field = mergeFielding(aggregateFielding(figures), importedAll?.fielding);
   const yearly = yearlyOverview(figures);
   const opponents = bestAgainstTeam(figures);
 

@@ -45,7 +45,7 @@ import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import FieldInput from "../../components/FieldInput";
 import Bouncy from "../../components/Bouncy";
 import { BrandButton, BrandSeg, BrandSegRow } from "../../components/BrandForm";
-import GradientFill from "../../components/GradientFill";
+import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import { getSportImage } from "../../lib/sportImages";
 import { useSelectPulse } from "../../lib/useSelectPulse";
 import {
@@ -175,6 +175,7 @@ function ChipFill({
   return (
     <OnPrimaryContext.Provider value={selected}>
       <View className={className} style={{ backgroundColor: selected ? colors.primary : colors.surface, borderRadius: 11 }}>
+        {selected ? <SunsetBackdrop radius={11} /> : null}
         {children}
       </View>
     </OnPrimaryContext.Provider>

@@ -208,7 +208,7 @@ function BrandCommunityCard({
   description: string;
   icon: keyof typeof Ionicons.glyphMap;
   image: number;
-  background: readonly [string, string];
+  background: readonly [string, string, ...string[]];
   dark?: boolean;
   onPress: () => void;
   half?: number;
@@ -312,7 +312,7 @@ function MyCommunityContent({
             description="Chat with the community"
             icon="chatbox-outline"
             image={require("../../../assets/sport-icons/badminton-transparent.png")}
-            background={["#FF5A1F", "#C2370A"]}
+            background={colors.sunset}
             onPress={onOpenChat}
             half={half}
           />

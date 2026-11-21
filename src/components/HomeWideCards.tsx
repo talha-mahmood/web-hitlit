@@ -1,4 +1,5 @@
 import { View, Text, Pressable } from "react-native";
+import { SunsetBackdrop } from "./GradientFill";
 import Image from "./images/OptimizedImage";
 import { BrandSquadTile, BrandEventTile, BrandGameTile } from "./BrandSportVisual";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -34,6 +35,7 @@ export function BrandPill({ label, kind }: { label: string; kind: PillKind }) {
       className="items-center justify-center"
       style={{ height: 30, paddingHorizontal: 11, borderRadius: 10, backgroundColor: c.bg, borderWidth: kind === "line" ? 1 : 0, borderColor: c.border }}
     >
+      {kind === "pri" ? <SunsetBackdrop radius={10} /> : null}
       <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14.5, letterSpacing: 0.8, textTransform: "uppercase", color: c.fg }}>
         {label}
       </Text>
@@ -78,6 +80,7 @@ export function HomeSportTile({
             : cardShadow),
         }}
       >
+        {selected ? <SunsetBackdrop radius={16} /> : null}
         {photo ? (
           <Image source={photo} style={{ width: "100%", height: "100%" }} resizeMode="contain" />
         ) : (

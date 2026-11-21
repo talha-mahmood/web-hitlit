@@ -51,6 +51,11 @@ import ChatIcon from "../../components/ChatIcon";
 import { useDirectChatUnreadCount } from "../../hooks/useDirectMessages";
 import { classifySportKind, aggregateGeneric, type GenericSport } from "../../lib/genericSportStats";
 import { computePlayerFigures } from "../../lib/playerCricketStats";
+import {
+  useImportedCricketTotalsBySport,
+  importedTotalsForFilter,
+  addImportedToBreakdown,
+} from "../../hooks/useImportedCricketStats";
 import type { HomeStackParamList } from "../../navigation/HomeStackNavigator";
 
 export type ProfileTab = "profile" | "overview" | "statistics" | "matches" | "teams" | "tournaments" | "clubs" | "insights" | "compare";
@@ -288,6 +293,11 @@ export default function PlayerProfileScreen() {
       : (player?.matchesPlayedTotal ?? 0);
   // Participation Score: the old activity-based number (games, tournaments,
   // hosting) — shown on its own card.
+  // Career stats a superadmin imported from Excel (Super Admin → Import
+  // Profile) — counted in Games Played / Sports Played and the cricket
+  // totals. Games Win stays match-based (the sheet has no win/loss data).
+  const importedBySport = useImportedCricketTotalsBySport(route.params.userId);
+  const importedForFilter = importedTotalsForFilter(importedBySport, filterSportId);
   const participationScore = computeRating(player);
   // RATING: 70% Games Win percentage + 30% scored games played — the same
   // number the Top Players list ranks by.
@@ -517,8 +527,8 @@ export default function PlayerProfileScreen() {
             <View className="px-5 pt-5">
               {activeTab !== "profile" && resolvedSportKind === "cricket" && player.fullName ? (
                 <>
-                  {activeTab === "overview" && <PlayerCricketOverview fullName={player.fullName} sportId={filterSportId} />}
-                  {activeTab === "statistics" && <PlayerCricketStatistics fullName={player.fullName} sportId={filterSportId} />}
+                  {activeTab === "overview" && <PlayerCricketOverview fullName={player.fullName} sportId={filterSportId} userId={route.params.userId} />}
+                  {activeTab === "statistics" && <PlayerCricketStatistics fullName={player.fullName} sportId={filterSportId} userId={route.params.userId} />}
                   {activeTab === "matches" && <PlayerCricketMatches fullName={player.fullName} sportId={filterSportId} />}
                   {activeTab === "teams" && <PlayerTeamSquadsList userId={route.params.userId} sportId={filterSportId} />}
                   {activeTab === "tournaments" && <PlayerCricketTournaments fullName={player.fullName} sportId={filterSportId} />}
@@ -551,7 +561,7 @@ export default function PlayerProfileScreen() {
                 <PlayerStatCards
                   data={{
                     rating,
-                    gamesPlayed: matchesPlayed,
+                    gamesPlayed: matchesPlayed + importedForFilter.matches,
                     tournamentsPlayed: player.tournamentsPlayedTotal,
                     gamesHosted: player.gamesHostedTotal,
                     activeSquads: player.activeSquads,
@@ -561,21 +571,21 @@ export default function PlayerProfileScreen() {
                     regularGamesPlayed: player.regularGamesPlayed,
                     matchesWon,
                     matchesPlayed,
-                    sportSegments: player.sportBreakdown.map((sp, i) => ({
+                    sportSegments: addImportedToBreakdown(player.sportBreakdown, importedBySport, allSports, filterSportId).map((sp, i) => ({
                       label: sp.sportName,
                       value: sp.count,
                       color: sportChartColor(i),
                     })),
                     totals: {
-                      runs: player.totalRuns,
-                      wickets: player.totalWickets,
+                      runs: player.totalRuns + importedForFilter.runs,
+                      wickets: player.totalWickets + importedForFilter.wickets,
                       goals: genericTotals?.goals ?? player.totalGoals,
                       assists: genericTotals?.assists ?? player.totalAssists,
                     },
                   }}
                   filterSportId={filterSportId}
                   filterSportName={filterSportName}
-                  sportsPlayed={allSportsProfile?.sportBreakdown ?? []}
+                  sportsPlayed={addImportedToBreakdown(allSportsProfile?.sportBreakdown ?? [], importedBySport, allSports)}
                   onSelectSport={handleSelectSportCard}
                   hideSportsFilter
                 />

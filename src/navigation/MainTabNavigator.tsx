@@ -1,4 +1,5 @@
 import { View, Pressable, Text } from "react-native";
+import { SunsetBackdrop } from "../components/GradientFill";
 import { createBottomTabNavigator, type BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { StackActions, type NavigatorScreenParams } from "@react-navigation/native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -133,6 +134,7 @@ function BrandTabBar({ state, descriptors, navigation, insets }: BottomTabBarPro
                   elevation: 4,
                 }}
               >
+                <SunsetBackdrop radius={15} />
                 <TabIcon name={route.name as keyof MainTabParamList} color={colors.onPrimary} size={20} />
                 <Text numberOfLines={1} style={{ color: colors.onPrimary, fontSize: 14, fontWeight: "800" }}>
                   {label}

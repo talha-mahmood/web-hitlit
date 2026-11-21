@@ -26,6 +26,7 @@ import { colors, cardShadow } from "../../constants/theme";
 import type { VenuesStackParamList } from "../../navigation/VenuesStackNavigator";
 import { SkeletonDetailHeader } from "../../components/Skeleton";
 import { LinearGradient } from "expo-linear-gradient";
+import { SunsetBackdrop } from "../../components/GradientFill";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandCourtArt, BrandGameTile } from "../../components/BrandSportVisual";
 
@@ -129,6 +130,7 @@ export default function VenueDetailScreen() {
             </View>
             {!!venue.city && (
               <View style={{ height: 22, paddingHorizontal: 7, borderRadius: 7, backgroundColor: colors.blaze, justifyContent: "center" }}>
+                <SunsetBackdrop radius={7} />
                 <Text style={{ color: "#0B0B14", fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13.5, letterSpacing: 0.4 }}>{venue.city}</Text>
               </View>
             )}

@@ -196,7 +196,7 @@ export default function PromoCarousel({ slides }: { slides: PromoSlide[] }) {
         <View className="flex-row justify-center" style={{ gap: 6, marginTop: 12 }}>
           {slides.map((s, i) =>
             i === activeIndex ? (
-              <View key={s.key} style={{ width: 22, height: 7, borderRadius: 4, backgroundColor: colors.blaze }} />
+              <LinearGradient key={s.key} colors={colors.sunset} locations={colors.sunsetLocations} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 22, height: 7, borderRadius: 4 }} />
             ) : (
               <View key={s.key} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.25)" }} />
             )

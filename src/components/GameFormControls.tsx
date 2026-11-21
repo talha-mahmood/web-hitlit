@@ -1,4 +1,5 @@
 import { View, Text } from "react-native";
+import { SunsetBackdrop } from "./GradientFill";
 import Animated from "react-native-reanimated";
 import { Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -73,6 +74,7 @@ function Pill<T extends string>({
               borderColor: colors.border,
             }}
           >
+            {selected ? <SunsetBackdrop radius={11} /> : null}
             <Text className="font-bold" style={{ fontSize: 12, color: selected ? colors.onPrimary : colors.inkSecondary }} numberOfLines={1}>
               {option.label}
             </Text>

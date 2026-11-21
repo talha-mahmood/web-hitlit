@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { SunsetBackdrop } from "./GradientFill";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../constants/theme";
 import { OnPrimaryContext } from "../lib/fontPolyfill";
@@ -45,6 +46,7 @@ export function BrandIconButton({
       {badge ? (
         <OnPrimaryContext.Provider value>
           <View style={{ position: "absolute", top: -5, right: -5, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.blaze, alignItems: "center", justifyContent: "center" }}>
+            <SunsetBackdrop radius={9} />
             <Text style={{ color: "#0B0B14", fontSize: 10 }} className="font-extrabold">{badge}</Text>
           </View>
         </OnPrimaryContext.Provider>
@@ -111,6 +113,7 @@ export function BrandHeaderPill({
           style,
         ]}
       >
+        {active ? <SunsetBackdrop radius={999} /> : null}
         {icon ? <Ionicons name={icon} size={14} color={iconColor} /> : null}
         {label != null ? (
           <Text numberOfLines={1} style={{ fontSize: 12.5, color: fg }} className="font-bold">

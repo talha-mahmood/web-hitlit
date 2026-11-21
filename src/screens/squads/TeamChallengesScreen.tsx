@@ -5,6 +5,7 @@ import { BrandVsRow } from "../../components/BrandForm";
 import { BrandPill } from "../../components/HomeWideCards";
 import { OnPrimaryContext } from "../../lib/fontPolyfill";
 import { Alert, FlatList, Pressable, ScrollView, Text, View } from "react-native";
+import { SunsetBackdrop } from "../../components/GradientFill";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -203,6 +204,7 @@ export default function TeamChallengesScreen() {
                 onPress={() => setTab(key)}
                 style={{ height: 34, paddingHorizontal: 14, borderRadius: 999, justifyContent: "center", backgroundColor: on ? colors.primary : colors.surface, borderWidth: on ? 0 : 1, borderColor: colors.border }}
               >
+                {on ? <SunsetBackdrop radius={999} /> : null}
                 <Text className="font-bold" style={{ fontSize: 12.5, textTransform: "capitalize", color: on ? colors.onPrimary : colors.inkSecondary }}>{key}</Text>
               </Pressable>
             </OnPrimaryContext.Provider>
@@ -214,7 +216,7 @@ export default function TeamChallengesScreen() {
           {Array.from({ length: 4 }, (_, i) => (tab === "fixtures" ? <FixtureCardSkeleton key={i} /> : <ChallengeCardSkeleton key={i} />))}
         </View>
       ) : tab !== "fixtures" && managerIds.length === 0 ? (
-        <View className="flex-1 items-center justify-center px-8"><Ionicons name="shield-outline" size={42} color={colors.muted} /><Text className="mt-3 text-center text-ink font-bold text-lg">No managed team yet</Text><Text className="mt-2 text-center text-muted">Team owners and active hosts can manage challenges for supported sports.</Text><Pressable onPress={() => navigation.navigate("CreateSquad", { presetType: "team", lockType: true })} className="mt-5 rounded-2xl px-5 py-3" style={{ backgroundColor: colors.primary }}><Text className="text-[#0B0B14]" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 16, letterSpacing: 0.8, textTransform: "uppercase" }}>Create Team</Text></Pressable></View>
+        <View className="flex-1 items-center justify-center px-8"><Ionicons name="shield-outline" size={42} color={colors.muted} /><Text className="mt-3 text-center text-ink font-bold text-lg">No managed team yet</Text><Text className="mt-2 text-center text-muted">Team owners and active hosts can manage challenges for supported sports.</Text><Pressable onPress={() => navigation.navigate("CreateSquad", { presetType: "team", lockType: true })} className="mt-5 rounded-2xl px-5 py-3 overflow-hidden" style={{ backgroundColor: colors.primary }}><SunsetBackdrop radius={16} /><Text className="text-[#0B0B14]" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 16, letterSpacing: 0.8, textTransform: "uppercase" }}>Create Team</Text></Pressable></View>
       ) : (
         tab === "fixtures" ? (
           <FlatList

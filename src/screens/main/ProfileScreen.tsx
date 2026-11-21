@@ -41,6 +41,11 @@ import PlayerSportInsights from "../../components/PlayerSportInsights";
 import PlayerSportCompare from "../../components/PlayerSportCompare";
 import { classifySportKind, aggregateGeneric, type GenericSport } from "../../lib/genericSportStats";
 import { computePlayerFigures } from "../../lib/playerCricketStats";
+import {
+  useImportedCricketTotalsBySport,
+  importedTotalsForFilter,
+  addImportedToBreakdown,
+} from "../../hooks/useImportedCricketStats";
 import type { ProfileTab } from "../../screens/players/PlayerProfileScreen";
 import GradientFill from "../../components/GradientFill";
 import { pickImages, uploadImage } from "../../lib/upload";
@@ -216,7 +221,12 @@ export default function ProfileScreen() {
   // The Sports Played list is the sport selector, so it always lists every
   // sport (the filtered profile above only returns the selected one).
   const { data: allSportsProfile } = usePlayerPublicProfile(userId);
-  const sportsPlayed = allSportsProfile?.sportBreakdown ?? [];
+  // Career stats a superadmin imported from Excel (Super Admin → Import
+  // Profile) — counted in Games Played / Sports Played and the cricket
+  // totals. Games Win stays match-based (the sheet has no win/loss data).
+  const importedBySport = useImportedCricketTotalsBySport(userId);
+  const importedForFilter = importedTotalsForFilter(importedBySport, filterSportId);
+  const sportsPlayed = addImportedToBreakdown(allSportsProfile?.sportBreakdown ?? [], importedBySport, allSports);
   const { data: followState } = useFollowState(userId, userId);
   const { data: friends } = useFriendsList(userId);
   // Same tab-set resolution PlayerProfileScreen uses when viewing someone
@@ -299,7 +309,7 @@ export default function ProfileScreen() {
   const rating = computeRankingRating(stats);
   const ratingTier = getRatingTierInfo(rating);
 
-  const sportSegments = (stats?.sportBreakdown ?? []).map((s, i) => ({
+  const sportSegments = addImportedToBreakdown(stats?.sportBreakdown ?? [], importedBySport, allSports, filterSportId).map((s, i) => ({
     label: s.sportName,
     value: s.count,
     color: sportChartColor(i),
@@ -443,8 +453,8 @@ export default function ProfileScreen() {
       <View className="px-5" style={{ paddingTop: 20 }}>
         {activeTab !== "profile" && resolvedSportKind === "cricket" && player?.fullName ? (
           <>
-            {activeTab === "overview" && <PlayerCricketOverview fullName={player.fullName} sportId={filterSportId} />}
-            {activeTab === "statistics" && <PlayerCricketStatistics fullName={player.fullName} sportId={filterSportId} />}
+            {activeTab === "overview" && <PlayerCricketOverview fullName={player.fullName} sportId={filterSportId} userId={userId} />}
+            {activeTab === "statistics" && <PlayerCricketStatistics fullName={player.fullName} sportId={filterSportId} userId={userId} />}
             {activeTab === "matches" && <PlayerCricketMatches fullName={player.fullName} sportId={filterSportId} />}
             {activeTab === "teams" && userId && <PlayerTeamSquadsList userId={userId} sportId={filterSportId} />}
             {activeTab === "tournaments" && <PlayerCricketTournaments fullName={player.fullName} sportId={filterSportId} />}
@@ -476,7 +486,7 @@ export default function ProfileScreen() {
           <PlayerStatCards
             data={{
               rating,
-              gamesPlayed: matchesPlayed,
+              gamesPlayed: matchesPlayed + importedForFilter.matches,
               tournamentsPlayed: stats?.tournamentsPlayedTotal ?? 0,
               gamesHosted: stats?.gamesHostedTotal ?? 0,
               activeSquads: stats?.activeSquads.length ?? 0,
@@ -489,8 +499,8 @@ export default function ProfileScreen() {
               sportSegments,
               totals: player
                 ? {
-                    runs: player.totalRuns,
-                    wickets: player.totalWickets,
+                    runs: player.totalRuns + importedForFilter.runs,
+                    wickets: player.totalWickets + importedForFilter.wickets,
                     goals: genericTotals?.goals ?? player.totalGoals,
                     assists: genericTotals?.assists ?? player.totalAssists,
                   }

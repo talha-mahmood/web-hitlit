@@ -19,7 +19,7 @@ import { linkTeamFixtureScorecard } from "../../lib/api/teamChallenges";
 import { PillRow } from "../../components/GameFormControls";
 import FieldInput from "../../components/FieldInput";
 import AddPlayersFromGroupModal from "../../components/AddPlayersFromGroupModal";
-import GradientFill from "../../components/GradientFill";
+import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import { namesClash, entryCollides, disambiguateRoster, describeRosterIssue, type NamedEntry } from "../../lib/matchNameValidation";
 import type { ScorecardStackParamList } from "../../navigation/ScorecardStackNavigator";
 
@@ -111,6 +111,7 @@ function CoinFlip({ onLand }: { onLand: (side: "HEADS" | "TAILS") => void }) {
           animatedStyle,
         ]}
       >
+        <SunsetBackdrop radius={32} />
         <Ionicons name="disc-outline" size={28} color="#0B0B14" />
       </Animated.View>
       <Text className="text-muted text-xs mt-3">Flipping...</Text>

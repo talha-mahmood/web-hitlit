@@ -1,4 +1,5 @@
 import { View, type StyleProp, type ViewStyle } from "react-native";
+import { SunsetBackdrop } from "./GradientFill";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Line, Rect } from "react-native-svg";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -43,6 +44,7 @@ export function BrandSquadTile({ id, sport, imageUrl, size = 38 }: { id: string;
   }
   return (
     <View style={{ width: size, height: size, borderRadius: radius, overflow: "hidden", backgroundColor: pick(TILE_COLORS, id), alignItems: "center", justifyContent: "center" }}>
+      {pick(TILE_COLORS, id) === "#FF5A1F" ? <SunsetBackdrop radius={radius} /> : null}
       <SportArt sport={sport} size={Math.round(size * 0.84)} />
     </View>
   );
@@ -61,6 +63,7 @@ export function BrandEventTile({ id, imageUrl, size = 38 }: { id: string; imageU
   const blaze = pick([true, false], id);
   return (
     <View style={{ width: size, height: size, borderRadius: radius, backgroundColor: blaze ? "#FF5A1F" : "#2F5BFF", alignItems: "center", justifyContent: "center" }}>
+      {blaze ? <SunsetBackdrop radius={radius} /> : null}
       <Ionicons name="calendar-outline" size={Math.round(size * 0.52)} color={blaze ? "#0B0B14" : "#FFFFFF"} />
     </View>
   );

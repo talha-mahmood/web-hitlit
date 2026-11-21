@@ -3,6 +3,7 @@ import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
 import { LinearGradient } from "expo-linear-gradient";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { SunsetBackdrop } from "../../components/GradientFill";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -100,6 +101,7 @@ export default function HelpGuideScreen() {
                   className="flex-row items-center"
                   style={{ gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 999, backgroundColor: expandedId === chapter.id ? colors.primary : colors.surface, borderWidth: expandedId === chapter.id ? 0 : 1, borderColor: colors.border }}
                 >
+                  {expandedId === chapter.id ? <SunsetBackdrop radius={999} /> : null}
                   <Text className="font-bold" style={{ fontSize: 12.5, color: expandedId === chapter.id ? colors.onPrimary : colors.inkSecondary }}>{chapter.title}</Text>
                 </Pressable>
               ))}

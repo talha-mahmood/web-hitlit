@@ -39,7 +39,7 @@ import { getSportIcon } from "../../lib/sportIcons";
 import { GAME_SKILL_COLORS, GENDER_COLORS, timeBadgeColor, dayLabel } from "../../lib/badgeColors";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { addMinutesWithOverflow } from "../../lib/gameFormHelpers";
-import GradientFill from "../../components/GradientFill";
+import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandCourtArt } from "../../components/BrandSportVisual";
 import { BrandPill } from "../../components/HomeWideCards";
@@ -664,6 +664,7 @@ export default function GameDetailScreen() {
                 ];
                 return chips.map((c) => (
                   <View key={c.label} style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, backgroundColor: c.bg, justifyContent: "center", borderWidth: c.bg.startsWith("rgba") ? 1 : 0, borderColor: "rgba(255,255,255,0.25)" }}>
+                    {c.bg === colors.blaze ? <SunsetBackdrop radius={6} /> : null}
                     <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, letterSpacing: 1.1, textTransform: "uppercase", color: c.bg === colors.blaze ? "#0B0B14" : "#FFFFFF" }}>{c.label}</Text>
                   </View>
                 ));
@@ -884,7 +885,8 @@ export default function GameDetailScreen() {
               </View>
               <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surfaceRaised, marginTop: 10, marginBottom: 14, overflow: "hidden" }}>
                 <LinearGradient
-                  colors={[colors.blaze, colors.ember]}
+                  colors={colors.sunset}
+                  locations={colors.sunsetLocations}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={{ height: 6, width: `${Math.min(100, Math.round((joinedPlayers.length / Math.max(1, game.max_players)) * 100))}%` }}
