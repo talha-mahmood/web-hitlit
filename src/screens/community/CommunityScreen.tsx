@@ -13,6 +13,7 @@ import Bouncy from "../../components/Bouncy";
 import type { CommunityStackParamList } from "../../navigation/CommunityStackNavigator";
 import PlayersDashboardContent from "../players/PlayersDashboardContent";
 import CommunityChatContent from "./CommunityChatContent";
+import { ChatIcon, CrowdIcon, EventsIcon, FindPlayersIcon, WhistleIcon } from "../../components/CommunityIcons";
 
 type Nav = NativeStackNavigationProp<CommunityStackParamList, "CommunityHome">;
 type Segment = "community" | "players" | "chat";
@@ -198,7 +199,7 @@ function BrandCommunityCard({
   title,
   description,
   icon,
-  image,
+  art,
   background,
   dark,
   onPress,
@@ -207,7 +208,7 @@ function BrandCommunityCard({
   title: string;
   description: string;
   icon: keyof typeof Ionicons.glyphMap;
-  image: number;
+  art: (size: number) => React.ReactNode;
   background: readonly [string, string, ...string[]];
   dark?: boolean;
   onPress: () => void;
@@ -232,7 +233,9 @@ function BrandCommunityCard({
               style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
             />
           ) : null}
-          <Image source={image} resizeMode="contain" style={{ width: Math.round(half * 0.76), height: Math.round(half * 0.76), transform: [{ rotate: "-10deg" }] }} />
+          <View style={{ transform: [{ rotate: "-8deg" }], shadowColor: "#000", shadowOpacity: 0.28, shadowRadius: 7, shadowOffset: { width: 0, height: 8 } }}>
+            {art(Math.round(half * 0.6))}
+          </View>
           <View
             className="items-center justify-center"
             style={{ position: "absolute", left: 10, top: 10, width: 34, height: 34, borderRadius: 11, backgroundColor: "rgba(11,11,20,0.5)" }}
@@ -294,11 +297,9 @@ function MyCommunityContent({
               style={{ position: "absolute", left: -200, top: -40 + i * 32, width: 800, height: 2, backgroundColor: "rgba(255,255,255,0.04)", transform: [{ rotate: "18deg" }] }}
             />
           ))}
-          <Image
-            source={require("../../../assets/sport-icons/tennis-transparent.png")}
-            resizeMode="contain"
-            style={{ position: "absolute", right: -10, top: -6, width: 130, height: 130, transform: [{ rotate: "-14deg" }] }}
-          />
+          <View pointerEvents="none" style={{ position: "absolute", right: 12, top: 10, shadowColor: "#000", shadowOpacity: 0.5, shadowRadius: 10, shadowOffset: { width: 0, height: 12 } }}>
+            <CrowdIcon width={76} height={60} />
+          </View>
           <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 31, lineHeight: 28, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 4 }}>
             Play Together,{"\n"}
             <Text style={{ color: colors.blaze }}>Stay Active</Text>
@@ -311,7 +312,7 @@ function MyCommunityContent({
             title="Community Chat"
             description="Chat with the community"
             icon="chatbox-outline"
-            image={require("../../../assets/sport-icons/badminton-transparent.png")}
+            art={(sz) => <ChatIcon size={sz} c="#0B0B14" k="#FF8A2A" />}
             background={colors.sunset}
             onPress={onOpenChat}
             half={half}
@@ -320,7 +321,7 @@ function MyCommunityContent({
             title="Find Players"
             description="Discover players near you"
             icon="people"
-            image={require("../../../assets/sport-icons/outdoor-cricket-transparent.png")}
+            art={(sz) => <FindPlayersIcon size={sz} c="#FFFFFF" k="#2F5BFF" />}
             background={["#2F5BFF", "#1A35A8"]}
             onPress={onOpenPlayers}
             half={half}
@@ -331,7 +332,7 @@ function MyCommunityContent({
             title="Explore Events"
             description="Discover upcoming events"
             icon="calendar-outline"
-            image={require("../../../assets/sport-icons/table-tennis-transparent.png")}
+            art={(sz) => <EventsIcon size={sz} c="#0B0B14" k="#FFC21A" />}
             background={["#FFC21A", "#F29A00"]}
             onPress={() => navigation.navigate("ExploreEvents")}
             half={half}
@@ -340,7 +341,7 @@ function MyCommunityContent({
             title="Explore Training Camps"
             description="Find training camps near you"
             icon="trophy-outline"
-            image={require("../../../assets/sport-icons/tennis-transparent.png")}
+            art={(sz) => <WhistleIcon size={sz} c="#FF8A2A" k="#14141F" />}
             background={["#14141F", "#14141F"]}
             dark
             onPress={() => navigation.navigate("ExploreTrainingCamps")}
