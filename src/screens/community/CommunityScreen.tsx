@@ -185,6 +185,13 @@ function HeroVisual({
   );
 }
 
+const COMMUNITY_CARD_WIDTH = Math.floor((SCREEN_WIDTH - 14 * 2 - 12) / 2);
+// Picture and text halves are always exactly the same height (brandbook
+// 047). The half-height is computed from the space left above the tab bar
+// so the two card rows fill the screen with only a small gap beneath them;
+// 116 is the brandbook size and the minimum.
+const COMMUNITY_CARD_MIN_HALF = 116;
+
 // Brandbook community card: coloured picture panel (icon chip + tilted
 // sport cut-out) over a white caption with condensed title.
 function BrandCommunityCard({
@@ -195,6 +202,7 @@ function BrandCommunityCard({
   background,
   dark,
   onPress,
+  half = COMMUNITY_CARD_MIN_HALF,
 }: {
   title: string;
   description: string;
@@ -203,15 +211,18 @@ function BrandCommunityCard({
   background: readonly [string, string];
   dark?: boolean;
   onPress: () => void;
+  half?: number;
 }) {
   return (
-    <Bouncy onPress={onPress} scaleTo={0.97} style={{ flex: 1, ...cardShadow, backgroundColor: colors.surface, borderRadius: 18 }}>
-      <View className="bg-surface border border-border" style={{ borderRadius: 18, overflow: "hidden" }}>
+    // Exact, identical size for every card (brandbook 047): width from the
+    // screen (14px side padding, 12px gap) and a fixed height.
+    <Bouncy onPress={onPress} scaleTo={0.97} style={{ width: COMMUNITY_CARD_WIDTH, height: half * 2, ...cardShadow, backgroundColor: colors.surface, borderRadius: 18 }}>
+      <View className="bg-surface border border-border" style={{ width: COMMUNITY_CARD_WIDTH, height: half * 2, borderRadius: 18, overflow: "hidden" }}>
         <LinearGradient
           colors={background}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={{ height: 128, alignItems: "center", justifyContent: "center", overflow: "hidden" }}
+          style={{ height: half, alignItems: "center", justifyContent: "center", overflow: "hidden" }}
         >
           {dark ? (
             <LinearGradient
@@ -221,7 +232,7 @@ function BrandCommunityCard({
               style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
             />
           ) : null}
-          <Image source={image} resizeMode="contain" style={{ width: 96, height: 96, transform: [{ rotate: "-10deg" }] }} />
+          <Image source={image} resizeMode="contain" style={{ width: Math.round(half * 0.76), height: Math.round(half * 0.76), transform: [{ rotate: "-10deg" }] }} />
           <View
             className="items-center justify-center"
             style={{ position: "absolute", left: 10, top: 10, width: 34, height: 34, borderRadius: 11, backgroundColor: "rgba(11,11,20,0.5)" }}
@@ -229,11 +240,15 @@ function BrandCommunityCard({
             <Ionicons name={icon} size={18} color="#FFFFFF" />
           </View>
         </LinearGradient>
-        <View style={{ paddingTop: 11, paddingHorizontal: 12, paddingBottom: 13 }}>
-          <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 19, lineHeight: 19, textTransform: "uppercase", paddingTop: 2 }}>
-            {title}
+        {/* Fixed caption height (room for a 2-line title + 2-line text) so
+            all four cards are exactly the same size, as in the brandbook. */}
+        <View style={{ height: half, paddingHorizontal: 12, justifyContent: "center" }}>
+          <Text numberOfLines={2} className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 21, lineHeight: 21, textTransform: "uppercase", paddingTop: 2 }}>
+            {/* Every title on two lines (first word, then the rest) so all four
+                cards line up with no gap under the text. */}
+            {title.replace(" ", "\n")}
           </Text>
-          <Text className="text-muted" style={{ fontSize: 11, lineHeight: 15, marginTop: 4 }}>
+          <Text numberOfLines={2} className="text-muted" style={{ fontSize: 11.5, lineHeight: 15.5, marginTop: 5 }}>
             {description}
           </Text>
         </View>
@@ -251,9 +266,17 @@ function MyCommunityContent({
   onOpenPlayers: () => void;
   onOpenChat: () => void;
 }) {
+  // Fill the visible area: top padding 20 + banner 128 + 18 + two rows
+  // (gap 12) + a small 14px gap above the tab bar.
+  const [viewportH, setViewportH] = useState(0);
+  const half = Math.max(COMMUNITY_CARD_MIN_HALF, Math.floor((viewportH - 20 - 128 - 18 - 12 - 14) / 4));
+
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 20, paddingBottom: 30 }}>
+      <ScrollView
+        onLayout={(e) => setViewportH(e.nativeEvent.layout.height)}
+        contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 20, paddingBottom: 14 }}
+      >
         {/* Brandbook banner: Obsidian with a Blaze glow, faint stripes, the
             tilted racket and "Play together, stay active". */}
         <View style={{ height: 128, borderRadius: 20, overflow: "hidden", backgroundColor: "#0B0B14", padding: 16, justifyContent: "flex-end" }}>
@@ -283,7 +306,7 @@ function MyCommunityContent({
           <Text style={{ fontSize: 11.5, color: "rgba(255,255,255,0.7)", marginTop: 6 }}>HitLit Community</Text>
         </View>
 
-        <View className="flex-row" style={{ gap: 12, marginTop: 18 }}>
+        <View className="flex-row" style={{ gap: 12, marginTop: 18, alignItems: "flex-start" }}>
           <BrandCommunityCard
             title="Community Chat"
             description="Chat with the community"
@@ -291,6 +314,7 @@ function MyCommunityContent({
             image={require("../../../assets/sport-icons/badminton-transparent.png")}
             background={["#FF5A1F", "#C2370A"]}
             onPress={onOpenChat}
+            half={half}
           />
           <BrandCommunityCard
             title="Find Players"
@@ -299,9 +323,10 @@ function MyCommunityContent({
             image={require("../../../assets/sport-icons/outdoor-cricket-transparent.png")}
             background={["#2F5BFF", "#1A35A8"]}
             onPress={onOpenPlayers}
+            half={half}
           />
         </View>
-        <View className="flex-row" style={{ gap: 12, marginTop: 12 }}>
+        <View className="flex-row" style={{ gap: 12, marginTop: 12, alignItems: "flex-start" }}>
           <BrandCommunityCard
             title="Explore Events"
             description="Discover upcoming events"
@@ -309,6 +334,7 @@ function MyCommunityContent({
             image={require("../../../assets/sport-icons/table-tennis-transparent.png")}
             background={["#FFC21A", "#F29A00"]}
             onPress={() => navigation.navigate("ExploreEvents")}
+            half={half}
           />
           <BrandCommunityCard
             title="Explore Training Camps"
@@ -318,6 +344,7 @@ function MyCommunityContent({
             background={["#14141F", "#14141F"]}
             dark
             onPress={() => navigation.navigate("ExploreTrainingCamps")}
+            half={half}
           />
         </View>
       </ScrollView>
