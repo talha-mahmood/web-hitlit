@@ -21,7 +21,7 @@
     },
     "android": {
       "package": "com.playoye.app",
-      "versionCode": 14,
+      "versionCode": 15,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#0B0B14",
