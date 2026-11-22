@@ -161,7 +161,7 @@ export function HomeSquadCard({
               {squad.name}
             </Text>
             <Text className="text-muted" style={{ fontSize: 11, marginTop: 2 }} numberOfLines={1}>
-              {active.length}{squad.max_players ? `/${squad.max_players}` : ""} members
+              {active.length}{squad.max_players ? `/${squad.max_players}` : ""} {active.length === 1 && !squad.max_players ? "member" : "members"}
             </Text>
           </View>
         </View>

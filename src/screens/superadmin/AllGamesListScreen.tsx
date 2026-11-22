@@ -1,7 +1,8 @@
+import PullToRefresh from "../../components/PullToRefresh";
 import { useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
-import { View, Text, Pressable, FlatList, Alert, RefreshControl } from "react-native";
+import { View, Text, Pressable, FlatList, Alert } from "react-native";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -76,7 +77,7 @@ export default function AllGamesListScreen() {
           data={games ?? []}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 40, gap: 10 }}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+          refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
           ListEmptyComponent={
             <View className="border border-dashed border-border rounded-2xl p-8 items-center">
               <Ionicons name="trophy-outline" size={32} color={colors.border} />

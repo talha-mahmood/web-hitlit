@@ -1,5 +1,6 @@
+import PullToRefresh from "../../components/PullToRefresh";
 import { useMemo, useState } from "react";
-import { View, Text, FlatList, Pressable, RefreshControl } from "react-native";
+import { View, Text, FlatList, Pressable } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { Ionicons } from "@expo/vector-icons";
 import { useSports } from "../../hooks/useSports";
@@ -156,7 +157,7 @@ export default function PlayersDashboardContent({
         keyExtractor={(item) => item.player.userId}
         style={{ marginHorizontal: 14 }}
         contentContainerStyle={{ paddingBottom: 40 }}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+        refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
         ListEmptyComponent={
           <View className="items-center mt-16" style={{ gap: 12 }}>
             <Ionicons name="trophy-outline" size={48} color={colors.border} />

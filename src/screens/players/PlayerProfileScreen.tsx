@@ -1,7 +1,8 @@
+import PullToRefresh from "../../components/PullToRefresh";
 import { useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
-import { View, Text, ScrollView, ActivityIndicator, Pressable, RefreshControl, Alert } from "react-native";
+import { View, Text, ScrollView, ActivityIndicator, Pressable, Alert } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -517,7 +518,7 @@ export default function PlayerProfileScreen() {
             style={{ backgroundColor: colors.background }}
             contentContainerStyle={{ paddingBottom: 40 }}
             showsVerticalScrollIndicator={false}
-            refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+            refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
           >
             {/* Gradient hero — same dark-green treatment Tournament's own
                 Home tab uses, shown only on the Player Profile tab (full

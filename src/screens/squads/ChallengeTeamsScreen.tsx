@@ -193,7 +193,7 @@ export default function ChallengeTeamsScreen() {
               <View className="flex-1">
                 <Text className="text-ink font-black" numberOfLines={1} style={{ fontSize: 17 }}>{team.name}</Text>
                 <Text className="text-muted" numberOfLines={1} style={{ fontSize: 11.5, marginTop: 2 }}>
-                  {[team.sports?.name, `${team.squad_members.filter((m) => m.status === "ACTIVE").length}${team.max_players ? `/${team.max_players}` : ""}`, km !== null ? formatDistanceKm(km) : team.location || team.profiles?.city].filter(Boolean).join(" · ")}
+                  {[team.sports?.name, (() => { const n = team.squad_members.filter((m) => m.status === "ACTIVE").length; return `${n}${team.max_players ? `/${team.max_players}` : ""} ${n === 1 && !team.max_players ? "member" : "members"}`; })(), km !== null ? formatDistanceKm(km) : team.location || team.profiles?.city].filter(Boolean).join(" · ")}
                 </Text>
                 <View className="flex-row" style={{ marginTop: 8 }}>
                   {alreadyPending ? (

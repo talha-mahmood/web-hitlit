@@ -682,7 +682,7 @@ function BallsTab({
 function InfoTab({ match }: { match: CricketMatchDetail }) {
   const rows: { label: string; value: string }[] = [
     { label: "Venue", value: match.venue || "Not set" },
-    { label: "Overs", value: `${match.overs_limit} overs` },
+    { label: "Overs", value: `${match.overs_limit} ${match.overs_limit === 1 ? "over" : "overs"}` },
     { label: "Toss", value: match.toss_winner ? `${match.toss_winner} chose to ${match.toss_decision ?? "—"}` : "—" },
     { label: "Last Man Stand", value: match.last_man_stand ? "On" : "Off" },
     { label: "Scoring Code", value: match.scoring_code ?? "—" },

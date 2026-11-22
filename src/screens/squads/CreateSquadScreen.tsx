@@ -1,3 +1,4 @@
+import { BrandLabel, BrandInputBox } from "../../components/BrandForm";
 import { useState, type ReactNode } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
@@ -35,18 +36,13 @@ type Nav = NativeStackNavigationProp<SquadsStackParamList & { AddTeam: AddTeamPa
 // already-stable popups completely untouched.
 
 function FieldLabel({ label, required }: { label: string; required?: boolean }) {
-  return (
-    <Text className="font-semibold mb-2" style={{ color: colors.primary, fontSize: 13, letterSpacing: 0.2 }}>
-      {label}
-      {required && <Text style={{ color: "#EF4444" }}> *</Text>}
-    </Text>
-  );
+  // Same boxed-form label as Create Game / Create Tournament (BrandForm kit).
+  return <BrandLabel required={required}>{label}</BrandLabel>;
 }
 
 function UnderlineRow({ children }: { children: ReactNode }) {
-  return (
-    <View style={{ borderBottomWidth: 1.5, borderBottomColor: colors.border, paddingBottom: 8 }}>{children}</View>
-  );
+  // Rounded input box, matching the rest of the app's forms.
+  return <BrandInputBox>{children}</BrandInputBox>;
 }
 
 function TapField({ value, placeholder, onPress }: { value: string | null; placeholder: string; onPress: () => void }) {

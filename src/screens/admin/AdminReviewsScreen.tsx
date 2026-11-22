@@ -1,7 +1,8 @@
+import PullToRefresh from "../../components/PullToRefresh";
 import { useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
-import { View, Text, Pressable, FlatList, ActivityIndicator, Alert, Modal, TextInput, KeyboardAvoidingView, Platform, RefreshControl } from "react-native";
+import { View, Text, Pressable, FlatList, ActivityIndicator, Alert, Modal, TextInput, KeyboardAvoidingView, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -98,7 +99,7 @@ export default function AdminReviewsScreen() {
           data={reviews ?? []}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+          refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
           ListHeaderComponent={
             (reviews ?? []).length > 0 ? (
               <View className="bg-surface rounded-2xl p-5 mb-4 items-center" style={{ borderWidth: 1, borderColor: "rgba(17, 24, 39, 0.06)" }}>

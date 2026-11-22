@@ -1,4 +1,5 @@
-import { View, Text, FlatList, Pressable, ActivityIndicator, RefreshControl, Alert, ScrollView } from "react-native";
+import PullToRefresh from "../../components/PullToRefresh";
+import { View, Text, FlatList, Pressable, ActivityIndicator, Alert, ScrollView } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
@@ -642,7 +643,7 @@ export default function GamesListScreen() {
           data={games ?? []}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 20, paddingTop: 4, gap: 10 }}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+          refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
           ListEmptyComponent={
             debouncedSearch || locationTags.length > 0 || listFilter !== "all" || timeRange ? (
               <View className="items-center mt-16" style={{ gap: 12 }}>

@@ -1,5 +1,6 @@
+import PullToRefresh from "../../components/PullToRefresh";
 import { useMemo, useState } from "react";
-import { View, Text, FlatList, Pressable, Alert, ActivityIndicator, RefreshControl } from "react-native";
+import { View, Text, FlatList, Pressable, Alert, ActivityIndicator } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, cardShadow } from "../../constants/theme";
@@ -329,7 +330,7 @@ export default function CommunityChatContent({
           data={visibleComments}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+          refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
           ListEmptyComponent={
             <View className="items-center mt-16" style={{ gap: 12 }}>
               <Ionicons name="chatbubbles-outline" size={48} color={colors.border} />

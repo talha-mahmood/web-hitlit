@@ -1,4 +1,5 @@
-import { View, Text, FlatList, ScrollView, Pressable, ActivityIndicator, RefreshControl, Alert } from "react-native";
+import PullToRefresh from "../../components/PullToRefresh";
+import { View, Text, FlatList, ScrollView, Pressable, ActivityIndicator, Alert } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
@@ -28,7 +29,7 @@ import { colors, cardShadow, primaryButtonShadow, LIST_CARD_MIN_HEIGHT } from ".
 import GradientFill from "../../components/GradientFill";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import type { SquadsStackParamList } from "../../navigation/SquadsStackNavigator";
-import type { SquadListItem, SquadGroupType } from "../../lib/api/squads";
+import { hasSquadEnded, type SquadListItem, type SquadGroupType } from "../../lib/api/squads";
 import type { Database } from "../../types/database.types";
 import { useAuthStore } from "../../store/authStore";
 import { useProfileStore } from "../../store/profileStore";
@@ -67,6 +68,8 @@ function SquadCard({
   // Owner-closed via "Block New Join Requests" on the squad's own page —
   // shown and treated exactly like being full.
   const isClosedToJoins = isFull || squad.join_requests_blocked;
+  // A training camp past its last day can no longer be joined.
+  const hasEnded = hasSquadEnded(squad.start_date, squad.end_date, squad.end_time);
   const isMySquad = squad.squad_owner_id === currentUserId;
   // A squad owner auto-joins their own squad as captain, so hasJoined
   // already covers them too — no separate "My Squad" badge needed, same as
@@ -109,10 +112,12 @@ function SquadCard({
               {squad.name}
             </Text>
             <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
-              {squad.group_type === "team" ? "Team" : squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Squad"}{squad.sports ? ` · ${squad.sports.name}` : ""} · {active.length}{!!squad.max_players ? `/${squad.max_players}` : ""}
+              {squad.group_type === "team" ? "Team" : squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Squad"}{squad.sports ? ` · ${squad.sports.name}` : ""} · {active.length}{!!squad.max_players ? `/${squad.max_players}` : ""} {active.length === 1 && !squad.max_players ? "member" : "members"}
             </Text>
             <View className="flex-row" style={{ marginTop: 8 }}>
-              {isClosedToJoins && !hasJoined ? (
+              {hasEnded ? (
+                <BrandPill label="Ended" kind="mute" />
+              ) : isClosedToJoins && !hasJoined ? (
                 <BrandPill label="Full" kind="mute" />
               ) : !isMySquad && isGenderRestricted ? (
                 <BrandPill label={squad.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
@@ -392,7 +397,7 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
           data={squads ?? []}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 20, paddingTop: 4, gap: 8 }}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+          refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
           ListEmptyComponent={
             debouncedSearch || locationTags.length > 0 || selectedSportId || myOnly || distanceKmFilter != null || groupTypeFilters.length > 0 ? (
               <View className="items-center mt-16" style={{ gap: 12 }}>

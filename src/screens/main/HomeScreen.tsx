@@ -1,7 +1,8 @@
+import PullToRefresh from "../../components/PullToRefresh";
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactElement } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import BrandMark from "../../components/BrandMark";
-import { View, Text, Pressable, ScrollView, ActivityIndicator, FlatList, Dimensions, RefreshControl, Alert } from "react-native";
+import { View, Text, Pressable, ScrollView, ActivityIndicator, FlatList, Dimensions, Alert } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -21,10 +22,10 @@ import { useDeviceLocation } from "../../hooks/useDeviceLocation";
 import { distanceKm, formatDistanceKm } from "../../lib/distance";
 import { isVenueBoosted, type VenueListItem } from "../../lib/api/venues";
 import type { GameListItem } from "../../lib/api/games";
-import { toPlaceholderGameDetail } from "../../lib/api/games";
+import { hasGameEnded, toPlaceholderGameDetail } from "../../lib/api/games";
 import { useQueryClient } from "@tanstack/react-query";
-import type { SquadListItem } from "../../lib/api/squads";
-import type { EventListItem } from "../../lib/api/events";
+import { hasSquadEnded, type SquadListItem } from "../../lib/api/squads";
+import { hasEventEnded, type EventListItem } from "../../lib/api/events";
 import VenueCard from "../../components/VenueCard";
 import { HomeSportTile, HomeSquadCard, HomeEventCard, HomeGameRowCard } from "../../components/HomeWideCards";
 import { NearbyEmptyRow } from "../../components/NearbyCards";
@@ -213,27 +214,37 @@ export default function HomeScreen() {
     refetchEvents();
   };
 
+  // "Near you" is for things you can still take part in — a game that's
+  // completed, cancelled or already past its end time is left out here
+  // (the Games list still shows it under "Completed").
+  const activeGames = useMemo(
+    () =>
+      (games ?? []).filter(
+        (g) => g.status !== "COMPLETED" && g.status !== "CANCELLED" && !hasGameEnded(g.game_date, g.end_date, g.end_time)
+      ),
+    [games]
+  );
   const nearbyRegularGames = useMemo(
     () =>
       withDistance(
-        (games ?? []).filter((g) => g.game_type !== "TOURNAMENT"),
+        activeGames.filter((g) => g.game_type !== "TOURNAMENT"),
         coords,
         (g: GameListItem) => ({ lat: g.venues?.latitude ?? null, lng: g.venues?.longitude ?? null })
       ),
-    [games, coords]
+    [activeGames, coords]
   );
   const nearbyTournaments = useMemo(
     () =>
       withDistance(
-        (games ?? []).filter((g) => g.game_type === "TOURNAMENT"),
+        activeGames.filter((g) => g.game_type === "TOURNAMENT"),
         coords,
         (g: GameListItem) => ({ lat: g.venues?.latitude ?? null, lng: g.venues?.longitude ?? null })
       ),
-    [games, coords]
+    [activeGames, coords]
   );
   const nearbySquads = useMemo(
     () =>
-      withDistance(squads ?? [], coords, (s: SquadListItem) => ({
+      withDistance((squads ?? []).filter((s) => !hasSquadEnded(s.start_date, s.end_date, s.end_time)), coords, (s: SquadListItem) => ({
         lat: s.profiles?.latitude ?? null,
         lng: s.profiles?.longitude ?? null,
       })),
@@ -261,7 +272,7 @@ export default function HomeScreen() {
   );
   const nearbyEvents = useMemo(
     () =>
-      withDistance(events ?? [], coords, (e: EventListItem) => ({
+      withDistance((events ?? []).filter((e) => !hasEventEnded(e.event_date, e.end_date, e.end_time)), coords, (e: EventListItem) => ({
         lat: e.profiles?.latitude ?? null,
         lng: e.profiles?.longitude ?? null,
       })),
@@ -319,6 +330,7 @@ export default function HomeScreen() {
       title: "Book Premium Turfs",
       subtitle: "Top-rated venues, instant booking, zero hassle.",
       cta: "Explore Venues",
+      onPress: () => navigation.navigate("Venues", { screen: "VenuesList" }),
       icon: "flash",
       bgColor: "#FF5A1F",
       bgGradient: [...colors.sunset],
@@ -331,6 +343,7 @@ export default function HomeScreen() {
       title: "Build Your Squad",
       subtitle: "Find your regular crew and never play solo again.",
       cta: "Find Squads",
+      onPress: () => navigation.navigate("ExploreTeams", undefined),
       icon: "people",
       bgColor: "#2F5BFF",
       bgGradient: ["#2F5BFF", "#1A35A8"],
@@ -343,6 +356,7 @@ export default function HomeScreen() {
       title: "Challenge a team",
       subtitle: "Find and challenge teams to play your favourite sports",
       cta: "",
+      onPress: () => navigation.navigate("ChallengeTeams", { sportId: selectedSportId ?? undefined }),
       icon: "people-outline",
       bgColor: "#23233A",
       bgGradient: ["#2C2C44", "#0B0B14"],
@@ -355,6 +369,7 @@ export default function HomeScreen() {
       title: "Find Players near you",
       subtitle: "Connect with local players and be part of the community",
       cta: "",
+      onPress: () => navigation.navigate("PlayersDashboard", undefined),
       icon: "people-outline",
       bgColor: "#FFC21A",
       bgGradient: ["#FFC21A", "#E09A00"],
@@ -369,7 +384,7 @@ export default function HomeScreen() {
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingBottom: 24 }}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
+        refreshControl={<PullToRefresh refreshing={isRefreshing} onRefresh={handleRefresh} />}
       >
       {/* Hero banner (brandbook): one dark rounded band from the top of the
           screen holding the top bar, the promo carousel and its dots. */}

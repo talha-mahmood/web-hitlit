@@ -2,13 +2,14 @@
 // screens (HOME everyone, MANAGE host-only, omitted entirely for non-hosts
 // rather than relabeled, since there's no non-host alternative content for
 // that slot). Route name/params are unchanged ("EventDetail", { eventId }).
+import PullToRefresh from "../../components/PullToRefresh";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandGameTile } from "../../components/BrandSportVisual";
 import { BrandPill } from "../../components/HomeWideCards";
 import { BrandButton } from "../../components/BrandForm";
 import { useState } from "react";
-import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, RefreshControl, Modal, Switch } from "react-native";
+import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, Modal, Switch } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -285,7 +286,7 @@ function EventHomeTab({ eventId }: { eventId: string }) {
       ? `${formatDateOnly(event.event_date)} – ${formatDateOnly(event.end_date)}`
       : formatDateOnly(event.event_date);
   const activeMembers = event.event_members.filter((m) => m.status === "ACTIVE");
-  const genderLabel = event.gender === "male" ? "Male Only" : event.gender === "female" ? "Female Only" : "Select Gender";
+  const genderLabel = event.gender === "male" ? "Male Only" : event.gender === "female" ? "Female Only" : canManage ? "Select Gender" : "Everyone";
   const genderPillColor = event.gender === "male" ? GENDER_COLORS.male : event.gender === "female" ? GENDER_COLORS.female : canManage ? colors.primary : colors.muted;
   const isBusy = joinEvent.isPending || leaveEvent.isPending;
 
@@ -416,10 +417,13 @@ function EventHomeTab({ eventId }: { eventId: string }) {
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={{ paddingBottom: hasJoined ? 40 : 120 }}
-      refreshControl={<RefreshControl refreshing={core.isRefetching} onRefresh={core.refetch} />}
+      refreshControl={<PullToRefresh refreshing={core.isRefetching} onRefresh={core.refetch} />}
     >
 
-      {myEventInvite && !isInviteDismissed(myEventInvite.id) && (
+      {/* No Accept/Decline once the event is over, or for a player the
+          event's gender rule already keeps out (same rule as the join
+          button below) — accepting would only fail or join a past event. */}
+      {myEventInvite && !isInviteDismissed(myEventInvite.id) && !hasEnded && !myGenderRestricted && (
         <View className="mx-5 mt-5 bg-blue-50 border border-blue-200 rounded-2xl p-4">
           <View className="flex-row items-start">
             <Text className="text-ink font-semibold text-sm mb-1 flex-1 pr-2">
@@ -902,7 +906,7 @@ export default function EventDetailScreen() {
             </View>
             <View className="flex-row flex-wrap" style={{ gap: 6, marginTop: 12 }}>
               {[
-                event.join_requests_blocked ? { label: "Closed", bg: "#5E5E73" } : { label: "Open", bg: "#15803D" },
+                hasEventEnded(event.event_date, event.end_date, event.end_time) ? { label: "Ended", bg: "#5E5E73" } : event.join_requests_blocked ? { label: "Closed", bg: "#5E5E73" } : { label: "Open", bg: "#15803D" },
                 { label: event.gender === "male" ? "Male Only" : event.gender === "female" ? "Female Only" : "Everyone", bg: "rgba(255,255,255,0.12)" },
               ].map((c) => (
                 <View key={c.label} style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, backgroundColor: c.bg, justifyContent: "center" }}>

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import { SunsetBackdrop } from "./GradientFill";
 import { LinearGradient } from "expo-linear-gradient";
@@ -71,14 +72,15 @@ export function BrandEventTile({ id, imageUrl, size = 38 }: { id: string; imageU
 
 // 62px game / tournament tile — dark gradient with the sport cut-out.
 export function BrandGameTile({ id, sport, imageUrl, size = 62, style }: { id: string; sport?: string | null; imageUrl?: string | null; size?: number; style?: StyleProp<ViewStyle> }) {
-  if (imageUrl) {
-    return (
-      <View style={[{ width: size, height: size, borderRadius: 16, overflow: "hidden" }, style]}>
-        <Image source={{ uri: imageUrl }} style={{ width: size, height: size }} resizeMode="cover" />
-      </View>
-    );
-  }
-  return (
+  // Until the logo has actually loaded (or if it fails), the sport tile is
+  // shown in its place — otherwise a slow/failed logo left an empty square.
+  const [logoLoaded, setLogoLoaded] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
+  useEffect(() => {
+    setLogoLoaded(false);
+    setLogoFailed(false);
+  }, [imageUrl]);
+  const fallback = (
     <LinearGradient
       colors={pick(GAME_GRADIENTS, id)}
       start={{ x: 0, y: 0 }}
@@ -87,6 +89,19 @@ export function BrandGameTile({ id, sport, imageUrl, size = 62, style }: { id: s
     >
       <SportArt sport={sport} size={Math.round(size * 0.77)} thumb />
     </LinearGradient>
+  );
+  if (!imageUrl || logoFailed) return fallback;
+  return (
+    <View style={[{ width: size, height: size, borderRadius: 16, overflow: "hidden" }, style]}>
+      {!logoLoaded && <View style={{ position: "absolute", top: 0, left: 0 }}>{fallback}</View>}
+      <Image
+        source={{ uri: imageUrl }}
+        style={{ width: size, height: size }}
+        resizeMode="cover"
+        onLoad={() => setLogoLoaded(true)}
+        onError={() => setLogoFailed(true)}
+      />
+    </View>
   );
 }
 

@@ -60,7 +60,8 @@ import { SkeletonDetailHeader } from "../../components/Skeleton";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { useGameChatUnreadCount } from "../../hooks/useGameMessages";
 import { useTournamentTeams } from "../../hooks/useTournamentTeams";
-import { useTournamentMatches, useTournamentNRR, useLiveCricketMatches } from "../../hooks/useTournamentMatches";
+import { useTournamentMatches, useTournamentNRR, useTournamentMatchNRREntries, useLiveCricketMatches } from "../../hooks/useTournamentMatches";
+import { aggregateNRRForMatches } from "../../lib/api/tournamentMatches";
 import { useTournamentPools } from "../../hooks/useTournamentPools";
 import { useTournamentCricketStats } from "../../hooks/useTournamentCricketStats";
 import type { TournamentPlayerRow } from "../../lib/tournamentCricketStats";
@@ -409,11 +410,11 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   // here until the host deliberately sets one.
   const timeNotSet = game.daily_hours == null;
   const timeLine = `${formatTime(game.game_date, game.start_time)} – ${formatTime(game.game_date, game.end_time)}`;
-  const skillLabel = !game.skill_level ? "Select Level" : game.skill_level === "BEGINNER" ? "Beginner" : game.skill_level === "INTERMEDIATE" ? "Intermediate" : game.skill_level === "ADVANCED" ? "Advanced" : "Pro";
+  const skillLabel = !game.skill_level ? (isHost ? "Select Level" : "Any Level") : game.skill_level === "BEGINNER" ? "Beginner" : game.skill_level === "INTERMEDIATE" ? "Intermediate" : game.skill_level === "ADVANCED" ? "Advanced" : "Pro";
   const skillPillColor = game.skill_level ? GAME_SKILL_COLORS[game.skill_level] : isHost ? colors.primary : colors.muted;
   // "mixed" is the create popup's own silent default (it never offers a
   // gender choice) — same "never actually chosen yet" reasoning as above.
-  const genderLabel = game.gender === "male" ? "Male Only" : game.gender === "female" ? "Female Only" : "Select Gender";
+  const genderLabel = game.gender === "male" ? "Male Only" : game.gender === "female" ? "Female Only" : isHost ? "Select Gender" : "Everyone";
   const genderPillColor = game.gender === "male" ? GENDER_COLORS.male : game.gender === "female" ? GENDER_COLORS.female : isHost ? colors.primary : colors.muted;
   // Same status GameDetailScreen's own hero banner shows for this tournament
   // — kept in sync here too, not just on its detail page.
@@ -464,7 +465,7 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
             <Text className="mt-0.5" style={{ color: colors.muted, fontSize: 13 }}>{dateRange}</Text>
             {!!game.game_code && (
               <View className="flex-row items-center mt-0.5" style={{ gap: 6 }}>
-                <Text style={{ color: colors.muted, fontSize: 12 }}>Tour ID: {game.game_code}</Text>
+                <Text style={{ color: colors.muted, fontSize: 12 }}>{game.game_type === "TOURNAMENT" ? "Tour ID" : "Game ID"}: {game.game_code}</Text>
                 <Pressable
                   onPress={handleCopyCode}
                   hitSlop={8}
@@ -830,6 +831,7 @@ function TournamentMatchesTab({ gameId }: { gameId: string }) {
 
 function TournamentPointsTab({ gameId }: { gameId: string }) {
   const core = useHubCore(gameId);
+  const { data: nrrEntriesByMatch } = useTournamentMatchNRREntries(gameId, core.matches);
   if (core.isLoading) return <HubLoading />;
   const { game } = core;
   if (!game) return null;
@@ -870,7 +872,8 @@ function TournamentPointsTab({ gameId }: { gameId: string }) {
           label={s.label}
           teams={s.teams}
           matches={s.matches}
-          nrrByTeam={core.nrrByTeam}
+          // Each table's NRR counts only that table's own matches.
+          nrrByTeam={aggregateNRRForMatches(nrrEntriesByMatch, s.matches.map((m) => m.id))}
           showNRR={showNRR}
           onShare={() => shareStandings(s.label, s.teams.map((t) => t.id))}
         />

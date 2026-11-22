@@ -10,6 +10,7 @@ import {
   Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -302,7 +303,9 @@ export default function SquadChatScreen() {
       // (pushes the whole column, composer included, up together) on both
       // platforms rather than a height recalculation.
       behavior="padding"
-      keyboardVerticalOffset={insets.top}
+      // Android draws this screen under the status bar already, so an
+      // extra status-bar offset there left a gap above the keyboard.
+      keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
     >
       {/* Decorative watermark, behind header + message list */}
       <MaterialCommunityIcons
@@ -323,7 +326,7 @@ export default function SquadChatScreen() {
       {/* Header */}
       <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
         <BrandIconButton onPress={() => navigation.goBack()} />
-        <View className="flex-1">
+        <View className="flex-1" style={{ marginLeft: 12 }}>
           <Text className="text-ink font-black" style={{ fontSize: 23 }} numberOfLines={1}>
             {chatTitle}
           </Text>

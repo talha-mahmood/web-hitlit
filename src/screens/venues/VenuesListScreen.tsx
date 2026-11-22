@@ -1,8 +1,9 @@
+import PullToRefresh from "../../components/PullToRefresh";
 import { useCallback, useEffect, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
 import { BrandCourtArt } from "../../components/BrandSportVisual";
-import { View, Text, Pressable, FlatList, ScrollView, ActivityIndicator, RefreshControl, BackHandler, useWindowDimensions } from "react-native";
+import { View, Text, Pressable, FlatList, ScrollView, ActivityIndicator, BackHandler, useWindowDimensions } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -339,7 +340,7 @@ export default function VenuesListScreen() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 20, paddingTop: 4, gap: 8 }}
           refreshControl={
-            <RefreshControl refreshing={isRefetching} onRefresh={refetch} />
+            <PullToRefresh refreshing={isRefetching} onRefresh={refetch} />
           }
           ListEmptyComponent={
             <Text className="text-muted text-center mt-10">

@@ -59,8 +59,12 @@ export function BrandIconButton({
 export function BrandHeaderTitle({ title, subtitle, size = 27 }: { title: string; subtitle?: string | null; size?: number }) {
   return (
     <View style={{ flex: 1, minWidth: 0 }}>
+      {/* Shrinks a little (down to 75%) rather than cutting a long title
+          off next to header pills — e.g. "Challenge a Team", "Match Centre". */}
       <Text
         numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
         style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: size, lineHeight: size + 2, color: "#FFFFFF", textTransform: "uppercase" }}
       >
         {title}

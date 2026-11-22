@@ -147,6 +147,7 @@ function TeamCard({
   genderMismatch,
   gameGenderLabel,
   noun,
+  gameClosed = false,
 }: {
   team: TournamentTeam;
   requiredSize: number;
@@ -188,6 +189,10 @@ function TeamCard({
   // default to 2 teams — copy that mentions "the tournament" needs to say
   // "the game" there instead.
   noun: "tournament" | "game";
+  // The game/tournament is completed — nobody can join or recruit any more,
+  // so a still-FORMING team reads "Closed" instead of "Recruiting" and its
+  // (now empty) join/progress area isn't rendered.
+  gameClosed?: boolean;
 }) {
   const navigation = useNavigation<Nav>();
   const joinedMembers = team.tournament_team_members.filter((m) => m.status === "JOINED");
@@ -203,7 +208,7 @@ function TeamCard({
   const isRosterEditable = team.status === "FORMING";
   const isPendingApproval = team.status === "PENDING_HOST_APPROVAL";
   const playersNeeded = Math.max(requiredSize - joinedMembers.length, 0);
-  const badge = TEAM_STATUS_META[team.status];
+  const badge = gameClosed && team.status === "FORMING" ? { label: "Closed" } : TEAM_STATUS_META[team.status];
   // The "Create Team" squad-registration CTA only makes sense on a genuinely
   // empty team — the server only allows it there too.
   const isEmpty = joinedMembers.length === 0;
@@ -341,6 +346,10 @@ function TeamCard({
         </View>
       )}
 
+      {gameClosed && joinedMembers.length === 0 && (
+        <Text className="text-muted text-xs mt-1">No players joined this team.</Text>
+      )}
+
       {team.status === "REJECTED" && (
         <Text className="text-danger text-xs mt-2">Removed from the {noun} by the host.</Text>
       )}
@@ -395,7 +404,7 @@ function TeamCard({
           member just gets a progress readout, and anyone else can register a
           whole squad via Create Team. A team moves on automatically the
           instant it's full (see auto_approve_full_team). */}
-      {isRosterEditable && (
+      {isRosterEditable && !gameClosed && (
         <View className="mt-4">
           {isJoinedMember && (
             <View className={`rounded-xl py-2.5 items-center ${isTeamFull ? "bg-green-50" : "bg-gray-100"}`}>
@@ -1092,6 +1101,7 @@ export default function TournamentTeamsSection({
               disabled={disabled}
               hasActiveTeamElsewhere={!!myTeam && myTeam.id !== team.id}
               isVenueBooked={isVenueBooked}
+              gameClosed={isCompleted}
               onLeave={() => handleLeave(team.id)}
               onApprove={() => handleApprove(team.id)}
               onReject={() => handleReject(team.id)}

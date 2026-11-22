@@ -1,8 +1,9 @@
-import { useState } from "react";
+import PullToRefresh from "../../components/PullToRefresh";
+import { useMemo, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandPill } from "../../components/HomeWideCards";
-import { View, Text, FlatList, Pressable, ActivityIndicator, RefreshControl, Alert } from "react-native";
+import { View, Text, FlatList, Pressable, ActivityIndicator, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, type CompositeNavigationProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -294,8 +295,32 @@ export default function NotificationsScreen() {
     }
   };
 
+  // The same event can arrive several times in a row (e.g. "Tournament
+  // scoring started" once per match, all with identical text) — show those
+  // back-to-back identical rows as one entry. Invites/friend requests are
+  // never merged, since each one carries its own Approve/Decline.
+  const { visibleNotifications, duplicatesById } = useMemo(() => {
+    const visible: NotificationRow[] = [];
+    const dupes = new Map<string, NotificationRow[]>();
+    // Text-level match: the repeats differ only in per-match ids inside
+    // `data`, but their text already names the same game/tournament.
+    const keyOf = (n: NotificationRow) => `${n.type}|${n.title}|${n.body}`;
+    const neverMerge = new Set(["team_invite", "squad_invite", "friend_request"]);
+    for (const n of notifications ?? []) {
+      const prev = visible[visible.length - 1];
+      if (prev && !neverMerge.has(n.type ?? "") && keyOf(prev) === keyOf(n)) {
+        dupes.set(prev.id, [...(dupes.get(prev.id) ?? []), n]);
+      } else {
+        visible.push(n);
+      }
+    }
+    return { visibleNotifications: visible, duplicatesById: dupes };
+  }, [notifications]);
+  const withDuplicates = (n: NotificationRow) => [n, ...(duplicatesById.get(n.id) ?? [])];
+  const isGroupUnread = (n: NotificationRow) => withDuplicates(n).some((d) => !d.is_read);
+
   const handlePress = (n: NotificationRow) => {
-    if (!n.is_read) markRead.mutate(n.id);
+    for (const d of withDuplicates(n)) if (!d.is_read) markRead.mutate(d.id);
     navigateToTarget(n);
   };
 
@@ -319,7 +344,9 @@ export default function NotificationsScreen() {
       {
         text: "Delete",
         style: "destructive",
-        onPress: () => deleteNotif.mutate(n.id),
+        onPress: () => {
+          for (const d of withDuplicates(n)) deleteNotif.mutate(d.id);
+        },
       },
     ]);
   };
@@ -396,10 +423,10 @@ export default function NotificationsScreen() {
         <View className="px-5"><SkeletonCardRows /></View>
       ) : (
         <FlatList
-          data={notifications ?? []}
+          data={visibleNotifications}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 0, paddingBottom: 24 }}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={colors.primary} />}
+          refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} tintColor={colors.primary} />}
           ListEmptyComponent={
             <View className="items-center mt-16" style={{ gap: 12 }}>
               <Ionicons name="notifications-outline" size={48} color={colors.border} />
@@ -450,7 +477,7 @@ export default function NotificationsScreen() {
                   (declineFriendRequest.isPending && declineFriendRequest.variables === friendRequestId)));
             return (
               <NotificationCard
-                notification={item}
+                notification={isGroupUnread(item) ? { ...item, is_read: false } : item}
                 onPress={() => handlePress(item)}
                 onDelete={() => handleDelete(item)}
                 inviteActions={

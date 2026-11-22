@@ -35,7 +35,8 @@ function WinLossCard({
   filter: "all" | "batFirst" | "bowlFirst";
   onChangeFilter: (f: "all" | "batFirst" | "bowlFirst") => void;
 }) {
-  const lostPercent = 100 - record.winPercent;
+  // With no matches played there's nothing lost either — 0%, not 100%.
+  const lostPercent = record.matches > 0 ? 100 - record.winPercent : 0;
   return (
     <View className="rounded-2xl p-4" style={{ backgroundColor: colors.surfaceOverlay }}>
       <View className="flex-row rounded-xl overflow-hidden mb-4" style={{ backgroundColor: colors.border }}>

@@ -1,7 +1,8 @@
+import PullToRefresh from "../../components/PullToRefresh";
 import { useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
-import { View, Text, Pressable, Alert, ActivityIndicator, ScrollView, RefreshControl, Modal, TextInput, KeyboardAvoidingView } from "react-native";
+import { View, Text, Pressable, Alert, ActivityIndicator, ScrollView, Modal, TextInput, KeyboardAvoidingView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -3291,7 +3292,7 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
 
       <ScrollView
         contentContainerStyle={{ paddingBottom: 40 }}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
+        refreshControl={<PullToRefresh refreshing={isRefreshing} onRefresh={handleRefresh} />}
       >
         {showSetup && (
           <View className="mx-4 mt-4">

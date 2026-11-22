@@ -1,4 +1,5 @@
-import { View, Text, FlatList, Pressable, RefreshControl, Alert } from "react-native";
+import PullToRefresh from "../../components/PullToRefresh";
+import { View, Text, FlatList, Pressable, Alert } from "react-native";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -163,7 +164,7 @@ export default function AdminNotificationsScreen() {
           data={notifications ?? []}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ padding: 20, paddingTop: 0 }}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+          refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
           ListEmptyComponent={
             <View className="items-center mt-16" style={{ gap: 12 }}>
               <Ionicons name="notifications-outline" size={48} color={colors.border} />

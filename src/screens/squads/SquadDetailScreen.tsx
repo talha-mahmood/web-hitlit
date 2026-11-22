@@ -1,10 +1,11 @@
+import PullToRefresh from "../../components/PullToRefresh";
 import { useEffect, useMemo, useRef, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandCourtArt } from "../../components/BrandSportVisual";
 import { BrandPill } from "../../components/HomeWideCards";
 import { BrandButton } from "../../components/BrandForm";
-import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, RefreshControl, Modal, Switch } from "react-native";
+import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, Modal, Switch } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useIsFocused, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -739,9 +740,9 @@ export default function SquadDetailScreen() {
   // both stay at their silent defaults (null / "mixed") until a host
   // deliberately sets them here, same "Select Level"/"Select Gender"
   // pattern Create Tournament's own Hub uses.
-  const squadSkillLabel = squad.skill_level ? skillLabel(squad.skill_level) : "Select Level";
+  const squadSkillLabel = squad.skill_level ? skillLabel(squad.skill_level) : canManage ? "Select Level" : "Any Level";
   const squadSkillColor = squad.skill_level ? SQUAD_SKILL_COLORS[squad.skill_level] : canManage ? colors.primary : colors.muted;
-  const genderLabel = squad.gender === "male" ? "Male Only" : squad.gender === "female" ? "Female Only" : "Select Gender";
+  const genderLabel = squad.gender === "male" ? "Male Only" : squad.gender === "female" ? "Female Only" : canManage ? "Select Gender" : "Everyone";
   const genderPillColor = squad.gender === "male" ? GENDER_COLORS.male : squad.gender === "female" ? GENDER_COLORS.female : canManage ? colors.primary : colors.muted;
 
   const sportIconInfo = squad.sports?.name ? getSportIcon(squad.sports.name) : null;
@@ -821,7 +822,7 @@ export default function SquadDetailScreen() {
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingBottom: hasJoined ? 40 : 120 }}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+        refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
       >
 
         {mySquadInvite && !isInviteDismissed(mySquadInvite.id) && (

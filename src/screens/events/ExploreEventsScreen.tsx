@@ -1,4 +1,5 @@
-import { View, Text, FlatList, ScrollView, Pressable, RefreshControl, Alert } from "react-native";
+import PullToRefresh from "../../components/PullToRefresh";
+import { View, Text, FlatList, ScrollView, Pressable, Alert } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
@@ -83,7 +84,9 @@ function EventCard({
               {event.event_type}{event.location ? ` · ${event.location}` : ""} · {active.length} member{active.length !== 1 ? "s" : ""}
             </Text>
             <View className="flex-row" style={{ marginTop: 8 }}>
-              {isClosedToJoins && !hasJoined ? (
+              {hasEventEnded(event.event_date, event.end_date, event.end_time) ? (
+                <BrandPill label="Ended" kind="mute" />
+              ) : isClosedToJoins && !hasJoined ? (
                 <BrandPill label="Closed" kind="mute" />
               ) : !isMyEvent && isGenderRestricted ? (
                 <BrandPill label={event.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
@@ -279,7 +282,7 @@ export default function ExploreEventsScreen() {
           data={events ?? []}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 20, paddingTop: 4, gap: 8 }}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+          refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
           ListEmptyComponent={
             debouncedSearch || locationTags.length > 0 || listFilter !== "all" || distanceKmFilter != null ? (
               <View className="items-center mt-16" style={{ gap: 12 }}>

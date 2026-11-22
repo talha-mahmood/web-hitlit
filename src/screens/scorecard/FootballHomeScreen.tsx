@@ -1,9 +1,10 @@
+import PullToRefresh from "../../components/PullToRefresh";
 import { useMemo, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandButton, BrandCrest } from "../../components/BrandForm";
 import { BrandPill } from "../../components/HomeWideCards";
-import { View, Text, Pressable, FlatList, Alert, RefreshControl, ScrollView } from "react-native";
+import { View, Text, Pressable, FlatList, Alert, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -58,6 +59,9 @@ function MatchCard({
   onDelete: () => void;
 }) {
   const isLive = match.status === "IN_PROGRESS";
+  // Full time reached but the scorer hasn't ended the match (or started
+  // extra time) yet — not really "live", so it isn't labelled that way.
+  const awaitingResult = isLive && (match.phase === "FULL_TIME" || match.phase === "EXTRA_TIME_FULL_TIME");
   const score = useMemo(() => computeCurrentScore(match), [match]);
   const dateLabel = new Date(match.created_at).toLocaleDateString("en-PK", {
     day: "numeric",
@@ -75,7 +79,9 @@ function MatchCard({
       <View className="bg-surface border border-border overflow-hidden" style={{ borderRadius: 18, position: "relative" }}>
 
         <View className="flex-row items-center justify-between px-4 pt-3 pb-2">
-          {isLive ? (
+          {awaitingResult ? (
+            <BrandPill label="Full-Time" kind="line" />
+          ) : isLive ? (
             <View className="flex-row items-center" style={{ gap: 5 }}>
               <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.blaze }} />
               <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14, letterSpacing: 1.2, color: colors.primaryDark }}>LIVE</Text>
@@ -84,7 +90,7 @@ function MatchCard({
             <BrandPill label="Completed" kind="line" />
           )}
           {isLive && (
-            <Text className="text-muted text-sm">{PHASE_SHORT_LABEL[match.phase as Phase] ?? ""}</Text>
+            <Text className="text-muted text-sm">{awaitingResult ? "Result pending" : PHASE_SHORT_LABEL[match.phase as Phase] ?? ""}</Text>
           )}
           <Pressable onPress={onDelete} hitSlop={8} accessibilityLabel="Delete match" style={{ marginLeft: 10 }}>
             <Ionicons name="trash-outline" size={15} color={colors.muted} />
@@ -186,7 +192,7 @@ export default function FootballHomeScreen() {
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => navigation.navigate("ScorecardHome")} />
           <BrandHeaderTitle title="Football" subtitle="Track and manage matches" />
-          <BrandHeaderPill active icon="add" label="New Match" onPress={() => navigation.navigate("ScorecardHome")} />
+          <BrandHeaderPill active icon="add" label="New Match" onPress={() => navigation.navigate("FootballNewMatch")} />
         </View>
         <View style={{ marginTop: 16, marginHorizontal: -16, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 18 }}>
@@ -223,7 +229,7 @@ export default function FootballHomeScreen() {
           keyExtractor={(item) => `${item.id}:${item.status}`}
           removeClippedSubviews={false}
           contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 30, gap: 10 }}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+          refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
           ListFooterComponent={
             <View
               className="items-center"
@@ -232,11 +238,11 @@ export default function FootballHomeScreen() {
               <View className="items-center justify-center" style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: colors.primaryLight, marginBottom: 10 }}>
                 <Ionicons name="trophy-outline" size={24} color={colors.primaryDark} />
               </View>
-              <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 21, textTransform: "uppercase" }}>No more matches yet</Text>
+              <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 21, textTransform: "uppercase" }}>No matches yet</Text>
               <Text className="text-muted text-center" style={{ fontSize: 12, lineHeight: 17, marginTop: 6 }}>
                 Create a new match to start keeping score and track your games here.
               </Text>
-              <BrandButton label="New Match" icon="add" small onPress={() => navigation.navigate("ScorecardHome")} style={{ marginTop: 14, paddingHorizontal: 18 }} />
+              <BrandButton label="New Match" icon="add" small onPress={() => navigation.navigate("FootballNewMatch")} style={{ marginTop: 14, paddingHorizontal: 18 }} />
             </View>
           }
           renderItem={({ item }) => (

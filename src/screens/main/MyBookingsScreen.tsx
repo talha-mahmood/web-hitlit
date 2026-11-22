@@ -1,3 +1,4 @@
+import PullToRefresh from "../../components/PullToRefresh";
 import { useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
@@ -6,8 +7,7 @@ import {
   Text,
   FlatList,
   Pressable,
-  RefreshControl,
-} from "react-native";
+  } from "react-native";
 import { SunsetBackdrop } from "../../components/GradientFill";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -181,7 +181,7 @@ export default function MyBookingsScreen() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, flexGrow: 1 }}
           refreshControl={
-            <RefreshControl
+            <PullToRefresh
               refreshing={isRefetching}
               onRefresh={refetch}
               tintColor={colors.primary}
