@@ -16,6 +16,11 @@ import CalendarPickerModal from "../../components/CalendarPickerModal";
 import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import type { ImagePickerAsset } from "expo-image-picker";
+import { useQueryClient } from "@tanstack/react-query";
+import CreateImagePickerCard, { uploadCreatedImage } from "../../components/CreateImagePickerCard";
+import { BrandGameTile } from "../../components/BrandSportVisual";
+import { supabase } from "../../lib/supabase";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import { addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
 
@@ -60,6 +65,8 @@ export default function HostEventScreen() {
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
   const createEvent = useCreateEvent();
+  const queryClient = useQueryClient();
+  const [imageAsset, setImageAsset] = useState<ImagePickerAsset | null>(null);
 
   const [name, setName] = useState("");
   const [eventType, setEventType] = useState("");
@@ -133,8 +140,20 @@ export default function HostEventScreen() {
         dailyHours: null,
       });
 
-      // No icon is auto-generated; it's left null (a plain placeholder
-      // shows instead) until the host picks or generates one from Edit.
+      // Optional custom image — uploaded once the event exists (event-icons
+      // RLS checks the owner via this row). None picked → icon_url stays
+      // null and the generated visual shows. A failed upload doesn't undo
+      // the create.
+      if (imageAsset) {
+        try {
+          const iconUrl = await uploadCreatedImage(imageAsset, "event-icons", event.id);
+          const { error: iconError } = await supabase.from("events").update({ icon_url: iconUrl }).eq("id", event.id);
+          if (iconError) throw new Error(iconError.message);
+          queryClient.invalidateQueries({ queryKey: ["events"] });
+        } catch (iconErr) {
+          Alert.alert("Image not uploaded", getFriendlyErrorMessage(iconErr, "Your event was created, but the image couldn't be uploaded."));
+        }
+      }
       navigation.replace("EventDetail", { eventId: event.id });
     } catch (err) {
       Alert.alert("Error", getFriendlyErrorMessage(err, "Could not create event. Please try again."));
@@ -155,6 +174,14 @@ export default function HostEventScreen() {
       </BrandHeader>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View style={{ marginBottom: 18 }}>
+          <CreateImagePickerCard
+            asset={imageAsset}
+            onChange={setImageAsset}
+            title={name.trim() || "Your Event"}
+            preview={<BrandGameTile id={name.trim() || "new-event"} sport={eventType} size={64} />}
+          />
+        </View>
         <FieldLabel label="Event Name" required />
         <UnderlineRow>
           <TextInput

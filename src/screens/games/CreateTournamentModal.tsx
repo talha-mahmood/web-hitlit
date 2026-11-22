@@ -23,6 +23,11 @@ import { createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams"
 import { createPools } from "../../lib/api/tournamentPools";
 import { generateMatches, generatePoolMatches } from "../../lib/api/tournamentMatches";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import type { ImagePickerAsset } from "expo-image-picker";
+import { useQueryClient } from "@tanstack/react-query";
+import CreateImagePickerCard, { uploadCreatedImage } from "../../components/CreateImagePickerCard";
+import { BrandGameTile } from "../../components/BrandSportVisual";
+import { supabase } from "../../lib/supabase";
 import { useSelectPulse } from "../../lib/useSelectPulse";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import type { Database } from "../../types/database.types";
@@ -169,6 +174,8 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
   const createGame = useCreateGame();
+  const queryClient = useQueryClient();
+  const [imageAsset, setImageAsset] = useState<ImagePickerAsset | null>(null);
   const { data: sports } = useSports();
 
   const [title, setTitle] = useState("");
@@ -275,6 +282,19 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
         season: null,
       });
 
+      // Optional custom image — see CreateGameModal. Uploaded once the
+      // tournament exists; none picked → the generated visual shows.
+      if (imageAsset) {
+        try {
+          const iconUrl = await uploadCreatedImage(imageAsset, "game-icons", game.id);
+          const { error: iconError } = await supabase.from("games").update({ icon_url: iconUrl }).eq("id", game.id);
+          if (iconError) throw new Error(iconError.message);
+          queryClient.invalidateQueries({ queryKey: ["games"] });
+        } catch (iconErr) {
+          Alert.alert("Image not uploaded", getFriendlyErrorMessage(iconErr, "Your tournament was created, but the image couldn't be uploaded. You can add it from Edit."));
+        }
+      }
+
       navigation.replace("TournamentMatches", { gameId: game.id });
       navigatedAway = true;
       onClose();
@@ -326,6 +346,14 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
         title="Create Tournament"
         footer={<BrandButton label="Create Tournament" onPress={handleCreate} loading={submitting} />}
       >
+        <View style={{ marginBottom: 14 }}>
+          <CreateImagePickerCard
+            asset={imageAsset}
+            onChange={setImageAsset}
+            title={title.trim() || "Your Tournament"}
+            preview={<BrandGameTile id={title.trim() || "new-tournament"} sport={selectedSportName} size={64} />}
+          />
+        </View>
         <BrandLabel required>Tournament Name</BrandLabel>
         <BrandInputBox>
           <TextInput

@@ -13,6 +13,11 @@ import { useAuthStore } from "../../store/authStore";
 import { colors, primaryButtonShadow } from "../../constants/theme";
 import type { SquadsStackParamList } from "../../navigation/SquadsStackNavigator";
 import { getSportIcon } from "../../lib/sportIcons";
+import type { ImagePickerAsset } from "expo-image-picker";
+import CreateImagePickerCard, { uploadCreatedImage } from "../../components/CreateImagePickerCard";
+import { BrandSquadTile } from "../../components/BrandSportVisual";
+import { supabase } from "../../lib/supabase";
+import { useQueryClient } from "@tanstack/react-query";
 import LocationMapPicker from "../../components/LocationMapPicker";
 import CalendarPickerModal from "../../components/CalendarPickerModal";
 import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
@@ -107,6 +112,7 @@ export default function CreateSquadScreen() {
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
   const createSquad = useCreateSquad();
+  const queryClient = useQueryClient();
   const { data: sports } = useSports();
 
   const [groupType, setGroupType] = useState<SquadGroupType>(params?.presetType ?? "team");
@@ -137,6 +143,7 @@ export default function CreateSquadScreen() {
   const [startDatePickerVisible, setStartDatePickerVisible] = useState(false);
   const [endDatePickerVisible, setEndDatePickerVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [imageAsset, setImageAsset] = useState<ImagePickerAsset | null>(null);
 
   const selectedSportName = sports?.find((s) => s.id === sportId)?.name ?? null;
 
@@ -219,9 +226,22 @@ export default function CreateSquadScreen() {
         dailyHours: null,
         trainingCampType: isTrainingCampLocked ? trainingCampType.trim() : null,
       });
-      // Navigate the instant the group exists — no icon is auto-generated;
-      // it's left null (a plain placeholder shows instead) until the owner
-      // picks or generates one from Edit.
+      // A custom image (optional) uploads once the group exists — the
+      // squad-icons bucket checks ownership via this row. Without one,
+      // icon_url stays null and the generated visual shows everywhere.
+      // A failed upload doesn't undo the create; the owner can add the
+      // image later from Edit.
+      if (imageAsset) {
+        try {
+          const iconUrl = await uploadCreatedImage(imageAsset, "squad-icons", squad.id);
+          const { error: iconError } = await supabase.from("squads").update({ icon_url: iconUrl }).eq("id", squad.id);
+          if (iconError) throw new Error(iconError.message);
+          queryClient.invalidateQueries({ queryKey: ["squads"] });
+          queryClient.invalidateQueries({ queryKey: ["myOwnedSquads"] });
+        } catch (iconErr) {
+          Alert.alert("Image not uploaded", getFriendlyErrorMessage(iconErr, `Your ${noun.toLowerCase()} was created, but the image couldn't be uploaded. You can add it from Edit.`));
+        }
+      }
       if (params?.returnTo) {
         navigation.replace("AddTeam", { ...params.returnTo, squadId: squad.id });
       } else {
@@ -252,6 +272,14 @@ export default function CreateSquadScreen() {
       </BrandHeader>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View style={{ marginBottom: 18 }}>
+          <CreateImagePickerCard
+            asset={imageAsset}
+            onChange={setImageAsset}
+            title={name.trim() || `Your ${noun}`}
+            preview={<BrandSquadTile id={name.trim() || "new-squad"} sport={customSportActive ? customSport : selectedSportName} size={64} />}
+          />
+        </View>
         <FieldLabel label={`${noun} Name`} required />
         <UnderlineRow>
           <TextInput

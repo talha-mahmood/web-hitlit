@@ -20,6 +20,11 @@ import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../..
 import { PLAYERS_PER_TEAM_OPTIONS, addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
 import { createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import type { ImagePickerAsset } from "expo-image-picker";
+import { useQueryClient } from "@tanstack/react-query";
+import CreateImagePickerCard, { uploadCreatedImage } from "../../components/CreateImagePickerCard";
+import { BrandGameTile } from "../../components/BrandSportVisual";
+import { supabase } from "../../lib/supabase";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 
 type Nav = NativeStackNavigationProp<GamesStackParamList>;
@@ -130,6 +135,8 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
   const createGame = useCreateGame();
+  const queryClient = useQueryClient();
+  const [imageAsset, setImageAsset] = useState<ImagePickerAsset | null>(null);
   const { data: sports } = useSports();
 
   const [title, setTitle] = useState("");
@@ -231,6 +238,21 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
         poolQualifiersPerGroup: null,
       });
 
+      // Optional custom image — uploaded once the game exists (game-icons
+      // RLS checks the creator via this row). No image → icon_url stays
+      // null and the generated visual shows. A failed upload doesn't undo
+      // the create; it can be added later from Edit.
+      if (imageAsset) {
+        try {
+          const iconUrl = await uploadCreatedImage(imageAsset, "game-icons", game.id);
+          const { error: iconError } = await supabase.from("games").update({ icon_url: iconUrl }).eq("id", game.id);
+          if (iconError) throw new Error(iconError.message);
+          queryClient.invalidateQueries({ queryKey: ["games"] });
+        } catch (iconErr) {
+          Alert.alert("Image not uploaded", getFriendlyErrorMessage(iconErr, "Your game was created, but the image couldn't be uploaded. You can add it from Edit."));
+        }
+      }
+
       navigation.replace("TournamentMatches", { gameId: game.id });
       navigatedAway = true;
       onClose();
@@ -258,6 +280,14 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
         title="Create Game"
         footer={<BrandButton label="Create Game" onPress={handleCreate} loading={submitting} />}
       >
+        <View style={{ marginBottom: 14 }}>
+          <CreateImagePickerCard
+            asset={imageAsset}
+            onChange={setImageAsset}
+            title={title.trim() || "Your Game"}
+            preview={<BrandGameTile id={title.trim() || "new-game"} sport={sports?.find((s) => s.id === sportId)?.name} size={64} />}
+          />
+        </View>
         <BrandLabel required>Game Name</BrandLabel>
         <BrandInputBox>
           <TextInput
