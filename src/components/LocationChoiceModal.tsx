@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Modal, View, Text, Pressable, ScrollView, Alert, KeyboardAvoidingView } from "react-native";
+import { Modal, View, Text, Pressable, ScrollView, Alert } from "react-native";
+import SheetKeyboardAvoidingView from "./SheetKeyboardAvoidingView";
 import { SunsetBackdrop } from "./GradientFill";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -72,7 +73,7 @@ export default function LocationChoiceModal({
           the very frame it measures against — when the sheet's content
           height changed (collapsing the map on "Use This Location") it kept
           re-measuring and the sheet jumped up and down continuously. */}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      <SheetKeyboardAvoidingView style={{ flex: 1 }}>
       <View className="flex-1 bg-black/40 justify-end">
         <View
           className="rounded-t-3xl"
@@ -205,7 +206,7 @@ export default function LocationChoiceModal({
           </ScrollView>
         </View>
       </View>
-      </KeyboardAvoidingView>
+      </SheetKeyboardAvoidingView>
     </Modal>
   );
 }

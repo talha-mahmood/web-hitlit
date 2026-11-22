@@ -211,7 +211,16 @@ function resolveStyle(
         out.fontFamily = weight >= 900 ? "BarlowCondensed-BlackItalic" : "BarlowCondensed-ExtraBoldItalic";
         out.fontWeight = "normal";
         out.fontSize = scaled;
-        if (typeof flat.lineHeight === "number") out.lineHeight = Math.max(flat.lineHeight, Math.round(scaled * 1.08));
+        // No lineHeight on the italic display face. A lineHeight makes Android
+        // lay the label out with its full StaticLayout path, and on Android
+        // 15+ React Native sizes that by the glyphs' visual bounds — the
+        // slanted last letter overhangs the measured box by a pixel, so the
+        // whole last word wraps onto a clipped second line ("SIGN IN WITH
+        // GOOGLE" → "SIGN IN WITH", "USE THIS LOCATION" → "USE THIS").
+        // Without one, a single-line label takes the "boring" one-line path
+        // and is drawn exactly as measured. Clears any lineHeight a text-*
+        // size class supplied; the font's own line height is about the same.
+        out.lineHeight = undefined;
         out.textTransform = "uppercase";
         out.letterSpacing = 0.2;
         out.fontStyle = "normal";
@@ -251,17 +260,10 @@ const BrandText = forwardRef<unknown, TextProps & { className?: string }>(functi
   const merged = (StyleSheet.flatten(override ? [props.style, override] : props.style) ?? {}) as { textTransform?: string };
   const upper = merged.textTransform ? merged.textTransform === "uppercase" : inheritedUpper;
   if (upper) {
-    // textBreakStrategy="simple" (Android only; ignored on iOS): RN measures
-    // a Text's width with a simple line-break pass but Android then draws it
-    // with "highQuality" breaking, which needs a hair more room — with the
-    // wide condensed-italic headline face that shortfall pushed the whole
-    // last word onto a clipped second line ("USE THIS LOCATION" → "USE
-    // THIS"). Drawing with the same strategy it was measured with keeps the
-    // label on one line exactly as measured.
     return (
       <UppercaseContext.Provider value>
         <NestedTextContext.Provider value>
-          <RNText allowFontScaling={false} textBreakStrategy="simple" {...props} ref={ref} style={[props.style, override, { textTransform: "none" }]}>
+          <RNText allowFontScaling={false} {...props} ref={ref} style={StyleSheet.flatten([props.style, override, { textTransform: "none" }])}>
             {upperChildren(props.children)}
           </RNText>
         </NestedTextContext.Provider>

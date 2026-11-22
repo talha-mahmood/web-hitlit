@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, ScrollView, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import SheetKeyboardAvoidingView from "./SheetKeyboardAvoidingView";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, cardShadow } from "../constants/theme";
@@ -288,8 +289,9 @@ export function BrandSheet({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       {/* "padding" on both platforms so a bottom sheet with a text field
-          rises above the keyboard instead of hiding the field. */}
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: "flex-end" }}>
+          rises above the keyboard instead of hiding the field (and, on
+          Android, drops fully back down when it closes). */}
+      <SheetKeyboardAvoidingView style={{ flex: 1, justifyContent: "flex-end" }}>
         <Pressable onPress={onClose} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(5,5,10,0.62)" }} />
         <View className="bg-sheet" style={{ borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingTop: 10, maxHeight, paddingBottom: Math.max(insets.bottom, 16) + 10 }}>
           <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border, alignSelf: "center", marginBottom: 14 }} />
@@ -317,7 +319,7 @@ export function BrandSheet({
           )}
           {footer ? <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>{footer}</View> : null}
         </View>
-      </KeyboardAvoidingView>
+      </SheetKeyboardAvoidingView>
     </Modal>
   );
 }
