@@ -108,6 +108,17 @@ export default function TeamChallengesScreen() {
     return selected;
   }, [challenges, managerIds, route.params?.focusChallengeId, tab]);
 
+  // A fixture is "upcoming" until a few hours after its start time (time to
+  // play and score it); after that, or once it's no longer scheduled, it
+  // moves to History instead of sitting under Fixtures forever.
+  const FIXTURE_GRACE_MS = 3 * 60 * 60 * 1000;
+  const { upcomingFixtures, pastFixtures } = useMemo(() => {
+    const now = Date.now();
+    const isUpcoming = (f: (typeof fixtures)[number]) =>
+      f.status === "scheduled" && new Date(f.scheduled_at).getTime() + FIXTURE_GRACE_MS > now;
+    return { upcomingFixtures: fixtures.filter(isUpcoming), pastFixtures: fixtures.filter((f) => !isUpcoming(f)) };
+  }, [fixtures]);
+
   async function answer(challenge: TeamChallenge, accept: boolean) {
     try {
       await respond.mutateAsync({ challengeId: challenge.id, accept });
@@ -117,12 +128,21 @@ export default function TeamChallengesScreen() {
     }
   }
 
-  async function cancelPending(challenge: TeamChallenge) {
-    try {
-      await cancel.mutateAsync(challenge.id);
-    } catch (error) {
-      Alert.alert("Could not cancel challenge", getFriendlyErrorMessage(error, "Please try again."));
-    }
+  function cancelPending(challenge: TeamChallenge) {
+    Alert.alert("Cancel Challenge", "Cancel this challenge? The other team will be told it's off.", [
+      { text: "Keep", style: "cancel" },
+      {
+        text: "Cancel Challenge",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await cancel.mutateAsync(challenge.id);
+          } catch (error) {
+            Alert.alert("Could not cancel challenge", getFriendlyErrorMessage(error, "Please try again."));
+          }
+        },
+      },
+    ]);
   }
 
   async function refresh() {
@@ -134,7 +154,7 @@ export default function TeamChallengesScreen() {
   const renderFixture = ({ item }: { item: (typeof fixtures)[number] }) => (
     <Pressable onPress={() => navigation.navigate("TeamFixtureDetails", { fixtureId: item.id })} className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 14, marginBottom: 10 }}>
       <Text className="text-muted font-bold" style={{ fontSize: 10.5, letterSpacing: 1.3, textTransform: "uppercase", marginBottom: 12 }}>
-        {item.status === "completed" ? "Completed" : "Confirmed fixture"} · {item.sportName} · {item.match_format}
+        {item.status === "completed" ? "Completed" : item.status === "cancelled" ? "Cancelled" : "Confirmed fixture"} · {item.sportName} · {item.match_format}
       </Text>
       <BrandVsRow home={item.home.name} away={item.away.name} />
       <View className="flex-row items-center" style={{ gap: 5, marginTop: 10 }}>
@@ -220,7 +240,7 @@ export default function TeamChallengesScreen() {
       ) : (
         tab === "fixtures" ? (
           <FlatList
-            data={fixtures}
+            data={upcomingFixtures}
             keyExtractor={(item) => item.id}
             renderItem={renderFixture}
             contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 20, flexGrow: 1 }}
@@ -229,10 +249,13 @@ export default function TeamChallengesScreen() {
             ListEmptyComponent={<View className="flex-1 items-center justify-center py-16"><Ionicons name="trophy-outline" size={42} color={colors.muted} /><Text className="mt-3 text-center text-ink font-semibold">No confirmed fixtures yet</Text><Text className="mt-1 text-center text-muted">Fixtures involving your sports teams will appear here.</Text></View>}
           />
         ) : (
-          <FlatList
-            data={visibleChallenges}
-            keyExtractor={(item) => item.id}
-            renderItem={renderItem}
+          <FlatList<{ kind: "fixture"; fixture: (typeof fixtures)[number] } | { kind: "challenge"; challenge: TeamChallenge }>
+            data={[
+              ...(tab === "history" ? pastFixtures.map((fixture) => ({ kind: "fixture" as const, fixture })) : []),
+              ...visibleChallenges.map((challenge) => ({ kind: "challenge" as const, challenge })),
+            ]}
+            keyExtractor={(row) => (row.kind === "fixture" ? `f-${row.fixture.id}` : row.challenge.id)}
+            renderItem={({ item: row }) => (row.kind === "fixture" ? renderFixture({ item: row.fixture }) : renderItem({ item: row.challenge }))}
             contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 20, flexGrow: 1 }}
             onRefresh={() => void refresh()}
             refreshing={false}

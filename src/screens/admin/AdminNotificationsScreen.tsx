@@ -1,3 +1,5 @@
+import { useMemo } from "react";
+import { collapseNotifications } from "../../lib/collapseNotifications";
 import PullToRefresh from "../../components/PullToRefresh";
 import { View, Text, FlatList, Pressable, Alert } from "react-native";
 import BrandHeader from "../../components/BrandHeader";
@@ -104,9 +106,10 @@ export default function AdminNotificationsScreen() {
   const deleteAll = useDeleteAllNotifications(userId);
 
   const hasUnread = (notifications ?? []).some((n) => !n.is_read);
+  const { visible: visibleNotifications, group } = useMemo(() => collapseNotifications(notifications), [notifications]);
 
   const handlePress = (n: NotificationRow) => {
-    if (!n.is_read) markRead.mutate(n.id);
+    for (const d of group(n)) if (!d.is_read) markRead.mutate(d.id);
     const venueId = resolveVenueId(n);
     if (venueId) {
       navigation.navigate("VenueBookings", { venueId });
@@ -116,7 +119,7 @@ export default function AdminNotificationsScreen() {
   const handleDelete = (n: NotificationRow) => {
     Alert.alert("Delete Notification", "Remove this notification?", [
       { text: "Cancel", style: "cancel" },
-      { text: "Delete", style: "destructive", onPress: () => deleteNotif.mutate(n.id) },
+      { text: "Delete", style: "destructive", onPress: () => group(n).forEach((d) => deleteNotif.mutate(d.id)) },
     ]);
   };
 
@@ -161,7 +164,7 @@ export default function AdminNotificationsScreen() {
         <View className="px-5"><SkeletonCardRows /></View>
       ) : (
         <FlatList
-          data={notifications ?? []}
+          data={visibleNotifications}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ padding: 20, paddingTop: 0 }}
           refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
@@ -176,7 +179,7 @@ export default function AdminNotificationsScreen() {
           }
           renderItem={({ item }) => (
             <NotificationCard
-              notification={item}
+              notification={group(item).some((d) => !d.is_read) ? { ...item, is_read: false } : item}
               onPress={() => handlePress(item)}
               onDelete={() => handleDelete(item)}
             />

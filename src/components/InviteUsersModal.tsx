@@ -78,8 +78,10 @@ export default function InviteUsersModal({
           style={{ maxHeight: MODAL_MAX_HEIGHT, paddingBottom: 32 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
         >
           <View className="flex-row items-center justify-between mb-4">
-            <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 25, lineHeight: 27, textTransform: "uppercase", paddingTop: 2 }}>{title}</Text>
-            <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Close" style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceRaised, alignItems: "center", justifyContent: "center" }}>
+            {/* flex:1 + right margin so a long title wraps instead of pushing
+                the close button off the edge of the sheet. */}
+            <Text className="text-ink" style={{ flex: 1, minWidth: 0, marginRight: 12, fontFamily: "BarlowCondensed-BlackItalic", fontSize: 25, lineHeight: 27, textTransform: "uppercase", paddingTop: 2 }}>{title}</Text>
+            <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Close" style={{ flexShrink: 0, width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceRaised, alignItems: "center", justifyContent: "center" }}>
               <Ionicons name="close" size={16} color={colors.ink} />
             </Pressable>
           </View>

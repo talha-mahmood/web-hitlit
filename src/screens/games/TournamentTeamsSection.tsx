@@ -135,6 +135,7 @@ function TeamCard({
   disabled,
   hasActiveTeamElsewhere,
   isVenueBooked,
+  hasCustomVenue = false,
   onLeave,
   onApprove,
   onReject,
@@ -161,6 +162,8 @@ function TeamCard({
   // Once the venue is actually booked, the roster is fully locked — a
   // joined member can no longer leave (see enforce_team_roster_rules).
   isVenueBooked: boolean;
+  // Game uses a typed-in location rather than an app venue.
+  hasCustomVenue?: boolean;
   onLeave: () => void;
   onApprove: () => void;
   onReject: () => void;
@@ -224,9 +227,14 @@ function TeamCard({
   // that's already PENDING_HOST_APPROVAL/APPROVED — but only before the
   // venue is actually booked (see enforce_team_roster_rules); once booked,
   // the roster is fully locked.
+  // A typed-in (custom) location counts as "booked" the moment the game is
+  // created, so for those games only the server's own lock applies: a
+  // still-FORMING team stays open to leave/remove (enforce_team_roster_rules
+  // only locks PENDING_HOST_APPROVAL/APPROVED teams).
+  const rosterLockedByVenue = isVenueBooked && !(hasCustomVenue && team.status === "FORMING");
   const canLeaveTeam =
     (team.status === "FORMING" || team.status === "PENDING_HOST_APPROVAL" || team.status === "APPROVED") &&
-    !isVenueBooked;
+    !rosterLockedByVenue;
   // "Invite a Player"/"Fill with my Squad" — recruiting into an open slot,
   // available to the host or anyone already on this specific team.
   const canManageRecruiting = isRosterEditable && !isTeamFull && (isHost || isJoinedMember);
@@ -255,7 +263,7 @@ function TeamCard({
   const canHostRemoveMembers =
     isHost &&
     (team.status === "FORMING" || team.status === "PENDING_HOST_APPROVAL") &&
-    !isVenueBooked;
+    !rosterLockedByVenue;
 
   const chatButton = isJoinedMember ? (
     <Pressable
@@ -1101,6 +1109,7 @@ export default function TournamentTeamsSection({
               disabled={disabled}
               hasActiveTeamElsewhere={!!myTeam && myTeam.id !== team.id}
               isVenueBooked={isVenueBooked}
+              hasCustomVenue={!game.venue_id && !!game.custom_venue_name}
               gameClosed={isCompleted}
               onLeave={() => handleLeave(team.id)}
               onApprove={() => handleApprove(team.id)}

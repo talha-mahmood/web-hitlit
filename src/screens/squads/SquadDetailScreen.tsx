@@ -1,3 +1,4 @@
+import { cancelScheduledFixturesForSquad } from "../../lib/api/teamChallenges";
 import PullToRefresh from "../../components/PullToRefresh";
 import { useEffect, useMemo, useRef, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
@@ -689,16 +690,27 @@ export default function SquadDetailScreen() {
   };
 
   const handleDisband = () => {
-    Alert.alert(`Disband ${screenLabel}`, `This will permanently disband the ${nounLower} for everyone. This cannot be undone.`, [
+    // Same wording as the "Delete This …" row that opens it.
+    Alert.alert(`Delete ${screenLabel}`, `This will permanently delete the ${nounLower} for everyone. This cannot be undone.`, [
       { text: "Keep", style: "cancel" },
       {
-        text: "Disband",
+        text: "Delete",
         style: "destructive",
-        onPress: () => {
+        onPress: async () => {
+          // A team's confirmed challenge fixtures go with it — otherwise
+          // their auto-created match game stays live with nobody to cancel it.
+          if (squad.group_type === "team") {
+            try {
+              await cancelScheduledFixturesForSquad(squad.id);
+            } catch (err) {
+              Alert.alert("Error", getFriendlyErrorMessage(err, "Could not cancel this team's fixtures, so it wasn't deleted."));
+              return;
+            }
+          }
           disbandSquad.mutate(squad.id, {
             onSuccess: () => navigation.goBack(),
             onError: (err) =>
-              Alert.alert("Error", getFriendlyErrorMessage(err, "Could not disband.")),
+              Alert.alert("Error", getFriendlyErrorMessage(err, "Could not delete.")),
           });
         },
       },

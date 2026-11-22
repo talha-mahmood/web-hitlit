@@ -316,6 +316,7 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
         onClose={() => setDatePickerVisible(false)}
         value={date}
         title="Select Date"
+        minDateIso={todayIso()}
         onConfirm={(iso) => setDate(iso)}
       />
     </>

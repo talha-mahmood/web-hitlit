@@ -389,7 +389,11 @@ export function BrandVsRow({ home, away, style }: { home?: string | null; away?:
       <BrandCrest name={home} />
       <Text className="text-ink font-bold flex-1" style={{ fontSize: 13 }} numberOfLines={1}>{home ?? "TBD"}</Text>
       <Text style={{ fontFamily: COND_BLACK, fontSize: 16, color: colors.primaryDark }}>VS</Text>
-      <Text className="text-ink font-bold flex-1" style={{ fontSize: 13, textAlign: "right" }} numberOfLines={1}>{away ?? "TBD"}</Text>
+      {/* Right-aligned via the container, not textAlign: on Android a
+          right-aligned Text that gets truncated clips its first letters. */}
+      <View style={{ flex: 1, minWidth: 0, alignItems: "flex-end" }}>
+        <Text className="text-ink font-bold" style={{ fontSize: 13, maxWidth: "100%" }} numberOfLines={1}>{away ?? "TBD"}</Text>
+      </View>
       <BrandCrest name={away} />
     </View>
   );

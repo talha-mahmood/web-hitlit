@@ -987,7 +987,9 @@ export default function GameDetailScreen() {
                     )}
                   </Pressable>
                 )}
-                {!isVenueBooked && (
+                {/* A typed-in location is "booked" from creation, but nothing was
+                  actually reserved — the host can still call the game off. */}
+              {(!isVenueBooked || hasCustomVenue) && (
                   <BrandButton label={`Cancel This ${isTournament ? "Tournament" : "Game"}`} kind="dan" onPress={handleCancel} />
                 )}
               </>

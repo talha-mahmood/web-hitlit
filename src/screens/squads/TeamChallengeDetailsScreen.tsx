@@ -55,14 +55,23 @@ export default function TeamChallengeDetailsScreen() {
     }
   }
 
-  async function handleCancel() {
+  function handleCancel() {
     if (!challenge) return;
-    try {
-      await cancel.mutateAsync(challenge.id);
-      navigation.goBack();
-    } catch (error) {
-      Alert.alert("Could not cancel challenge", getFriendlyErrorMessage(error, "Please try again."));
-    }
+    Alert.alert("Cancel Challenge", "Cancel this challenge? The other team will be told it's off.", [
+      { text: "Keep", style: "cancel" },
+      {
+        text: "Cancel Challenge",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await cancel.mutateAsync(challenge.id);
+            navigation.goBack();
+          } catch (error) {
+            Alert.alert("Could not cancel challenge", getFriendlyErrorMessage(error, "Please try again."));
+          }
+        },
+      },
+    ]);
   }
 
   // Two separate causes of the same flash, both covered here:

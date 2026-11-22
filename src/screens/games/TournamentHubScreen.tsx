@@ -1130,7 +1130,7 @@ function GameManageTab({ gameId }: { gameId: string }) {
   const hasCustomVenue = !!game.custom_venue_name;
   const isVenueBooked = hasLinkedVenue ? !!game.booking_id || game.venue_contacted : hasCustomVenue;
   const showBookVenue = isTeamBased && (hasLinkedVenue || hasCustomVenue);
-  const showSetup = isOpen && (showBookVenue || !isVenueBooked);
+  const showSetup = isOpen && (showBookVenue || !isVenueBooked || hasCustomVenue);
 
   const handleCancel = () => {
     Alert.alert("Cancel Game", "This will cancel the game for all players. This cannot be undone.", [
@@ -1178,7 +1178,9 @@ function GameManageTab({ gameId }: { gameId: string }) {
                   </Text>
                 </Pressable>
               )}
-              {!isVenueBooked && (
+              {/* A typed-in location is "booked" from creation, but nothing was
+                  actually reserved — the host can still call the game off. */}
+              {(!isVenueBooked || hasCustomVenue) && (
                 <Pressable
                   onPress={handleCancel}
                   className="flex-1 flex-row items-center justify-center rounded-full py-3"

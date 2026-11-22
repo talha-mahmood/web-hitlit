@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../constants/theme";
+import SafeTextInput from "./SafeTextInput";
 
 const CYCLE_INTERVAL = 1000;
 const SWIPE_DURATION = 220;
@@ -95,7 +96,7 @@ export default function SearchField({
     >
       <Ionicons name={icon} size={18} color={colors.muted} />
       <View className="flex-1 ml-2" style={{ justifyContent: "center" }}>
-        <TextInput
+        <SafeTextInput
           value={value}
           onChangeText={onChangeText}
           onFocus={() => setFocused(true)}

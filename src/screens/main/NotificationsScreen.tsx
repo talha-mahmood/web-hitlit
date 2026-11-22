@@ -1,5 +1,8 @@
 import PullToRefresh from "../../components/PullToRefresh";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { fetchChallengeTeamNames } from "../../lib/api/teamChallenges";
+import { collapseNotifications } from "../../lib/collapseNotifications";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandPill } from "../../components/HomeWideCards";
@@ -295,29 +298,46 @@ export default function NotificationsScreen() {
     }
   };
 
-  // The same event can arrive several times in a row (e.g. "Tournament
-  // scoring started" once per match, all with identical text) — show those
-  // back-to-back identical rows as one entry. Invites/friend requests are
-  // never merged, since each one carries its own Approve/Decline.
-  const { visibleNotifications, duplicatesById } = useMemo(() => {
-    const visible: NotificationRow[] = [];
-    const dupes = new Map<string, NotificationRow[]>();
-    // Text-level match: the repeats differ only in per-match ids inside
-    // `data`, but their text already names the same game/tournament.
-    const keyOf = (n: NotificationRow) => `${n.type}|${n.title}|${n.body}`;
-    const neverMerge = new Set(["team_invite", "squad_invite", "friend_request"]);
-    for (const n of notifications ?? []) {
-      const prev = visible[visible.length - 1];
-      if (prev && !neverMerge.has(n.type ?? "") && keyOf(prev) === keyOf(n)) {
-        dupes.set(prev.id, [...(dupes.get(prev.id) ?? []), n]);
-      } else {
-        visible.push(n);
-      }
-    }
-    return { visibleNotifications: visible, duplicatesById: dupes };
-  }, [notifications]);
-  const withDuplicates = (n: NotificationRow) => [n, ...(duplicatesById.get(n.id) ?? [])];
+  const { visible: visibleNotifications, group } = useMemo(() => collapseNotifications(notifications), [notifications]);
+  const withDuplicates = group;
   const isGroupUnread = (n: NotificationRow) => withDuplicates(n).some((d) => !d.is_read);
+  // Team names for challenge notifications — the stored text is generic.
+  const challengeIds = useMemo(
+    () =>
+      visibleNotifications
+        .filter((n) => (n.type ?? "").startsWith("team_challenge"))
+        .map((n) => resolveTarget(n).challengeId)
+        .filter((id): id is string => !!id)
+        .sort(),
+    [visibleNotifications]
+  );
+  const { data: challengeNames } = useQuery({
+    queryKey: ["challengeTeamNames", challengeIds],
+    queryFn: () => fetchChallengeTeamNames(challengeIds),
+    enabled: challengeIds.length > 0,
+    staleTime: 60_000,
+  });
+  const withChallengeNames = (n: NotificationRow): NotificationRow => {
+    const id = resolveTarget(n).challengeId;
+    const names = id ? challengeNames?.[id] : undefined;
+    if (!names) return n;
+    // A cancelled confirmed fixture (cancel_team_fixture) can be called off
+    // by either team, and its server text already names the team that did
+    // it — don't overwrite it with the sender-cancelled wording below.
+    const data = n.data as { fixtureId?: unknown } | null | undefined;
+    if (n.type === "team_challenge_cancelled" && data && typeof data === "object" && data.fixtureId) return n;
+    const body =
+      n.type === "team_challenge_received"
+        ? `${names.sender} challenged your team ${names.receiver} to a match.`
+        : n.type === "team_challenge_accepted"
+          ? `${names.receiver} accepted the challenge from ${names.sender}.`
+          : n.type === "team_challenge_declined"
+            ? `${names.receiver} declined the challenge from ${names.sender}.`
+            : n.type === "team_challenge_cancelled"
+              ? `${names.sender} cancelled its challenge to ${names.receiver}.`
+              : n.body;
+    return { ...n, body };
+  };
 
   const handlePress = (n: NotificationRow) => {
     for (const d of withDuplicates(n)) if (!d.is_read) markRead.mutate(d.id);
@@ -477,7 +497,7 @@ export default function NotificationsScreen() {
                   (declineFriendRequest.isPending && declineFriendRequest.variables === friendRequestId)));
             return (
               <NotificationCard
-                notification={isGroupUnread(item) ? { ...item, is_read: false } : item}
+                notification={withChallengeNames(isGroupUnread(item) ? { ...item, is_read: false } : item)}
                 onPress={() => handlePress(item)}
                 onDelete={() => handleDelete(item)}
                 inviteActions={

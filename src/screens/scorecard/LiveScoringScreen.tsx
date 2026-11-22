@@ -1,3 +1,4 @@
+import SafeTextInput from "../../components/SafeTextInput";
 import { Children, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
@@ -857,6 +858,7 @@ function SelectPlayerPanel({
   // suspenders visual feedback, not the only thing preventing it.
   submitting?: boolean;
 }) {
+  const insets = useSafeAreaInsets();
   const [addDraft, setAddDraft] = useState("");
   const [showAdd, setShowAdd] = useState(false);
 
@@ -943,7 +945,7 @@ function SelectPlayerPanel({
 
           {showAdd && (
             <View className="flex-row items-center mt-2" style={{ gap: 8 }}>
-              <TextInput
+              <SafeTextInput
                 value={addDraft}
                 onChangeText={setAddDraft}
                 placeholder="Player name"
@@ -971,7 +973,8 @@ function SelectPlayerPanel({
         <Pressable
           onPress={() => setShowAdd(true)}
           className="absolute bottom-0 left-0 right-0 items-center py-4"
-          style={{ paddingBottom: 28 }}
+          // Clears the system gesture/navigation bar (edge-to-edge Android).
+          style={{ paddingBottom: Math.max(insets.bottom, 12) + 16 }}
         >
           <GradientFill style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
           <Text className="text-jazba-white font-bold tracking-wide">ADD / CREATE PLAYER</Text>

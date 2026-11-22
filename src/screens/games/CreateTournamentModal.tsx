@@ -420,6 +420,7 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
         onClose={() => setStartDatePickerVisible(false)}
         value={startDate}
         title="Select Start Date"
+        minDateIso={todayIso()}
         onConfirm={(iso) => {
           setStartDate(iso);
           if (endDate && endDate < iso) setEndDate(null);
