@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { View, Text, Pressable, ActivityIndicator, TextInput, Modal } from "react-native";
+import { View, Text, Pressable, ActivityIndicator, TextInput, Modal, Keyboard } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { Ionicons } from "@expo/vector-icons";
@@ -336,6 +336,10 @@ export default function LocationMapPicker({
           {webviewLoaded && (
             <Pressable
               onPress={() => {
+                // Close the search keyboard first — the search field is
+                // about to unmount with the collapse, and a keyboard hiding
+                // mid-collapse makes the surrounding layout resize twice.
+                Keyboard.dismiss();
                 onConfirm(picked.lat, picked.lng);
                 // Collapses the picker down to a summary row — the confirm
                 // itself (reverse-geocoding the pin) keeps running in the

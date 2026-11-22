@@ -29,7 +29,7 @@
 //
 // Must be imported once, before anything renders (top of App.tsx). The font
 // files themselves are loaded by useFonts in App.tsx (see BRAND_FONTS).
-import { createContext, forwardRef, useContext } from "react";
+import { createContext, forwardRef, useContext, type ReactNode } from "react";
 import { StyleSheet, type TextInputProps, type TextProps } from "react-native";
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -227,11 +227,47 @@ function resolveStyle(
 const RNText = RN.Text;
 const RNTextInput = RN.TextInput;
 
+// Upper-casing is done on the string itself rather than via the
+// `textTransform: "uppercase"` style: Android measures a Text's width from
+// the *un-transformed* string, so with a wide condensed-italic face the
+// upper-cased label comes out wider than measured and its last word gets
+// dropped ("SIGN IN WITH GOOGLE" rendered as "SIGN IN WITH"). Pre-upper-
+// cased text is measured exactly as drawn. Nested Texts inherit the
+// transform through UppercaseContext, as they would via textTransform.
+const UppercaseContext = createContext(false);
+
+function upperChildren(children: ReactNode): ReactNode {
+  if (typeof children === "string") return children.toUpperCase();
+  if (Array.isArray(children)) return children.map((c) => (typeof c === "string" ? c.toUpperCase() : c));
+  return children;
+}
+
 const BrandText = forwardRef<unknown, TextProps & { className?: string }>(function BrandText(props, ref) {
   const nested = useContext(NestedTextContext);
   const onPrimary = useContext(OnPrimaryContext);
   const onBanner = useContext(OnDarkBannerContext);
+  const inheritedUpper = useContext(UppercaseContext);
   const override = resolveStyle(props.style, props.className, nested, onPrimary, true, onBanner);
+  const merged = (StyleSheet.flatten(override ? [props.style, override] : props.style) ?? {}) as { textTransform?: string };
+  const upper = merged.textTransform ? merged.textTransform === "uppercase" : inheritedUpper;
+  if (upper) {
+    // textBreakStrategy="simple" (Android only; ignored on iOS): RN measures
+    // a Text's width with a simple line-break pass but Android then draws it
+    // with "highQuality" breaking, which needs a hair more room — with the
+    // wide condensed-italic headline face that shortfall pushed the whole
+    // last word onto a clipped second line ("USE THIS LOCATION" → "USE
+    // THIS"). Drawing with the same strategy it was measured with keeps the
+    // label on one line exactly as measured.
+    return (
+      <UppercaseContext.Provider value>
+        <NestedTextContext.Provider value>
+          <RNText allowFontScaling={false} textBreakStrategy="simple" {...props} ref={ref} style={[props.style, override, { textTransform: "none" }]}>
+            {upperChildren(props.children)}
+          </RNText>
+        </NestedTextContext.Provider>
+      </UppercaseContext.Provider>
+    );
+  }
   return (
     <NestedTextContext.Provider value>
       {/* Every screen's card/list layouts are built to tight, hand-tuned
