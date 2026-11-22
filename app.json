@@ -3,7 +3,7 @@
     "name": "HitLit",
     "slug": "hamza-playpal-app",
     "scheme": "playoye",
-    "version": "1.1.2",
+    "version": "1.1.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -21,7 +21,7 @@
     },
     "android": {
       "package": "com.playoye.app",
-      "versionCode": 13,
+      "versionCode": 14,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#0B0B14",
@@ -113,7 +113,8 @@
             "backgroundColor": "#0B0B14"
           }
         }
-      ]
+      ],
+      "./plugins/withOptionalHardwareFeatures"
     ],
     "extra": {
       "eas": {
