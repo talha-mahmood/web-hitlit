@@ -105,7 +105,7 @@ export default function AllGroupsListScreen() {
                   </View>
                 </View>
                 <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>
-                  {item.sports?.name ?? "Sport not set"} · {item.location ?? "Location not set"}
+                  {item.sports?.name ?? item.custom_sport_name ?? "Sport not set"} · {item.location ?? "Location not set"}
                 </Text>
                 <Text className="text-xs mt-1" style={{ color: colors.primaryDark }} numberOfLines={1}>
                   {item.profiles ? `Owner: ${item.profiles.full_name ?? item.profiles.email}` : "Owner unknown"}

@@ -10,6 +10,10 @@ import { getSportImage } from "../lib/sportImages";
 
 type Sport = { id: string; name: string };
 
+// Filter value for "a sport typed in by hand" (clubs only — e.g. MMA), i.e.
+// rows with no sport_id but a custom_sport_name.
+export const OTHER_SPORT_FILTER = "__other__";
+
 // Bottom sheet for the Games list's sport filter — a 2-column grid of sport
 // tiles (icon circle + name), with the picked sport staying local until
 // "Apply Filter" is pressed (so backing out with the X or the backdrop
@@ -20,12 +24,14 @@ export default function SelectSportModal({
   sports,
   selectedSportId,
   onApply,
+  showOther = false,
 }: {
   visible: boolean;
   onClose: () => void;
   sports: Sport[];
   selectedSportId: string | undefined;
   onApply: (sportId: string | undefined) => void;
+  showOther?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState<string | undefined>(selectedSportId);
@@ -76,6 +82,24 @@ export default function SelectSportModal({
           </Pressable>
         );
       })}
+      {showOther && sports.length > 0 && (() => {
+        const selected = draft === OTHER_SPORT_FILTER;
+        return (
+          <Pressable
+            onPress={() => setDraft(selected ? undefined : OTHER_SPORT_FILTER)}
+            className="flex-row items-center"
+            style={{ gap: 10, paddingVertical: 12, paddingHorizontal: 2, borderTopWidth: 1, borderTopColor: colors.border }}
+          >
+            <View className="items-center justify-center" style={{ width: 30, height: 30 }}>
+              <MaterialCommunityIcons name="plus-circle-outline" size={20} color={colors.muted} />
+            </View>
+            <Text className="text-ink font-semibold flex-1" style={{ fontSize: 13.5 }} numberOfLines={1}>
+              Other
+            </Text>
+            <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: selected ? 6 : 2, borderColor: selected ? colors.primary : colors.border }} />
+          </Pressable>
+        );
+      })()}
       {sports.length === 0 && <Text className="text-muted text-sm text-center py-6">No sports found.</Text>}
     </BrandSheet>
   );

@@ -799,7 +799,7 @@ export default function SquadDetailScreen() {
             <View className="flex-row flex-wrap" style={{ gap: 6, marginBottom: 8 }}>
               {[
                 hasEnded ? { label: "Ended", bg: "#5E5E73" } : isClosedToJoins ? { label: "Full", bg: "#B45309" } : { label: "Open", bg: "#15803D" },
-                { label: [screenLabel, squad.sports?.name, squad.training_camp_type].filter(Boolean).join(" · "), bg: "rgba(11,11,20,0.7)" },
+                { label: [screenLabel, squad.sports?.name ?? squad.custom_sport_name, squad.training_camp_type].filter(Boolean).join(" · "), bg: "rgba(11,11,20,0.7)" },
               ].map((c) => (
                 <View key={c.label} style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, backgroundColor: c.bg, justifyContent: "center", borderWidth: c.bg.startsWith("rgba") ? 1 : 0, borderColor: "rgba(255,255,255,0.25)" }}>
                   <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, letterSpacing: 1.1, textTransform: "uppercase", color: "#FFFFFF" }}>{c.label}</Text>

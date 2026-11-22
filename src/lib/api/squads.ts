@@ -62,6 +62,8 @@ export type CreateSquadParams = {
   endTime?: string | null;
   dailyHours?: number | null;
   trainingCampType?: string | null;
+  // Club-only free-text sport (e.g. MMA) when it isn't one of the app's sports.
+  customSportName?: string | null;
 };
 
 // Sport is intentionally excluded — same reasoning as games' UpdateGameParams:
@@ -244,6 +246,9 @@ export async function createSquad(params: CreateSquadParams): Promise<SquadRow> 
       end_time: params.endTime ?? null,
       daily_hours: params.dailyHours ?? null,
       training_camp_type: params.trainingCampType ?? null,
+      // Only sent when set, so creating a normal team/club never depends on
+      // the custom_sport_name column existing.
+      ...(params.customSportName ? { custom_sport_name: params.customSportName } : {}),
     })
     .select()
     .single();

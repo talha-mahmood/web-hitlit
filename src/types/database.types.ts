@@ -3005,6 +3005,7 @@ export type Database = {
           start_date: string | null
           start_time: string | null
           training_camp_type: string | null
+          custom_sport_name: string | null
           updated_at: string
         }
         Insert: {
@@ -3030,6 +3031,7 @@ export type Database = {
           start_date?: string | null
           start_time?: string | null
           training_camp_type?: string | null
+          custom_sport_name?: string | null
           updated_at?: string
         }
         Update: {
@@ -3055,6 +3057,7 @@ export type Database = {
           start_date?: string | null
           start_time?: string | null
           training_camp_type?: string | null
+          custom_sport_name?: string | null
           updated_at?: string
         }
         Relationships: [

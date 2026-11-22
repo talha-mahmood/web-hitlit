@@ -122,6 +122,11 @@ export default function CreateSquadScreen() {
   const noun = isTrainingCampLocked ? "Training Camp" : groupType === "club" ? "Club" : "Team";
   const [sportId, setSportId] = useState<string | null>(params?.presetSportId ?? null);
   const lockSport = !!params?.lockSport;
+  // Clubs can be for a sport the app doesn't list (MMA, boxing, kabaddi…) —
+  // "Other" lets the creator type it in instead of picking a sport chip.
+  const [useCustomSport, setUseCustomSport] = useState(false);
+  const [customSport, setCustomSport] = useState("");
+  const customSportActive = groupType === "club" && !lockSport && useCustomSport;
   const [name, setName] = useState("");
   const [trainingCampType, setTrainingCampType] = useState("");
   const [location, setLocation] = useState<string | null>(null);
@@ -153,7 +158,11 @@ export default function CreateSquadScreen() {
       Alert.alert("Invalid Name", `${noun} name must be ${NAME_REQUIREMENT_HINT}.`);
       return;
     }
-    if (!isTrainingCampLocked && !sportId) {
+    if (customSportActive && !customSport.trim()) {
+      Alert.alert("Missing Info", "Please enter the sport.");
+      return;
+    }
+    if (!isTrainingCampLocked && !customSportActive && !sportId) {
       Alert.alert("Missing Info", "Please select a sport.");
       return;
     }
@@ -192,7 +201,8 @@ export default function CreateSquadScreen() {
       const squad = await createSquad.mutateAsync({
         ownerId: userId,
         name: capitalizeFirstLetter(name),
-        sportId,
+        sportId: customSportActive ? null : sportId,
+        customSportName: customSportActive ? capitalizeFirstLetter(customSport.trim()) : null,
         // Dropped from this simplified form — "Select Level"/"Select
         // Gender" become tappable placeholders on the squad's own page
         // instead, same pattern Create Tournament's "Select Level"/"Select
@@ -297,12 +307,38 @@ export default function CreateSquadScreen() {
                       icon={ic.icon}
                       iconSet="mci"
                       label={s.name}
-                      selected={sportId === s.id}
-                      onPress={() => setSportId(s.id)}
+                      selected={!customSportActive && sportId === s.id}
+                      onPress={() => {
+                        setSportId(s.id);
+                        setUseCustomSport(false);
+                      }}
                     />
                   );
                 })}
+                {groupType === "club" && (
+                  <CompactChip
+                    icon="plus-circle-outline"
+                    iconSet="mci"
+                    label="Other"
+                    selected={customSportActive}
+                    onPress={() => setUseCustomSport(true)}
+                  />
+                )}
               </ScrollView>
+            )}
+            {customSportActive && (
+              <View style={{ marginTop: 12 }}>
+                <UnderlineRow>
+                  <TextInput
+                    value={customSport}
+                    onChangeText={setCustomSport}
+                    placeholder="Enter sport, e.g. MMA, Boxing"
+                    placeholderTextColor={colors.muted}
+                    maxLength={40}
+                    style={{ color: colors.ink, fontSize: 16, fontWeight: "600", padding: 0 }}
+                  />
+                </UnderlineRow>
+              </View>
             )}
           </View>
         )}

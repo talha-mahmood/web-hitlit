@@ -18,7 +18,7 @@ import { useSports } from "../../hooks/useSports";
 import { useDeviceLocation } from "../../hooks/useDeviceLocation";
 import { distanceKm } from "../../lib/distance";
 import FieldInput from "../../components/FieldInput";
-import SelectSportModal from "../../components/SelectSportModal";
+import SelectSportModal, { OTHER_SPORT_FILTER } from "../../components/SelectSportModal";
 import SelectDistanceModal from "../../components/SelectDistanceModal";
 import SelectLocationModal from "../../components/SelectLocationModal";
 import SelectGroupTypeModal from "../../components/SelectGroupTypeModal";
@@ -112,7 +112,7 @@ function SquadCard({
               {squad.name}
             </Text>
             <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
-              {squad.group_type === "team" ? "Team" : squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Squad"}{squad.sports ? ` · ${squad.sports.name}` : ""} · {active.length}{!!squad.max_players ? `/${squad.max_players}` : ""} {active.length === 1 && !squad.max_players ? "member" : "members"}
+              {squad.group_type === "team" ? "Team" : squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Squad"}{squad.sports ? ` · ${squad.sports.name}` : squad.custom_sport_name ? ` · ${squad.custom_sport_name}` : ""} · {active.length}{!!squad.max_players ? `/${squad.max_players}` : ""} {active.length === 1 && !squad.max_players ? "member" : "members"}
             </Text>
             <View className="flex-row" style={{ marginTop: 8 }}>
               {hasEnded ? (
@@ -189,11 +189,15 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
   const { data: sports } = useSports();
   const { data: squadsData, isLoading, isRefetching, refetch } = useSquads({
     search: debouncedSearch || undefined,
-    sportId: selectedSportId,
+    sportId: selectedSportId === OTHER_SPORT_FILTER ? undefined : selectedSportId,
   });
-  const locationFiltered = locationTags.length > 0
-    ? (squadsData ?? []).filter((s) => matchesLocationQuery([s.location], locationTags))
+  // "Other" = clubs whose sport was typed in by hand (no sport_id).
+  const sportScoped = selectedSportId === OTHER_SPORT_FILTER
+    ? (squadsData ?? []).filter((s) => !s.sport_id && !!s.custom_sport_name)
     : squadsData;
+  const locationFiltered = locationTags.length > 0
+    ? (sportScoped ?? []).filter((s) => matchesLocationQuery([s.location], locationTags))
+    : sportScoped;
   const myScoped = myOnly
     ? (locationFiltered ?? []).filter(
         (s) =>
@@ -381,6 +385,7 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
         onClose={() => setSportSheetOpen(false)}
         sports={sports ?? []}
         selectedSportId={selectedSportId}
+        showOther={lockedGroupType === "club" || !lockedGroupType}
         onApply={(id) => {
           setSelectedSportId(id);
           setSportSheetOpen(false);
