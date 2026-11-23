@@ -77,6 +77,22 @@ export function diffDays(startIso: string, endIso: string): number {
 // that's numerically earlier than the start time (an overnight game whose
 // end_time wrapped past midnight) is treated as having crossed into the
 // next day rather than as a negative duration.
+// Exact length of a Start→End window in minutes (wrapping past midnight).
+export function diffMinutes(startTime: string, endTime: string): number {
+  const [sh, sm] = startTime.split(":").map(Number);
+  const [eh, em] = endTime.split(":").map(Number);
+  let minutes = eh * 60 + em - (sh * 60 + sm);
+  if (minutes < 0) minutes += 24 * 60;
+  return minutes;
+}
+
+// daily_hours is an integer column, so a half-hour window (e.g. 9:30–11:00)
+// is stored rounded up to whole hours; the real start/end times are saved
+// separately and are what the app displays.
+export function dailyHoursForWindow(startTime: string, endTime: string): number {
+  return Math.ceil(diffMinutes(startTime, endTime) / 60);
+}
+
 export function diffHours(startTime: string, endTime: string): number {
   const [sh, sm] = startTime.split(":").map(Number);
   const [eh, em] = endTime.split(":").map(Number);

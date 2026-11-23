@@ -65,8 +65,9 @@ import { getSportIcon } from "../../lib/sportIcons";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { useDismissedInvites } from "../../lib/useDismissedInvites";
 import { hasSquadEnded } from "../../lib/api/squads";
-import { addMinutesWithOverflow, addDays, diffHours } from "../../lib/gameFormHelpers";
+import { addMinutesWithOverflow, addDays, diffMinutes, dailyHoursForWindow } from "../../lib/gameFormHelpers";
 import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
+import EditDescriptionModal from "../../components/EditDescriptionModal";
 
 type DetailRoute = RouteProp<SquadsStackParamList, "SquadDetail">;
 type Nav = NativeStackNavigationProp<SquadsStackParamList, "SquadDetail">;
@@ -312,6 +313,7 @@ export default function SquadDetailScreen() {
   const [levelPickerVisible, setLevelPickerVisible] = useState(false);
   const [genderPickerVisible, setGenderPickerVisible] = useState(false);
   const [timePickerVisible, setTimePickerVisible] = useState(false);
+  const [descriptionVisible, setDescriptionVisible] = useState(false);
   const updateSquad = useUpdateSquad();
 
   const { data: squad, isLoading, error, refetch, isRefetching } = useSquadDetail(params.squadId);
@@ -452,8 +454,8 @@ export default function SquadDetailScreen() {
     // existed has no start_date at all — give it today's date rather than
     // silently no-oping.
     const baseDate = squad.start_date ?? todayIso();
-    const dailyHours = diffHours(startTime, endTime);
-    const dayEnd = addMinutesWithOverflow(startTime, dailyHours * 60);
+    const dailyHours = dailyHoursForWindow(startTime, endTime);
+    const dayEnd = addMinutesWithOverflow(startTime, diffMinutes(startTime, endTime));
     const isMultiDay = !!squad.end_date && squad.end_date !== baseDate;
     const endDateValue = isMultiDay ? squad.end_date : dayEnd.daysOverflow > 0 ? addDays(baseDate, dayEnd.daysOverflow) : null;
     updateSquad.mutate(
@@ -487,7 +489,7 @@ export default function SquadDetailScreen() {
   };
 
   const handleSubmitJoinRequest = (
-    skillLevel: Database["public"]["Enums"]["skill_level_type"],
+    skillLevel: Database["public"]["Enums"]["skill_level_type"] | null,
     location: string
   ) => {
     if (!userId) return;
@@ -952,12 +954,24 @@ export default function SquadDetailScreen() {
         </View>
 
         {/* Description */}
-        {!!squad.description && (
+        {(!!squad.description || canManage) && (
           <View className="px-3.5 mt-6">
-            <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 14 }}>
-              <Text className="text-ink font-black" style={{ fontSize: 17 }}>About this {nounLower}</Text>
-              <Text className="text-ink mt-1.5" style={{ fontSize: 13, lineHeight: 19 }}>{squad.description}</Text>
-            </View>
+            <Pressable
+              disabled={!canManage}
+              onPress={() => setDescriptionVisible(true)}
+              className="bg-surface border border-border"
+              style={{ ...cardShadow, borderRadius: 18, padding: 14 }}
+            >
+              <View className="flex-row items-center" style={{ gap: 8 }}>
+                <Text className="text-ink font-black flex-1" style={{ fontSize: 17 }}>About this {nounLower}</Text>
+                {canManage && !!squad.description ? <Ionicons name="create-outline" size={17} color={colors.primaryDark} /> : null}
+              </View>
+              {squad.description ? (
+                <Text className="text-ink mt-1.5" style={{ fontSize: 13, lineHeight: 19 }}>{squad.description}</Text>
+              ) : (
+                <Text className="font-bold mt-1.5" style={{ fontSize: 13, color: colors.primaryDark }}>Add Description</Text>
+              )}
+            </Pressable>
           </View>
         )}
 
@@ -1297,6 +1311,23 @@ export default function SquadDetailScreen() {
         description="Set your training start time and end time."
         submitting={updateSquad.isPending}
         onConfirm={handleSaveTime}
+      />
+
+      <EditDescriptionModal
+        visible={descriptionVisible}
+        onClose={() => setDescriptionVisible(false)}
+        initialDescription={squad.description ?? ""}
+        description={`Tell players what this ${nounLower} is about.`}
+        submitting={updateSquad.isPending}
+        onConfirm={(description) =>
+          updateSquad.mutate(
+            { ...buildUpdateBase(), description },
+            {
+              onSuccess: () => setDescriptionVisible(false),
+              onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not save the description.")),
+            },
+          )
+        }
       />
     </View>
   );

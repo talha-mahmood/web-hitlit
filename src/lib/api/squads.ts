@@ -307,7 +307,7 @@ export async function setSquadJoinBlocked(squadId: string, blocked: boolean): Pr
 export async function joinSquad(
   squadId: string,
   userId: string,
-  skillLevel: Database["public"]["Enums"]["skill_level_type"],
+  skillLevel: Database["public"]["Enums"]["skill_level_type"] | null,
   location: string
 ): Promise<void> {
   const { error } = await supabase.from("squad_members").insert({

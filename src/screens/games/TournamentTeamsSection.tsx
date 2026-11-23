@@ -526,14 +526,20 @@ function TeamCard({
 // (a trigger on tournament_teams) the moment both teams are approved,
 // mirroring the tournament flow's "Generate Matches" step without needing
 // the host to press anything.
-function HeadToHeadMatchCard({
+//
+// Also shown on the Hub's MANAGE tab (`inManageTab`) for a regular game —
+// there the host gets Go To Scorecard / Enter Score Manually directly too,
+// not only whoever is the assigned scorer.
+export function HeadToHeadMatchCard({
   game,
   isHost,
   teams,
+  inManageTab = false,
 }: {
   game: GameDetail;
   isHost: boolean;
   teams: TournamentTeam[];
+  inManageTab?: boolean;
 }) {
   const navigation = useNavigation<Nav>();
   const { data: matches } = useTournamentMatches(game.id);
@@ -600,7 +606,7 @@ function HeadToHeadMatchCard({
   // Like tournament matches, only the assigned scorer gets score-entry
   // actions. The host can assign or change that scorer until the match is
   // completed; the other game members can watch once a scorecard is linked.
-  const canScore = isAssignedScorer && !!match?.team_a && !!match?.team_b && match.status !== "COMPLETED";
+  const canScore = (isAssignedScorer || (inManageTab && isHost)) && !!match?.team_a && !!match?.team_b && match.status !== "COMPLETED";
   const canSelectScorer = isHost && !!match?.team_a && !!match?.team_b && match.status !== "COMPLETED";
 
   const rosterByTeamId = new Map<string, ScorecardPrefillPlayer[]>();
@@ -726,7 +732,7 @@ function HeadToHeadMatchCard({
   };
 
   return (
-    <View className="mx-4 mt-4 border border-border rounded-2xl bg-surface p-4" style={cardShadow}>
+    <View className={`${inManageTab ? "" : "mx-4 mt-4 "}border border-border rounded-2xl bg-surface p-4`} style={cardShadow}>
       <Pressable
         onPress={linkedScorecardId ? handleWatchScorecard : undefined}
         disabled={!linkedScorecardId}
@@ -783,7 +789,7 @@ function HeadToHeadMatchCard({
           </Pressable>
         </View>
       )}
-      {linkedScorecardId && !isAssignedScorer && (
+      {linkedScorecardId && !isAssignedScorer && !canScore && (
         <Pressable
           onPress={handleWatchScorecard}
           className="mt-2 rounded-lg border border-primary py-2 items-center"

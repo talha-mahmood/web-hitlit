@@ -50,8 +50,9 @@ import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import ChatIcon from "../../components/ChatIcon";
 import { SkeletonDetailHeader } from "../../components/Skeleton";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
-import { addMinutesWithOverflow, addDays, diffHours } from "../../lib/gameFormHelpers";
+import { addMinutesWithOverflow, addDays, diffMinutes, dailyHoursForWindow } from "../../lib/gameFormHelpers";
 import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
+import EditDescriptionModal from "../../components/EditDescriptionModal";
 import { hasEventEnded } from "../../lib/api/events";
 import { useDismissedInvites } from "../../lib/useDismissedInvites";
 
@@ -258,6 +259,7 @@ function EventHomeTab({ eventId }: { eventId: string }) {
   const [confirmingLocation, setConfirmingLocation] = useState(false);
   const [genderPickerVisible, setGenderPickerVisible] = useState(false);
   const [timePickerVisible, setTimePickerVisible] = useState(false);
+  const [descriptionVisible, setDescriptionVisible] = useState(false);
   const joinEvent = useJoinEvent();
   const leaveEvent = useLeaveEvent();
   const updateEvent = useUpdateEvent();
@@ -342,8 +344,8 @@ function EventHomeTab({ eventId }: { eventId: string }) {
     // several calendar days (end_date set at creation) keeps that last
     // day; a single-day one only moves to the next day if the picked
     // Start→End window itself crosses midnight.
-    const dailyHours = diffHours(startTime, endTime);
-    const dayEnd = addMinutesWithOverflow(startTime, dailyHours * 60);
+    const dailyHours = dailyHoursForWindow(startTime, endTime);
+    const dayEnd = addMinutesWithOverflow(startTime, diffMinutes(startTime, endTime));
     const isMultiDay = !!event.end_date && event.end_date !== event.event_date;
     const endDateValue = isMultiDay ? event.end_date : dayEnd.daysOverflow > 0 ? addDays(event.event_date, dayEnd.daysOverflow) : null;
     updateEvent.mutate({
@@ -494,12 +496,24 @@ function EventHomeTab({ eventId }: { eventId: string }) {
         </View>
       </View>
 
-      {!!event.description && (
+      {(!!event.description || canManage) && (
         <View className="px-3.5 mt-6">
-          <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 14 }}>
-            <Text className="text-ink font-black" style={{ fontSize: 17 }}>About this event</Text>
-            <Text className="text-ink mt-1.5" style={{ fontSize: 13, lineHeight: 19 }}>{event.description}</Text>
-          </View>
+          <Pressable
+            disabled={!canManage}
+            onPress={() => setDescriptionVisible(true)}
+            className="bg-surface border border-border"
+            style={{ ...cardShadow, borderRadius: 18, padding: 14 }}
+          >
+            <View className="flex-row items-center" style={{ gap: 8 }}>
+              <Text className="text-ink font-black flex-1" style={{ fontSize: 17 }}>About this event</Text>
+              {canManage && !!event.description ? <Ionicons name="create-outline" size={17} color={colors.primaryDark} /> : null}
+            </View>
+            {event.description ? (
+              <Text className="text-ink mt-1.5" style={{ fontSize: 13, lineHeight: 19 }}>{event.description}</Text>
+            ) : (
+              <Text className="font-bold mt-1.5" style={{ fontSize: 13, color: colors.primaryDark }}>Add Description</Text>
+            )}
+          </Pressable>
         </View>
       )}
 
@@ -637,6 +651,23 @@ function EventHomeTab({ eventId }: { eventId: string }) {
         description="Set your event's start time and end time."
         submitting={updateEvent.isPending}
         onConfirm={handleSaveTime}
+      />
+
+      <EditDescriptionModal
+        visible={descriptionVisible}
+        onClose={() => setDescriptionVisible(false)}
+        initialDescription={event.description ?? ""}
+        description="Tell players what this event is about."
+        submitting={updateEvent.isPending}
+        onConfirm={(description) =>
+          updateEvent.mutate(
+            { ...buildUpdateBase(), description },
+            {
+              onSuccess: () => setDescriptionVisible(false),
+              onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not save the description.")),
+            },
+          )
+        }
       />
     </ScrollView>
   );

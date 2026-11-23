@@ -419,7 +419,7 @@ export default function GameDetailScreen() {
     setShowJoinModal(true);
   };
 
-  const handleSubmitJoinRequest = (skillLevel: Database["public"]["Enums"]["skill_level_type"], location: string) => {
+  const handleSubmitJoinRequest = (skillLevel: Database["public"]["Enums"]["skill_level_type"] | null, location: string) => {
     if (!userId) return;
     joinGame.mutate(
       { gameId: game.id, userId, skillLevel, location },

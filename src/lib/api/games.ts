@@ -389,7 +389,7 @@ export async function updateGame(params: UpdateGameParams): Promise<GameRow> {
 export async function joinGame(
   gameId: string,
   userId: string,
-  skillLevel: Database["public"]["Enums"]["skill_level_type"],
+  skillLevel: Database["public"]["Enums"]["skill_level_type"] | null,
   location: string
 ): Promise<void> {
   const { error } = await supabase.from("game_players").insert({

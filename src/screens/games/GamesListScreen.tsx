@@ -444,7 +444,7 @@ export default function GamesListScreen() {
     );
   };
   const handleSubmitJoinRequest = (
-    skillLevel: Database["public"]["Enums"]["skill_level_type"],
+    skillLevel: Database["public"]["Enums"]["skill_level_type"] | null,
     location: string
   ) => {
     if (!userId || !joinTargetGame) return;

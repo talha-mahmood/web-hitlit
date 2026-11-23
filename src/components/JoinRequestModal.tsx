@@ -83,7 +83,7 @@ export default function JoinRequestModal({
 }: {
   visible: boolean;
   onClose: () => void;
-  onSubmit: (skillLevel: SkillLevel, location: string) => void;
+  onSubmit: (skillLevel: SkillLevel | null, location: string) => void;
   submitting: boolean;
   title?: string;
   subtitle?: string;
@@ -92,10 +92,10 @@ export default function JoinRequestModal({
   const [skillLevel, setSkillLevel] = useState<SkillLevel | null>(null);
   const [location, setLocation] = useState("");
 
-  const canSend = !!skillLevel && !!location.trim();
-
+  // Skill level and location are optional — the request goes out as soon
+  // as Send Request is tapped; whatever was filled in travels with it.
   const handleSend = () => {
-    if (!canSend || !skillLevel) return;
+    if (submitting) return;
     onSubmit(skillLevel, location.trim());
   };
 
@@ -106,16 +106,16 @@ export default function JoinRequestModal({
       onClose={onClose}
       title={title}
       subtitle={subtitle}
-      footer={<BrandButton label="Send Request" kind={canSend ? "pri" : "mute"} onPress={handleSend} disabled={!canSend} loading={submitting} />}
+      footer={<BrandButton label="Send Request" kind="pri" onPress={handleSend} loading={submitting} />}
     >
-      <BrandLabel required>Your Skill Level</BrandLabel>
+      <BrandLabel>Your Skill Level</BrandLabel>
       <BrandSegRow>
         {SKILL_LEVELS.map((sk) => (
           <BrandSeg key={sk.value} label={sk.label} selected={skillLevel === sk.value} onPress={() => setSkillLevel(sk.value)} style={{ flex: 1 }} />
         ))}
       </BrandSegRow>
 
-      <BrandLabel required style={{ marginTop: 14 }}>Your Location</BrandLabel>
+      <BrandLabel style={{ marginTop: 14 }}>Your Location</BrandLabel>
       <LocationPickerField value={location} onChange={setLocation} showPinIcon />
     </BrandSheet>
   );

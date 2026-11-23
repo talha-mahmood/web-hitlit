@@ -147,7 +147,7 @@ export function useJoinSquad() {
     }: {
       squadId: string;
       userId: string;
-      skillLevel: Database["public"]["Enums"]["skill_level_type"];
+      skillLevel: Database["public"]["Enums"]["skill_level_type"] | null;
       location: string;
     }) => joinSquad(squadId, userId, skillLevel, location),
     onSuccess: (_, vars) => {
