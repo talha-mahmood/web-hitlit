@@ -217,7 +217,7 @@ export default function VenuesListScreen() {
           return distanceKm(myCoords.latitude, myCoords.longitude, lat, lng) <= distanceKmFilter;
         })
       : venuesData;
-  const venues =
+  const filteredVenues =
     priceRangeFilter != null
       ? (byDistance ?? []).filter((v) => {
           const prices = v.court.map((c) => c.price_per_hour).filter((p): p is number => p != null);
@@ -228,6 +228,21 @@ export default function VenuesListScreen() {
           return startingPrice >= priceRangeFilter.min && (priceRangeFilter.max == null || startingPrice < priceRangeFilter.max);
         })
       : byDistance;
+  // With no filter/search applied, list venues nearest → farthest from the
+  // user (once their location is known); venues without coordinates go
+  // last. Any active filter keeps the list in its normal order.
+  const noFilterApplied =
+    !search.trim() && !selectedSportId && locationTags.length === 0 && distanceKmFilter == null && priceRangeFilter == null;
+  const venues =
+    noFilterApplied && myCoords && filteredVenues
+      ? [...filteredVenues]
+          .map((v) => ({
+            v,
+            d: v.latitude != null && v.longitude != null ? distanceKm(myCoords.latitude, myCoords.longitude, v.latitude, v.longitude) : Infinity,
+          }))
+          .sort((a, b) => a.d - b.d)
+          .map(({ v }) => v)
+      : filteredVenues;
 
   return (
     <View className="flex-1 bg-app">
