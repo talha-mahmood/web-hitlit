@@ -120,7 +120,10 @@ function VenueListCard({
               </Text>
             </View>
 
-            <View className="flex-row items-center flex-wrap" style={{ gap: 6, marginTop: 9 }}>
+            {/* Sport chips and the View pill share one row — no empty
+                strip above View. */}
+            <View className="flex-row items-center" style={{ gap: 6, marginTop: 9 }}>
+              <View className="flex-row items-center flex-wrap flex-1" style={{ gap: 6 }}>
               {sportNames.slice(0, MAX_SPORT_CHIPS).map((name) => (
                 <View key={name} style={{ backgroundColor: colors.surfaceRaised, paddingHorizontal: 8, height: 22, justifyContent: "center", borderRadius: 6 }}>
                   <Text className="text-ink font-bold" style={{ fontSize: 10.5 }} numberOfLines={1}>{name}</Text>
@@ -131,9 +134,7 @@ function VenueListCard({
                   <Text className="text-ink font-bold" style={{ fontSize: 10.5 }}>+{sportNames.length - MAX_SPORT_CHIPS}</Text>
                 </View>
               )}
-            </View>
-
-            <View className="flex-row justify-end" style={{ marginTop: 8 }}>
+              </View>
               <View className="flex-row items-center" style={{ height: 30, paddingHorizontal: 11, borderRadius: 10, gap: 5, backgroundColor: colors.primaryLight }}>
                 <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14.5, letterSpacing: 0.8, textTransform: "uppercase", color: colors.primaryDark }}>View</Text>
                 <Ionicons name="arrow-forward" size={13} color={colors.primaryDark} />
