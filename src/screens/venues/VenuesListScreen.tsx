@@ -27,6 +27,8 @@ import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import { colors, cardShadow, primaryButtonShadow } from "../../constants/theme";
 import type { VenuesStackParamList } from "../../navigation/VenuesStackNavigator";
+import { useIncrementalList } from "../../hooks/useIncrementalList";
+import ListLoadingFooter from "../../components/ListLoadingFooter";
 
 type VenuesListRouteProp = RouteProp<VenuesStackParamList, "VenuesList">;
 type VenuesListNavigationProp = NativeStackNavigationProp<VenuesStackParamList, "VenuesList">;
@@ -244,6 +246,8 @@ export default function VenuesListScreen() {
           .map(({ v }) => v)
       : filteredVenues;
 
+  const listPage = useIncrementalList(venues ?? []);
+
   return (
     <View className="flex-1 bg-app">
       {/* Brandbook header: title, search and filter pills inside the dark
@@ -351,7 +355,11 @@ export default function VenuesListScreen() {
         </View>
       ) : (
         <FlatList
-          data={venues ?? []}
+          data={listPage.visible}
+          // Cards appear 10 at a time as the list is scrolled.
+          onEndReached={listPage.loadMore}
+          onEndReachedThreshold={0.6}
+          ListFooterComponent={<ListLoadingFooter visible={listPage.hasMore} />}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 20, paddingTop: 4, gap: 8 }}
           refreshControl={

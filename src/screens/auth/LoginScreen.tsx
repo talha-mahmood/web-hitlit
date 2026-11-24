@@ -3,7 +3,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import BrandMark from "../../components/BrandMark";
 import { View, Text, Pressable, Alert, Platform, Modal, ScrollView } from "react-native";
-import Image from "../../components/images/OptimizedImage";
 import * as AppleAuthentication from "expo-apple-authentication";
 import type { Session } from "@supabase/supabase-js";
 import { Ionicons } from "@expo/vector-icons";
@@ -119,11 +118,7 @@ export default function LoginScreen() {
             elevation: 14,
           }}
         >
-          <Image
-            source={require("../../../assets/icon.png")}
-            style={{ width: 68, height: 68, borderRadius: 34 }}
-          />
-          <Text className="text-xl font-extrabold text-ink mt-4 text-center">
+          <Text className="text-xl font-extrabold text-ink text-center">
             Welcome to HitLit
           </Text>
           <Text className="text-muted text-center mt-1.5 text-sm px-2">
@@ -140,7 +135,7 @@ export default function LoginScreen() {
               <View className="bg-surface rounded-full items-center justify-center" style={{ width: 26, height: 26 }}>
                 <GoogleIcon size={16} />
               </View>
-              <Text className="text-jazba-white font-semibold text-base">Sign In with Google</Text>
+              <Text className="text-jazba-white font-semibold text-base">Continue with Google</Text>
             </GradientFill>
           </Pressable>
 

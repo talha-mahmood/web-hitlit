@@ -46,6 +46,8 @@ const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const VENUE_CARD_WIDTH = Math.min(176, Math.round((SCREEN_WIDTH - 14 - 10) * 0.44));
 const SQUAD_CARD_WIDTH = VENUE_CARD_WIDTH + 4;
 const SPORT_TILE_WIDTH = 56;
+// Home's "near you" rows show this many cards at most; "See all" has the rest.
+const NEARBY_MAX_CARDS = 7;
 
 type HomeScreenNavigationProp = CompositeNavigationProp<
   NativeStackNavigationProp<HomeStackParamList, "HomeFeed">,
@@ -130,7 +132,8 @@ function NearbySection<T>({
         <NearbyEmptyRow icon={emptyIcon} label={emptyLabel} />
       ) : horizontal ? (
         <FlatList
-          data={data}
+          // At most 7 cards per "near you" row — the rest are under See all.
+          data={data.slice(0, NEARBY_MAX_CARDS)}
           keyExtractor={(entry) => keyExtractor(entry.item)}
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -141,7 +144,7 @@ function NearbySection<T>({
         />
       ) : (
         <View>
-          {data.slice(0, previewCount).map((entry) => (
+          {data.slice(0, Math.min(previewCount, NEARBY_MAX_CARDS)).map((entry) => (
             <View key={keyExtractor(entry.item)}>{renderItem(entry)}</View>
           ))}
         </View>

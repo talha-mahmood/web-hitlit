@@ -44,6 +44,8 @@ import GradientFill from "../../components/GradientFill";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import CreateTournamentModal from "./CreateTournamentModal";
 import CreateGameModal from "./CreateGameModal";
+import { useIncrementalList } from "../../hooks/useIncrementalList";
+import ListLoadingFooter from "../../components/ListLoadingFooter";
 
 type Nav = NativeStackNavigationProp<GamesStackParamList, "GamesList">;
 type GamesListRoute = RouteProp<GamesStackParamList, "GamesList">;
@@ -458,6 +460,8 @@ export default function GamesListScreen() {
     );
   };
 
+  const listPage = useIncrementalList(games ?? []);
+
   return (
     <View className="flex-1 bg-app">
       {/* Compact dark header; filter, create, and back actions are unchanged. */}
@@ -640,7 +644,11 @@ export default function GamesListScreen() {
         </View>
       ) : (
         <FlatList
-          data={games ?? []}
+          data={listPage.visible}
+          // Cards appear 10 at a time as the list is scrolled.
+          onEndReached={listPage.loadMore}
+          onEndReachedThreshold={0.6}
+          ListFooterComponent={<ListLoadingFooter visible={listPage.hasMore} />}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 20, paddingTop: 4, gap: 10 }}
           refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}

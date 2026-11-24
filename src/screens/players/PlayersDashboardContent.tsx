@@ -13,6 +13,8 @@ import SelectSportModal from "../../components/SelectSportModal";
 import Bouncy from "../../components/Bouncy";
 import FieldInput from "../../components/FieldInput";
 import { SkeletonCardRows } from "../../components/Skeleton";
+import { useIncrementalList } from "../../hooks/useIncrementalList";
+import ListLoadingFooter from "../../components/ListLoadingFooter";
 
 function PlayerRow({
   player,
@@ -143,6 +145,8 @@ export default function PlayersDashboardContent({
     </View>
   );
 
+  const listPage = useIncrementalList(visiblePlayers);
+
   return (
     <>
     {searchAndFilterRow}
@@ -152,7 +156,11 @@ export default function PlayersDashboardContent({
       </View>
     ) : (
       <FlatList
-        data={visiblePlayers}
+        data={listPage.visible}
+        // Cards appear 10 at a time as the list is scrolled.
+        onEndReached={listPage.loadMore}
+        onEndReachedThreshold={0.6}
+        ListFooterComponent={<ListLoadingFooter visible={listPage.hasMore} />}
         keyboardShouldPersistTaps="handled"
         keyExtractor={(item) => item.player.userId}
         style={{ marginHorizontal: 14 }}

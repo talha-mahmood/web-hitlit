@@ -24,6 +24,8 @@ import { distanceKm, formatDistanceKm } from "../../lib/distance";
 import { challengeFormatsForSport } from "../../lib/teamChallengeFormats";
 import type { SquadListItem } from "../../lib/api/squads";
 import type { HomeStackParamList } from "../../navigation/HomeStackNavigator";
+import { useIncrementalList } from "../../hooks/useIncrementalList";
+import ListLoadingFooter from "../../components/ListLoadingFooter";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList, "ChallengeTeams">;
 type Scope = "near" | "city";
@@ -126,6 +128,8 @@ export default function ChallengeTeamsScreen() {
   }
 
   const selectedOpponent = opponent;
+  const listPage = useIncrementalList(teams);
+
   return (
     <View className="flex-1 bg-app">
       {/* Brandbook header: title, My Challenges, search and filter pills. */}
@@ -174,7 +178,11 @@ export default function ChallengeTeamsScreen() {
   function renderTeamList() {
     return (
       <FlatList
-        data={teams}
+        data={listPage.visible}
+        // Cards appear 10 at a time as the list is scrolled.
+        onEndReached={listPage.loadMore}
+        onEndReachedThreshold={0.6}
+        ListFooterComponent={<ListLoadingFooter visible={listPage.hasMore} />}
         keyExtractor={({ team }) => team.id}
         onRefresh={() => void refetch()}
         refreshing={isFetching && !isLoading}

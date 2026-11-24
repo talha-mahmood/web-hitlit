@@ -31,6 +31,8 @@ import { useAuthStore } from "../../store/authStore";
 import { useProfileStore } from "../../store/profileStore";
 import { matchesLocationQuery } from "../../lib/locationFilter";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { useIncrementalList } from "../../hooks/useIncrementalList";
+import ListLoadingFooter from "../../components/ListLoadingFooter";
 
 type Nav = NativeStackNavigationProp<CommunityStackParamList, "ExploreEvents">;
 
@@ -184,6 +186,8 @@ export default function ExploreEventsScreen() {
     );
   };
 
+  const listPage = useIncrementalList(events ?? []);
+
   return (
     <View className="flex-1 bg-app">
       {/* Brandbook header: title, Host, search and filter pills inside the
@@ -279,7 +283,11 @@ export default function ExploreEventsScreen() {
         </View>
       ) : (
         <FlatList
-          data={events ?? []}
+          data={listPage.visible}
+          // Cards appear 10 at a time as the list is scrolled.
+          onEndReached={listPage.loadMore}
+          onEndReachedThreshold={0.6}
+          ListFooterComponent={<ListLoadingFooter visible={listPage.hasMore} />}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 20, paddingTop: 4, gap: 8 }}
           refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}

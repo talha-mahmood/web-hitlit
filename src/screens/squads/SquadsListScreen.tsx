@@ -38,6 +38,8 @@ import { getSportImage } from "../../lib/sportImages";
 import { getSportIcon } from "../../lib/sportIcons";
 import { matchesLocationQuery } from "../../lib/locationFilter";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { useIncrementalList } from "../../hooks/useIncrementalList";
+import ListLoadingFooter from "../../components/ListLoadingFooter";
 
 type Nav = NativeStackNavigationProp<SquadsStackParamList, "SquadsList">;
 
@@ -242,6 +244,8 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
     );
   };
 
+  const listPage = useIncrementalList(squads ?? []);
+
   return (
     <View className="flex-1 bg-app">
       {/* Brandbook header: title, Create, search and the filter pills all
@@ -399,7 +403,11 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
         </View>
       ) : (
         <FlatList
-          data={squads ?? []}
+          data={listPage.visible}
+          // Cards appear 10 at a time as the list is scrolled.
+          onEndReached={listPage.loadMore}
+          onEndReachedThreshold={0.6}
+          ListFooterComponent={<ListLoadingFooter visible={listPage.hasMore} />}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 20, paddingTop: 4, gap: 8 }}
           refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}

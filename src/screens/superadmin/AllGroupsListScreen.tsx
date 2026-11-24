@@ -17,6 +17,8 @@ import SearchField from "../../components/SearchField";
 import { SuperAdminSectionPills, SuperAdminSignOutPill } from "../../components/SuperAdminSectionSwitcher";
 import NotificationBell from "../../components/NotificationBell";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { useIncrementalList } from "../../hooks/useIncrementalList";
+import ListLoadingFooter from "../../components/ListLoadingFooter";
 
 type Nav = NativeStackNavigationProp<SuperAdminStackParamList, "AllGroupsList">;
 
@@ -58,6 +60,8 @@ export default function AllGroupsListScreen() {
     );
   };
 
+  const listPage = useIncrementalList(squads ?? []);
+
   return (
     <View className="flex-1 bg-app">
       {/* Brandbook superadmin header: caption + title, bell, Sign Out,
@@ -81,7 +85,11 @@ export default function AllGroupsListScreen() {
         <View className="px-3.5"><SkeletonCardRows /></View>
       ) : (
         <FlatList
-          data={squads ?? []}
+          data={listPage.visible}
+          // Cards appear 10 at a time as the list is scrolled.
+          onEndReached={listPage.loadMore}
+          onEndReachedThreshold={0.6}
+          ListFooterComponent={<ListLoadingFooter visible={listPage.hasMore} />}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 40, gap: 10 }}
           refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
