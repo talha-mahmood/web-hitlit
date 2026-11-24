@@ -40,7 +40,6 @@ import { useCreatePoll } from "../../hooks/usePolls";
 import { containsObjectionableContent } from "../../lib/contentFilter";
 import { useGameDetail } from "../../hooks/useGames";
 import { useTournamentTeams } from "../../hooks/useTournamentTeams";
-import { useMentionSearch } from "../../hooks/useMentions";
 import {
   findActiveMentionTrigger,
   insertMention,
@@ -113,8 +112,7 @@ function BubbleFill({
 // Someone or some team that can be @tagged in this chat.
 type TagOption = MentionCandidate & { subtitle: string; avatar: string | null };
 
-// The @tag dropdown above the composer: this game's teams and players
-// first, then any other player found by name.
+// The @tag dropdown above the composer: this game's teams and players.
 function TagSuggestions({ options, onSelect }: { options: TagOption[]; onSelect: (option: TagOption) => void }) {
   if (options.length === 0) return null;
   return (
@@ -189,7 +187,9 @@ function TaggedMessageText({
           <Text
             key={i}
             onPress={() => onPressMention(segment.mention)}
-            style={{ fontWeight: "800", color: mentionColor }}
+            // Explicit Inter Bold: inside the own (Blaze) bubble a plain bold
+            // weight would switch to the upper-cased display face.
+            style={{ fontFamily: "Inter-Bold", color: mentionColor }}
           >
             {segment.text}
           </Text>
@@ -348,7 +348,9 @@ export default function GameChatScreen() {
 
   const messages = (allMessages ?? []).filter((m) => !blockedIds?.has(m.sender_id));
 
-  // Who can be tagged: this game's teams and everyone on them / in it.
+  // Who can be tagged: only people who can actually read this chat (hosts,
+  // joined players, members of approved teams) and those approved teams —
+  // same rule as the chat's own access (game_messages_select_participant).
   const { data: game } = useGameDetail(params.gameId);
   const { data: teams } = useTournamentTeams(params.gameId);
   const localTagOptions = useMemo<TagOption[]>(() => {
@@ -360,7 +362,7 @@ export default function GameChatScreen() {
       out.push({ entityType: "player", entityId: id, displayName: name, subtitle, avatar: avatar ?? null });
     };
     for (const t of teams ?? []) {
-      if (t.status === "REJECTED") continue;
+      if (t.status !== "APPROVED") continue;
       const joined = t.tournament_team_members.filter((m) => m.status === "JOINED");
       const name = soloAwareTeamName(t.name, t.tournament_team_members.map((m) => ({ status: m.status, full_name: m.profiles?.full_name })));
       out.push({
@@ -374,7 +376,7 @@ export default function GameChatScreen() {
       });
     }
     for (const t of teams ?? []) {
-      if (t.status === "REJECTED") continue;
+      if (t.status !== "APPROVED") continue;
       for (const m of t.tournament_team_members) {
         if (m.status !== "JOINED") continue;
         addPlayer(m.user_id, m.profiles?.full_name, m.profiles?.avatar, `Player · ${t.name}`);
@@ -393,8 +395,6 @@ export default function GameChatScreen() {
   const cursorInConfirmedTag = !!rawTrigger && tagMentions.some((m) => m.startIndex === rawTrigger.atIndex);
   const tagTrigger = rawTrigger && (cursor.start === justInsertedEnd || cursorInConfirmedTag) ? null : rawTrigger;
   const tagQuery = tagTrigger?.query ?? "";
-  // Any other player in the app, by name, once at least 2 letters are typed.
-  const { data: playerSearch } = useMentionSearch(tagQuery.trim().length >= 2 ? tagQuery : "", "player");
   const tagOptions = useMemo<TagOption[]>(() => {
     if (!tagTrigger) return [];
     const q = tagQuery.trim();
@@ -404,13 +404,9 @@ export default function GameChatScreen() {
           q
         )
       : localTagOptions;
-    const localIds = new Set(local.map((o) => `${o.entityType}:${o.entityId}`));
-    const others = (playerSearch ?? [])
-      .filter((p) => p.entityId !== userId && !localIds.has(`player:${p.entityId}`) && !localTagOptions.some((o) => o.entityId === p.entityId))
-      .map((p) => ({ entityType: "player" as const, entityId: p.entityId, displayName: p.displayName, subtitle: "Player", avatar: p.avatar ?? null }));
-    return [...local, ...others].slice(0, 20);
+    return local.slice(0, 20);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tagTrigger?.atIndex, tagQuery, localTagOptions, playerSearch, userId]);
+  }, [tagTrigger?.atIndex, tagQuery, localTagOptions]);
 
   const handleChangeDraft = (next: string) => {
     setDraft(next);
