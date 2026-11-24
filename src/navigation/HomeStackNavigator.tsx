@@ -29,6 +29,7 @@ import TeamChallengeDetailsScreen from "../screens/squads/TeamChallengeDetailsSc
 import TeamFixtureDetailsScreen from "../screens/squads/TeamFixtureDetailsScreen";
 import PlayersDashboardScreen from "../screens/players/PlayersDashboardScreen";
 import PlayerProfileScreen from "../screens/players/PlayerProfileScreen";
+import FollowingListScreen from "../screens/players/FollowingListScreen";
 import ManualScoreScreen from "../screens/scorecard/ManualScoreScreen";
 import NewMatchScreen from "../screens/scorecard/NewMatchScreen";
 import LiveScoringScreen from "../screens/scorecard/LiveScoringScreen";
@@ -82,6 +83,7 @@ export type HomeStackParamList = {
   PlayersDashboard: undefined;
   // sportId/sportName: set when opened from Top Players with a sport filter on.
   PlayerProfile: { userId: string; sportId?: string; sportName?: string };
+  FollowingList: { userId: string; name?: string };
   DirectChat: { friendshipId: string; otherUserId?: string; otherUserName?: string };
   ManualScore: ManualScoreParams;
   NewMatch: { prefill?: ScorecardPrefill; teamFixture?: TeamFixturePrefill } | undefined;
@@ -148,6 +150,7 @@ export default function HomeStackNavigator() {
       <Stack.Screen name="AddTeam" component={AddTeamScreen} />
       <Stack.Screen name="PlayersDashboard" component={PlayersDashboardScreen} />
       <Stack.Screen name="PlayerProfile" component={PlayerProfileScreen} />
+      <Stack.Screen name="FollowingList" component={FollowingListScreen} />
       <Stack.Screen name="DirectChat" component={DirectChatScreen} />
       <Stack.Screen name="ManualScore" component={ManualScoreScreen} />
       <Stack.Screen name="NewMatch" component={NewMatchScreen} />

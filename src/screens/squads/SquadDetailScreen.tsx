@@ -30,7 +30,10 @@ import {
 import LocationMapPicker from "../../components/LocationMapPicker";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import { useSquadChatUnreadCount } from "../../hooks/useSquadMessages";
-import { usePendingSquadInvites, useRespondToSquadInvite, useMyOwnedSquads } from "../../hooks/useSquadTeamFill";
+import { useSquadFollowState, useToggleSquadFollow } from "../../hooks/useSquadFollows";
+import { usePendingSquadInvites, useRespondToSquadInvite, useMyOwnedSquads, useAcceptSquadTeamInvite } from "../../hooks/useSquadTeamFill";
+import AcceptTeamInviteModal from "../../components/AcceptTeamInviteModal";
+import type { GameSquadInviteWithGame } from "../../lib/api/squadTeamFill";
 import {
   useMyPendingSquadInvite,
   useCreateSquadInvite,
@@ -318,6 +321,9 @@ export default function SquadDetailScreen() {
 
   const { data: squad, isLoading, error, refetch, isRefetching } = useSquadDetail(params.squadId);
   const { data: chatUnreadCount } = useSquadChatUnreadCount(squad?.id, userId);
+  // Teams and clubs can be followed, same as a player.
+  const { data: followState } = useSquadFollowState(userId, squad?.id);
+  const toggleFollow = useToggleSquadFollow(squad?.id, userId);
   const joinSquad = useJoinSquad();
   const leaveSquad = useLeaveSquad();
   const disbandSquad = useDisbandSquad();
@@ -333,6 +339,10 @@ export default function SquadDetailScreen() {
   const declineInvite = useDeclineSquadInvite(params.squadId);
   const { data: gameInvites } = usePendingSquadInvites(params.squadId);
   const respondToGameInvite = useRespondToSquadInvite(params.squadId);
+  const acceptTeamSlotInvite = useAcceptSquadTeamInvite(params.squadId);
+  // A game/tournament's "Invite Team" invite being accepted with a player
+  // picker (the team has more or fewer members than the slot needs).
+  const [teamSlotInvite, setTeamSlotInvite] = useState<GameSquadInviteWithGame | null>(null);
   const { data: myManagedTeams = [], refetch: refetchMyManagedTeams } = useMyOwnedSquads(params.showChallengeCta ? userId : undefined);
   const myManagedTeamIds = useMemo(() => myManagedTeams.map((t) => t.id).sort(), [myManagedTeams]);
   const { data: myChallenges = [] } = useTeamChallenges(params.showChallengeCta ? myManagedTeamIds : []);
@@ -598,6 +608,41 @@ export default function SquadDetailScreen() {
     }
   };
 
+  // "Invite Team" (one team slot of a game/tournament): exactly the right
+  // number of members → accept straight away; otherwise pick who plays /
+  // add the missing players first.
+  const submitTeamSlotInvite = (invite: GameSquadInviteWithGame, memberUserIds: string[], manualNames: string[]) => {
+    acceptTeamSlotInvite.mutate(
+      { inviteId: invite.id, gameId: invite.game_id, memberUserIds, manualNames },
+      {
+        onSuccess: () => {
+          setTeamSlotInvite(null);
+          Alert.alert("Team added", `${squad?.name ?? "Your team"} has joined "${invite.games?.title ?? "the game"}".`);
+        },
+        onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not accept this invite.")),
+      }
+    );
+  };
+
+  const handleAcceptTeamSlotInvite = (invite: GameSquadInviteWithGame) => {
+    const memberIds = (squad?.squad_members ?? [])
+      .filter((m) => m.status === "ACTIVE" && !!m.user_id)
+      .map((m) => m.user_id as string);
+    const required = invite.games?.players_per_team ?? null;
+    if (required == null || memberIds.length === required) {
+      Alert.alert(
+        "Accept Invite",
+        `Add ${required == null ? "all members" : `all ${required} players`} of ${squad?.name ?? "your team"} to "${invite.games?.title ?? "this game"}"?`,
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Accept", onPress: () => submitTeamSlotInvite(invite, memberIds, []) },
+        ]
+      );
+      return;
+    }
+    setTeamSlotInvite(invite);
+  };
+
   const handleRespondGameInvite = (inviteId: string, accept: boolean) => {
     respondToGameInvite.mutate(
       { inviteId, accept },
@@ -769,6 +814,8 @@ export default function SquadDetailScreen() {
   const screenLabel =
     squad.group_type === "team" ? "Team" : squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Squad";
   const nounLower = screenLabel.toLowerCase();
+  // Followers exist for teams and clubs (not groups / training camps).
+  const isFollowable = squad.group_type === "team" || squad.group_type === "club";
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -785,6 +832,46 @@ export default function SquadDetailScreen() {
           <View className="flex-row items-center" style={{ gap: 8 }}>
             <BrandIconButton onPress={() => navigation.goBack()} style={{ backgroundColor: "rgba(11,11,20,0.55)" }} />
             <View className="flex-1" />
+            {isFollowable && !isOwner && !!userId && (
+              <Pressable
+                onPress={() =>
+                  toggleFollow.mutate(!followState?.isFollowing, {
+                    onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not update follow.")),
+                  })
+                }
+                disabled={toggleFollow.isPending}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={followState?.isFollowing ? `Unfollow ${nounLower}` : `Follow ${nounLower}`}
+              >
+                {followState?.isFollowing ? (
+                  <View
+                    className="flex-row items-center justify-center"
+                    style={{ height: 38, paddingHorizontal: 12, gap: 5, borderRadius: 12, backgroundColor: "rgba(11,11,20,0.55)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}
+                  >
+                    {toggleFollow.isPending ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <Ionicons name="checkmark" size={15} color="#FFFFFF" />
+                        <Text className="text-xs font-bold" style={{ color: "#FFFFFF" }}>Following</Text>
+                      </>
+                    )}
+                  </View>
+                ) : (
+                  <GradientFill className="flex-row items-center justify-center" style={{ height: 38, paddingHorizontal: 12, gap: 5, borderRadius: 12 }}>
+                    {toggleFollow.isPending ? (
+                      <ActivityIndicator size="small" color="white" />
+                    ) : (
+                      <>
+                        <Ionicons name="add" size={15} color="white" />
+                        <Text className="text-xs font-bold text-jazba-white">Follow</Text>
+                      </>
+                    )}
+                  </GradientFill>
+                )}
+              </Pressable>
+            )}
             {(isOwner || hasJoined) && (
               <Pressable
                 onPress={() => navigation.navigate("SquadChat", { squadId: squad.id, squadName: squad.name })}
@@ -889,6 +976,14 @@ export default function SquadDetailScreen() {
               <View className="bg-surface border border-border flex-1" style={{ ...cardShadow, borderRadius: 18, padding: 12 }}>
                 <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 28, color: emptySlots > 0 ? colors.primaryDark : colors.muted }}>{emptySlots}</Text>
                 <Text className="text-muted font-bold" style={{ fontSize: 10, letterSpacing: 1.2, textTransform: "uppercase", marginTop: 4 }}>Spots Left</Text>
+              </View>
+            )}
+            {isFollowable && (
+              <View className="bg-surface border border-border flex-1" style={{ ...cardShadow, borderRadius: 18, padding: 12 }}>
+                <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 28 }}>{followState?.followerCount ?? 0}</Text>
+                <Text className="text-muted font-bold" style={{ fontSize: 10, letterSpacing: 1.2, textTransform: "uppercase", marginTop: 4 }}>
+                  {(followState?.followerCount ?? 0) === 1 ? "Follower" : "Followers"}
+                </Text>
               </View>
             )}
           </View>
@@ -1110,12 +1205,19 @@ export default function SquadDetailScreen() {
                 <View key={invite.id} className="flex-row items-center border border-border rounded-xl px-3 py-2.5 mb-2" style={{ gap: 10 }}>
                   <View className="flex-1">
                     <Text className="text-ink text-sm font-medium" numberOfLines={1}>{invite.games?.title ?? "Game"}</Text>
-                    <Text className="text-muted text-xs mt-0.5">{invite.games?.game_type === "TOURNAMENT" ? "Tournament" : "Game"}</Text>
+                    <Text className="text-muted text-xs mt-0.5">
+                      {invite.games?.game_type === "TOURNAMENT" ? "Tournament" : "Game"}
+                      {invite.team_id && invite.games?.players_per_team ? ` · ${invite.games.players_per_team} players needed` : ""}
+                    </Text>
                   </View>
-                  <Pressable onPress={() => handleRespondGameInvite(invite.id, false)} disabled={respondToGameInvite.isPending} className="rounded-lg px-3 py-2 bg-gray-100">
+                  <Pressable onPress={() => handleRespondGameInvite(invite.id, false)} disabled={respondToGameInvite.isPending || acceptTeamSlotInvite.isPending} className="rounded-lg px-3 py-2 bg-gray-100">
                     <Text className="text-muted text-xs font-semibold">Decline</Text>
                   </Pressable>
-                  <Pressable onPress={() => handleRespondGameInvite(invite.id, true)} disabled={respondToGameInvite.isPending} style={primaryButtonShadow}>
+                  <Pressable
+                    onPress={() => (invite.team_id ? handleAcceptTeamSlotInvite(invite) : handleRespondGameInvite(invite.id, true))}
+                    disabled={respondToGameInvite.isPending || acceptTeamSlotInvite.isPending}
+                    style={primaryButtonShadow}
+                  >
                     <GradientFill className="rounded-lg px-3 py-2">
                       <Text className="text-jazba-white text-xs font-semibold">Accept</Text>
                     </GradientFill>
@@ -1232,6 +1334,18 @@ export default function SquadDetailScreen() {
           setChallengeManagerModalVisible(false);
           navigation.navigate("CreateSquad", { presetType: "team", lockType: true, presetSportId: squad.sport_id ?? undefined, lockSport: true });
         }}
+      />
+
+      <AcceptTeamInviteModal
+        visible={!!teamSlotInvite}
+        onClose={() => setTeamSlotInvite(null)}
+        gameTitle={teamSlotInvite?.games?.title ?? "This game"}
+        requiredCount={teamSlotInvite?.games?.players_per_team ?? 0}
+        members={activeMembers
+          .filter((m) => !!m.user_id)
+          .map((m) => ({ userId: m.user_id as string, name: m.profiles?.full_name ?? null, avatar: m.profiles?.avatar ?? null }))}
+        submitting={acceptTeamSlotInvite.isPending}
+        onSubmit={(memberUserIds, manualNames) => teamSlotInvite && submitTeamSlotInvite(teamSlotInvite, memberUserIds, manualNames)}
       />
 
       <TeamChallengeComposerModal

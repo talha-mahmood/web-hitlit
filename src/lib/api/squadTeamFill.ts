@@ -11,6 +11,9 @@ export type GameSquadInvite = {
   invited_by: string;
   status: InviteStatus;
   created_at: string;
+  // Set when the host invited this team into one specific team slot of a
+  // team-based game/tournament (the "Invite Team" button on a team card).
+  team_id?: string | null;
 };
 
 export type GameSquadInviteWithSquad = GameSquadInvite & {
@@ -18,7 +21,12 @@ export type GameSquadInviteWithSquad = GameSquadInvite & {
 };
 
 export type GameSquadInviteWithGame = GameSquadInvite & {
-  games: { id: string; title: string; game_type: Database["public"]["Enums"]["game_type_type"] } | null;
+  games: {
+    id: string;
+    title: string;
+    game_type: Database["public"]["Enums"]["game_type_type"];
+    players_per_team: number | null;
+  } | null;
 };
 
 // Squad owner registers exactly the required number of active squad
@@ -70,11 +78,14 @@ export async function squadFillGameSlots(gameId: string, squadId: string, member
 // invite a squad to come fill an empty team/open slots. This only sends a
 // notification-style invite; accepting doesn't itself register anyone —
 // the squad owner still completes the fill via the functions above.
-export async function sendGameSquadInvite(gameId: string, squadId: string, invitedBy: string): Promise<void> {
+export async function sendGameSquadInvite(gameId: string, squadId: string, invitedBy: string, teamId?: string): Promise<void> {
   const { error } = await supabase.from("game_squad_invites").insert({
     game_id: gameId,
     squad_id: squadId,
     invited_by: invitedBy,
+    // Only sent for a team-slot invite, so the older whole-game invite keeps
+    // working exactly as before.
+    ...(teamId ? { team_id: teamId } : {}),
   });
   if (error) {
     if (isUniqueViolation(error)) {
@@ -97,7 +108,7 @@ export async function fetchGameSquadInvitesForGame(gameId: string): Promise<Game
 export async function fetchPendingSquadInvites(squadId: string): Promise<GameSquadInviteWithGame[]> {
   const { data, error } = await supabase
     .from("game_squad_invites")
-    .select("*, games(id, title, game_type)")
+    .select("*, games(id, title, game_type, players_per_team)")
     .eq("squad_id", squadId)
     .eq("status", "pending")
     .order("created_at", { ascending: false });
@@ -110,5 +121,18 @@ export async function respondToSquadInvite(inviteId: string, accept: boolean): P
     .from("game_squad_invites")
     .update({ status: accept ? "accepted" : "declined" })
     .eq("id", inviteId);
+  if (error) throw new Error(error.message);
+}
+
+// The invited team's owner/host accepts a team-slot invite: the chosen
+// active members (plus typed-in names for any spots the team can't fill)
+// are added to that slot and it's approved straight away — see
+// accept_squad_team_invite.
+export async function acceptSquadTeamInvite(inviteId: string, memberUserIds: string[], manualNames: string[]): Promise<void> {
+  const { error } = await supabase.rpc("accept_squad_team_invite", {
+    p_invite_id: inviteId,
+    p_member_user_ids: memberUserIds,
+    p_manual_names: manualNames,
+  });
   if (error) throw new Error(error.message);
 }

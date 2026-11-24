@@ -7,6 +7,7 @@ import {
   fetchGameChatUnreadCount,
   type GameMessage,
 } from "../lib/api/gameMessages";
+import type { Mention } from "../lib/mentionParser";
 import { supabase } from "../lib/supabase";
 import { uniqueChannelName } from "../lib/realtimeChannel";
 
@@ -54,8 +55,19 @@ export function useGameMessages(gameId: string) {
 export function useSendGameMessage(gameId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ senderId, message, parentId, pollId }: { senderId: string; message: string; parentId?: string; pollId?: string }) =>
-      sendGameMessage(gameId, senderId, message, parentId, pollId),
+    mutationFn: ({
+      senderId,
+      message,
+      parentId,
+      pollId,
+      mentions,
+    }: {
+      senderId: string;
+      message: string;
+      parentId?: string;
+      pollId?: string;
+      mentions?: Mention[];
+    }) => sendGameMessage(gameId, senderId, message, parentId, pollId, mentions),
     // Don't rely only on the realtime INSERT to show the sender's own
     // message — when that event doesn't arrive the message was saved but
     // stayed invisible until the chat was reopened. Refetching is harmless

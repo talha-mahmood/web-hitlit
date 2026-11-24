@@ -17,7 +17,7 @@ import { useProfileStore } from "../../store/profileStore";
 import { useAuthStore } from "../../store/authStore";
 import { useProfileStats } from "../../hooks/useProfileStats";
 import { usePlayerPublicProfile } from "../../hooks/usePlayers";
-import { useFollowState } from "../../hooks/usePlayerFollows";
+import { useFollowState, useFollowingList } from "../../hooks/usePlayerFollows";
 import { useFriendsList } from "../../hooks/useFriends";
 import { computeRating, computeRankingRating, getRatingTierInfo } from "../../lib/playerRating";
 import PlayerStatCards from "../../components/PlayerStatCards";
@@ -229,6 +229,8 @@ export default function ProfileScreen() {
   const importedForFilter = importedTotalsForFilter(importedBySport, filterSportId);
   const sportsPlayed = addImportedToBreakdown(allSportsProfile?.sportBreakdown ?? [], importedBySport, allSports);
   const { data: followState } = useFollowState(userId, userId);
+  const { data: following } = useFollowingList(userId);
+  const followingCount = (following?.players.length ?? 0) + (following?.teams.length ?? 0) + (following?.clubs.length ?? 0);
   const { data: friends } = useFriendsList(userId);
   // Same tab-set resolution PlayerProfileScreen uses when viewing someone
   // else's profile — the Overview/Statistics/etc. tabs show real content
@@ -418,6 +420,18 @@ export default function ProfileScreen() {
                   </Text>
                   <Ionicons name="chevron-forward" size={10} color="rgba(255,255,255,0.75)" />
                 </Pressable>
+                {!!userId && (
+                  <Pressable
+                    onPress={() => navigation.navigate("FollowingList", { userId, name: profile?.full_name ?? undefined })}
+                    className="flex-row items-center mt-1"
+                    style={{ gap: 4 }}
+                    hitSlop={6}
+                  >
+                    <Ionicons name="heart-outline" size={10} color="rgba(255,255,255,0.75)" />
+                    <Text style={{ fontSize: 10, color: "rgba(255,255,255,0.75)" }}>{followingCount} following</Text>
+                    <Ionicons name="chevron-forward" size={10} color="rgba(255,255,255,0.75)" />
+                  </Pressable>
+                )}
               </View>
             </View>
             </View>

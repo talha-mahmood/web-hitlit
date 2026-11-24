@@ -4,7 +4,9 @@
 // and reused identically by both the main feed composer and the reply
 // thread composer.
 
-export type MentionEntityType = "player" | "game" | "tournament" | "squad" | "event";
+// "team" is one of a game/tournament's own teams (tournament_teams) — only
+// taggable inside that game's chat.
+export type MentionEntityType = "player" | "game" | "tournament" | "squad" | "event" | "team";
 
 // What gets frozen into a comment's `mentions` jsonb column at send/edit
 // time — entityId is what navigation and "does this still exist" checks

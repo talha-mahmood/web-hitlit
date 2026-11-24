@@ -12,8 +12,11 @@ import {
   squadPartnerships,
   squadRosterAggregates,
   squadMvpPoints,
+  squadWinLossRecord,
   type RosterAggregateRow,
 } from "../lib/squadCricketStats";
+import { mergeTeamOverview, type ImportedTeamStats } from "../lib/importedTeamStats";
+import { useImportedTeamStatsRows } from "../hooks/useImportedTeamStats";
 import type { SquadDetail } from "../lib/api/squads";
 import { SkeletonCardRows } from "./Skeleton";
 
@@ -111,10 +114,29 @@ function PartnershipCard({ row }: { row: ReturnType<typeof squadPartnerships>[nu
   );
 }
 
-function TeamSection({ matches, teamName }: { matches: NonNullable<ReturnType<typeof useSquadCricketMatches>["data"]>; teamName: string }) {
+function TeamSection({
+  matches,
+  teamName,
+  imported,
+}: {
+  matches: NonNullable<ReturnType<typeof useSquadCricketMatches>["data"]>;
+  teamName: string;
+  // Career numbers a superadmin imported for this team (Import Team) —
+  // merged into the Overview numbers below.
+  imported: ImportedTeamStats | null;
+}) {
   const [sub, setSub] = useState<TeamSub>("Overview");
   const figures = useMemo(() => computeSquadFigures(matches, teamName), [matches, teamName]);
-  const overview = useMemo(() => squadTeamOverviewStats(figures), [figures]);
+  const overview = useMemo(
+    () =>
+      mergeTeamOverview(
+        squadTeamOverviewStats(figures),
+        squadWinLossRecord(figures, "batFirst"),
+        squadWinLossRecord(figures, "bowlFirst"),
+        imported
+      ),
+    [figures, imported]
+  );
   const chasedDefended = useMemo(() => squadChasedDefended(figures), [figures]);
   const partnerships = useMemo(() => squadPartnerships(matches, teamName), [matches, teamName]);
 
@@ -131,6 +153,7 @@ function TeamSection({ matches, teamName }: { matches: NonNullable<ReturnType<ty
           <View className="flex-row" style={{ gap: 10 }}>
             <StatBox label="Lost" value={overview.lost} />
             <StatBox label="Tie" value={overview.tied} />
+            {imported ? <StatBox label="Draw" value={overview.draw} /> : null}
             <StatBox label="NR" value={overview.noResult} />
           </View>
 
@@ -307,6 +330,12 @@ export default function SquadTeamStatistics({ squad }: { squad: SquadDetail }) {
   const [bowlMetric, setBowlMetric] = useState<BowlMetric>("Most Wickets");
   const [fieldMetric, setFieldMetric] = useState<FieldMetric>("Catches");
   const { data: matches, isLoading } = useSquadCricketMatches(squad.name, squad.sport_id);
+  const { data: importedRows } = useImportedTeamStatsRows(squad.id);
+  // The imported sheet for this team's own sport (Hard Ball / Tape Ball).
+  const imported = useMemo(
+    () => (importedRows ?? []).find((r) => r.sport_id === squad.sport_id)?.stats ?? null,
+    [importedRows, squad.sport_id]
+  );
 
   const memberNames = squad.squad_members.filter((m) => m.status === "ACTIVE").map((m) => m.profiles?.full_name).filter((n): n is string => !!n);
   const roster = useMemo(() => (matches ? squadRosterAggregates(matches, memberNames) : []), [matches, memberNames]);
@@ -336,7 +365,7 @@ export default function SquadTeamStatistics({ squad }: { squad: SquadDetail }) {
         )}
       </View>
 
-      {tab === "TEAM" && <TeamSection matches={matches} teamName={squad.name} />}
+      {tab === "TEAM" && <TeamSection matches={matches} teamName={squad.name} imported={imported} />}
 
       {tab === "BAT" && (
         <View className="mt-4">

@@ -1610,6 +1610,7 @@ export type Database = {
           deleted_at: string | null
           game_id: string
           id: string
+          mentions: Json | null
           message: string
           parent_id: string | null
           poll_id: string | null
@@ -1622,6 +1623,7 @@ export type Database = {
           deleted_at?: string | null
           game_id: string
           id?: string
+          mentions?: Json | null
           message: string
           parent_id?: string | null
           poll_id?: string | null
@@ -1634,6 +1636,7 @@ export type Database = {
           deleted_at?: string | null
           game_id?: string
           id?: string
+          mentions?: Json | null
           message?: string
           parent_id?: string | null
           poll_id?: string | null
@@ -1747,6 +1750,7 @@ export type Database = {
           invited_by: string
           squad_id: string
           status: Database["public"]["Enums"]["game_invite_status_type"]
+          team_id: string | null
           updated_at: string
         }
         Insert: {
@@ -1756,6 +1760,7 @@ export type Database = {
           invited_by: string
           squad_id: string
           status?: Database["public"]["Enums"]["game_invite_status_type"]
+          team_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -1765,6 +1770,7 @@ export type Database = {
           invited_by?: string
           squad_id?: string
           status?: Database["public"]["Enums"]["game_invite_status_type"]
+          team_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -2790,6 +2796,87 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      squad_follows: {
+        Row: {
+          created_at: string
+          follower_id: string
+          squad_id: string
+        }
+        Insert: {
+          created_at?: string
+          follower_id: string
+          squad_id: string
+        }
+        Update: {
+          created_at?: string
+          follower_id?: string
+          squad_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "squad_follows_follower_id_fkey"
+            columns: ["follower_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "squad_follows_squad_id_fkey"
+            columns: ["squad_id"]
+            isOneToOne: false
+            referencedRelation: "squads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      squad_imported_cricket_stats: {
+        Row: {
+          created_at: string
+          id: string
+          imported_by: string | null
+          source_file_name: string | null
+          sport_id: string
+          squad_id: string
+          stats: Json
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          imported_by?: string | null
+          source_file_name?: string | null
+          sport_id: string
+          squad_id: string
+          stats: Json
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          imported_by?: string | null
+          source_file_name?: string | null
+          sport_id?: string
+          squad_id?: string
+          stats?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "squad_imported_cricket_stats_squad_id_fkey"
+            columns: ["squad_id"]
+            isOneToOne: false
+            referencedRelation: "squads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "squad_imported_cricket_stats_sport_id_fkey"
+            columns: ["sport_id"]
+            isOneToOne: false
+            referencedRelation: "sports"
             referencedColumns: ["id"]
           },
         ]
@@ -4254,6 +4341,10 @@ export type Database = {
       accept_event_invite: { Args: { p_invite_id: string }; Returns: undefined }
       accept_game_invite: { Args: { p_invite_id: string }; Returns: undefined }
       accept_squad_invite: { Args: { p_invite_id: string }; Returns: undefined }
+      accept_squad_team_invite: {
+        Args: { p_invite_id: string; p_member_user_ids: string[]; p_manual_names?: string[] }
+        Returns: undefined
+      }
       accept_team_invite: { Args: { p_invite_id: string }; Returns: undefined }
       add_manual_game_player: {
         Args: { p_game_id: string; p_name: string }

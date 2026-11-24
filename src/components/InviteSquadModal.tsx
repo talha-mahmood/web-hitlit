@@ -31,6 +31,8 @@ export default function InviteSquadModal({
   alreadyInvitedSquadIds,
   onInvite,
   title = "Invite a Team",
+  sportId,
+  description,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -38,12 +40,15 @@ export default function InviteSquadModal({
   alreadyInvitedSquadIds: string[];
   onInvite: (squadId: string, squadName: string) => void;
   title?: string;
+  // Only teams of this sport (a team-slot invite from a game/tournament).
+  sportId?: string | null;
+  description?: string;
 }) {
   const insets = useSafeAreaInsets();
   const [search, setSearch] = useState("");
   const noun = title.replace(/^Invite an? /i, "");
   const nounLower = noun.toLowerCase();
-  const { data: squads, isLoading } = useSquads({ search: search || undefined, groupType: NOUN_TO_GROUP_TYPE[noun] });
+  const { data: squads, isLoading } = useSquads({ search: search || undefined, groupType: NOUN_TO_GROUP_TYPE[noun], sportId: sportId ?? undefined });
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -60,14 +65,18 @@ export default function InviteSquadModal({
             style={{ paddingBottom: 32 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
           >
             <View className="flex-row items-center justify-between mb-1">
-              <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 25, lineHeight: 27, textTransform: "uppercase", paddingTop: 2 }}>{title}</Text>
+              {/* Upper-cased here rather than with textTransform — Android
+                  measured the lower-case width and cut the last word off. */}
+              <Text className="text-ink flex-1" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 25, lineHeight: 30, paddingTop: 2 }} numberOfLines={1}>
+                {title.toUpperCase()}
+              </Text>
               <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Close" style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceRaised, alignItems: "center", justifyContent: "center" }}>
               <Ionicons name="close" size={16} color={colors.ink} />
             </Pressable>
             </View>
             <Text className="text-muted text-sm mb-2">
-              Search for a {nounLower} and invite it to join — its owner completes the actual join once
-              they see the invite.
+              {description ??
+                `Search for a ${nounLower} and invite it to join — its owner completes the actual join once they see the invite.`}
             </Text>
 
             <SearchField

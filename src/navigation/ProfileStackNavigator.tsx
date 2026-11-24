@@ -14,6 +14,7 @@ import SquadDetailScreen from "../screens/squads/SquadDetailScreen";
 import SquadChatScreen from "../screens/squads/SquadChatScreen";
 import EditSquadScreen from "../screens/squads/EditSquadScreen";
 import PlayerProfileScreen from "../screens/players/PlayerProfileScreen";
+import FollowingListScreen from "../screens/players/FollowingListScreen";
 import DirectChatScreen from "../screens/players/DirectChatScreen";
 import FriendsListScreen from "../screens/players/FriendsListScreen";
 import VenueDetailScreen from "../screens/venues/VenueDetailScreen";
@@ -64,6 +65,7 @@ export type ProfileStackParamList = {
   // PlayerProfile, so every screen shared across stacks can navigate to it
   // the same way regardless of which tab it was opened from.
   PlayerProfile: { userId: string; sportId?: string; sportName?: string };
+  FollowingList: { userId: string; name?: string };
   DirectChat: { friendshipId: string; otherUserId?: string; otherUserName?: string };
   // The logged-in user's own accepted friends — entry point is a row on
   // ProfileScreen itself (next to the follower count).
@@ -114,6 +116,7 @@ export default function ProfileStackNavigator() {
       <Stack.Screen name="SquadChat" component={SquadChatScreen} />
       <Stack.Screen name="EditSquad" component={EditSquadScreen} />
       <Stack.Screen name="PlayerProfile" component={PlayerProfileScreen} />
+      <Stack.Screen name="FollowingList" component={FollowingListScreen} />
       <Stack.Screen name="DirectChat" component={DirectChatScreen} />
       <Stack.Screen name="FriendsList" component={FriendsListScreen} />
       <Stack.Screen name="VenueDetail" component={VenueDetailScreen} />

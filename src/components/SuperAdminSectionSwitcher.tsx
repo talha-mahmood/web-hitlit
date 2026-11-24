@@ -11,13 +11,13 @@ import { signOutGoogle } from "../lib/googleAuth";
 import { signOutWithPushCleanup } from "../lib/pushNotifications";
 
 type Nav = NativeStackNavigationProp<SuperAdminStackParamList>;
-type SectionKey = "venues" | "games" | "groups" | "events" | "moderation" | "users" | "import";
+type SectionKey = "venues" | "games" | "groups" | "events" | "moderation" | "users" | "import" | "importTeam";
 
 const ITEMS: {
   key: SectionKey;
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
-  screen: "AllVenuesList" | "AllGamesList" | "AllGroupsList" | "AllEventsList" | "AdminModeration" | "AllUsersList" | "ImportPlayerProfile";
+  screen: "AllVenuesList" | "AllGamesList" | "AllGroupsList" | "AllEventsList" | "AdminModeration" | "AllUsersList" | "ImportPlayerProfile" | "ImportTeamStats";
 }[] = [
   { key: "venues", label: "Venues", icon: "business-outline", screen: "AllVenuesList" },
   { key: "games", label: "Games", icon: "trophy-outline", screen: "AllGamesList" },
@@ -26,6 +26,7 @@ const ITEMS: {
   { key: "moderation", label: "Reports", icon: "flag-outline", screen: "AdminModeration" },
   { key: "users", label: "Users", icon: "person-outline", screen: "AllUsersList" },
   { key: "import", label: "Import Profile", icon: "cloud-upload-outline", screen: "ImportPlayerProfile" },
+  { key: "importTeam", label: "Import Team", icon: "people-circle-outline", screen: "ImportTeamStats" },
 ];
 
 // A hamburger icon that opens a left-side drawer listing every superadmin

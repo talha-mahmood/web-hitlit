@@ -8,6 +8,7 @@ import {
   fetchGameSquadInvitesForGame,
   fetchPendingSquadInvites,
   respondToSquadInvite,
+  acceptSquadTeamInvite,
 } from "../lib/api/squadTeamFill";
 
 export function useMyOwnedSquads(ownerId: string | undefined) {
@@ -67,8 +68,8 @@ export function useSquadFillGameSlots(gameId: string) {
 export function useSendGameSquadInvite(gameId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ squadId, invitedBy }: { squadId: string; invitedBy: string }) =>
-      sendGameSquadInvite(gameId, squadId, invitedBy),
+    mutationFn: ({ squadId, invitedBy, teamId }: { squadId: string; invitedBy: string; teamId?: string }) =>
+      sendGameSquadInvite(gameId, squadId, invitedBy, teamId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["gameSquadInvites", gameId] }),
   });
 }
@@ -95,5 +96,19 @@ export function useRespondToSquadInvite(squadId: string) {
     mutationFn: ({ inviteId, accept }: { inviteId: string; accept: boolean }) =>
       respondToSquadInvite(inviteId, accept),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["pendingSquadInvites", squadId] }),
+  });
+}
+
+export function useAcceptSquadTeamInvite(squadId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ inviteId, memberUserIds, manualNames }: { inviteId: string; gameId: string; memberUserIds: string[]; manualNames: string[] }) =>
+      acceptSquadTeamInvite(inviteId, memberUserIds, manualNames),
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: ["pendingSquadInvites", squadId] });
+      qc.invalidateQueries({ queryKey: ["tournamentTeams", vars.gameId] });
+      qc.invalidateQueries({ queryKey: ["gameSquadInvites", vars.gameId] });
+      qc.invalidateQueries({ queryKey: ["game", vars.gameId] });
+    },
   });
 }

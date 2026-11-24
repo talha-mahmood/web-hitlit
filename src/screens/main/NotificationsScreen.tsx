@@ -85,6 +85,13 @@ const TYPE_META: Record<string, { icon: keyof typeof Ionicons.glyphMap; color: s
   friend_request_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
   friend_removed: { icon: "person-remove", color: "#DC2626", bg: "bg-red-50" },
   tournament_match_starting: { icon: "alarm", color: "#D97706", bg: "bg-yellow-50" },
+  new_follower: { icon: "person-add", get color() { return colors.primary; }, bg: "bg-primary-light" },
+  squad_new_follower: { icon: "person-add", get color() { return colors.primary; }, bg: "bg-primary-light" },
+  squad_team_invite: { icon: "mail", color: "#4F72FF", bg: "bg-blue-50" },
+  squad_team_invite_accepted: { icon: "checkmark-circle", color: "#16A34A", bg: "bg-green-50" },
+  squad_team_invite_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
+  game_mention: { icon: "at", get color() { return colors.primary; }, bg: "bg-primary-light" },
+  followed_activity: { icon: "pulse", get color() { return colors.primary; }, bg: "bg-primary-light" },
 };
 function timeAgo(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();

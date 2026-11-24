@@ -40,7 +40,14 @@ export function resolveNotificationTarget(
     : outer;
 
   const category = stringValue(data, "eventCategory", "event_category", "type")?.toLowerCase();
-  if (category === "chat_message" || category === "game_message" || category === "team_message" ||
+  // A team was invited into a game/tournament team slot — its owner/hosts
+  // accept from the team's Manage tab (members without Manage land on Home).
+  if (category === "squad_team_invite") {
+    const invitedSquadId = stringValue(data, "squadId", "squad_id");
+    if (invitedSquadId) return { screen: "SquadDetail", params: { squadId: invitedSquadId, initialTab: "manage" } };
+  }
+
+  if (category === "chat_message" || category === "game_message" || category === "game_mention" || category === "team_message" ||
       category === "squad_message" || category === "event_message" || category === "community_reply") {
     const friendshipId = stringValue(data, "friendshipId", "friendship_id");
     if (friendshipId) return { screen: "DirectChat", params: { friendshipId } };
@@ -85,6 +92,11 @@ export function resolveNotificationTarget(
   if (tournamentMatchId && tournamentGameId) {
     return { screen: "TournamentMatches", params: { gameId: tournamentGameId } };
   }
+
+  // Follower activity about a tournament / team-based game opens its Hub,
+  // same as tapping that game's card.
+  const hubGameId = stringValue(data, "hubGameId", "hub_game_id");
+  if (hubGameId) return { screen: "TournamentMatches", params: { gameId: hubGameId } };
 
   const gameId = tournamentGameId;
   if (gameId) return { screen: "GameDetail", params: { gameId } };

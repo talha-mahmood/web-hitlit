@@ -284,7 +284,32 @@ export function HomeGameRowCard({
   // team-based join flow (2 teams by default) — false only for old-style
   // regular games that still use the flat game_players join list.
   const isTeamBased = game.number_of_teams != null;
-  const joined = game.game_players.filter((p) => p.status === "JOINED");
+  const directPlayers = game.game_players.filter((p) => p.status === "JOINED");
+  // A team-based game/tournament keeps its players on its teams
+  // (tournament_team_members), not in game_players — count both, each
+  // person once (an app user by id, a host-added player by their row).
+  const joined: { avatar: string | null; name: string | null }[] = [];
+  const seenUserIds = new Set<string>();
+  for (const p of directPlayers) {
+    if (p.user_id) {
+      if (seenUserIds.has(p.user_id)) continue;
+      seenUserIds.add(p.user_id);
+    }
+    joined.push({ avatar: p.profiles?.avatar ?? null, name: p.profiles?.full_name ?? p.manual_name ?? null });
+  }
+  if (isTeamBased) {
+    for (const team of game.tournament_teams ?? []) {
+      if (team.status === "REJECTED") continue;
+      for (const m of team.tournament_team_members ?? []) {
+        if (m.status !== "JOINED" || m.deleted_at) continue;
+        if (m.user_id) {
+          if (seenUserIds.has(m.user_id)) continue;
+          seenUserIds.add(m.user_id);
+        }
+        joined.push({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? m.manual_name ?? null });
+      }
+    }
+  }
   // Varies by time of day for every card, tournament or not — a single
   // flat tournament color read as monotone next to the games' own variety.
   const badgeColor = timeBadgeColor(game.start_time);
@@ -322,7 +347,7 @@ export function HomeGameRowCard({
           <View className="flex-row items-center justify-between" style={{ marginTop: 8 }}>
             <View className="flex-row items-center flex-1" style={{ gap: 6 }}>
               <AvatarStack
-                people={joined.map((p) => ({ avatar: p.profiles?.avatar ?? null, name: p.profiles?.full_name ?? null }))}
+                people={joined}
                 size={24}
               />
               <Text className="text-muted font-semibold" style={{ fontSize: 11 }} numberOfLines={1}>

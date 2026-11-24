@@ -19,6 +19,7 @@ import ExploreEventsScreen from "../screens/events/ExploreEventsScreen";
 import EventDetailScreen from "../screens/events/EventDetailScreen";
 import EventChatScreen from "../screens/events/EventChatScreen";
 import PlayerProfileScreen from "../screens/players/PlayerProfileScreen";
+import FollowingListScreen from "../screens/players/FollowingListScreen";
 import DirectChatScreen from "../screens/players/DirectChatScreen";
 import VenueDetailScreen from "../screens/venues/VenueDetailScreen";
 import SlotPickerScreen from "../screens/venues/SlotPickerScreen";
@@ -86,6 +87,7 @@ export type CommunityStackParamList = {
   EventChat: { eventId: string; eventName?: string };
   // sportId/sportName: set when opened from Top Players with a sport filter on.
   PlayerProfile: { userId: string; sportId?: string; sportName?: string };
+  FollowingList: { userId: string; name?: string };
   DirectChat: { friendshipId: string; otherUserId?: string; otherUserName?: string };
   // Reachable from a tournament's "Book Venue" button (see GameDetailScreen)
   // and its "Go To Scorecard" button (see TournamentMatchesScreen) —
@@ -142,6 +144,7 @@ export default function CommunityStackNavigator() {
       <Stack.Screen name="EventDetail" component={EventDetailScreen} />
       <Stack.Screen name="EventChat" component={EventChatScreen} />
       <Stack.Screen name="PlayerProfile" component={PlayerProfileScreen} />
+      <Stack.Screen name="FollowingList" component={FollowingListScreen} />
       <Stack.Screen name="DirectChat" component={DirectChatScreen} />
       <Stack.Screen name="VenueDetail" component={VenueDetailScreen} />
       <Stack.Screen name="SlotPicker" component={SlotPickerScreen} />

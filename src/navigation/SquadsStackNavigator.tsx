@@ -5,6 +5,7 @@ import SquadDetailScreen from "../screens/squads/SquadDetailScreen";
 import SquadChatScreen from "../screens/squads/SquadChatScreen";
 import EditSquadScreen from "../screens/squads/EditSquadScreen";
 import PlayerProfileScreen from "../screens/players/PlayerProfileScreen";
+import FollowingListScreen from "../screens/players/FollowingListScreen";
 import DirectChatScreen from "../screens/players/DirectChatScreen";
 import GameDetailScreen from "../screens/games/GameDetailScreen";
 import LiveScoringScreen from "../screens/scorecard/LiveScoringScreen";
@@ -24,6 +25,7 @@ export type SquadsStackParamList = {
   SquadChat: { squadId: string; squadName?: string };
   EditSquad: { squadId: string };
   PlayerProfile: { userId: string; sportId?: string; sportName?: string };
+  FollowingList: { userId: string; name?: string };
   DirectChat: { friendshipId: string; otherUserId?: string; otherUserName?: string };
   // Reachable from a team-type squad's Overview/Matches/Tournaments tabs
   // (SquadTeamOverview etc.) — duplicated here like every other stack that
@@ -52,6 +54,7 @@ export default function SquadsStackNavigator() {
       <Stack.Screen name="SquadChat" component={SquadChatScreen} />
       <Stack.Screen name="EditSquad" component={EditSquadScreen} />
       <Stack.Screen name="PlayerProfile" component={PlayerProfileScreen} />
+      <Stack.Screen name="FollowingList" component={FollowingListScreen} />
       <Stack.Screen name="DirectChat" component={DirectChatScreen} />
       <Stack.Screen name="GameDetail" component={GameDetailScreen} />
       <Stack.Screen name="LiveScoring" component={LiveScoringScreen} />
