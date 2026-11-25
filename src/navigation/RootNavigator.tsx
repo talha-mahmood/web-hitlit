@@ -26,6 +26,7 @@ import InAppNotificationBanner from "../components/InAppNotificationBanner";
 import { fetchNotificationById } from "../lib/api/notifications";
 import { fetchGameDetail } from "../lib/api/games";
 import { resolveNotificationRecordId, resolveNotificationTarget } from "../lib/notificationTarget";
+import { fetchShortTeamInviteGameId } from "../lib/api/squadTeamFill";
 
 const navigationRef = createNavigationContainerRef<ParamListBase>();
 
@@ -53,7 +54,11 @@ export function navigateIntoTab(tab: string, screen: string, params?: unknown) {
       navigate(tab, undefined);
     }
   }
-  navigate(tab, { screen, params });
+  // initial:false makes the tab's own root screen sit beneath the opened
+  // screen when this is the first navigation into that tab — both seeding
+  // calls run before the nested stack ever renders, so without it the stack
+  // holds only the target screen and Android back closes the app.
+  navigate(tab, { screen, params, initial: false });
 }
 
 // Final safety net, independent of every individual navigate call site
@@ -132,6 +137,14 @@ async function openNotificationDestination(payload: unknown, isAdminSide: boolea
     case "SquadDetail":
       navigateIntoTab("Home", "SquadDetail", target.params);
       return true;
+    case "SquadTeamInvite": {
+      const { squadId, inviteId } = target.params;
+      const userId = useAuthStore.getState().session?.user.id;
+      const shortGameId = inviteId && userId ? await fetchShortTeamInviteGameId(inviteId, userId) : null;
+      if (shortGameId) navigateIntoTab("Home", "TournamentMatches", { gameId: shortGameId, teamInviteId: inviteId });
+      else navigateIntoTab("Home", "SquadDetail", { squadId, initialTab: "manage" });
+      return true;
+    }
     case "EventDetail":
       navigateIntoTab("Home", "EventDetail", target.params);
       return true;

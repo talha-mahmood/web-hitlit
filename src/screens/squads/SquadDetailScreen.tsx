@@ -33,7 +33,7 @@ import { useSquadChatUnreadCount } from "../../hooks/useSquadMessages";
 import { useSquadFollowState, useToggleSquadFollow } from "../../hooks/useSquadFollows";
 import { usePendingSquadInvites, useRespondToSquadInvite, useMyOwnedSquads, useAcceptSquadTeamInvite } from "../../hooks/useSquadTeamFill";
 import AcceptTeamInviteModal from "../../components/AcceptTeamInviteModal";
-import type { GameSquadInviteWithGame } from "../../lib/api/squadTeamFill";
+import { fetchShortTeamInviteGameId, type GameSquadInviteWithGame } from "../../lib/api/squadTeamFill";
 import {
   useMyPendingSquadInvite,
   useCreateSquadInvite,
@@ -624,7 +624,15 @@ export default function SquadDetailScreen() {
     );
   };
 
-  const handleAcceptTeamSlotInvite = (invite: GameSquadInviteWithGame) => {
+  const handleAcceptTeamSlotInvite = async (invite: GameSquadInviteWithGame) => {
+    // Short of players for the slot (counting only members free to play in
+    // that game) → add them on the tournament's own team card, where the
+    // invite's popup opens with Add by ID / Invite / Add Manually.
+    const shortGameId = userId ? await fetchShortTeamInviteGameId(invite.id, userId).catch(() => null) : null;
+    if (shortGameId) {
+      navigation.navigate("TournamentMatches", { gameId: shortGameId, teamInviteId: invite.id });
+      return;
+    }
     const memberIds = (squad?.squad_members ?? [])
       .filter((m) => m.status === "ACTIVE" && !!m.user_id)
       .map((m) => m.user_id as string);

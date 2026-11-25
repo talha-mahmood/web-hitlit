@@ -12,6 +12,8 @@ import { useGameDetail, useJoinGame, useLeaveGame, useCancelGame, useApprovePlay
 import LocationChoiceModal, { type LocationChoiceResult } from "../../components/LocationChoiceModal";
 import { useGameChatUnreadCount } from "../../hooks/useGameMessages";
 import { useTournamentTeams } from "../../hooks/useTournamentTeams";
+import { useTournamentMatches } from "../../hooks/useTournamentMatches";
+import { canHostDeleteGame } from "../../lib/gameDeletion";
 import {
   useMyPendingGameInvite,
   useCreateGameInvite,
@@ -320,6 +322,7 @@ export default function GameDetailScreen() {
   const joinGame = useJoinGame();
   const leaveGame = useLeaveGame();
   const cancelGame = useCancelGame();
+  const { data: gameMatches } = useTournamentMatches(params.gameId);
   const approvePlayer = useApprovePlayer(params.gameId);
   const addManualPlayer = useAddManualGamePlayer(params.gameId);
   const rejectPlayer = useRejectPlayer(params.gameId);
@@ -407,6 +410,9 @@ export default function GameDetailScreen() {
   // bottom bar (join/leave/request), which is what the scroll padding below
   // now reserves space for.
   const showsFixedBottomBar = isOpen && !isCreator && !isTeamBased;
+  // Delete stays available until scoring starts on any match — not tied to
+  // whether the venue was booked.
+  const canDelete = isCreator && gameMatches !== undefined && canHostDeleteGame(game.status, gameMatches);
 
   const skillLabel = !game.skill_level ? "Any Level" : game.skill_level === "BEGINNER" ? "Beginner" : game.skill_level === "INTERMEDIATE" ? "Intermediate" : game.skill_level === "ADVANCED" ? "Advanced" : "Pro";
   const skillPillColor = game.skill_level ? GAME_SKILL_COLORS[game.skill_level] : colors.muted;
@@ -506,10 +512,10 @@ export default function GameDetailScreen() {
 
   const handleCancel = () => {
     const noun = isTournament ? "tournament" : "game";
-    Alert.alert(`Cancel ${isTournament ? "Tournament" : "Game"}`, `This will cancel the ${noun} for all ${isTournament ? "teams" : "players"}. This cannot be undone.`, [
+    Alert.alert(`Delete ${isTournament ? "Tournament" : "Game"}`, `This will delete the ${noun} for all ${isTournament ? "teams" : "players"}. This cannot be undone.`, [
       { text: "Keep", style: "cancel" },
       {
-        text: `Cancel ${isTournament ? "Tournament" : "Game"}`,
+        text: `Delete ${isTournament ? "Tournament" : "Game"}`,
         style: "destructive",
         onPress: () => {
           cancelGame.mutate(game.id, {
@@ -964,13 +970,13 @@ export default function GameDetailScreen() {
         {/* Host management — Book Venue / Cancel — sits right under "Hosted
             by" instead of pinned to the bottom of the screen, so it scrolls
             with the rest of the details instead of floating over them. */}
-        {isCreator && isOpen && (showBookVenue || !isVenueBooked) && (
+        {((isCreator && isOpen && showBookVenue) || canDelete) && (
           <View className="px-3.5 mt-4">
             {cancelGame.isPending ? (
               <ActivityIndicator color={colors.primary} />
             ) : (
               <>
-                {showBookVenue && (
+                {isOpen && showBookVenue && (
                   <Pressable
                     onPress={() => {
                       if (isVenueBooked) return;
@@ -989,8 +995,8 @@ export default function GameDetailScreen() {
                 )}
                 {/* A typed-in location is "booked" from creation, but nothing was
                   actually reserved — the host can still call the game off. */}
-              {(!isVenueBooked || hasCustomVenue) && (
-                  <BrandButton label={`Cancel This ${isTournament ? "Tournament" : "Game"}`} kind="dan" onPress={handleCancel} />
+              {canDelete && (
+                  <BrandButton label={`Delete This ${isTournament ? "Tournament" : "Game"}`} kind="dan" onPress={handleCancel} />
                 )}
               </>
             )}

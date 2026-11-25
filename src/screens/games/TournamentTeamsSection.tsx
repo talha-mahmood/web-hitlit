@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, Alert } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useNavigation } from "@react-navigation/native";
@@ -18,7 +18,8 @@ import {
   useUpdateTeamName,
 } from "../../hooks/useTournamentTeams";
 import { useCreateTeamInvite, usePendingTeamInviteCount } from "../../hooks/useInvites";
-import { useSendGameSquadInvite, useGameSquadInvitesForGame } from "../../hooks/useSquadTeamFill";
+import { useSendGameSquadInvite, useGameSquadInvitesForGame, useMyOwnedSquads } from "../../hooks/useSquadTeamFill";
+import TeamSlotInviteModal from "../../components/TeamSlotInviteModal";
 import InviteSquadModal from "../../components/InviteSquadModal";
 import { useTeamChatUnreadCount } from "../../hooks/useTeamMessages";
 import { usePlayerTeamSquads } from "../../hooks/useSquads";
@@ -147,6 +148,8 @@ function TeamCard({
   onAddManually,
   onInviteTeam,
   invitedTeamName,
+  myInvite,
+  onRespondToMyInvite,
   onJoinTeam,
   onRemoveMember,
   genderMismatch,
@@ -188,6 +191,10 @@ function TeamCard({
   onInviteTeam?: () => void;
   // Name of the team already invited into this slot (waiting for a reply).
   invitedTeamName?: string | null;
+  // Set when one of MY teams (owned/hosted) is invited into this slot —
+  // shortBy = how many players it still needs for the slot.
+  myInvite?: { squadName: string; shortBy: number } | null;
+  onRespondToMyInvite?: () => void;
   // A non-host, teamless user's plain individual join — see canJoinTeam.
   onJoinTeam?: () => void;
   // Host-only: pull one specific joined member off this team.
@@ -440,7 +447,7 @@ function TeamCard({
               individual join instead — on every open (not full) team card,
               not just an empty one. Hidden the moment they're on any team in
               this tournament, and back once they leave it. */}
-          {!isHost && canJoinTeam && onJoinTeam && (
+          {!isHost && canJoinTeam && onJoinTeam && !myInvite && (
             <Pressable onPress={onJoinTeam} disabled={disabled} className="mt-3">
               <GradientFill className="flex-row items-center justify-center rounded-full py-3.5" style={{ gap: 8 }}>
                 <Ionicons name="add" size={17} color="white" />
@@ -448,6 +455,28 @@ function TeamCard({
               </GradientFill>
             </Pressable>
           )}
+        </View>
+      )}
+
+      {/* My team was invited into this slot — respond (and add any missing
+          players) from here. */}
+      {myInvite && onRespondToMyInvite && isRosterEditable && isEmpty && !gameClosed && (
+        <View className="mt-4 rounded-xl px-3 py-3" style={{ backgroundColor: colors.primaryLight }}>
+          <View className="flex-row items-center" style={{ gap: 8 }}>
+            <Ionicons name="mail-outline" size={16} color={colors.primaryDark} />
+            <Text className="text-xs font-semibold flex-1" style={{ color: colors.primaryDark }} numberOfLines={3}>
+              Your team "{myInvite.squadName}" is invited to this slot
+              {myInvite.shortBy > 0 ? ` · add ${myInvite.shortBy} more player${myInvite.shortBy === 1 ? "" : "s"} to join` : ""}
+            </Text>
+          </View>
+          <Pressable onPress={onRespondToMyInvite} disabled={disabled} className="mt-3">
+            <GradientFill className="flex-row items-center justify-center rounded-full py-3" style={{ gap: 6 }}>
+              <Ionicons name={myInvite.shortBy > 0 ? "person-add-outline" : "checkmark"} size={15} color="white" />
+              <Text className="text-jazba-white font-bold text-xs">
+                {myInvite.shortBy > 0 ? "Add Players & Join" : "Respond to Invite"}
+              </Text>
+            </GradientFill>
+          </Pressable>
         </View>
       )}
 
@@ -849,9 +878,16 @@ export default function TournamentTeamsSection({
   game,
   isGameHost,
   hideMatchesLink,
+  focusTeamInviteId,
+  onFocusCardY,
 }: {
   game: GameDetail;
   isGameHost?: boolean;
+  // Opened from a "team invite" (notification / the team's Manage tab):
+  // that invite's popup opens on arrival and its card is scrolled to.
+  focusTeamInviteId?: string;
+  // y of the focused card, relative to this section's top.
+  onFocusCardY?: (y: number) => void;
   // The Tournament Hub's own "Join" tab reuses this whole section for its
   // team cards (join/leave/create/invite, exactly as they work here on
   // Game Details) but skips this "Matches List" card — tapping it is how
@@ -896,6 +932,23 @@ export default function TournamentTeamsSection({
   const removeTeamMember = useRemoveTeamMember(game.id);
   const createTeamInvite = useCreateTeamInvite(game.id);
   const addManualMember = useAddManualTeamMember(game.id);
+
+  // Team-slot invites sent to a team I own/host — answered from that slot's
+  // own card (TeamSlotInviteModal).
+  const { data: myManagedSquads } = useMyOwnedSquads(userId);
+  const myTeamInvites = (squadInvites ?? []).filter(
+    (i) => i.status === "pending" && !!i.team_id && (myManagedSquads ?? []).some((sq) => sq.id === i.squad_id)
+  );
+  const [openTeamInviteId, setOpenTeamInviteId] = useState<string | null>(null);
+  const openTeamInvite = myTeamInvites.find((i) => i.id === openTeamInviteId) ?? null;
+  const focusInvite = focusTeamInviteId ? myTeamInvites.find((i) => i.id === focusTeamInviteId) : undefined;
+  const autoOpenedRef = useRef(false);
+  useEffect(() => {
+    if (!focusInvite || autoOpenedRef.current || isLoading) return;
+    autoOpenedRef.current = true;
+    setOpenTeamInviteId(focusInvite.id);
+  }, [focusInvite, isLoading]);
+  const cardsTopRef = useRef(0);
 
   if (isLoading) {
     return <View className="mt-4"><SkeletonCardRows count={2} /></View>;
@@ -1132,7 +1185,7 @@ export default function TournamentTeamsSection({
         </Text>
       )}
 
-      <View className="mx-4" style={{ gap: 12 }}>
+      <View className="mx-4" style={{ gap: 12 }} onLayout={(e) => { cardsTopRef.current = e.nativeEvent.layout.y; }}>
         {teams.length === 0 ? (
           <View className="border border-dashed border-border rounded-2xl p-6 items-center">
             <Ionicons name="people-outline" size={32} color={colors.border} />
@@ -1141,7 +1194,13 @@ export default function TournamentTeamsSection({
             </Text>
           </View>
         ) : (
-          teams.map((team) => (
+          teams.map((team) => {
+            const myInvite = myTeamInvites.find((i) => i.team_id === team.id);
+            const myInviteSquad = myInvite ? (myManagedSquads ?? []).find((sq) => sq.id === myInvite.squad_id) : undefined;
+            const myInviteActive = (myInviteSquad?.squad_members ?? []).filter(
+              (m) => m.status === "ACTIVE" && !!m.user_id && !joinedElsewhereUserIds.includes(m.user_id)
+            ).length;
+            const card = (
             <TeamCard
               key={team.id}
               team={team}
@@ -1175,15 +1234,42 @@ export default function TournamentTeamsSection({
               invitedTeamName={
                 (squadInvites ?? []).find((i) => i.team_id === team.id && i.status === "pending")?.squads?.name ?? null
               }
+              myInvite={
+                myInvite
+                  ? { squadName: myInvite.squads?.name ?? myInviteSquad?.name ?? "Your team", shortBy: Math.max(requiredSize - myInviteActive, 0) }
+                  : null
+              }
+              onRespondToMyInvite={myInvite ? () => setOpenTeamInviteId(myInvite.id) : undefined}
               onJoinTeam={userId && !isCompleted ? () => handleJoinTeam(team.id) : undefined}
               onRemoveMember={handleRemoveMember}
               genderMismatch={genderMismatch}
               gameGenderLabel={gameGenderLabel}
               noun={noun}
             />
-          ))
+            );
+            return focusInvite && focusInvite.team_id === team.id ? (
+              <View key={team.id} onLayout={(e) => onFocusCardY?.(cardsTopRef.current + e.nativeEvent.layout.y)}>
+                {card}
+              </View>
+            ) : (
+              card
+            );
+          })
         )}
       </View>
+
+      {openTeamInvite && (
+        <TeamSlotInviteModal
+          visible
+          onClose={() => setOpenTeamInviteId(null)}
+          inviteId={openTeamInvite.id}
+          gameId={game.id}
+          gameTitle={game.title}
+          squadId={openTeamInvite.squad_id}
+          requiredCount={requiredSize}
+          blockedUserIds={joinedElsewhereUserIds}
+        />
+      )}
 
       <CreateTeamModal
         visible={showCreateModal}

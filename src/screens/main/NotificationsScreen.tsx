@@ -35,6 +35,7 @@ import type { NotificationRow } from "../../lib/api/notifications";
 import { colors, cardShadow } from "../../constants/theme";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { resolveNotificationTarget } from "../../lib/notificationTarget";
+import { fetchShortTeamInviteGameId } from "../../lib/api/squadTeamFill";
 import GradientFill from "../../components/GradientFill";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import { navigateIntoTab } from "../../navigation/RootNavigator";
@@ -279,8 +280,21 @@ export default function NotificationsScreen() {
         navigation.navigate("PlayerProfile", target.params);
         break;
       case "SquadDetail":
-        navigateIntoTab("Community", "SquadDetail", target.params);
+        navigation.navigate("SquadDetail", target.params);
         break;
+      case "SquadTeamInvite": {
+        const { squadId, inviteId } = target.params;
+        const open = (shortGameId: string | null) => {
+          if (shortGameId) navigation.navigate("TournamentMatches", { gameId: shortGameId, teamInviteId: inviteId });
+          else navigation.navigate("SquadDetail", { squadId, initialTab: "manage" });
+        };
+        if (inviteId && userId) {
+          fetchShortTeamInviteGameId(inviteId, userId).then(open, () => open(null));
+        } else {
+          open(null);
+        }
+        break;
+      }
       case "GameDetail":
         navigation.navigate("GameDetail", target.params);
         break;

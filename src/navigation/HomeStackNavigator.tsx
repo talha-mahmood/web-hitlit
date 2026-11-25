@@ -77,7 +77,8 @@ export type HomeStackParamList = {
   GameChat: { gameId: string; gameTitle?: string; isTournament?: boolean };
   TeamChat: { teamId: string; teamName?: string };
   EditGame: { gameId: string };
-  TournamentMatches: { gameId: string };
+  // teamInviteId: open on the Join tab with that team-slot invite's popup.
+  TournamentMatches: { gameId: string; teamInviteId?: string };
   TournamentTeamDetail: { gameId: string; teamId: string };
   AddTeam: AddTeamParams;
   PlayersDashboard: undefined;

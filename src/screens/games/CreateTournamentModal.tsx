@@ -17,7 +17,7 @@ import { useCreateGame } from "../../hooks/useGames";
 import { useAuthStore } from "../../store/authStore";
 import { isCricketFamily } from "../../lib/api/sports";
 import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
-import { NUMBER_OF_TEAMS_OPTIONS, PLAYERS_PER_TEAM_OPTIONS, addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
+import { NUMBER_OF_TEAMS_OPTIONS, PLAYERS_PER_TEAM_OPTIONS } from "../../lib/gameFormHelpers";
 import { distributeTeamsIntoGroups } from "../../lib/tournamentFixtures";
 import { createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
 import { createPools } from "../../lib/api/tournamentPools";
@@ -237,19 +237,15 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
     }
     setSubmitting(true);
 
-    // Daily timing isn't collected in this simplified form — default to a
-    // 2-hour single-day window, or (when an End Date was actually chosen)
-    // the same multi-day convention CreateGameScreen's tournament form uses:
-    // the final day closes at 23:59:59 rather than a fixed hour.
+    // Daily timing isn't collected in this simplified form, so the last day
+    // always closes at 23:59:59 — for a single-day tournament too. (A fixed
+    // 2-hour window used to auto-complete a same-day tournament at 11 am,
+    // which dropped its Join/Manage tabs and locked every team slot before
+    // the host had even finished setting it up.)
     const defaultStartTime = "09:00";
     const isMultiDay = !!endDate && endDate !== startDate;
-    const singleDayEnd = !isMultiDay ? addMinutesWithOverflow(defaultStartTime, 120) : null;
-    const endDateValue = isMultiDay
-      ? endDate
-      : singleDayEnd!.daysOverflow > 0
-        ? addDays(startDate, singleDayEnd!.daysOverflow)
-        : null;
-    const endTimeValue = isMultiDay ? "23:59:59" : `${singleDayEnd!.time}:00`;
+    const endDateValue = isMultiDay ? endDate : null;
+    const endTimeValue = "23:59:59";
 
     const teamNames = Array.from({ length: teams }, (_, i) => `Team ${indexToLetters(i)}`);
     let navigatedAway = false;

@@ -136,3 +136,44 @@ export async function acceptSquadTeamInvite(inviteId: string, memberUserIds: str
   });
   if (error) throw new Error(error.message);
 }
+
+// Where a "team invite" notification should take its reader. When the
+// invited team is still short of players for the slot and the reader is
+// its owner/host, they go to that tournament's team card instead (to add
+// players there) — `gameId` is returned only in that case; null means "use
+// the regular destination" (the team's Manage tab).
+export async function fetchShortTeamInviteGameId(inviteId: string, userId: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("game_squad_invites")
+    .select("game_id, team_id, status, games(players_per_team), squads(squad_owner_id, squad_members(user_id, status, role))")
+    .eq("id", inviteId)
+    .maybeSingle();
+  if (error || !data) return null;
+  const row = data as unknown as {
+    game_id: string;
+    team_id: string | null;
+    status: InviteStatus;
+    games: { players_per_team: number | null } | null;
+    squads: { squad_owner_id: string; squad_members: { user_id: string | null; status: string; role: string }[] } | null;
+  };
+  const required = row.games?.players_per_team ?? null;
+  if (row.status !== "pending" || !row.team_id || required == null || !row.squads) return null;
+  const members = row.squads.squad_members ?? [];
+  const canManage =
+    row.squads.squad_owner_id === userId ||
+    members.some((m) => m.user_id === userId && m.role === "host" && m.status === "ACTIVE");
+  if (!canManage) return null;
+  // Members already playing for another team in this game can't play in
+  // this slot, so they don't count toward it.
+  const { data: taken } = await supabase
+    .from("tournament_team_members")
+    .select("user_id, tournament_teams!inner(game_id, status, deleted_at)")
+    .eq("tournament_teams.game_id", row.game_id)
+    .neq("tournament_teams.status", "REJECTED")
+    .is("tournament_teams.deleted_at", null)
+    .eq("status", "JOINED")
+    .is("deleted_at", null);
+  const takenIds = new Set(((taken ?? []) as { user_id: string | null }[]).map((t) => t.user_id).filter(Boolean));
+  const eligibleCount = members.filter((m) => m.status === "ACTIVE" && !!m.user_id && !takenIds.has(m.user_id)).length;
+  return eligibleCount < required ? row.game_id : null;
+}

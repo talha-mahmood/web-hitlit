@@ -14,6 +14,10 @@ export type NotificationTarget =
   | { screen: "GameDetail"; params: { gameId: string } }
   | { screen: "TournamentMatches"; params: { gameId: string } }
   | { screen: "SquadDetail"; params: { squadId: string; initialTab?: "manage" } }
+  // A team-slot invite: its owner/host lands on the team's Manage tab, or —
+  // when the team is short of players — on the tournament's team card (the
+  // tap handlers decide which, see fetchShortTeamInviteGameId).
+  | { screen: "SquadTeamInvite"; params: { squadId: string; gameId?: string; inviteId?: string } }
   | { screen: "CommentThread"; params: { rootId: string; highlightId?: string } }
   | { screen: "EventDetail"; params: { eventId: string } }
   | { screen: "VenueDetail"; params: { venueId: string } }
@@ -44,7 +48,16 @@ export function resolveNotificationTarget(
   // accept from the team's Manage tab (members without Manage land on Home).
   if (category === "squad_team_invite") {
     const invitedSquadId = stringValue(data, "squadId", "squad_id");
-    if (invitedSquadId) return { screen: "SquadDetail", params: { squadId: invitedSquadId, initialTab: "manage" } };
+    if (invitedSquadId) {
+      return {
+        screen: "SquadTeamInvite",
+        params: {
+          squadId: invitedSquadId,
+          gameId: stringValue(data, "gameId", "game_id"),
+          inviteId: stringValue(data, "inviteId", "invite_id"),
+        },
+      };
+    }
   }
 
   if (category === "chat_message" || category === "game_message" || category === "game_mention" || category === "team_message" ||

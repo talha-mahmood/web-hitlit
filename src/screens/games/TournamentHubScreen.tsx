@@ -30,7 +30,7 @@
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandGameTile } from "../../components/BrandSportVisual";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal, TextInput, Alert } from "react-native";
 import { buildGameShareUrl, shareWithLink } from "../../lib/shareLinks";
 import * as Clipboard from "expo-clipboard";
@@ -58,6 +58,7 @@ import InviteSquadModal from "../../components/InviteSquadModal";
 import { PillRow } from "../../components/GameFormControls";
 import { SkeletonDetailHeader } from "../../components/Skeleton";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { canHostDeleteGame } from "../../lib/gameDeletion";
 import { useGameChatUnreadCount } from "../../hooks/useGameMessages";
 import { useTournamentTeams } from "../../hooks/useTournamentTeams";
 import { useTournamentMatches, useTournamentNRR, useTournamentMatchNRREntries, useLiveCricketMatches } from "../../hooks/useTournamentMatches";
@@ -787,15 +788,27 @@ function BoundaryCell({ label, value }: { label: string; value: number }) {
 // implementation, not a second copy to keep in sync. Only the top "Matches
 // List" card (how you get into this very Hub) is skipped — see
 // hideMatchesLink on TournamentTeamsSection.
-function TournamentJoinTab({ gameId }: { gameId: string }) {
+function TournamentJoinTab({ gameId, focusTeamInviteId }: { gameId: string; focusTeamInviteId?: string }) {
   const core = useHubCore(gameId);
+  const scrollRef = useRef<ScrollView>(null);
+  const scrolledRef = useRef(false);
   if (core.isLoading) return <HubLoading />;
   const { game } = core;
   if (!game) return null;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ paddingVertical: 12, paddingBottom: 40 }}>
-      <TournamentTeamsSection game={game} hideMatchesLink />
+    <ScrollView ref={scrollRef} style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ paddingVertical: 12, paddingBottom: 40 }}>
+      <TournamentTeamsSection
+        game={game}
+        hideMatchesLink
+        focusTeamInviteId={focusTeamInviteId}
+        onFocusCardY={(y) => {
+          // Bring the invited slot's card into view once, on arrival.
+          if (scrolledRef.current) return;
+          scrolledRef.current = true;
+          scrollRef.current?.scrollTo({ y: Math.max(y + 12 - 8, 0), animated: true });
+        }}
+      />
     </ScrollView>
   );
 }
@@ -1162,6 +1175,7 @@ function GameManageTab({ gameId }: { gameId: string }) {
   const { data: squadInvites } = useGameSquadInvitesForGame(gameId);
   const createInvite = useCreateGameInvite(gameId);
   const cancelGame = useCancelGame();
+  const { data: gameMatches } = useTournamentMatches(gameId);
 
   if (isLoading || !game) return <HubLoading />;
 
@@ -1184,13 +1198,16 @@ function GameManageTab({ gameId }: { gameId: string }) {
   const hasCustomVenue = !!game.custom_venue_name;
   const isVenueBooked = hasLinkedVenue ? !!game.booking_id || game.venue_contacted : hasCustomVenue;
   const showBookVenue = isTeamBased && (hasLinkedVenue || hasCustomVenue);
-  const showSetup = isOpen && (showBookVenue || !isVenueBooked || hasCustomVenue);
+  // Delete stays available until scoring starts on any match — not tied to
+  // whether the venue was booked.
+  const canDelete = gameMatches !== undefined && canHostDeleteGame(game.status, gameMatches);
+  const showSetup = (isOpen && showBookVenue) || canDelete;
 
   const handleCancel = () => {
-    Alert.alert("Cancel Game", "This will cancel the game for all players. This cannot be undone.", [
+    Alert.alert("Delete Game", "This will delete the game for all players. This cannot be undone.", [
       { text: "Keep", style: "cancel" },
       {
-        text: "Cancel Game",
+        text: "Delete Game",
         style: "destructive",
         onPress: () => cancelGame.mutate(game.id, { onSuccess: () => navigation.goBack(), onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not cancel.")) }),
       },
@@ -1216,7 +1233,7 @@ function GameManageTab({ gameId }: { gameId: string }) {
             <ActivityIndicator color={colors.primary} />
           ) : (
             <View className="flex-row" style={{ gap: 12 }}>
-              {showBookVenue && (
+              {isOpen && showBookVenue && (
                 <Pressable
                   onPress={() => {
                     if (isVenueBooked) return;
@@ -1232,16 +1249,14 @@ function GameManageTab({ gameId }: { gameId: string }) {
                   </Text>
                 </Pressable>
               )}
-              {/* A typed-in location is "booked" from creation, but nothing was
-                  actually reserved — the host can still call the game off. */}
-              {(!isVenueBooked || hasCustomVenue) && (
+              {canDelete && (
                 <Pressable
                   onPress={handleCancel}
                   className="flex-1 flex-row items-center justify-center rounded-full py-3"
                   style={{ gap: 6, borderWidth: 1.5, borderColor: colors.danger }}
                 >
                   <Ionicons name="trash-outline" size={16} color={colors.danger} />
-                  <Text className="font-bold text-sm" style={{ color: colors.danger }}>Cancel Game</Text>
+                  <Text className="font-bold text-sm" style={{ color: colors.danger }}>Delete Game</Text>
                 </Pressable>
               )}
             </View>
@@ -1378,7 +1393,12 @@ export default function TournamentHubScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const gameId = params.gameId;
-  const [activeTab, setActiveTab] = useState<HubTab>("HOME");
+  // Arriving from a team-slot invite opens the Join tab, where that slot's
+  // card (and its invite popup) lives.
+  const [activeTab, setActiveTab] = useState<HubTab>(params.teamInviteId ? "JOIN" : "HOME");
+  useEffect(() => {
+    if (params.teamInviteId) setActiveTab("JOIN");
+  }, [params.teamInviteId]);
 
   const userId = useAuthStore((s) => s.session?.user.id);
   const { data: game } = useGameDetail(gameId);
@@ -1481,7 +1501,7 @@ export default function TournamentHubScreen() {
       </BrandHeader>
       <View style={{ flex: 1 }}>
         {activeTab === "HOME" && <TournamentHomeTab gameId={gameId} />}
-        {activeTab === "JOIN" && <TournamentJoinTab gameId={gameId} />}
+        {activeTab === "JOIN" && <TournamentJoinTab gameId={gameId} focusTeamInviteId={params.teamInviteId} />}
         {activeTab === "TEAMS" && <TournamentTeamsTab gameId={gameId} />}
         {activeTab === "MATCHES" && <TournamentMatchesTab gameId={gameId} />}
         {activeTab === "POINTS" && <TournamentPointsTab gameId={gameId} />}

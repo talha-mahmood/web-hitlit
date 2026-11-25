@@ -48,7 +48,8 @@ export type GamesStackParamList = {
   GameChat: { gameId: string; gameTitle?: string; isTournament?: boolean; sportName?: string };
   TeamChat: { teamId: string; teamName?: string; sportName?: string };
   EditGame: { gameId: string };
-  TournamentMatches: { gameId: string };
+  // teamInviteId: open on the Join tab with that team-slot invite's popup.
+  TournamentMatches: { gameId: string; teamInviteId?: string };
   TournamentTeamDetail: { gameId: string; teamId: string };
   AddTeam: AddTeamParams;
   CreateSquad: CreateSquadRouteParams;
