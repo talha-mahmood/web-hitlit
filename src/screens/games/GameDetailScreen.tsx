@@ -1073,7 +1073,7 @@ export default function GameDetailScreen() {
           onClose={() => setShowInviteModal(false)}
           title={`Invite Players · ${game.title}`}
           sentInvite={{ kind: "game", targetId: game.id }}
-          excludeIds={[...hostIds, ...game.game_players.map((p) => p.user_id).filter((id): id is string => !!id)]}
+          excludeIds={[...hostIds, ...game.game_players.filter((p) => p.status === "JOINED" || p.status === "PENDING").map((p) => p.user_id).filter((id): id is string => !!id)]}
           onInvite={async (user) => {
             if (!userId) return;
             await createInvite.mutateAsync({

@@ -62,7 +62,12 @@ export default function TeamSlotInviteModal({
   // Members already playing for another team in this game can't play here.
   const members = activeMembers.filter((m) => !blockedUserIds.includes(m.userId));
   const unavailable = activeMembers.filter((m) => blockedUserIds.includes(m.userId));
-  const allMemberIds = useMemo(() => (squad?.squad_members ?? []).map((m) => m.user_id).filter((id): id is string => !!id), [squad]);
+  // Current/pending members only — someone who left or was turned down can
+  // be invited again.
+  const allMemberIds = useMemo(
+    () => (squad?.squad_members ?? []).filter((m) => m.status === "ACTIVE" || m.status === "PENDING").map((m) => m.user_id).filter((id): id is string => !!id),
+    [squad]
+  );
 
   // A game without a fixed team size takes the whole team.
   const requiredCount = slotSize > 0 ? slotSize : Math.max(members.length, 1);

@@ -603,7 +603,7 @@ function EventHomeTab({ eventId }: { eventId: string }) {
         onClose={() => setShowInviteModal(false)}
         title={`Invite Players · ${event.name}`}
         sentInvite={{ kind: "event", targetId: event.id }}
-        excludeIds={[event.event_owner_id, ...event.event_members.map((m) => m.user_id)]}
+        excludeIds={[event.event_owner_id, ...event.event_members.filter((m) => m.status === "ACTIVE" || m.status === "PENDING").map((m) => m.user_id)]}
         onInvite={async (user) => {
           if (!userId) return;
           await createInvite.mutateAsync({ invitedUserId: user.id, invitedBy: userId });
