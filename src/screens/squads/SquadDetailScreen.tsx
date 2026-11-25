@@ -1318,6 +1318,7 @@ export default function SquadDetailScreen() {
         visible={showInviteModal}
         onClose={() => setShowInviteModal(false)}
         title={`Invite Players · ${squad.name}`}
+        sentInvite={{ kind: "squad", targetId: squad.id }}
         excludeIds={[squad.squad_owner_id, ...squad.squad_members.map((m) => m.user_id)]}
         onInvite={async (user) => {
           if (!userId) return;

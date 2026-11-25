@@ -18,7 +18,7 @@ import {
   useUpdateTeamName,
 } from "../../hooks/useTournamentTeams";
 import { useCreateTeamInvite, usePendingTeamInviteCount } from "../../hooks/useInvites";
-import { useSendGameSquadInvite, useGameSquadInvitesForGame, useMyOwnedSquads } from "../../hooks/useSquadTeamFill";
+import { useSendGameSquadInvite, useGameSquadInvitesForGame, useConfirmCancelGameSquadInvite, useMyOwnedSquads } from "../../hooks/useSquadTeamFill";
 import TeamSlotInviteModal from "../../components/TeamSlotInviteModal";
 import InviteSquadModal from "../../components/InviteSquadModal";
 import { useTeamChatUnreadCount } from "../../hooks/useTeamMessages";
@@ -148,6 +148,7 @@ function TeamCard({
   onAddManually,
   onInviteTeam,
   invitedTeamName,
+  onCancelTeamInvite,
   myInvite,
   onRespondToMyInvite,
   onJoinTeam,
@@ -191,6 +192,8 @@ function TeamCard({
   onInviteTeam?: () => void;
   // Name of the team already invited into this slot (waiting for a reply).
   invitedTeamName?: string | null;
+  // Host takes back the pending team invite shown in this slot.
+  onCancelTeamInvite?: () => void;
   // Set when one of MY teams (owned/hosted) is invited into this slot —
   // shortBy = how many players it still needs for the slot.
   myInvite?: { squadName: string; shortBy: number } | null;
@@ -544,6 +547,18 @@ function TeamCard({
             <Text className="text-xs font-semibold flex-1" style={{ color: colors.primaryDark }} numberOfLines={2}>
               Invited "{invitedTeamName}" · waiting for their reply
             </Text>
+            {onCancelTeamInvite ? (
+              <Pressable
+                onPress={onCancelTeamInvite}
+                disabled={disabled}
+                hitSlop={6}
+                accessibilityLabel={`Cancel invite to ${invitedTeamName}`}
+                className="rounded-full px-3 py-1.5"
+                style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.danger }}
+              >
+                <Text className="text-xs font-bold" style={{ color: colors.danger }}>Cancel Invite</Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : (
           <Pressable
@@ -924,6 +939,7 @@ export default function TournamentTeamsSection({
   const { data: teamsData, isLoading } = useTournamentTeams(game.id);
   const sendSquadInvite = useSendGameSquadInvite(game.id);
   const { data: squadInvites } = useGameSquadInvitesForGame(game.id);
+  const confirmCancelSquadInvite = useConfirmCancelGameSquadInvite(game.id);
   const createTeam = useCreateTeam(game.id);
   const requestToJoinTeam = useRequestToJoinTeam(game.id);
   const leaveTeam = useLeaveTeam(game.id);
@@ -1234,6 +1250,10 @@ export default function TournamentTeamsSection({
               invitedTeamName={
                 (squadInvites ?? []).find((i) => i.team_id === team.id && i.status === "pending")?.squads?.name ?? null
               }
+              onCancelTeamInvite={() => {
+                const invite = (squadInvites ?? []).find((i) => i.team_id === team.id && i.status === "pending");
+                confirmCancelSquadInvite.confirm(invite?.id, invite?.squads?.name ?? "this team");
+              }}
               myInvite={
                 myInvite
                   ? { squadName: myInvite.squads?.name ?? myInviteSquad?.name ?? "Your team", shortBy: Math.max(requiredSize - myInviteActive, 0) }
@@ -1301,6 +1321,7 @@ export default function TournamentTeamsSection({
         visible={!!invitePlayerTeamId}
         onClose={() => setInvitePlayerTeamId(null)}
         title={`Invite a Player · ${invitePlayerTeam?.name ?? ""}`}
+        sentInvite={invitePlayerTeamId ? { kind: "team", targetId: invitePlayerTeamId } : undefined}
         excludeIds={joinedElsewhereUserIds}
         onInvite={async (user) => {
           if (!userId || !invitePlayerTeamId) return;
@@ -1318,7 +1339,11 @@ export default function TournamentTeamsSection({
             teams.find((t) => t.id === inviteTeamSlotId)?.name ?? "this slot"
           }. All its members are notified, and once its owner accepts, the team is added automatically.`}
           submitting={sendSquadInvite.isPending}
-          alreadyInvitedSquadIds={(squadInvites ?? []).map((i) => i.squad_id)}
+          alreadyInvitedSquadIds={(squadInvites ?? []).filter((i) => i.status !== "declined").map((i) => i.squad_id)}
+          cancellableSquadIds={(squadInvites ?? []).filter((i) => i.status === "pending").map((i) => i.squad_id)}
+          onCancelInvite={(squadId, squadName) =>
+            confirmCancelSquadInvite.confirm((squadInvites ?? []).find((i) => i.squad_id === squadId && i.status === "pending")?.id, squadName)
+          }
           onInvite={(squadId, squadName) => {
             if (!userId || !inviteTeamSlotId) return;
             sendSquadInvite.mutate(

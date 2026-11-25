@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Modal, View, Text, Pressable, ScrollView, TextInput } from "react-native";
+import { Modal, View, Text, Pressable, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, heroShadow, primaryButtonShadow } from "../constants/theme";
 import GradientFill from "./GradientFill";
-import { SectionLabel } from "./GameFormControls";
+import { BrandInputBox, BrandLabel } from "./BrandForm";
+import LocationChoiceModal from "./LocationChoiceModal";
 import { DAYS, TIME_SLOTS, isTimeSlotPast } from "../lib/gameFormHelpers";
 
 // Manual per-match scheduling — no automatic conflict-checking against
@@ -12,8 +13,9 @@ import { DAYS, TIME_SLOTS, isTimeSlotPast } from "../lib/gameFormHelpers";
 // plan to play this one" for the match card to show. Reuses the same
 // DAYS/TIME_SLOTS chip data CreateGameScreen's own date/time pickers are
 // built from, so this reads as the same picker the host already knows from
-// creating the tournament. The venue field is a plain freehand name, not a
-// pick from the app's own venues list or booking flow.
+// creating the tournament. The venue field uses the same Location picker as
+// Create Tournament (one of the app's venues, or a manual map pin) — only
+// the picked place's name is kept on the match card; nothing is booked.
 export default function SetMatchTimeModal({
   visible,
   onClose,
@@ -21,6 +23,7 @@ export default function SetMatchTimeModal({
   initialVenueName,
   onConfirm,
   submitting,
+  sportId,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -28,11 +31,14 @@ export default function SetMatchTimeModal({
   initialVenueName?: string | null;
   onConfirm: (iso: string, venueName: string | null) => void;
   submitting?: boolean;
+  // Narrows the "App's Venue" list to this sport, same as Create Tournament.
+  sportId?: string | null;
 }) {
   const insets = useSafeAreaInsets();
   const [dateIso, setDateIso] = useState(DAYS[0].iso);
   const [timeValue, setTimeValue] = useState<string | null>(null);
   const [venueName, setVenueName] = useState("");
+  const [locationModalVisible, setLocationModalVisible] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -124,15 +130,22 @@ export default function SetMatchTimeModal({
               })}
             </View>
 
-            <SectionLabel title="Venue (optional)" />
-            <TextInput
-              value={venueName}
-              onChangeText={setVenueName}
-              placeholder="e.g. Liberty Ground, Court 2"
-              placeholderTextColor={colors.muted}
-              className="border border-border rounded-2xl px-4 py-3 text-ink"
-              maxLength={80}
-            />
+            <BrandLabel style={{ marginTop: 14 }}>Venue (optional)</BrandLabel>
+            <BrandInputBox
+              icon="location-outline"
+              onPress={() => setLocationModalVisible(true)}
+              right={
+                venueName.trim() ? (
+                  <Pressable onPress={() => setVenueName("")} hitSlop={8} accessibilityLabel="Clear venue">
+                    <Ionicons name="close-circle" size={18} color={colors.muted} />
+                  </Pressable>
+                ) : undefined
+              }
+            >
+              <Text numberOfLines={1} style={{ fontSize: 13.5, color: venueName.trim() ? colors.ink : colors.muted }}>
+                {venueName.trim() || "Tap to set location"}
+              </Text>
+            </BrandInputBox>
           </ScrollView>
 
           <View className="pt-3">
@@ -154,6 +167,14 @@ export default function SetMatchTimeModal({
           </View>
         </View>
       </View>
+
+      {/* Rendered inside this Modal so it opens on top of the sheet on iOS. */}
+      <LocationChoiceModal
+        visible={locationModalVisible}
+        onClose={() => setLocationModalVisible(false)}
+        sportId={sportId ?? null}
+        onConfirm={(result) => setVenueName((result.kind === "venue" ? result.label : result.name).slice(0, 80))}
+      />
     </Modal>
   );
 }

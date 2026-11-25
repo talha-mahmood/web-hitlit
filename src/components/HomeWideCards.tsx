@@ -115,6 +115,7 @@ export function HomeSquadCard({
   distanceLabel,
   onChallenge,
   challengePending = false,
+  onCancelChallenge,
 }: {
   squad: SquadListItem;
   currentUserId?: string;
@@ -126,6 +127,8 @@ export function HomeSquadCard({
   // disabled "Pending" pill instead of the "Challenge" button until they
   // accept (or decline/it's cancelled), matching ChallengeTeamsScreen.
   challengePending?: boolean;
+  // Takes back that pending challenge.
+  onCancelChallenge?: () => void;
 }) {
   const active = squad.squad_members.filter((m) => m.status === "ACTIVE");
   const isFull = !!squad.max_players && active.length >= squad.max_players;
@@ -177,7 +180,18 @@ export function HomeSquadCard({
             size={24}
           />
           {onChallenge && challengePending ? (
-            <BrandPill label="Pending" kind="line" />
+            <View className="flex-row" style={{ gap: 6 }}>
+              <BrandPill label="Pending" kind="line" />
+              {onCancelChallenge ? (
+                <Pressable
+                  onPress={(event) => { event.stopPropagation(); onCancelChallenge(); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Cancel challenge to ${squad.name}`}
+                >
+                  <BrandPill label="Cancel" kind="line" />
+                </Pressable>
+              ) : null}
+            </View>
           ) : onChallenge ? (
             <Pressable
               onPress={(event) => { event.stopPropagation(); onChallenge(); }}

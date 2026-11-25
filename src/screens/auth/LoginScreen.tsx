@@ -145,7 +145,7 @@ export default function LoginScreen() {
               style={{ width: "100%", opacity: anySigningIn ? 0.5 : 1 }}
             >
               <AppleAuthentication.AppleAuthenticationButton
-                buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+                buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
                 buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
                 cornerRadius={16}
                 style={{ width: "100%", height: 50, marginTop: 12 }}

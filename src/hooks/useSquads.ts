@@ -1,4 +1,6 @@
 import { useEffect } from "react";
+import { Alert } from "react-native";
+import { getFriendlyErrorMessage } from "../lib/friendlyError";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import {
   fetchSquads,
@@ -303,4 +305,31 @@ export function useCancelTeamChallenge(managerSquadIds: string[]) {
     mutationFn: (challengeId: string) => cancelTeamChallenge(challengeId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["teamChallenges", [...new Set(managerSquadIds)].sort()] }),
   });
+}
+
+// "Cancel challenge?" confirmation for a team I manage that's still waiting
+// on another team's reply — cancels every pending challenge from my teams to
+// that team (normally just one; send_team_challenge blocks duplicates).
+export function useConfirmCancelChallengeTo(managerSquadIds: string[], challenges: { id: string; status: string; sender_squad_id: string; receiver_squad_id: string }[]) {
+  const cancel = useCancelTeamChallenge(managerSquadIds);
+  return (receiverSquadId: string, receiverName: string) => {
+    const ids = challenges
+      .filter((c) => c.status === "pending" && c.receiver_squad_id === receiverSquadId && managerSquadIds.includes(c.sender_squad_id))
+      .map((c) => c.id);
+    if (ids.length === 0) return;
+    Alert.alert("Cancel Challenge", `Cancel your challenge to "${receiverName}"?`, [
+      { text: "Keep", style: "cancel" },
+      {
+        text: "Cancel Challenge",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            for (const id of ids) await cancel.mutateAsync(id);
+          } catch (err) {
+            Alert.alert("Error", getFriendlyErrorMessage(err, "Could not cancel the challenge."));
+          }
+        },
+      },
+    ]);
+  };
 }

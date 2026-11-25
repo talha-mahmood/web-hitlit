@@ -14,7 +14,7 @@ import TeamChallengeComposerModal from "../../components/challenges/TeamChalleng
 import { SkeletonBlock } from "../../components/Skeleton";
 import SelectChallengeCityModal from "../../components/SelectChallengeCityModal";
 import SelectSportModal from "../../components/SelectSportModal";
-import { useSquads, useTeamChallenges } from "../../hooks/useSquads";
+import { useSquads, useTeamChallenges, useConfirmCancelChallengeTo } from "../../hooks/useSquads";
 import { useMyOwnedSquads } from "../../hooks/useSquadTeamFill";
 import { useSports } from "../../hooks/useSports";
 import { useDeviceLocation } from "../../hooks/useDeviceLocation";
@@ -73,6 +73,7 @@ export default function ChallengeTeamsScreen() {
   // Teams a managed team of mine has already challenged and is still
   // waiting on a response from — send_team_challenge blocks a second
   // pending challenge to the same team, so reflect that here too.
+  const confirmCancelChallenge = useConfirmCancelChallengeTo(managerIds, myChallenges);
   const pendingReceiverIds = useMemo(
     () => new Set(myChallenges.filter((c) => c.status === "pending" && managerIds.includes(c.sender_squad_id)).map((c) => c.receiver_squad_id)),
     [myChallenges, managerIds]
@@ -205,7 +206,12 @@ export default function ChallengeTeamsScreen() {
                 </Text>
                 <View className="flex-row" style={{ marginTop: 8 }}>
                   {alreadyPending ? (
-                    <BrandPill label="Pending" kind="line" />
+                    <View className="flex-row" style={{ gap: 6 }}>
+                      <BrandPill label="Pending" kind="line" />
+                      <Pressable onPress={() => confirmCancelChallenge(team.id, team.name)}>
+                        <BrandPill label="Cancel" kind="line" />
+                      </Pressable>
+                    </View>
                   ) : (
                     <Pressable onPress={() => startChallenge(team)}>
                       <BrandPill label="Challenge" kind="pri" />

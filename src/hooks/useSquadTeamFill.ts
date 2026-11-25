@@ -1,10 +1,13 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Alert } from "react-native";
+import { getFriendlyErrorMessage } from "../lib/friendlyError";
 import { fetchMyOwnedSquads, fetchMySquads } from "../lib/api/squads";
 import {
   squadFillTournamentTeam,
   squadAddMembersToTeam,
   squadFillGameSlots,
   sendGameSquadInvite,
+  cancelGameSquadInvite,
   fetchGameSquadInvitesForGame,
   fetchPendingSquadInvites,
   respondToSquadInvite,
@@ -72,6 +75,38 @@ export function useSendGameSquadInvite(gameId: string) {
       sendGameSquadInvite(gameId, squadId, invitedBy, teamId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["gameSquadInvites", gameId] }),
   });
+}
+
+export function useCancelGameSquadInvite(gameId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (inviteId: string) => cancelGameSquadInvite(inviteId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["gameSquadInvites", gameId] });
+      qc.invalidateQueries({ queryKey: ["pendingSquadInvites"] });
+    },
+  });
+}
+
+// "Cancel invite?" confirmation, then the cancel itself — shared by every
+// place a host sees a team they've invited (invite sheet, team card strip).
+export function useConfirmCancelGameSquadInvite(gameId: string) {
+  const cancel = useCancelGameSquadInvite(gameId);
+  const confirm = (inviteId: string | undefined, squadName: string) => {
+    if (!inviteId) return;
+    Alert.alert("Cancel Invite", `Cancel the invite to "${squadName}"? Its members will no longer see it.`, [
+      { text: "Keep", style: "cancel" },
+      {
+        text: "Cancel Invite",
+        style: "destructive",
+        onPress: () =>
+          cancel.mutate(inviteId, {
+            onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not cancel the invite.")),
+          }),
+      },
+    ]);
+  };
+  return { confirm, isPending: cancel.isPending };
 }
 
 export function useGameSquadInvitesForGame(gameId: string) {

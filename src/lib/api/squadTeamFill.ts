@@ -89,10 +89,31 @@ export async function sendGameSquadInvite(gameId: string, squadId: string, invit
   });
   if (error) {
     if (isUniqueViolation(error)) {
+      // A team can hold only one invite row per game. If that earlier invite
+      // was declined, clear it and send the new one instead of blocking the
+      // host from ever inviting this team again.
+      const { data: existing } = await supabase
+        .from("game_squad_invites")
+        .select("id, status")
+        .eq("game_id", gameId)
+        .eq("squad_id", squadId)
+        .maybeSingle();
+      if (existing?.status === "declined") {
+        await cancelGameSquadInvite(existing.id);
+        return sendGameSquadInvite(gameId, squadId, invitedBy, teamId);
+      }
       throw new Error("This group has already been invited to this game.");
     }
     throw new Error(error.message);
   }
+}
+
+// Host takes back a team invite (pending, or an old declined one) — the
+// invite and its members' "Team invite" notifications are removed
+// server-side (see cancel_game_squad_invite).
+export async function cancelGameSquadInvite(inviteId: string): Promise<void> {
+  const { error } = await supabase.rpc("cancel_game_squad_invite", { p_invite_id: inviteId });
+  if (error) throw new Error(error.message);
 }
 
 export async function fetchGameSquadInvitesForGame(gameId: string): Promise<GameSquadInviteWithSquad[]> {

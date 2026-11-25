@@ -215,3 +215,22 @@ export async function fetchSquadInviteStatuses(inviteIds: string[]): Promise<Rec
   if (error) throw new Error(error.message);
   return Object.fromEntries((data ?? []).map((row) => [row.id, row.status]));
 }
+
+// A player invite the current user sent (or, as the game/squad/event host,
+// manages) — taken back before it's answered. The pending invite and the
+// invitee's "you're invited" notification are both removed server-side (see
+// cancel_user_invite), so the player can be invited again later.
+export type SentInviteKind = "game" | "squad" | "event" | "team";
+
+export async function cancelUserInvite(kind: SentInviteKind, targetId: string, userId: string): Promise<void> {
+  const { error } = await supabase.rpc("cancel_user_invite", { p_kind: kind, p_target_id: targetId, p_user_id: userId });
+  if (error) throw new Error(error.message);
+}
+
+// Players who still have a pending invite into this game/squad/event/team
+// that the current user can cancel.
+export async function fetchPendingSentInviteUserIds(kind: SentInviteKind, targetId: string): Promise<string[]> {
+  const { data, error } = await supabase.rpc("my_pending_sent_invite_user_ids", { p_kind: kind, p_target_id: targetId });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as string[];
+}

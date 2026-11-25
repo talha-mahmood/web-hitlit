@@ -318,6 +318,12 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
         const createdTeams = await createTournamentTeamPlaceholders(game.id, teamNames);
         await generateMatches(game.id, tournamentFormat, createdTeams.map((t) => ({ id: t.id, name: t.name })));
       }
+      // The hub opened above before these teams/matches existed — refresh
+      // it so Team A/B show without having to switch tabs.
+      queryClient.invalidateQueries({ queryKey: ["tournamentTeams", game.id] });
+      queryClient.invalidateQueries({ queryKey: ["tournamentMatches", game.id] });
+      queryClient.invalidateQueries({ queryKey: ["tournamentPools", game.id] });
+      queryClient.invalidateQueries({ queryKey: ["game", game.id] });
     } catch (err) {
       Alert.alert(
         "Error",

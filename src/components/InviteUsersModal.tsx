@@ -9,6 +9,8 @@ import { useUserSearch } from "../hooks/useInvites";
 import type { UserSearchResult } from "../lib/api/users";
 import FieldInput from "./FieldInput";
 import { getFriendlyErrorMessage } from "../lib/friendlyError";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { cancelUserInvite, fetchPendingSentInviteUserIds, type SentInviteKind } from "../lib/api/invites";
 
 // A percentage maxHeight ("80%") resolves against the KeyboardAvoidingView's
 // own auto-sized height (it isn't flex:1), which Yoga computes differently
@@ -26,6 +28,7 @@ export default function InviteUsersModal({
   excludeIds,
   onInvite,
   title = "Invite Players",
+  sentInvite,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -34,12 +37,23 @@ export default function InviteUsersModal({
   excludeIds: string[];
   onInvite: (user: UserSearchResult) => Promise<void>;
   title?: string;
+  // What these invites are into — lets anyone already invited (now or
+  // earlier) show "Invited" with a Cancel button to take the invite back.
+  sentInvite?: { kind: SentInviteKind; targetId: string };
 }) {
   const insets = useSafeAreaInsets();
   const [searchInput, setSearchInput] = useState("");
   const [debounced, setDebounced] = useState("");
   const [invitingId, setInvitingId] = useState<string | null>(null);
   const [invitedIds, setInvitedIds] = useState<Set<string>>(new Set());
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const pendingKey = ["pendingSentInvites", sentInvite?.kind, sentInvite?.targetId];
+  const { data: pendingIds } = useQuery({
+    queryKey: pendingKey,
+    queryFn: () => fetchPendingSentInviteUserIds(sentInvite!.kind, sentInvite!.targetId),
+    enabled: visible && !!sentInvite,
+  });
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(searchInput.trim()), 300);
@@ -51,6 +65,7 @@ export default function InviteUsersModal({
       setSearchInput("");
       setDebounced("");
       setInvitingId(null);
+      setCancellingId(null);
       setInvitedIds(new Set());
     }
   }, [visible]);
@@ -69,13 +84,45 @@ export default function InviteUsersModal({
     }
   };
 
+  const handleCancelInvite = (user: UserSearchResult) => {
+    if (!sentInvite) return;
+    Alert.alert("Cancel Invite", `Cancel your invite to ${user.full_name ?? "this player"}?`, [
+      { text: "Keep", style: "cancel" },
+      {
+        text: "Cancel Invite",
+        style: "destructive",
+        onPress: async () => {
+          setCancellingId(user.id);
+          try {
+            await cancelUserInvite(sentInvite.kind, sentInvite.targetId, user.id);
+            setInvitedIds((prev) => {
+              const next = new Set(prev);
+              next.delete(user.id);
+              return next;
+            });
+            await queryClient.invalidateQueries({ queryKey: pendingKey });
+            if (sentInvite.kind === "team") {
+              queryClient.invalidateQueries({ queryKey: ["pendingTeamInviteCount", sentInvite.targetId] });
+            }
+          } catch (err) {
+            Alert.alert("Error", getFriendlyErrorMessage(err, "Could not cancel the invite."));
+          } finally {
+            setCancellingId(null);
+          }
+        },
+      },
+    ]);
+  };
+
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View className="flex-1 bg-black/40 justify-end">
-        <KeyboardAvoidingView behavior="padding">
+      {/* Top padding keeps the sheet below the status bar once the keyboard
+          pushes it up — the results list shrinks instead. */}
+      <View className="flex-1 bg-black/40 justify-end" style={{ paddingTop: insets.top + 12 }}>
+        <KeyboardAvoidingView behavior="padding" style={{ flexShrink: 1 }}>
         <View
           className="bg-sheet rounded-t-[26px] px-5 pt-5"
-          style={{ maxHeight: MODAL_MAX_HEIGHT, paddingBottom: 32 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
+          style={{ flexShrink: 1, maxHeight: MODAL_MAX_HEIGHT, paddingBottom: 32 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
         >
           <View className="flex-row items-center justify-between mb-4">
             {/* flex:1 + right margin so a long title wraps instead of pushing
@@ -95,7 +142,7 @@ export default function InviteUsersModal({
             left={<Ionicons name="search-outline" size={18} color={colors.muted} style={{ marginRight: 8 }} />}
           />
 
-          <ScrollView className="mt-4" keyboardShouldPersistTaps="handled" style={{ maxHeight: 360 }}>
+          <ScrollView className="mt-4" keyboardShouldPersistTaps="handled" style={{ maxHeight: 360, flexGrow: 0, flexShrink: 1 }}>
             {isLoading ? (
               <ActivityIndicator color={colors.primary} className="mt-6" />
             ) : !debounced ? (
@@ -108,8 +155,9 @@ export default function InviteUsersModal({
               </Text>
             ) : (
               (results ?? []).map((user) => {
-                const isInvited = invitedIds.has(user.id);
+                const isInvited = invitedIds.has(user.id) || (pendingIds ?? []).includes(user.id);
                 const isInviting = invitingId === user.id;
+                const isCancelling = cancellingId === user.id;
                 return (
                   <View
                     key={user.id}
@@ -133,19 +181,29 @@ export default function InviteUsersModal({
                         ID: {user.user_code}
                       </Text>
                     </View>
-                    <Pressable onPress={() => handleInvite(user)} disabled={isInvited || isInviting}>
-                      {isInvited ? (
+                    {isInvited ? (
+                      <View className="flex-row items-center" style={{ gap: 6 }}>
                         <View className="rounded-lg px-3 py-2 flex-row items-center bg-green-50" style={{ gap: 4 }}>
-                          {isInviting ? (
-                            <ActivityIndicator size="small" color={colors.primary} />
-                          ) : (
-                            <>
-                              <Ionicons name="checkmark" size={14} color={colors.primary} />
-                              <Text className="text-primary text-xs font-semibold">Invited</Text>
-                            </>
-                          )}
+                          <Ionicons name="checkmark" size={14} color={colors.primary} />
+                          <Text className="text-primary text-xs font-semibold">Invited</Text>
                         </View>
-                      ) : (
+                        {sentInvite ? (
+                          <Pressable
+                            onPress={() => handleCancelInvite(user)}
+                            disabled={isCancelling}
+                            accessibilityLabel={`Cancel invite to ${user.full_name ?? "player"}`}
+                            className="rounded-lg px-3 py-2 border border-border"
+                          >
+                            {isCancelling ? (
+                              <ActivityIndicator size="small" color={colors.muted} />
+                            ) : (
+                              <Text className="text-xs font-semibold" style={{ color: colors.danger }}>Cancel</Text>
+                            )}
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    ) : (
+                      <Pressable onPress={() => handleInvite(user)} disabled={isInviting}>
                         <GradientFill className="rounded-lg px-3 py-2 flex-row items-center" style={{ gap: 4 }}>
                           {isInviting ? (
                             <ActivityIndicator size="small" color="white" />
@@ -153,8 +211,8 @@ export default function InviteUsersModal({
                             <Text className="text-jazba-white text-xs font-semibold">Invite</Text>
                           )}
                         </GradientFill>
-                      )}
-                    </Pressable>
+                      </Pressable>
+                    )}
                   </View>
                 );
               })

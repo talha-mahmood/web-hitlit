@@ -87,10 +87,14 @@ export default function LocationMapPicker({
     autoDetectStarted.current = true;
     (async () => {
       const coords = await getDeviceCoordsForMapCenter();
+      // Only a starting point — if the host already picked a place (search
+      // result) while the GPS fix was still coming in, keep their pick.
       setPicked(
-        coords
-          ? { lat: coords.latitude, lng: coords.longitude }
-          : { lat: PAKISTAN_DEFAULT_CENTER.latitude, lng: PAKISTAN_DEFAULT_CENTER.longitude }
+        (prev) =>
+          prev ??
+          (coords
+            ? { lat: coords.latitude, lng: coords.longitude }
+            : { lat: PAKISTAN_DEFAULT_CENTER.latitude, lng: PAKISTAN_DEFAULT_CENTER.longitude })
       );
     })();
   }, []);
@@ -215,6 +219,10 @@ export default function LocationMapPicker({
   }, [query]);
 
   const handlePickResult = (r: SearchResult) => {
+    // Drops any address lookup still in flight (e.g. the slow one for the
+    // phone's GPS position started when the picker opened) so it can't land
+    // afterwards and replace the place the host just picked.
+    geocodeSyncRequestId.current++;
     setResults([]);
     setQuery(r.label);
     skipNextGeocodeSync.current = true;
@@ -262,7 +270,11 @@ export default function LocationMapPicker({
         <Ionicons name="search-outline" size={18} color={colors.muted} />
         <TextInput
           value={query}
-          onChangeText={setQuery}
+          onChangeText={(text) => {
+            // Typing wins over a pin-address lookup still in flight.
+            geocodeSyncRequestId.current++;
+            setQuery(text);
+          }}
           onSubmitEditing={() => handleSearch(query)}
           returnKeyType="search"
           placeholder="Search for a place..."

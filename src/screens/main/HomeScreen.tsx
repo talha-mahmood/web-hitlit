@@ -14,7 +14,7 @@ import type { MainTabParamList } from "../../navigation/MainTabNavigator";
 import { useProfileStore } from "../../store/profileStore";
 import { useSports } from "../../hooks/useSports";
 import { useGames } from "../../hooks/useGames";
-import { useSquads, useTeamChallenges } from "../../hooks/useSquads";
+import { useSquads, useTeamChallenges, useConfirmCancelChallengeTo } from "../../hooks/useSquads";
 import { useEvents } from "../../hooks/useEvents";
 import { useVenues } from "../../hooks/useVenues";
 import { useUnreadNotificationCount } from "../../hooks/useNotifications";
@@ -201,6 +201,7 @@ export default function HomeScreen() {
   // A team I manage has already challenged this squad and is still waiting
   // on their response — send_team_challenge blocks a second pending
   // challenge to the same team, so the "Challenge" button reflects that.
+  const confirmCancelChallenge = useConfirmCancelChallengeTo(managerIds, myTeamChallenges);
   const pendingChallengeReceiverIds = useMemo(
     () => new Set(myTeamChallenges.filter((c) => c.status === "pending" && managerIds.includes(c.sender_squad_id)).map((c) => c.receiver_squad_id)),
     [myTeamChallenges, managerIds]
@@ -558,6 +559,7 @@ export default function HomeScreen() {
                 distanceLabel={km !== null ? formatDistanceKm(km) : undefined}
                 onChallenge={managedTeams.some((team) => team.id === item.id) ? undefined : () => beginChallenge(item)}
                 challengePending={pendingChallengeReceiverIds.has(item.id)}
+                onCancelChallenge={() => confirmCancelChallenge(item.id, item.name)}
                 onPress={() => navigation.navigate("SquadDetail", { squadId: item.id, showChallengeCta: true })}
               />
             </View>

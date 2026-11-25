@@ -24,7 +24,7 @@ import {
   useDeclineTeamInvite,
 } from "../../hooks/useInvites";
 import { useDismissedInvites } from "../../lib/useDismissedInvites";
-import { useSquadFillGameSlots, useSendGameSquadInvite, useGameSquadInvitesForGame } from "../../hooks/useSquadTeamFill";
+import { useSquadFillGameSlots, useSendGameSquadInvite, useGameSquadInvitesForGame, useConfirmCancelGameSquadInvite } from "../../hooks/useSquadTeamFill";
 import { useAuthStore } from "../../store/authStore";
 import { colors, primaryButtonShadow, cardShadow } from "../../constants/theme";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
@@ -309,6 +309,7 @@ export default function GameDetailScreen() {
   const squadFillSlots = useSquadFillGameSlots(params.gameId);
   const sendSquadInvite = useSendGameSquadInvite(params.gameId);
   const { data: squadInvites } = useGameSquadInvitesForGame(params.gameId);
+  const confirmCancelSquadInvite = useConfirmCancelGameSquadInvite(params.gameId);
 
   const { data: game, isLoading, error, refetch, isRefetching } = useGameDetail(params.gameId);
   // Team-based joining (create/join Team A or Team B) now applies to any
@@ -1071,6 +1072,7 @@ export default function GameDetailScreen() {
           visible={showInviteModal}
           onClose={() => setShowInviteModal(false)}
           title={`Invite Players · ${game.title}`}
+          sentInvite={{ kind: "game", targetId: game.id }}
           excludeIds={[...hostIds, ...game.game_players.map((p) => p.user_id).filter((id): id is string => !!id)]}
           onInvite={async (user) => {
             if (!userId) return;
@@ -1140,7 +1142,11 @@ export default function GameDetailScreen() {
           onClose={() => setShowInviteSquadModal(false)}
           submitting={sendSquadInvite.isPending}
           title="Invite a Group"
-          alreadyInvitedSquadIds={(squadInvites ?? []).map((i) => i.squad_id)}
+          alreadyInvitedSquadIds={(squadInvites ?? []).filter((i) => i.status !== "declined").map((i) => i.squad_id)}
+          cancellableSquadIds={(squadInvites ?? []).filter((i) => i.status === "pending").map((i) => i.squad_id)}
+          onCancelInvite={(squadId, squadName) =>
+            confirmCancelSquadInvite.confirm((squadInvites ?? []).find((i) => i.squad_id === squadId && i.status === "pending")?.id, squadName)
+          }
           onInvite={(squadId, squadName) => {
             if (!userId) return;
             sendSquadInvite.mutate(

@@ -4363,6 +4363,18 @@ export type Database = {
         Args: { p_challenge_id: string }
         Returns: undefined
       }
+      cancel_game_squad_invite: {
+        Args: { p_invite_id: string }
+        Returns: undefined
+      }
+      cancel_user_invite: {
+        Args: { p_kind: string; p_target_id: string; p_user_id: string }
+        Returns: undefined
+      }
+      my_pending_sent_invite_user_ids: {
+        Args: { p_kind: string; p_target_id: string }
+        Returns: string[]
+      }
       create_notification: {
         Args: {
           p_body: string

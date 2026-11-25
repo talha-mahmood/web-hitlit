@@ -12,7 +12,7 @@ import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { useEvents, useJoinEvent } from "../../hooks/useEvents";
+import { useEvents, useJoinEvent, useLeaveEvent } from "../../hooks/useEvents";
 import { isEventLive, hasEventEnded } from "../../lib/api/events";
 import { useDeviceLocation } from "../../hooks/useDeviceLocation";
 import { distanceKm } from "../../lib/distance";
@@ -40,6 +40,7 @@ function EventCard({
   event,
   onPress,
   onJoinPress,
+  onCancelRequestPress,
   currentUserId,
   myGender,
   index,
@@ -47,6 +48,8 @@ function EventCard({
   event: EventListItem;
   onPress: () => void;
   onJoinPress: () => void;
+  // Withdraws the user's own pending join request.
+  onCancelRequestPress: () => void;
   currentUserId?: string;
   myGender?: string | null;
   index: number;
@@ -93,15 +96,22 @@ function EventCard({
               ) : !isMyEvent && isGenderRestricted ? (
                 <BrandPill label={event.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
               ) : (
-                <Bouncy onPress={hasJoined || isMyEvent ? undefined : onJoinPress} scaleTo={0.94}>
-                  {hasJoined || isMyEvent ? (
-                    <BrandPill label="Joined" kind="soft" />
-                  ) : hasRequested ? (
+                hasRequested && !hasJoined && !isMyEvent ? (
+                  <View className="flex-row" style={{ gap: 6 }}>
                     <BrandPill label="Requested" kind="mute" />
-                  ) : (
-                    <BrandPill label="Join" kind="pri" />
-                  )}
-                </Bouncy>
+                    <Bouncy onPress={onCancelRequestPress} scaleTo={0.94}>
+                      <BrandPill label="Cancel" kind="line" />
+                    </Bouncy>
+                  </View>
+                ) : (
+                  <Bouncy onPress={hasJoined || isMyEvent ? undefined : onJoinPress} scaleTo={0.94}>
+                    {hasJoined || isMyEvent ? (
+                      <BrandPill label="Joined" kind="soft" />
+                    ) : (
+                      <BrandPill label="Join" kind="pri" />
+                    )}
+                  </Bouncy>
+                )
               )}
             </View>
           </View>
@@ -175,6 +185,22 @@ export default function ExploreEventsScreen() {
   // this tracks which event (if any) it's currently open for.
   const [joinTargetEvent, setJoinTargetEvent] = useState<EventListItem | null>(null);
   const joinEvent = useJoinEvent();
+  const leaveEvent = useLeaveEvent();
+  const handleCancelRequest = (event: EventListItem) => {
+    if (!userId) return;
+    Alert.alert("Cancel Request", `Withdraw your request to join "${event.name}"?`, [
+      { text: "Keep Request", style: "cancel" },
+      {
+        text: "Withdraw",
+        style: "destructive",
+        onPress: () =>
+          leaveEvent.mutate(
+            { eventId: event.id, userId },
+            { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not withdraw. Try again.")) }
+          ),
+      },
+    ]);
+  };
   const handleSubmitJoinRequest = (location: string) => {
     if (!userId || !joinTargetEvent) return;
     joinEvent.mutate(
@@ -337,6 +363,7 @@ export default function ExploreEventsScreen() {
               index={index}
               onPress={() => navigation.navigate("EventDetail", { eventId: item.id })}
               onJoinPress={() => setJoinTargetEvent(item)}
+              onCancelRequestPress={() => handleCancelRequest(item)}
             />
           )}
         />

@@ -3471,6 +3471,7 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
         initialVenueName={scheduleModalMatch?.venue_name ?? null}
         onConfirm={handleConfirmSchedule}
         submitting={updateMatchSchedule.isPending}
+        sportId={game?.sports?.id ?? null}
       />
     </View>
   );

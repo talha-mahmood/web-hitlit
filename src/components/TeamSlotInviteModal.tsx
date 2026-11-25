@@ -332,6 +332,7 @@ export default function TeamSlotInviteModal({
           qc.invalidateQueries({ queryKey: ["myOwnedSquads"] });
         }}
         title={`Invite to ${squad?.name ?? "Team"}`}
+        sentInvite={{ kind: "squad", targetId: squadId }}
         excludeIds={[...allMemberIds, ...blockedUserIds]}
         onInvite={async (user) => {
           if (!userId) return;

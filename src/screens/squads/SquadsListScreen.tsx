@@ -13,7 +13,7 @@ import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useState, useEffect } from "react";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useSquads, useJoinSquad } from "../../hooks/useSquads";
+import { useSquads, useJoinSquad, useLeaveSquad } from "../../hooks/useSquads";
 import { useSports } from "../../hooks/useSports";
 import { useDeviceLocation } from "../../hooks/useDeviceLocation";
 import { distanceKm } from "../../lib/distance";
@@ -54,6 +54,7 @@ function SquadCard({
   squad,
   onPress,
   onJoinPress,
+  onCancelRequestPress,
   currentUserId,
   myGender,
   index,
@@ -61,6 +62,8 @@ function SquadCard({
   squad: SquadListItem;
   onPress: () => void;
   onJoinPress: () => void;
+  // Withdraws the user's own pending join request.
+  onCancelRequestPress: () => void;
   currentUserId?: string;
   myGender?: string | null;
   index: number;
@@ -124,15 +127,22 @@ function SquadCard({
               ) : !isMySquad && isGenderRestricted ? (
                 <BrandPill label={squad.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
               ) : (
-                <Bouncy onPress={hasJoined || isMySquad ? undefined : onJoinPress} scaleTo={0.94}>
-                  {hasJoined || isMySquad ? (
-                    <BrandPill label="Joined" kind="soft" />
-                  ) : hasRequested ? (
+                hasRequested && !hasJoined && !isMySquad ? (
+                  <View className="flex-row" style={{ gap: 6 }}>
                     <BrandPill label="Requested" kind="mute" />
-                  ) : (
-                    <BrandPill label="Join" kind="soft" />
-                  )}
-                </Bouncy>
+                    <Bouncy onPress={onCancelRequestPress} scaleTo={0.94}>
+                      <BrandPill label="Cancel" kind="line" />
+                    </Bouncy>
+                  </View>
+                ) : (
+                  <Bouncy onPress={hasJoined || isMySquad ? undefined : onJoinPress} scaleTo={0.94}>
+                    {hasJoined || isMySquad ? (
+                      <BrandPill label="Joined" kind="soft" />
+                    ) : (
+                      <BrandPill label="Join" kind="soft" />
+                    )}
+                  </Bouncy>
+                )
               )}
             </View>
           </View>
@@ -229,6 +239,22 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
   // this tracks which squad (if any) it's currently open for.
   const [joinTargetSquad, setJoinTargetSquad] = useState<SquadListItem | null>(null);
   const joinSquad = useJoinSquad();
+  const leaveSquad = useLeaveSquad();
+  const handleCancelRequest = (squad: SquadListItem) => {
+    if (!userId) return;
+    Alert.alert("Cancel Request", `Withdraw your request to join "${squad.name}"?`, [
+      { text: "Keep Request", style: "cancel" },
+      {
+        text: "Withdraw",
+        style: "destructive",
+        onPress: () =>
+          leaveSquad.mutate(
+            { squadId: squad.id, userId },
+            { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not withdraw. Try again.")) }
+          ),
+      },
+    ]);
+  };
   const handleSubmitJoinRequest = (
     skillLevel: Database["public"]["Enums"]["skill_level_type"] | null,
     location: string
@@ -453,6 +479,7 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
               index={index}
               onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
               onJoinPress={() => setJoinTargetSquad(item)}
+              onCancelRequestPress={() => handleCancelRequest(item)}
             />
           )}
         />
