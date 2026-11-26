@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Platform, Text, View, type TextLayoutEventData, type NativeSyntheticEvent } from "react-native";
 import Svg, { Defs, LinearGradient, Stop, Text as SvgText } from "react-native-svg";
 import { colors } from "../constants/theme";
+import { hasTextGradient } from "../lib/fontPolyfill";
 
 // The "LIT" half of the HitLit wordmark, filled with the brand's Blaze Sunset
 // gradient (colors.sunset — the same gradient as the cards/buttons).
@@ -42,11 +43,23 @@ export default function LitText({ size = 22, fontSize, letterSpacing, text = "LI
     setLine({ x: l.x, y: l.y, width: l.width, height: l.height, ascender: l.ascender });
   };
 
+  // Builds with the native masked view: plain orange Text — the font
+  // polyfill fills it with the Blaze Sunset gradient through a mask of the real
+  // glyphs, exactly like every other orange text (pixel-exact, no SVG font
+  // differences). The SVG drawing below is only the fallback for older builds.
+  const masked = hasTextGradient();
   // Room for the italic's forward lean past the measured advance.
   const pad = Math.ceil(fs * 0.2);
   // Android pads an italic Text's measured width, which leaves a wider gap
   // after "Hit" than between its letters — pull "LIT" back by that amount.
   const nudge = Platform.OS === "android" ? -Math.round(fs * 0.05) : 0;
+  if (masked) {
+    return (
+      <View style={{ marginLeft: nudge }}>
+        <Text style={{ fontFamily: FAMILY, fontSize: fs, letterSpacing: ls, color: colors.blaze }}>{text}</Text>
+      </View>
+    );
+  }
   return (
     <View style={{ marginLeft: nudge }}>
       <Text

@@ -282,6 +282,13 @@ function gradientParts(): { MaskedView: any; LinearGradient: any } | null {
   return MaskedViewComponent && GradientComponent ? { MaskedView: MaskedViewComponent, LinearGradient: GradientComponent } : null;
 }
 
+// True when this build can draw gradient text (the native masked view is in
+// the binary). LitText uses it to pick the same masked gradient as every
+// other orange text.
+export function hasTextGradient(): boolean {
+  return gradientParts() !== null;
+}
+
 // Orange = the Blaze family (Blaze, Blaze-hot, Blaze-deep, sunset oranges).
 function isOrange(c: unknown): boolean {
   if (typeof c !== "string") return false;
