@@ -70,7 +70,9 @@ export type HomeStackParamList = {
   // highlights the Games tab icon. These reuse the exact same screens as the
   // Games tab; only the route name's parent stack differs.
   GamesList:
-    | { sportId?: string; gameType?: Database["public"]["Enums"]["game_type_type"] }
+    // openCreate: set (to a fresh timestamp) by the tab bar's Create (+) menu
+    // to open this screen's own Create Game / Create Tournament pop-up.
+    | { sportId?: string; gameType?: Database["public"]["Enums"]["game_type_type"]; openCreate?: number }
     | undefined;
   CreateGame: { gameType?: Database["public"]["Enums"]["game_type_type"] } | undefined;
   GameDetail: { gameId: string };

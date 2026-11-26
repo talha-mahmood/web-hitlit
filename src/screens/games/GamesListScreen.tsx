@@ -349,6 +349,17 @@ export default function GamesListScreen() {
     setShowTournaments(gameType === "TOURNAMENT");
   }, [gameType]);
 
+  // Arriving from the tab bar's Create (+) menu: open the same Create Game /
+  // Create Tournament pop-up as this screen's own Create button.
+  const openCreate = route.params?.openCreate;
+  useEffect(() => {
+    if (!openCreate) return;
+    if (gameType === "TOURNAMENT") setCreateTournamentModalVisible(true);
+    else setCreateGameModalVisible(true);
+    navigation.setParams({ openCreate: undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openCreate]);
+
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
     return () => clearTimeout(t);

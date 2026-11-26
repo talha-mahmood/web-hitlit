@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { View, Pressable, Text } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { SunsetBackdrop } from "../components/GradientFill";
 import { createBottomTabNavigator, type BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { StackActions, type NavigatorScreenParams } from "@react-navigation/native";
@@ -12,6 +14,7 @@ import { colors } from "../constants/theme";
 import { useThemeStore, getResolvedTheme } from "../store/themeStore";
 import ScorecardTabIcon from "../components/ScorecardTabIcon";
 import ProfileTabIcon from "../components/ProfileTabIcon";
+import CreateMenuSheet, { type CreateChoice } from "../components/CreateMenuSheet";
 
 export type MainTabParamList = {
   Home: NavigatorScreenParams<HomeStackParamList> | undefined;
@@ -72,6 +75,71 @@ function BrandTabBar({ state, descriptors, navigation, insets }: BottomTabBarPro
   const isLight = getResolvedTheme({ ...useThemeStore.getState(), preference, systemTheme }) === "light";
   const barColor = isLight ? "#14141F" : "#28283C";
   const idleColor = isLight ? "#8A8AA3" : "#B4B4CC";
+  const [createOpen, setCreateOpen] = useState(false);
+
+  // Create (+) menu → open the same create flow each option already has
+  // elsewhere in the app (no new create logic). initial:false keeps the
+  // tab's own root screen underneath, so Back returns to it.
+  const onCreate = (choice: CreateChoice) => {
+    setCreateOpen(false);
+    const go = (tab: keyof MainTabParamList, screen: string, params?: object) =>
+      navigation.navigate(tab, { screen, params, initial: false } as never);
+    // Match → the chosen sport's own new-match screen (Scorecard tab).
+    if (choice.kind === "match") return go("Scorecard", choice.route);
+    switch (choice.option) {
+      case "game":
+        return go("Home", "GamesList", { gameType: "REGULAR", openCreate: Date.now() });
+      case "tournament":
+        return go("Home", "GamesList", { gameType: "TOURNAMENT", openCreate: Date.now() });
+      case "event":
+        return go("Home", "HostEvent");
+      case "team":
+        return go("Home", "CreateSquad", { presetType: "team", lockType: true });
+      case "club":
+        return go("Home", "CreateSquad", { presetType: "club", lockType: true });
+      case "training_camp":
+        return go("Home", "CreateSquad", { presetType: "training_camp", lockType: true });
+    }
+  };
+
+  // Raised Sunset tile with an Obsidian plus, ringed in the bar colour so it
+  // looks cut into the bar (brandbook: bottom tab bar · Create button).
+  const createButton = (
+    <Pressable
+      key="create"
+      onPress={() => setCreateOpen(true)}
+      accessibilityRole="button"
+      accessibilityLabel="Create"
+      hitSlop={6}
+      style={{ width: 62, height: 48, alignItems: "center", justifyContent: "center" }}
+    >
+      <View
+        style={{
+          width: 62,
+          height: 62,
+          borderRadius: 21,
+          backgroundColor: barColor,
+          padding: 5,
+          transform: [{ translateY: -17 }],
+          shadowColor: colors.blaze,
+          shadowOffset: { width: 0, height: 10 },
+          shadowOpacity: 0.5,
+          shadowRadius: 12,
+          elevation: 10,
+        }}
+      >
+        <LinearGradient
+          colors={colors.sunset}
+          locations={colors.sunsetLocations}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ flex: 1, borderRadius: 16, alignItems: "center", justifyContent: "center" }}
+        >
+          <Ionicons name="add" size={32} color={colors.onPrimary} />
+        </LinearGradient>
+      </View>
+    </Pressable>
+  );
 
   return (
     // Outer strip on the page colour + inset rounded bar = the brandbook's
@@ -96,7 +164,11 @@ function BrandTabBar({ state, descriptors, navigation, insets }: BottomTabBarPro
         elevation: 16,
       }}
     >
-      {state.routes.map((route, index) => {
+      {state.routes.flatMap((route, index) => {
+        // Profile has no button in the bar (it's opened from the avatar on
+        // Home); its screen stays registered so every navigate("Profile")
+        // keeps working.
+        if (route.name === "Profile") return [];
         const focused = state.index === index;
         const { options } = descriptors[route.key];
         const label = route.name;
@@ -105,7 +177,7 @@ function BrandTabBar({ state, descriptors, navigation, insets }: BottomTabBarPro
           if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
         };
         const onLongPress = () => navigation.emit({ type: "tabLongPress", target: route.key });
-        return (
+        const tab = (
           <Pressable
             key={route.key}
             onPress={onPress}
@@ -145,8 +217,11 @@ function BrandTabBar({ state, descriptors, navigation, insets }: BottomTabBarPro
             )}
           </Pressable>
         );
+        // The Create button sits in the middle, after the second tab.
+        return index === 1 ? [tab, createButton] : [tab];
       })}
     </View>
+    <CreateMenuSheet visible={createOpen} onClose={() => setCreateOpen(false)} onSelect={onCreate} />
     </View>
   );
 }
