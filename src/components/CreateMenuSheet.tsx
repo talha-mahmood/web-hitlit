@@ -25,8 +25,8 @@ export type CreateChoice = { kind: "create"; option: CreateOption } | { kind: "m
 type Icon = { lib: "ion"; name: keyof typeof Ionicons.glyphMap } | { lib: "mci"; name: keyof typeof MaterialCommunityIcons.glyphMap };
 
 const ITEMS: { key: CreateOption; title: string; sub: string; photo?: string; icon: Icon }[] = [
-  { key: "game", title: "Game", sub: "Invite players to your game", photo: "football", icon: { lib: "ion", name: "football" } },
-  { key: "tournament", title: "Tournament", sub: "Bring players together and compete", photo: "cricket", icon: { lib: "ion", name: "trophy" } },
+  { key: "game", title: "Game", sub: "Invite players to your game", icon: { lib: "ion", name: "football" } },
+  { key: "tournament", title: "Tournament", sub: "Bring players together and compete", icon: { lib: "ion", name: "trophy" } },
   { key: "event", title: "Event", sub: "Host an event or meetup", icon: { lib: "ion", name: "calendar" } },
   { key: "team", title: "Team", sub: "Build your squad", icon: { lib: "ion", name: "people" } },
   { key: "club", title: "Club", sub: "Start a sports club", icon: { lib: "ion", name: "shield" } },
