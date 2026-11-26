@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { Modal, View, Text, Pressable } from "react-native";
+import { Modal, View, Text, Pressable, ScrollView, useWindowDimensions, type ImageSourcePropType } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors, heroShadow, cardShadow } from "../constants/theme";
 import GradientFill from "./GradientFill";
@@ -25,9 +24,9 @@ export type CreateChoice = { kind: "create"; option: CreateOption } | { kind: "m
 
 type Icon = { lib: "ion"; name: keyof typeof Ionicons.glyphMap } | { lib: "mci"; name: keyof typeof MaterialCommunityIcons.glyphMap };
 
-const ITEMS: { key: CreateOption; title: string; sub: string; icon: Icon }[] = [
-  { key: "game", title: "Game", sub: "Pick-up game, invite players", icon: { lib: "ion", name: "football" } },
-  { key: "tournament", title: "Tournament", sub: "Teams, fixtures & standings", icon: { lib: "ion", name: "trophy" } },
+const ITEMS: { key: CreateOption; title: string; sub: string; photo?: string; icon: Icon }[] = [
+  { key: "game", title: "Game", sub: "Invite players to your game", photo: "football", icon: { lib: "ion", name: "football" } },
+  { key: "tournament", title: "Tournament", sub: "Bring players together and compete", photo: "cricket", icon: { lib: "ion", name: "trophy" } },
   { key: "event", title: "Event", sub: "Host an event or meetup", icon: { lib: "ion", name: "calendar" } },
   { key: "team", title: "Team", sub: "Build your squad", icon: { lib: "ion", name: "people" } },
   { key: "club", title: "Club", sub: "Start a sports club", icon: { lib: "ion", name: "shield" } },
@@ -35,56 +34,70 @@ const ITEMS: { key: CreateOption; title: string; sub: string; icon: Icon }[] = [
 ];
 
 // Same sports, order and photos as the Scorecard tab's sport list.
-const SPORTS: { sport: string; title: string; route: MatchRoute }[] = [
-  { sport: "cricket", title: "Cricket", route: "NewMatch" },
-  { sport: "padel", title: "Padel", route: "PadelNewMatch" },
-  { sport: "football", title: "Football", route: "FootballNewMatch" },
-  { sport: "badminton", title: "Badminton", route: "BadmintonNewMatch" },
-  { sport: "pickleball", title: "Pickleball", route: "PickleballNewMatch" },
-  { sport: "tennis", title: "Tennis", route: "TennisNewMatch" },
-  { sport: "table tennis", title: "Table Tennis", route: "TableTennisNewMatch" },
+const SPORTS: { sport: string; title: string; sub: string; route: MatchRoute }[] = [
+  { sport: "cricket", title: "Cricket", sub: "Ball-by-ball scoring", route: "NewMatch" },
+  { sport: "padel", title: "Padel", sub: "FIP scoring rules", route: "PadelNewMatch" },
+  { sport: "football", title: "Football", sub: "Live match clock", route: "FootballNewMatch" },
+  { sport: "badminton", title: "Badminton", sub: "Rally scoring to 21", route: "BadmintonNewMatch" },
+  { sport: "pickleball", title: "Pickleball", sub: "Singles & doubles", route: "PickleballNewMatch" },
+  { sport: "tennis", title: "Tennis", sub: "Games, sets & points", route: "TennisNewMatch" },
+  { sport: "table tennis", title: "Table Tennis", sub: "11-point games", route: "TableTennisNewMatch" },
 ];
 
-const TITLE = { fontFamily: "BarlowCondensed-BlackItalic", fontSize: 17, textTransform: "uppercase" } as const;
-
-function IconTile({ icon }: { icon: Icon }) {
-  return (
-    <GradientFill style={{ width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" }}>
-      {icon.lib === "ion" ? (
-        <Ionicons name={icon.name} size={20} color={colors.onPrimary} />
-      ) : (
-        <MaterialCommunityIcons name={icon.name} size={21} color={colors.onPrimary} />
-      )}
-    </GradientFill>
-  );
-}
-
-function SportTile({ sport, title, onPress }: { sport: string; title: string; onPress: () => void }) {
-  const photo = getSportImage(sport);
-  const { icon, fg } = getSportIcon(sport);
+// One card — the brandbook's "Create — choose type" card: a 56px photo (or
+// Sunset icon tile), a big condensed title and a one-line description,
+// centred; an orange outline while pressed.
+function TypeCard({
+  title,
+  sub,
+  photo,
+  icon,
+  wide,
+  onPress,
+}: {
+  title: string;
+  sub: string;
+  photo?: ImageSourcePropType | null;
+  icon?: Icon;
+  wide?: boolean;
+  onPress: () => void;
+}) {
+  const [pressed, setPressed] = useState(false);
   return (
     <Pressable
       onPress={onPress}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
       accessibilityRole="button"
-      accessibilityLabel={`Create a ${title} match`}
-      className="bg-surface rounded-2xl flex-row items-center"
-      style={{ width: "48.5%", padding: 9, gap: 10, ...cardShadow }}
+      accessibilityLabel={title}
+      style={{
+        width: wide ? "100%" : "48.5%",
+        backgroundColor: colors.surface,
+        borderRadius: 16,
+        paddingVertical: 18,
+        paddingHorizontal: 10,
+        alignItems: "center",
+        borderWidth: 2,
+        borderColor: pressed ? colors.primary : "transparent",
+        ...cardShadow,
+      }}
     >
-      <LinearGradient
-        colors={["#3A1609", "#14141F"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        className="items-center justify-center overflow-hidden"
-        style={{ width: 46, height: 46, borderRadius: 13, padding: 5 }}
-      >
-        {photo ? (
-          <Image source={photo} style={{ width: "100%", height: "100%" }} resizeMode="contain" />
-        ) : (
-          <MaterialCommunityIcons name={icon} size={24} color={fg} />
-        )}
-      </LinearGradient>
-      <Text className="text-ink flex-1" numberOfLines={1} style={TITLE}>
+      {photo ? (
+        <Image source={photo} style={{ width: 56, height: 56 }} resizeMode="contain" />
+      ) : icon ? (
+        <GradientFill style={{ width: 56, height: 56, borderRadius: 18, alignItems: "center", justifyContent: "center" }}>
+          {icon.lib === "ion" ? (
+            <Ionicons name={icon.name} size={28} color={colors.onPrimary} />
+          ) : (
+            <MaterialCommunityIcons name={icon.name} size={29} color={colors.onPrimary} />
+          )}
+        </GradientFill>
+      ) : null}
+      <Text className="text-ink" numberOfLines={1} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 20, textTransform: "uppercase", marginTop: 6 }}>
         {title}
+      </Text>
+      <Text className="text-muted" numberOfLines={2} style={{ fontSize: 11, lineHeight: 15, textAlign: "center" }}>
+        {sub}
       </Text>
     </Pressable>
   );
@@ -105,6 +118,9 @@ export default function CreateMenuSheet({
   onSelect: (choice: CreateChoice) => void;
 }) {
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  // Cards scroll inside the sheet on short screens.
+  const maxListHeight = Math.max(260, height * 0.86 - 120 - insets.top - insets.bottom);
   const [step, setStep] = useState<"menu" | "sport">("menu");
 
   // Always open on the main menu.
@@ -156,60 +172,43 @@ export default function CreateMenuSheet({
           </Pressable>
         </View>
 
-        {step === "menu" ? (
-          <View className="flex-row flex-wrap justify-between px-5" style={{ rowGap: 10 }}>
-            {ITEMS.map((item) => (
-              <Pressable
-                key={item.key}
-                onPress={() => onSelect({ kind: "create", option: item.key })}
-                accessibilityRole="button"
-                accessibilityLabel={`Create ${item.title}`}
-                className="bg-surface rounded-2xl"
-                style={{ width: "48.5%", padding: 12, ...cardShadow }}
-              >
-                <View style={{ marginBottom: 9 }}>
-                  <IconTile icon={item.icon} />
-                </View>
-                <Text className="text-ink" numberOfLines={1} style={TITLE}>
-                  {item.title}
-                </Text>
-                <Text className="text-muted" numberOfLines={2} style={{ fontSize: 11.5, lineHeight: 15, marginTop: 3 }}>
-                  {item.sub}
-                </Text>
-              </Pressable>
-            ))}
-            {/* Match — one card for every sport; the sport is picked next. */}
-            <Pressable
-              onPress={() => setStep("sport")}
-              accessibilityRole="button"
-              accessibilityLabel="Create a Match"
-              className="bg-surface rounded-2xl flex-row items-center"
-              style={{ width: "100%", padding: 12, gap: 12, ...cardShadow }}
-            >
-              <IconTile icon={{ lib: "mci", name: "scoreboard-outline" }} />
-              <View className="flex-1">
-                <Text className="text-ink" numberOfLines={1} style={TITLE}>
-                  Match
-                </Text>
-                <Text className="text-muted" numberOfLines={2} style={{ fontSize: 11.5, lineHeight: 15, marginTop: 3 }}>
-                  Pick a sport, then score it live: cricket, football, padel & more
-                </Text>
-              </View>
-              <View
-                className="items-center justify-center"
-                style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.primaryLight }}
-              >
-                <Ionicons name="chevron-forward" size={15} color={colors.primaryDark} />
-              </View>
-            </Pressable>
-          </View>
-        ) : (
-          <View className="flex-row flex-wrap justify-between px-5" style={{ rowGap: 10 }}>
-            {SPORTS.map((s) => (
-              <SportTile key={s.route} sport={s.sport} title={s.title} onPress={() => onSelect({ kind: "match", route: s.route })} />
-            ))}
-          </View>
-        )}
+        <ScrollView key={step} style={{ maxHeight: maxListHeight }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 4 }} showsVerticalScrollIndicator={false}>
+          {step === "menu" ? (
+            <View className="flex-row flex-wrap justify-between" style={{ rowGap: 10 }}>
+              {ITEMS.map((item) => (
+                <TypeCard
+                  key={item.key}
+                  title={item.title}
+                  sub={item.sub}
+                  photo={item.photo ? getSportImage(item.photo) : null}
+                  icon={item.icon}
+                  onPress={() => onSelect({ kind: "create", option: item.key })}
+                />
+              ))}
+              {/* Match — one card for every sport; the sport is picked next. */}
+              <TypeCard
+                wide
+                title="Match"
+                sub="Pick a sport, then score it live"
+                icon={{ lib: "mci", name: "scoreboard-outline" }}
+                onPress={() => setStep("sport")}
+              />
+            </View>
+          ) : (
+            <View className="flex-row flex-wrap justify-between" style={{ rowGap: 10 }}>
+              {SPORTS.map((sp) => (
+                <TypeCard
+                  key={sp.route}
+                  title={sp.title}
+                  sub={sp.sub}
+                  photo={getSportImage(sp.sport)}
+                  icon={{ lib: "mci", name: getSportIcon(sp.sport).icon }}
+                  onPress={() => onSelect({ kind: "match", route: sp.route })}
+                />
+              ))}
+            </View>
+          )}
+        </ScrollView>
       </View>
     </Modal>
   );
