@@ -13,6 +13,7 @@ import { linkTeamFixtureScorecard } from "../../lib/api/teamChallenges";
 import { PillRow } from "../../components/GameFormControls";
 import FieldInput from "../../components/FieldInput";
 import AddPlayersFromGroupModal from "../../components/AddPlayersFromGroupModal";
+import AddPlayersFromFriendsModal from "../../components/AddPlayersFromFriendsModal";
 import { namesClash, entryCollides, hasBlockingDuplicateNames, disambiguateRoster, type NamedEntry } from "../../lib/matchNameValidation";
 import type { ScoringMode, PlayMode, Team } from "../../lib/pickleballScoring";
 
@@ -117,6 +118,7 @@ function TeamCard({
 }) {
   const isDoubles = playMode === "DOUBLES";
   const [showGroupModal, setShowGroupModal] = useState(false);
+  const [showFriendsModal, setShowFriendsModal] = useState(false);
   const emptySlotCount = players.filter((p) => !p.name.trim()).length;
   const teamNameClash = namesClash(name, otherTeamName);
   const slot0Duplicate = isDoubles && !!players[0].name.trim() && entryCollides(players[0], [players[1], ...otherTeamPlayers]);
@@ -161,16 +163,28 @@ function TeamCard({
           </Text>
         )}
         {!isDoubles && !locked && (
-          <Pressable
-            onPress={() => setShowGroupModal(true)}
-            className="flex-row items-center justify-center rounded-xl py-2.5 mt-2.5"
-            style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
-          >
-            <Ionicons name="people-outline" size={16} color={colors.primaryDark} />
-            <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
-              Add From a Team
-            </Text>
-          </Pressable>
+          <>
+            <Pressable
+              onPress={() => setShowGroupModal(true)}
+              className="flex-row items-center justify-center rounded-xl py-2.5 mt-2.5"
+              style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
+            >
+              <Ionicons name="people-outline" size={16} color={colors.primaryDark} />
+              <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
+                Add From a Team
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setShowFriendsModal(true)}
+              className="flex-row items-center justify-center rounded-xl py-2.5 mt-2"
+              style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
+            >
+              <Ionicons name="person-add-outline" size={16} color={colors.primaryDark} />
+              <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
+                Add Friends
+              </Text>
+            </Pressable>
+          </>
         )}
 
         {playMode === "DOUBLES" && (
@@ -210,16 +224,28 @@ function TeamCard({
               </Text>
             )}
             {!locked && emptySlotCount > 0 && (
-              <Pressable
-                onPress={() => setShowGroupModal(true)}
-                className="flex-row items-center justify-center rounded-xl py-2.5 mt-2.5"
-                style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
-              >
-                <Ionicons name="people-outline" size={16} color={colors.primaryDark} />
-                <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
-                  Add From a Team
-                </Text>
-              </Pressable>
+              <>
+                <Pressable
+                  onPress={() => setShowGroupModal(true)}
+                  className="flex-row items-center justify-center rounded-xl py-2.5 mt-2.5"
+                  style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
+                >
+                  <Ionicons name="people-outline" size={16} color={colors.primaryDark} />
+                  <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
+                    Add From a Team
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setShowFriendsModal(true)}
+                  className="flex-row items-center justify-center rounded-xl py-2.5 mt-2"
+                  style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
+                >
+                  <Ionicons name="person-add-outline" size={16} color={colors.primaryDark} />
+                  <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
+                    Add Friends
+                  </Text>
+                </Pressable>
+              </>
             )}
           </>
         )}
@@ -228,6 +254,13 @@ function TeamCard({
       <AddPlayersFromGroupModal
         visible={showGroupModal}
         onClose={() => setShowGroupModal(false)}
+        excludedUserIds={isDoubles ? [...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id) : []}
+        maxSelect={isDoubles ? emptySlotCount : 1}
+        onAdd={(picked) => (isDoubles ? handleAddFromGroup(picked) : onNameChange(picked[0].name))}
+      />
+      <AddPlayersFromFriendsModal
+        visible={showFriendsModal}
+        onClose={() => setShowFriendsModal(false)}
         excludedUserIds={isDoubles ? [...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id) : []}
         maxSelect={isDoubles ? emptySlotCount : 1}
         onAdd={(picked) => (isDoubles ? handleAddFromGroup(picked) : onNameChange(picked[0].name))}

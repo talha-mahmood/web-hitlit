@@ -14,7 +14,7 @@ import type { CommunityStackParamList } from "../../navigation/CommunityStackNav
 import LocationMapPicker from "../../components/LocationMapPicker";
 import CalendarPickerModal from "../../components/CalendarPickerModal";
 import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
-import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter, NAME_MAX_LENGTH, TITLE_MAX_LENGTH } from "../../lib/nameValidation";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import type { ImagePickerAsset } from "expo-image-picker";
 import { useQueryClient } from "@tanstack/react-query";
@@ -184,7 +184,7 @@ export default function HostEventScreen() {
         </View>
         <FieldLabel label="Event Name" required />
         <UnderlineRow>
-          <TextInput
+          <TextInput maxLength={TITLE_MAX_LENGTH}
             value={name}
             onChangeText={setName}
             placeholder="e.g. Sunday Sports Fest"
@@ -196,7 +196,7 @@ export default function HostEventScreen() {
         <View style={{ marginTop: 16 }}>
           <FieldLabel label="Event Type" required />
           <UnderlineRow>
-            <TextInput
+            <TextInput maxLength={NAME_MAX_LENGTH}
               value={eventType}
               onChangeText={setEventType}
               placeholder="e.g. Cricket Tournament, Fitness Camp"

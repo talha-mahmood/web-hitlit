@@ -53,6 +53,7 @@ import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { supabase } from "../../lib/supabase";
 import { uniqueChannelName } from "../../lib/realtimeChannel";
 import { useQueryClient } from "@tanstack/react-query";
+import { SHORT_NAME_MAX_LENGTH } from "../../lib/nameValidation";
 type Route = RouteProp<ScorecardStackParamList, "LiveScoring">;
 type Nav = NativeStackNavigationProp<ScorecardStackParamList, "LiveScoring">;
 
@@ -945,7 +946,7 @@ function SelectPlayerPanel({
 
           {showAdd && (
             <View className="flex-row items-center mt-2" style={{ gap: 8 }}>
-              <SafeTextInput
+              <SafeTextInput maxLength={SHORT_NAME_MAX_LENGTH}
                 value={addDraft}
                 onChangeText={setAddDraft}
                 placeholder="Player name"

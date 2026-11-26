@@ -16,7 +16,7 @@ import { useSports } from "../../hooks/useSports";
 import { useCreateGame } from "../../hooks/useGames";
 import { useAuthStore } from "../../store/authStore";
 import { isCricketFamily } from "../../lib/api/sports";
-import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter, TITLE_MAX_LENGTH } from "../../lib/nameValidation";
 import { PLAYERS_PER_TEAM_OPTIONS, addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
 import { createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
@@ -290,7 +290,7 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
         </View>
         <BrandLabel required>Game Name</BrandLabel>
         <BrandInputBox>
-          <TextInput
+          <TextInput maxLength={TITLE_MAX_LENGTH}
             value={title}
             onChangeText={setTitle}
             placeholder="e.g. Sunday Evening Football"

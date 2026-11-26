@@ -16,7 +16,7 @@ import { useSports } from "../../hooks/useSports";
 import { useCreateGame } from "../../hooks/useGames";
 import { useAuthStore } from "../../store/authStore";
 import { isCricketFamily } from "../../lib/api/sports";
-import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter, TITLE_MAX_LENGTH } from "../../lib/nameValidation";
 import { NUMBER_OF_TEAMS_OPTIONS, PLAYERS_PER_TEAM_OPTIONS } from "../../lib/gameFormHelpers";
 import { distributeTeamsIntoGroups } from "../../lib/tournamentFixtures";
 import { createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
@@ -358,7 +358,7 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
         </View>
         <BrandLabel required>Tournament Name</BrandLabel>
         <BrandInputBox>
-          <TextInput
+          <TextInput maxLength={TITLE_MAX_LENGTH}
             value={title}
             onChangeText={setTitle}
             placeholder="e.g. Summer Premier League"

@@ -21,7 +21,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import LocationMapPicker from "../../components/LocationMapPicker";
 import CalendarPickerModal from "../../components/CalendarPickerModal";
 import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
-import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter, NAME_MAX_LENGTH, TITLE_MAX_LENGTH } from "../../lib/nameValidation";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import { addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
@@ -282,7 +282,7 @@ export default function CreateSquadScreen() {
         </View>
         <FieldLabel label={`${noun} Name`} required />
         <UnderlineRow>
-          <TextInput
+          <TextInput maxLength={TITLE_MAX_LENGTH}
             value={name}
             onChangeText={setName}
             placeholder="e.g. Weekend Warriors"
@@ -305,7 +305,7 @@ export default function CreateSquadScreen() {
           <View style={{ marginTop: 18 }}>
             <FieldLabel label="Training Camp Type" required />
             <UnderlineRow>
-              <TextInput
+              <TextInput maxLength={NAME_MAX_LENGTH}
                 value={trainingCampType}
                 onChangeText={setTrainingCampType}
                 placeholder="e.g. Football Academy, Fitness Bootcamp"

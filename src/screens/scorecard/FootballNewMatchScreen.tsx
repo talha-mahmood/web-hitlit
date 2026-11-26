@@ -13,10 +13,12 @@ import { linkTeamFixtureScorecard } from "../../lib/api/teamChallenges";
 import { PillRow } from "../../components/GameFormControls";
 import FieldInput from "../../components/FieldInput";
 import AddPlayersFromGroupModal from "../../components/AddPlayersFromGroupModal";
+import AddPlayersFromFriendsModal from "../../components/AddPlayersFromFriendsModal";
 import GradientFill from "../../components/GradientFill";
 import { namesClash, entryCollides, hasBlockingDuplicateNames, disambiguateRoster, type NamedEntry } from "../../lib/matchNameValidation";
 import type { ScorecardStackParamList } from "../../navigation/ScorecardStackNavigator";
 import SportNewMatchHeader from "../../components/SportNewMatchHeader";
+import { SHORT_NAME_MAX_LENGTH } from "../../lib/nameValidation";
 
 // See NewMatchScreen.tsx (cricket) for why this carries a sourceId.
 type PlayerEntry = NamedEntry;
@@ -94,6 +96,7 @@ function AddPlayersField({
 }) {
   const [draft, setDraft] = useState("");
   const [showGroupModal, setShowGroupModal] = useState(false);
+  const [showFriendsModal, setShowFriendsModal] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
 
   const addPlayer = () => {
@@ -114,7 +117,7 @@ function AddPlayersField({
       {!playersLocked && (
         <View className="flex-row items-center" style={{ gap: 8 }}>
           <View className="flex-1">
-            <FieldInput
+            <FieldInput maxLength={SHORT_NAME_MAX_LENGTH}
               value={draft}
               onChangeText={(v) => {
                 setDraft(v);
@@ -148,16 +151,28 @@ function AddPlayersField({
         </Text>
       )}
       {!playersLocked && (
-        <Pressable
-          onPress={() => setShowGroupModal(true)}
-          className="flex-row items-center justify-center rounded-xl py-2.5 mt-2.5"
-          style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
-        >
-          <Ionicons name="people-outline" size={16} color={colors.primaryDark} />
-          <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
-            Add From a Team
-          </Text>
-        </Pressable>
+        <>
+          <Pressable
+            onPress={() => setShowGroupModal(true)}
+            className="flex-row items-center justify-center rounded-xl py-2.5 mt-2.5"
+            style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
+          >
+            <Ionicons name="people-outline" size={16} color={colors.primaryDark} />
+            <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
+              Add From a Team
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setShowFriendsModal(true)}
+            className="flex-row items-center justify-center rounded-xl py-2.5 mt-2"
+            style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
+          >
+            <Ionicons name="person-add-outline" size={16} color={colors.primaryDark} />
+            <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
+              Add Friends
+            </Text>
+          </Pressable>
+        </>
       )}
       {players.length > 0 && (
         <View className="flex-row flex-wrap mt-3" style={{ gap: 8 }}>
@@ -181,6 +196,12 @@ function AddPlayersField({
       <AddPlayersFromGroupModal
         visible={showGroupModal}
         onClose={() => setShowGroupModal(false)}
+        excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
+        onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
+      />
+      <AddPlayersFromFriendsModal
+        visible={showFriendsModal}
+        onClose={() => setShowFriendsModal(false)}
         excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
         onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
       />

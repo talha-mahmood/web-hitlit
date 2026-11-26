@@ -47,6 +47,7 @@ import type { TournamentPool } from "../../lib/api/tournamentPools";
 import GradientFill from "../../components/GradientFill";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { SHORT_NAME_MAX_LENGTH } from "../../lib/nameValidation";
 import {
   computeFixtures,
   computeStandings,
@@ -1898,7 +1899,7 @@ function ManualMatchesPanel({
               );
             })}
           </ScrollView>
-          <FieldInput
+          <FieldInput maxLength={SHORT_NAME_MAX_LENGTH}
             value={newStageName}
             onChangeText={setNewStageName}
             placeholder="Or type a custom stage name"

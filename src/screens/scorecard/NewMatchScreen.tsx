@@ -19,9 +19,11 @@ import { linkTeamFixtureScorecard } from "../../lib/api/teamChallenges";
 import { PillRow } from "../../components/GameFormControls";
 import FieldInput from "../../components/FieldInput";
 import AddPlayersFromGroupModal from "../../components/AddPlayersFromGroupModal";
+import AddPlayersFromFriendsModal from "../../components/AddPlayersFromFriendsModal";
 import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import { namesClash, entryCollides, disambiguateRoster, describeRosterIssue, type NamedEntry } from "../../lib/matchNameValidation";
 import type { ScorecardStackParamList } from "../../navigation/ScorecardStackNavigator";
+import { SHORT_NAME_MAX_LENGTH } from "../../lib/nameValidation";
 
 // A roster entry typed by hand has no real identity behind it (sourceId:
 // null) — two of those with the same name are genuinely indistinguishable,
@@ -144,6 +146,7 @@ function TeamCard({
 }) {
   const [draft, setDraft] = useState("");
   const [showGroupModal, setShowGroupModal] = useState(false);
+  const [showFriendsModal, setShowFriendsModal] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
 
   const addPlayer = () => {
@@ -221,7 +224,7 @@ function TeamCard({
         {!playersLocked && (
         <View className="flex-row items-center" style={{ gap: 8 }}>
           <View className="flex-1">
-            <FieldInput
+            <FieldInput maxLength={SHORT_NAME_MAX_LENGTH}
               value={draft}
               onChangeText={(v) => {
                 setDraft(v);
@@ -255,16 +258,28 @@ function TeamCard({
           </Text>
         )}
         {!playersLocked && (
-          <Pressable
-            onPress={() => setShowGroupModal(true)}
-            className="flex-row items-center justify-center rounded-xl py-2.5 mt-2.5"
-            style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
-          >
-            <Ionicons name="people-outline" size={16} color={colors.primaryDark} />
-            <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
-              Add From a Team
-            </Text>
-          </Pressable>
+          <>
+            <Pressable
+              onPress={() => setShowGroupModal(true)}
+              className="flex-row items-center justify-center rounded-xl py-2.5 mt-2.5"
+              style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
+            >
+              <Ionicons name="people-outline" size={16} color={colors.primaryDark} />
+              <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
+                Add From a Team
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setShowFriendsModal(true)}
+              className="flex-row items-center justify-center rounded-xl py-2.5 mt-2"
+              style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
+            >
+              <Ionicons name="person-add-outline" size={16} color={colors.primaryDark} />
+              <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
+                Add Friends
+              </Text>
+            </Pressable>
+          </>
         )}
         {playersLocked && players.length < 2 && (
           <Text className="text-xs mt-1" style={{ color: colors.danger }}>
@@ -294,6 +309,12 @@ function TeamCard({
       <AddPlayersFromGroupModal
         visible={showGroupModal}
         onClose={() => setShowGroupModal(false)}
+        excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
+        onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
+      />
+      <AddPlayersFromFriendsModal
+        visible={showFriendsModal}
+        onClose={() => setShowFriendsModal(false)}
         excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
         onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
       />
