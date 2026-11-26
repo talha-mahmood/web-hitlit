@@ -5,6 +5,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import BrandMark from "../components/BrandMark";
 import { colors } from "../constants/theme";
+import LitText from "../components/LitText";
 
 // Brandbook 001 "Splash": Obsidian with a Blaze floodlight glow and faint
 // diagonal stripes, the Strike logo, the HITLIT wordmark and a sunset
@@ -57,9 +58,10 @@ export default function SplashScreen() {
       <View style={{ shadowColor: colors.blaze, shadowOpacity: 0.6, shadowRadius: 20, shadowOffset: { width: 0, height: 16 } }}>
         <BrandMark size={120} />
       </View>
-      <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 56, lineHeight: 52, color: "#FFFFFF", textTransform: "uppercase", marginTop: 16, paddingTop: 6 }}>
-        Hit<Text style={{ color: colors.blaze }}>Lit</Text>
-      </Text>
+      <View style={{ flexDirection: "row", alignItems: "baseline", marginTop: 16, paddingTop: 6 }}>
+        <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 56, lineHeight: 52, color: "#FFFFFF", textTransform: "uppercase" }}>Hit</Text>
+        <LitText fontSize={56} />
+      </View>
       <View style={{ marginTop: 28 }}>
         <LoadingBar />
       </View>

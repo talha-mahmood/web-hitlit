@@ -15,6 +15,7 @@ import TermsContent from "../../components/TermsContent";
 import { colors, heroShadow } from "../../constants/theme";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import SplashScreen from "../SplashScreen";
+import LitText from "../../components/LitText";
 
 // The terms/EULA are reachable here (for App Store guideline 1.2's "EULA
 // available during the registration process") but NOT gated on a checkbox —
@@ -97,9 +98,10 @@ export default function LoginScreen() {
       <View className="flex-1 items-center justify-center px-6">
         <View className="items-center" style={{ marginBottom: 28 }}>
           <BrandMark size={92} />
-          <Text style={{ color: colors.chalk, fontSize: 60, fontWeight: "900", marginTop: 10 }}>
-            Hit<Text style={{ color: colors.blaze }}>Lit</Text>
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "baseline", marginTop: 10 }}>
+            <Text style={{ color: colors.chalk, fontSize: 60, fontWeight: "900" }}>Hit</Text>
+            <LitText size={60} />
+          </View>
           <Text style={{ color: "#A6A6BC", fontSize: 16, fontWeight: "800", marginTop: 2 }}>Play hard. Light it up.</Text>
         </View>
         <View

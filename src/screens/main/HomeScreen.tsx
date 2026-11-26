@@ -41,6 +41,7 @@ import { useMyOwnedSquads } from "../../hooks/useSquadTeamFill";
 import { challengeFormatsForSport } from "../../lib/teamChallengeFormats";
 import TeamManagerRequiredModal from "../../components/challenges/TeamManagerRequiredModal";
 import TeamChallengeComposerModal from "../../components/challenges/TeamChallengeComposerModal";
+import LitText from "../../components/LitText";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const VENUE_CARD_WIDTH = Math.min(176, Math.round((SCREEN_WIDTH - 14 - 10) * 0.44));
@@ -455,9 +456,10 @@ export default function HomeScreen() {
           <View className="absolute left-0 right-0 items-center" pointerEvents="none">
             <View className="flex-row items-center" style={{ gap: 6 }}>
               <BrandMark size={28} />
-              <Text className="text-ink font-black" style={{ fontSize: 22 }}>
-                Hit<Text style={{ color: colors.blaze }}>Lit</Text>
-              </Text>
+              <View className="flex-row" style={{ alignItems: "baseline" }}>
+                <Text className="text-ink font-black" style={{ fontSize: 22 }}>Hit</Text>
+                <LitText size={22} />
+              </View>
             </View>
           </View>
           <View className="flex-row items-center" style={{ gap: 10 }}>
