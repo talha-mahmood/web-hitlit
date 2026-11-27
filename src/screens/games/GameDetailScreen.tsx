@@ -45,6 +45,7 @@ import { addMinutesWithOverflow } from "../../lib/gameFormHelpers";
 import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandCourtArt } from "../../components/BrandSportVisual";
+import CoverImageBackdrop from "../../components/CoverImageBackdrop";
 import { BrandPill } from "../../components/HomeWideCards";
 import { BrandButton, BrandNote } from "../../components/BrandForm";
 import { SkeletonDetailHeader } from "../../components/Skeleton";
@@ -625,7 +626,7 @@ export default function GameDetailScreen() {
       {/* Hero (brandbook): court illustration with the sport cut-out,
           glass buttons, tag chips and the condensed title. */}
       <View style={{ borderBottomLeftRadius: 26, borderBottomRightRadius: 26, overflow: "hidden", backgroundColor: "#0B0B14" }}>
-        <BrandCourtArt sport={game.sports?.name} />
+        {game.cover_url ? <CoverImageBackdrop uri={game.cover_url} /> : <BrandCourtArt sport={game.sports?.name} />}
         <LinearGradient
           colors={["rgba(11,11,20,0.25)", "rgba(11,11,20,0.35)", "rgba(11,11,20,0.92)"]}
           locations={[0, 0.45, 1]}

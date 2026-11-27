@@ -1,3 +1,4 @@
+import { SunsetBackdrop } from "../GradientFill";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -151,6 +152,7 @@ export default function TeamChallengeComposerModal({
               return (
                 <OnPrimaryContext.Provider key={team.id} value={selected}>
                   <Pressable onPress={() => setSenderSquadId(team.id)} style={seg(selected)}>
+                    {selected ? <SunsetBackdrop radius={11} /> : null}
                     <Text className="font-bold" style={segText(selected)} numberOfLines={1}>{team.name}</Text>
                   </Pressable>
                 </OnPrimaryContext.Provider>
@@ -179,6 +181,7 @@ export default function TeamChallengeComposerModal({
           return (
             <OnPrimaryContext.Provider key={day.iso} value={selected}>
               <Pressable onPress={() => { setDate(day.iso); setTime(""); }} style={[seg(selected), { minWidth: 58, paddingVertical: 6 }]}>
+                {selected ? <SunsetBackdrop radius={11} /> : null}
                 <Text style={{ fontSize: 10.5, color: selected ? colors.onPrimary : colors.muted }}>{day.day}</Text>
                 <Text className="font-bold" style={{ fontSize: 13, color: selected ? colors.onPrimary : colors.ink }}>{day.label}</Text>
               </Pressable>
@@ -194,6 +197,7 @@ export default function TeamChallengeComposerModal({
           return (
             <OnPrimaryContext.Provider key={slot.value} value={selected}>
               <Pressable onPress={() => setTime(slot.value)} style={seg(selected)}>
+                {selected ? <SunsetBackdrop radius={11} /> : null}
                 <Text className="font-bold" style={segText(selected)}>{slot.label}</Text>
               </Pressable>
             </OnPrimaryContext.Provider>

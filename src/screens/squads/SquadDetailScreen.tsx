@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandCourtArt } from "../../components/BrandSportVisual";
+import CoverImageBackdrop from "../../components/CoverImageBackdrop";
 import { BrandPill } from "../../components/HomeWideCards";
 import { BrandButton } from "../../components/BrandForm";
 import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, Modal, Switch } from "react-native";
@@ -830,7 +831,7 @@ export default function SquadDetailScreen() {
       {/* Brandbook hero: court illustration + sport cut-out, glass buttons,
           status chips, condensed name, location and the tabs. */}
       <View style={{ borderBottomLeftRadius: 26, borderBottomRightRadius: 26, overflow: "hidden", backgroundColor: "#0B0B14", zIndex: 5 }}>
-        <BrandCourtArt sport={squad.sports?.name} />
+        {squad.cover_url ? <CoverImageBackdrop uri={squad.cover_url} /> : <BrandCourtArt sport={squad.sports?.name} />}
         <LinearGradient
           colors={["rgba(11,11,20,0.3)", "rgba(11,11,20,0.45)", "rgba(11,11,20,0.94)"]}
           locations={[0, 0.4, 1]}

@@ -988,6 +988,7 @@ export type Database = {
       }
       events: {
         Row: {
+          cover_url: string | null
           created_at: string
           daily_hours: number | null
           deleted_at: string | null
@@ -1008,6 +1009,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          cover_url?: string | null
           created_at?: string
           daily_hours?: number | null
           deleted_at?: string | null
@@ -1028,6 +1030,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          cover_url?: string | null
           created_at?: string
           daily_hours?: number | null
           deleted_at?: string | null
@@ -1799,6 +1802,7 @@ export type Database = {
       }
       games: {
         Row: {
+          cover_url: string | null
           booking_id: string | null
           bring_equipment: boolean
           co_host_ids: string[]
@@ -1847,6 +1851,7 @@ export type Database = {
           visibility: Database["public"]["Enums"]["game_visibility_type"]
         }
         Insert: {
+          cover_url?: string | null
           booking_id?: string | null
           bring_equipment?: boolean
           co_host_ids?: string[]
@@ -1895,6 +1900,7 @@ export type Database = {
           visibility?: Database["public"]["Enums"]["game_visibility_type"]
         }
         Update: {
+          cover_url?: string | null
           booking_id?: string | null
           bring_equipment?: boolean
           co_host_ids?: string[]
@@ -3070,6 +3076,7 @@ export type Database = {
       }
       squads: {
         Row: {
+          cover_url: string | null
           created_at: string
           daily_hours: number | null
           deleted_at: string | null
@@ -3096,6 +3103,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          cover_url?: string | null
           created_at?: string
           daily_hours?: number | null
           deleted_at?: string | null
@@ -3122,6 +3130,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          cover_url?: string | null
           created_at?: string
           daily_hours?: number | null
           deleted_at?: string | null

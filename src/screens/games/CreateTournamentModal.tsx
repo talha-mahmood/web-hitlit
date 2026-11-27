@@ -283,11 +283,12 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
       if (imageAsset) {
         try {
           const iconUrl = await uploadCreatedImage(imageAsset, "game-icons", game.id);
-          const { error: iconError } = await supabase.from("games").update({ icon_url: iconUrl }).eq("id", game.id);
+          const { error: iconError } = await supabase.from("games").update({ cover_url: iconUrl }).eq("id", game.id);
           if (iconError) throw new Error(iconError.message);
           queryClient.invalidateQueries({ queryKey: ["games"] });
+          queryClient.invalidateQueries({ queryKey: ["game", game.id] });
         } catch (iconErr) {
-          Alert.alert("Image not uploaded", getFriendlyErrorMessage(iconErr, "Your tournament was created, but the image couldn't be uploaded. You can add it from Edit."));
+          Alert.alert("Image not uploaded", getFriendlyErrorMessage(iconErr, "Your tournament was created, but the cover image couldn't be uploaded."));
         }
       }
 

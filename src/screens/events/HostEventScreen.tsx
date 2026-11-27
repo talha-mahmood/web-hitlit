@@ -147,11 +147,12 @@ export default function HostEventScreen() {
       if (imageAsset) {
         try {
           const iconUrl = await uploadCreatedImage(imageAsset, "event-icons", event.id);
-          const { error: iconError } = await supabase.from("events").update({ icon_url: iconUrl }).eq("id", event.id);
+          const { error: iconError } = await supabase.from("events").update({ cover_url: iconUrl }).eq("id", event.id);
           if (iconError) throw new Error(iconError.message);
           queryClient.invalidateQueries({ queryKey: ["events"] });
+          queryClient.invalidateQueries({ queryKey: ["event", event.id] });
         } catch (iconErr) {
-          Alert.alert("Image not uploaded", getFriendlyErrorMessage(iconErr, "Your event was created, but the image couldn't be uploaded."));
+          Alert.alert("Image not uploaded", getFriendlyErrorMessage(iconErr, "Your event was created, but the cover image couldn't be uploaded."));
         }
       }
       navigation.replace("EventDetail", { eventId: event.id });

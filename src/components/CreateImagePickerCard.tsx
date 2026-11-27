@@ -12,20 +12,25 @@ import { pickImages, uploadImage } from "../lib/upload";
 // file stays local until the entity exists (its storage bucket's RLS checks
 // the owner via that row), then `uploadCreatedImage` uploads it. With no
 // pick, the entity keeps icon_url = null and the auto-generated visual
-// (the `preview` passed here) is what everyone sees.
+// (the `preview` passed here) is what everyone sees. The picked photo is
+// the entity's cover (banner on its detail page); its icon stays the
+// auto-generated one.
 export default function CreateImagePickerCard({
   asset,
   onChange,
   preview,
   title,
+  required = false,
 }: {
   asset: ImagePickerAsset | null;
   onChange: (asset: ImagePickerAsset | null) => void;
   preview: ReactNode;
   title: string;
+  // Team covers are compulsory; everything else stays optional.
+  required?: boolean;
 }) {
   const pick = async () => {
-    const assets = await pickImages({ allowsEditing: true, aspect: [1, 1] });
+    const assets = await pickImages();
     if (assets[0]) onChange(assets[0]);
   };
 
@@ -35,7 +40,7 @@ export default function CreateImagePickerCard({
   // Empty = dashed Blaze outline (an invitation); filled = solid border.
   return (
     <View>
-      <BrandLabel>Cover image</BrandLabel>
+      <BrandLabel required={required}>Cover image</BrandLabel>
       <Pressable
         onPress={pick}
         accessibilityRole="button"
@@ -86,7 +91,11 @@ export default function CreateImagePickerCard({
             {title}
           </Text>
           <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }} numberOfLines={2}>
-            {asset ? "Your photo will be used" : "Optional · we'll generate one if you skip"}
+            {asset
+              ? "Shown at the top of the detail page"
+              : required
+                ? "Required · shown at the top of the detail page"
+                : "Optional · shown at the top of the detail page"}
           </Text>
           <View className="flex-row items-center" style={{ gap: 8, marginTop: 8 }}>
             <View

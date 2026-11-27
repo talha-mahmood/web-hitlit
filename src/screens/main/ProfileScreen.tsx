@@ -1,3 +1,4 @@
+import { BrandButton } from "../../components/BrandForm";
 import PullToRefresh from "../../components/PullToRefresh";
 import { useCallback, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
@@ -174,13 +175,15 @@ function ProfileTabBar({
 // Shown on any non-"profile" tab while "All Sports" is selected (or the
 // selected sport has no scorecard module) — the tabs are always visible
 // now, so this tells the viewer what to do instead of a blank tab.
-function SelectSportPrompt() {
+function SelectSportPrompt({ onPickSport }: { onPickSport: () => void }) {
   return (
     <View className="items-center" style={{ paddingTop: 48, paddingHorizontal: 24 }}>
       <Ionicons name="stats-chart-outline" size={32} color={colors.border} />
       <Text className="text-center mt-3" style={{ color: colors.muted, fontSize: 13 }}>
         Select a specific sport to show results
       </Text>
+      {/* Opens the same sport picker as the header's "All Sports" pill. */}
+      <BrandButton small label="All Sports" icon="options-outline" onPress={onPickSport} style={{ marginTop: 16 }} />
     </View>
   );
 }
@@ -293,7 +296,7 @@ export default function ProfileScreen() {
 
   async function handleChangeAvatar() {
     if (!userId) return;
-    const assets = await pickImages({ allowsEditing: true, aspect: [1, 1] });
+    const assets = await pickImages();
     if (assets.length === 0) return;
 
     setUploadingAvatar(true);
@@ -496,7 +499,7 @@ export default function ProfileScreen() {
           // "All Sports" (or a sport with no scorecard module) — the tabs
           // are always shown now, so this tells the viewer what to do
           // instead of rendering a blank tab.
-          <SelectSportPrompt />
+          <SelectSportPrompt onPickSport={() => setSportSheetOpen(true)} />
         ) : (
           <PlayerStatCards
             data={{

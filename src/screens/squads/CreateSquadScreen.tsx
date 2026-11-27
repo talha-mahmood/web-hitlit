@@ -181,6 +181,10 @@ export default function CreateSquadScreen() {
       Alert.alert("Missing Info", "Please select an end date.");
       return;
     }
+    if (groupType === "team" && !imageAsset) {
+      Alert.alert("Missing Info", "Please upload a cover image for your team.");
+      return;
+    }
 
     setSubmitting(true);
 
@@ -234,12 +238,13 @@ export default function CreateSquadScreen() {
       if (imageAsset) {
         try {
           const iconUrl = await uploadCreatedImage(imageAsset, "squad-icons", squad.id);
-          const { error: iconError } = await supabase.from("squads").update({ icon_url: iconUrl }).eq("id", squad.id);
+          const { error: iconError } = await supabase.from("squads").update({ cover_url: iconUrl }).eq("id", squad.id);
           if (iconError) throw new Error(iconError.message);
           queryClient.invalidateQueries({ queryKey: ["squads"] });
           queryClient.invalidateQueries({ queryKey: ["myOwnedSquads"] });
+          queryClient.invalidateQueries({ queryKey: ["squad", squad.id] });
         } catch (iconErr) {
-          Alert.alert("Image not uploaded", getFriendlyErrorMessage(iconErr, `Your ${noun.toLowerCase()} was created, but the image couldn't be uploaded. You can add it from Edit.`));
+          Alert.alert("Image not uploaded", getFriendlyErrorMessage(iconErr, `Your ${noun.toLowerCase()} was created, but the cover image couldn't be uploaded.`));
         }
       }
       if (params?.returnTo) {
@@ -278,6 +283,7 @@ export default function CreateSquadScreen() {
             onChange={setImageAsset}
             title={name.trim() || `Your ${noun}`}
             preview={<BrandSquadTile id={name.trim() || "new-squad"} sport={customSportActive ? customSport : selectedSportName} size={64} />}
+            required={groupType === "team"}
           />
         </View>
         <FieldLabel label={`${noun} Name`} required />

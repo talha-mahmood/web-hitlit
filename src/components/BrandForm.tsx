@@ -227,7 +227,7 @@ export function BrandButton({
           style,
         ]}
       >
-        {kind === "pri" && !disabled ? <SunsetBackdrop radius={small ? 11 : 14} /> : null}
+        {kind === "pri" ? <SunsetBackdrop radius={small ? 11 : 14} /> : null}
         {loading ? (
           <ActivityIndicator color={c.fg} />
         ) : (
