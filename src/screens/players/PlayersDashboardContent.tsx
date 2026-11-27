@@ -116,32 +116,33 @@ export default function PlayersDashboardContent({
   // (SquadsListScreen, GamesListScreen, VenuesListScreen, …) rather than a
   // bare spinner replacing the whole screen.
   const searchAndFilterRow = (
-    <View className="px-3.5" style={{ paddingTop: 14 }}>
-      <FieldInput
-        value={search}
-        onChangeText={setSearch}
-        placeholder="Search players by name or ID"
-        autoCorrect={false}
-        returnKeyType="search"
-        left={<Ionicons name="search-outline" size={18} color={colors.muted} style={{ marginRight: 8 }} />}
-        right={
-          search ? (
-            <Ionicons name="close-circle" size={18} color={colors.muted} onPress={() => setSearch("")} />
-          ) : undefined
-        }
-      />
-      <View className="flex-row justify-end" style={{ marginTop: 12, marginBottom: 10 }}>
-        <Pressable
-          onPress={() => setSportSheetOpen(true)}
-          className="flex-row items-center bg-surface border border-border"
-          style={{ height: 34, paddingHorizontal: 14, borderRadius: 999, gap: 6, ...cardShadow }}
-        >
-          <Ionicons name="options-outline" size={14} color={colors.primaryDark} />
-          <Text className="font-bold" style={{ fontSize: 12.5, color: colors.inkSecondary }}>
-            {sportId ? (sports ?? []).find((sp) => sp.id === sportId)?.name ?? "Sport" : "Sport"}
-          </Text>
-        </Pressable>
+    <View className="px-3.5 flex-row items-center" style={{ paddingTop: 14, marginBottom: 10, gap: 10 }}>
+      <View className="flex-1">
+        <FieldInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search players by name or ID"
+          autoCorrect={false}
+          returnKeyType="search"
+          left={<Ionicons name="search-outline" size={18} color={colors.muted} style={{ marginRight: 8 }} />}
+          right={
+            search ? (
+              <Ionicons name="close-circle" size={18} color={colors.muted} onPress={() => setSearch("")} />
+            ) : undefined
+          }
+        />
       </View>
+      {/* Sport filter — right of the search field. */}
+      <Pressable
+        onPress={() => setSportSheetOpen(true)}
+        className="flex-row items-center bg-surface border border-border"
+        style={{ height: 34, paddingHorizontal: 14, borderRadius: 999, gap: 6, maxWidth: 140, ...cardShadow }}
+      >
+        <Ionicons name="options-outline" size={14} color={colors.primaryDark} />
+        <Text className="font-bold" numberOfLines={1} style={{ fontSize: 12.5, color: colors.inkSecondary, flexShrink: 1 }}>
+          {sportId ? (sports ?? []).find((sp) => sp.id === sportId)?.name ?? "Sport" : "Sport"}
+        </Text>
+      </Pressable>
     </View>
   );
 
