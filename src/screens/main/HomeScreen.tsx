@@ -43,6 +43,7 @@ import TeamManagerRequiredModal from "../../components/challenges/TeamManagerReq
 import TeamChallengeComposerModal from "../../components/challenges/TeamChallengeComposerModal";
 import LitText from "../../components/LitText";
 import CreateFab from "../../components/CreateFab";
+import { SquadIcon, FindPlayersIcon, ChallengeIcon, TrophyIcon, TurfIcon } from "../../components/CommunityIcons";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const VENUE_CARD_WIDTH = Math.min(176, Math.round((SCREEN_WIDTH - 14 - 10) * 0.44));
@@ -342,7 +343,7 @@ export default function HomeScreen() {
       bgGradient: ["#2F5BFF", "#1A35A8"],
       accentColor: "#F4F3F0",
       textColor: "#F4F3F0",
-      art: require("../../../assets/sport-icons/football-transparent.png"),
+      artIcon: (sz) => <SquadIcon size={sz} c="#FFFFFF" k="#2F5BFF" />,
     },
     {
       key: "nearby-players",
@@ -355,7 +356,7 @@ export default function HomeScreen() {
       bgGradient: ["#FFC21A", "#E09A00"],
       accentColor: "#0B0B14",
       textColor: "#0B0B14",
-      art: require("../../../assets/sport-icons/tennis-transparent.png"),
+      artIcon: (sz) => <FindPlayersIcon size={sz} c="#0B0B14" k="#FFC21A" />,
     },
     {
       key: "challenge-team",
@@ -368,7 +369,7 @@ export default function HomeScreen() {
       bgGradient: ["#2C2C44", "#0B0B14"],
       accentColor: "#FF5A1F",
       textColor: "#F4F3F0",
-      art: require("../../../assets/sport-icons/outdoor-cricket-transparent.png"),
+      artIcon: (sz) => <ChallengeIcon size={sz} c="#FF8A2A" k="#14141F" />,
     },
     {
       key: "tournaments",
@@ -381,7 +382,7 @@ export default function HomeScreen() {
       bgGradient: ["#16A34A", "#0F5E2E"],
       accentColor: "#F4F3F0",
       textColor: "#F4F3F0",
-      art: require("../../../assets/sport-icons/badminton-transparent.png"),
+      artIcon: (sz) => <TrophyIcon size={sz} c="#FFFFFF" k="#16A34A" />,
     },
     {
       key: "venues",
@@ -394,7 +395,7 @@ export default function HomeScreen() {
       bgGradient: [...colors.sunset],
       accentColor: "#0B0B14",
       textColor: "#0B0B14",
-      art: require("../../../assets/sport-icons/box-cricket-transparent.png"),
+      artIcon: (sz) => <TurfIcon size={sz} c="#0B0B14" k="#FF8A2A" />,
     },
   ];
 

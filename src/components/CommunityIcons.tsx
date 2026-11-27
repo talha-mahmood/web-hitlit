@@ -77,3 +77,59 @@ export function CrowdIcon({ width = 76, height = 60 }: { width?: number; height?
     </Svg>
   );
 }
+
+// ── Home hero banners — same drawn style (main colour `c`, accent `k`) ──
+
+// Build Your Squad: a group of three players with a "+" badge.
+export function SquadIcon({ size, c, k }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 96 96">
+      <Circle cx={20} cy={34} r={9} fill={c} opacity={0.45} />
+      <Path d="M4 70c0-12 7-20 16-20s16 8 16 20z" fill={c} opacity={0.45} />
+      <Circle cx={68} cy={34} r={9} fill={c} opacity={0.45} />
+      <Path d="M52 70c0-12 7-20 16-20s16 8 16 20z" fill={c} opacity={0.45} />
+      <Circle cx={44} cy={28} r={12} fill={c} />
+      <Path d="M22 78c0-16 10-27 22-27s22 11 22 27z" fill={c} />
+      <Circle cx={76} cy={74} r={14} fill={c} />
+      <Path d="M76 66v16M68 74h16" stroke={k} strokeWidth={5} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+// Challenge a team: two team shields facing off with a lightning bolt.
+export function ChallengeIcon({ size, c, k }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 96 96">
+      <Path d="M8 22l22-8 22 8v20c0 16-10 28-22 34C18 70 8 58 8 42z" fill={c} opacity={0.45} />
+      <Path d="M44 30l22-8 22 8v20c0 16-10 28-22 34-12-6-22-18-22-34z" fill={c} />
+      <Path d="M70 36L58 56h9l-4 16 14-22h-9l5-14z" fill={k} />
+    </Svg>
+  );
+}
+
+// Enter a Tournament: a trophy cup.
+export function TrophyIcon({ size, c, k }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 96 96">
+      <Path d="M24 20h-12v8c0 12 8 20 18 22" fill="none" stroke={c} strokeWidth={6} strokeLinecap="round" opacity={0.55} />
+      <Path d="M72 20h12v8c0 12-8 20-18 22" fill="none" stroke={c} strokeWidth={6} strokeLinecap="round" opacity={0.55} />
+      <Path d="M24 12h48v22c0 15-11 26-24 26S24 49 24 34z" fill={c} />
+      <Rect x={42} y={58} width={12} height={14} fill={c} />
+      <Rect x={28} y={72} width={40} height={12} rx={4} fill={c} />
+      <Path d="M48 22l3.6 7.4 8.2 1.2-5.9 5.8 1.4 8.1L48 40.6l-7.3 3.9 1.4-8.1-5.9-5.8 8.2-1.2z" fill={k} />
+    </Svg>
+  );
+}
+
+// Book Premium Turfs: a pitch with a location pin.
+export function TurfIcon({ size, c, k }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 96 96">
+      <Rect x={6} y={38} width={84} height={50} rx={8} fill={c} opacity={0.45} />
+      <Path d="M48 38v50M6 63h84" stroke={k} strokeWidth={3} opacity={0.5} />
+      <Circle cx={48} cy={63} r={9} fill="none" stroke={k} strokeWidth={3} opacity={0.5} />
+      <Path d="M48 6c-12 0-21 9-21 21 0 15 21 35 21 35s21-20 21-35C69 15 60 6 48 6z" fill={c} />
+      <Circle cx={48} cy={27} r={8} fill={k} />
+    </Svg>
+  );
+}

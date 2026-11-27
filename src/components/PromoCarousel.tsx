@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
   View,
@@ -36,6 +37,9 @@ export type PromoSlide = {
   // Brand card extras (brandbook Home): the sport cut-out tilted in the
   // bottom-right corner, the title/subtitle colour and the CTA chip colours.
   art?: ImageSourcePropType;
+  // Drawn icon matching the banner's text (Community-card style) — shown
+  // on the right instead of `art` / the faint Ionicon.
+  artIcon?: (size: number) => ReactNode;
   textColor?: string;
   ctaBg?: string;
   ctaTextColor?: string;
@@ -94,7 +98,14 @@ function PromoCard({ slide, width }: { slide: PromoSlide; width: number }) {
               }}
             />
           ))}
-          {slide.art ? (
+          {slide.artIcon ? (
+            <View
+              pointerEvents="none"
+              style={{ position: "absolute", right: 16, top: (CARD_HEIGHT - 96) / 2, transform: [{ rotate: "-8deg" }], shadowColor: "#000", shadowOpacity: 0.28, shadowRadius: 7, shadowOffset: { width: 0, height: 8 } }}
+            >
+              {slide.artIcon(96)}
+            </View>
+          ) : slide.art ? (
             <Image
               source={slide.art}
               resizeMode="contain"
