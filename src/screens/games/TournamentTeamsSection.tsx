@@ -23,7 +23,9 @@ import { usePlayerTeamSquads } from "../../hooks/useSquads";
 import { manualSportForName } from "../../lib/manualScore";
 import { isCricketFamily } from "../../lib/api/sports";
 import { LinkedMatchScoreDetails } from "../../components/MatchScoreDetails";
-import { useSetMatchScorer, useTournamentMatches } from "../../hooks/useTournamentMatches";
+import { useSetMatchScorer, useTournamentMatches, useUpdateMatchSchedule } from "../../hooks/useTournamentMatches";
+import { MatchRow, formatMatchSchedule } from "./TournamentMatchesScreen";
+import SetMatchTimeModal from "../../components/SetMatchTimeModal";
 import { useAuthStore } from "../../store/authStore";
 import { useProfileStore } from "../../store/profileStore";
 import { colors, cardShadow, primaryButtonShadow } from "../../constants/theme";
@@ -526,20 +528,28 @@ function TeamCard({
 // (a trigger on tournament_teams) the moment both teams are approved,
 // mirroring the tournament flow's "Generate Matches" step without needing
 // the host to press anything.
-function HeadToHeadMatchCard({
+// Also used on the Hub's MANAGE tab for a regular game (`inManageTab`) —
+// there the game's one match is drawn with the tournament's own match card
+// (MatchRow: Select Scorer / Go To Scorecard / Enter Score Manually / set
+// time), exactly like a tournament's Manage tab, using this card's logic.
+export function HeadToHeadMatchCard({
   game,
   isHost,
   teams,
+  inManageTab = false,
 }: {
   game: GameDetail;
   isHost: boolean;
   teams: TournamentTeam[];
+  inManageTab?: boolean;
 }) {
   const navigation = useNavigation<Nav>();
   const { data: matches } = useTournamentMatches(game.id);
   const setMatchScorer = useSetMatchScorer(game.id);
   const currentUserId = useAuthStore((state) => state.session?.user.id);
   const [showScorerModal, setShowScorerModal] = useState(false);
+  const [showTimeModal, setShowTimeModal] = useState(false);
+  const updateMatchSchedule = useUpdateMatchSchedule(game.id);
 
   const match = (matches ?? [])[0] ?? null;
   // A team with just one joined player is shown by that player's name.
@@ -724,6 +734,79 @@ function HeadToHeadMatchCard({
       }
     );
   };
+
+  if (inManageTab) {
+    const teamStatus = (id: string | undefined) => (id ? teams.find((t) => t.id === id)?.status : undefined);
+    const handleViewDetails = () => {
+      if (!match) return;
+      const bothTeamsReady = teamStatus(match.team_a?.id) === "APPROVED" && teamStatus(match.team_b?.id) === "APPROVED";
+      const reason = !match.team_a || !match.team_b
+        ? "Waiting for both teams to be decided."
+        : !bothTeamsReady
+          ? "Waiting for both teams' rosters to be filled and approved."
+          : "Waiting for a scorer to be assigned.";
+      Alert.alert(
+        `${match.team_a?.name ?? "TBD"} vs ${match.team_b?.name ?? "Bye"}`,
+        [match.scheduled_at ? formatMatchSchedule(match.scheduled_at) : "Not scheduled yet", reason].join("\n")
+      );
+    };
+    return (
+      <View>
+        <View className="h-px" style={{ backgroundColor: colors.border }} />
+        <View className="pt-4 mb-3">
+          <Text style={{ fontSize: 12, fontWeight: "700", color: colors.muted, letterSpacing: 0.3 }}>MATCHES</Text>
+        </View>
+        {match ? (
+          <MatchRow
+            match={match}
+            matchNumber={1}
+            isEligible={!!match.team_a && !!match.team_b}
+            isHost={isHost}
+            isAssignedScorer={isAssignedScorer}
+            scorerName={scorerName}
+            teamAStatus={teamStatus(match.team_a?.id)}
+            teamBStatus={teamStatus(match.team_b?.id)}
+            liveCricketMatchIds={new Set(isLive && match.cricket_match_id ? [match.cricket_match_id] : [])}
+            onGoToScorecard={handleGoToScorecard}
+            onEnterScoreManually={handleEnterScoreManually}
+            onSelectScorer={() => setShowScorerModal(true)}
+            onSetTime={isHost ? () => setShowTimeModal(true) : undefined}
+            onViewDetails={handleViewDetails}
+            onWatchScorecard={linkedScorecardId ? handleWatchScorecard : undefined}
+          />
+        ) : (
+          <Text className="text-muted text-sm">The match shows here once both teams are set.</Text>
+        )}
+        <SelectScorerModal
+          visible={showScorerModal}
+          onClose={() => setShowScorerModal(false)}
+          members={scorerCandidates}
+          currentScorerId={match?.scorer_user_id ?? null}
+          onSelect={handleSelectScorer}
+          submitting={setMatchScorer.isPending}
+          contextLabel="game"
+        />
+        <SetMatchTimeModal
+          visible={showTimeModal}
+          onClose={() => setShowTimeModal(false)}
+          initialIso={match?.scheduled_at ?? null}
+          initialVenueName={match?.venue_name ?? null}
+          onConfirm={(iso, venueName) => {
+            if (!match) return;
+            updateMatchSchedule.mutate(
+              { matchId: match.id, scheduledAt: iso, venueName },
+              {
+                onSuccess: () => setShowTimeModal(false),
+                onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not set match time.")),
+              }
+            );
+          }}
+          submitting={updateMatchSchedule.isPending}
+          sportId={game.sports?.id ?? null}
+        />
+      </View>
+    );
+  }
 
   return (
     <View className="mx-4 mt-4 border border-border rounded-2xl bg-surface p-4" style={cardShadow}>

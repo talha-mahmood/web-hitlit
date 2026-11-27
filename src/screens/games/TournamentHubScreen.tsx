@@ -80,7 +80,7 @@ import { soloAwareTeamName, type TournamentMatch, type SquadVisual } from "../..
 import { LinkedMatchScoreDetails } from "../../components/MatchScoreDetails";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
 import ChatIcon from "../../components/ChatIcon";
-import TournamentTeamsSection from "./TournamentTeamsSection";
+import TournamentTeamsSection, { HeadToHeadMatchCard } from "./TournamentTeamsSection";
 import {
   TournamentDashboardTab,
   TournamentScoringTab,
@@ -1151,6 +1151,7 @@ function GameManageTab({ gameId }: { gameId: string }) {
   const navigation = useNavigation<Nav>();
   const userId = useAuthStore((s) => s.session?.user.id);
   const { data: game, isLoading } = useGameDetail(gameId);
+  const { data: teamsData } = useTournamentTeams(gameId);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showAddManualPlayer, setShowAddManualPlayer] = useState(false);
   const [addingManualPlayer, setAddingManualPlayer] = useState(false);
@@ -1299,6 +1300,17 @@ function GameManageTab({ gameId }: { gameId: string }) {
             </View>
           )}
         </ManageSection>
+      )}
+
+      {/* The game's one match — same match card as a tournament's Manage tab:
+          Select Scorer, Go To Scorecard, Enter Score Manually, set time. */}
+      {isTeamBased && !isCancelled && (
+        <HeadToHeadMatchCard
+          game={game}
+          isHost={!!userId && hostIds.includes(userId)}
+          teams={(teamsData ?? []).filter((t) => t.status !== "REJECTED")}
+          inManageTab
+        />
       )}
 
       {isTeamBased && (
