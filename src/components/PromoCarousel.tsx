@@ -14,6 +14,7 @@ import {
 import Image from "./images/OptimizedImage";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { SunsetBackdrop } from "./GradientFill";
 import { colors } from "../constants/theme";
 import { OnDarkBannerContext } from "../lib/fontPolyfill";
 
@@ -145,6 +146,8 @@ function PromoCard({ slide, width }: { slide: PromoSlide; width: number }) {
               className="flex-row items-center self-start"
               style={{ height: 30, paddingHorizontal: 12, borderRadius: 10, backgroundColor: ctaBg, gap: 6 }}
             >
+              {/* An orange CTA uses the Sunset gradient, like every other orange button. */}
+              {ctaBg.toUpperCase() === "#FF5A1F" ? <SunsetBackdrop radius={10} /> : null}
               <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14, letterSpacing: 0.8, textTransform: "uppercase", color: ctaTextColor }}>
                 {slide.cta}
               </Text>
