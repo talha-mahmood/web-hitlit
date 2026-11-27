@@ -32,9 +32,8 @@ import LocationMapPicker from "../../components/LocationMapPicker";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import { useSquadChatUnreadCount } from "../../hooks/useSquadMessages";
 import { useSquadFollowState, useToggleSquadFollow } from "../../hooks/useSquadFollows";
-import { usePendingSquadInvites, useRespondToSquadInvite, useMyOwnedSquads, useAcceptSquadTeamInvite } from "../../hooks/useSquadTeamFill";
-import AcceptTeamInviteModal from "../../components/AcceptTeamInviteModal";
-import { fetchShortTeamInviteGameId, type GameSquadInviteWithGame } from "../../lib/api/squadTeamFill";
+import { usePendingSquadInvites, useRespondToSquadInvite, useMyOwnedSquads } from "../../hooks/useSquadTeamFill";
+import { fetchTeamInviteAddTeamParams, type GameSquadInviteWithGame } from "../../lib/api/squadTeamFill";
 import {
   useMyPendingSquadInvite,
   useCreateSquadInvite,
@@ -340,10 +339,7 @@ export default function SquadDetailScreen() {
   const declineInvite = useDeclineSquadInvite(params.squadId);
   const { data: gameInvites } = usePendingSquadInvites(params.squadId);
   const respondToGameInvite = useRespondToSquadInvite(params.squadId);
-  const acceptTeamSlotInvite = useAcceptSquadTeamInvite(params.squadId);
-  // A game/tournament's "Invite Team" invite being accepted with a player
-  // picker (the team has more or fewer members than the slot needs).
-  const [teamSlotInvite, setTeamSlotInvite] = useState<GameSquadInviteWithGame | null>(null);
+  const [openingInvite, setOpeningInvite] = useState(false);
   const { data: myManagedTeams = [], refetch: refetchMyManagedTeams } = useMyOwnedSquads(params.showChallengeCta ? userId : undefined);
   const myManagedTeamIds = useMemo(() => myManagedTeams.map((t) => t.id).sort(), [myManagedTeams]);
   const { data: myChallenges = [] } = useTeamChallenges(params.showChallengeCta ? myManagedTeamIds : []);
@@ -609,47 +605,28 @@ export default function SquadDetailScreen() {
     }
   };
 
-  // "Invite Team" (one team slot of a game/tournament): exactly the right
-  // number of members → accept straight away; otherwise pick who plays /
-  // add the missing players first.
-  const submitTeamSlotInvite = (invite: GameSquadInviteWithGame, memberUserIds: string[], manualNames: string[]) => {
-    acceptTeamSlotInvite.mutate(
-      { inviteId: invite.id, gameId: invite.game_id, memberUserIds, manualNames },
-      {
-        onSuccess: () => {
-          setTeamSlotInvite(null);
-          Alert.alert("Team added", `${squad?.name ?? "Your team"} has joined "${invite.games?.title ?? "the game"}".`);
-        },
-        onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not accept this invite.")),
-      }
-    );
-  };
-
+  // "Invite Team" (one team slot of a game/tournament): accepting opens the
+  // same "Add Team" steps the slot's own Add Team button does, with this
+  // team already picked; the invite is marked accepted once the team has
+  // been added (see AddTeamScreen).
   const handleAcceptTeamSlotInvite = async (invite: GameSquadInviteWithGame) => {
-    // Short of players for the slot (counting only members free to play in
-    // that game) → add them on the tournament's own team card, where the
-    // invite's popup opens with Add by ID / Invite / Add Manually.
-    const shortGameId = userId ? await fetchShortTeamInviteGameId(invite.id, userId).catch(() => null) : null;
-    if (shortGameId) {
-      navigation.navigate("TournamentMatches", { gameId: shortGameId, teamInviteId: invite.id });
-      return;
+    if (openingInvite) return;
+    setOpeningInvite(true);
+    try {
+      const { gameType: _gameType, ...addTeamParams } = await fetchTeamInviteAddTeamParams(invite.id);
+      void _gameType;
+      // AddTeam lives in the Home stack — open it there so it works from
+      // whichever tab this team page was opened in.
+      (navigation as unknown as { navigate: (name: string, params: object) => void }).navigate("Home", {
+        screen: "AddTeam",
+        params: addTeamParams,
+        initial: false,
+      });
+    } catch (err) {
+      Alert.alert("Invite", getFriendlyErrorMessage(err, "Could not open this invite."));
+    } finally {
+      setOpeningInvite(false);
     }
-    const memberIds = (squad?.squad_members ?? [])
-      .filter((m) => m.status === "ACTIVE" && !!m.user_id)
-      .map((m) => m.user_id as string);
-    const required = invite.games?.players_per_team ?? null;
-    if (required == null || memberIds.length === required) {
-      Alert.alert(
-        "Accept Invite",
-        `Add ${required == null ? "all members" : `all ${required} players`} of ${squad?.name ?? "your team"} to "${invite.games?.title ?? "this game"}"?`,
-        [
-          { text: "Cancel", style: "cancel" },
-          { text: "Accept", onPress: () => submitTeamSlotInvite(invite, memberIds, []) },
-        ]
-      );
-      return;
-    }
-    setTeamSlotInvite(invite);
   };
 
   const handleRespondGameInvite = (inviteId: string, accept: boolean) => {
@@ -1219,12 +1196,12 @@ export default function SquadDetailScreen() {
                       {invite.team_id && invite.games?.players_per_team ? ` · ${invite.games.players_per_team} players needed` : ""}
                     </Text>
                   </View>
-                  <Pressable onPress={() => handleRespondGameInvite(invite.id, false)} disabled={respondToGameInvite.isPending || acceptTeamSlotInvite.isPending} className="rounded-lg px-3 py-2 bg-gray-100">
+                  <Pressable onPress={() => handleRespondGameInvite(invite.id, false)} disabled={respondToGameInvite.isPending || openingInvite} className="rounded-lg px-3 py-2 bg-gray-100">
                     <Text className="text-muted text-xs font-semibold">Decline</Text>
                   </Pressable>
                   <Pressable
                     onPress={() => (invite.team_id ? handleAcceptTeamSlotInvite(invite) : handleRespondGameInvite(invite.id, true))}
-                    disabled={respondToGameInvite.isPending || acceptTeamSlotInvite.isPending}
+                    disabled={respondToGameInvite.isPending || openingInvite}
                     style={primaryButtonShadow}
                   >
                     <GradientFill className="rounded-lg px-3 py-2">
@@ -1346,17 +1323,6 @@ export default function SquadDetailScreen() {
         }}
       />
 
-      <AcceptTeamInviteModal
-        visible={!!teamSlotInvite}
-        onClose={() => setTeamSlotInvite(null)}
-        gameTitle={teamSlotInvite?.games?.title ?? "This game"}
-        requiredCount={teamSlotInvite?.games?.players_per_team ?? 0}
-        members={activeMembers
-          .filter((m) => !!m.user_id)
-          .map((m) => ({ userId: m.user_id as string, name: m.profiles?.full_name ?? null, avatar: m.profiles?.avatar ?? null }))}
-        submitting={acceptTeamSlotInvite.isPending}
-        onSubmit={(memberUserIds, manualNames) => teamSlotInvite && submitTeamSlotInvite(teamSlotInvite, memberUserIds, manualNames)}
-      />
 
       <TeamChallengeComposerModal
         visible={challengeComposerVisible}

@@ -16,6 +16,8 @@ import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import { useAuthStore } from "../../store/authStore";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { supabase } from "../../lib/supabase";
+import { respondToSquadInvite } from "../../lib/api/squadTeamFill";
+import { useQueryClient } from "@tanstack/react-query";
 
 type Route = RouteProp<GamesStackParamList, "AddTeam">;
 type Nav = NativeStackNavigationProp<GamesStackParamList, "AddTeam">;
@@ -53,6 +55,7 @@ export default function AddTeamScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
+  const qc = useQueryClient();
 
   const [selectedSquadId, setSelectedSquadId] = useState<string | null>(params.squadId ?? null);
   const [pickedIds, setPickedIds] = useState<Set<string>>(new Set());
@@ -104,6 +107,13 @@ export default function AddTeamScreen() {
       { teamId: params.teamId, squadId: squad.id, memberUserIds, teamName: squad.name },
       {
         onSuccess: async () => {
+          // Accepting a team-slot invite: the team is in — mark the invite
+          // accepted (this notifies the host and every member of the team).
+          if (params.inviteId) {
+            await respondToSquadInvite(params.inviteId, true).catch(() => undefined);
+            qc.invalidateQueries({ queryKey: ["gameSquadInvites"] });
+            qc.invalidateQueries({ queryKey: ["pendingSquadInvites"] });
+          }
           Alert.alert("Team Added", `"${squad.name}" has been added to this match.`);
           const { data: gameRow } = await supabase.from("games").select("game_type").eq("id", params.gameId).single();
           if (gameRow?.game_type === "TOURNAMENT") {

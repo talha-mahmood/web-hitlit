@@ -198,3 +198,57 @@ export async function fetchShortTeamInviteGameId(inviteId: string, userId: strin
   const eligibleCount = members.filter((m) => m.status === "ACTIVE" && !!m.user_id && !takenIds.has(m.user_id)).length;
   return eligibleCount < required ? row.game_id : null;
 }
+
+// Everything AddTeamScreen needs to open for a team-slot invite, exactly as
+// if the invited team's owner/host had tapped "Add Team" on that slot with
+// their team already picked: the slot, its required size, the game's gender
+// rule and every player already JOINED on another team of this game (who
+// can't play in this slot too). inviteId travels along so the invite is
+// marked accepted once the team has been added.
+export async function fetchTeamInviteAddTeamParams(inviteId: string): Promise<{
+  gameId: string;
+  teamId: string;
+  requiredSize: number;
+  excludeUserIds: string[];
+  gameGender: Database["public"]["Enums"]["game_gender_type"];
+  squadId: string;
+  inviteId: string;
+  gameType: Database["public"]["Enums"]["game_type_type"];
+}> {
+  const { data, error } = await supabase
+    .from("game_squad_invites")
+    .select("game_id, team_id, squad_id, status, games(players_per_team, gender, game_type)")
+    .eq("id", inviteId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  const row = data as unknown as {
+    game_id: string;
+    team_id: string | null;
+    squad_id: string;
+    status: InviteStatus;
+    games: { players_per_team: number | null; gender: Database["public"]["Enums"]["game_gender_type"]; game_type: Database["public"]["Enums"]["game_type_type"] } | null;
+  } | null;
+  if (!row || row.status !== "pending") throw new Error("This invite is no longer open.");
+  if (!row.team_id || !row.games) throw new Error("This invite isn't for a team slot.");
+  const { data: taken } = await supabase
+    .from("tournament_team_members")
+    .select("user_id, tournament_teams!inner(game_id, status, deleted_at)")
+    .eq("tournament_teams.game_id", row.game_id)
+    .neq("tournament_teams.status", "REJECTED")
+    .is("tournament_teams.deleted_at", null)
+    .eq("status", "JOINED")
+    .is("deleted_at", null);
+  const excludeUserIds = Array.from(
+    new Set(((taken ?? []) as { user_id: string | null }[]).map((t) => t.user_id).filter((id): id is string => !!id))
+  );
+  return {
+    gameId: row.game_id,
+    teamId: row.team_id,
+    requiredSize: row.games.players_per_team ?? 0,
+    excludeUserIds,
+    gameGender: row.games.gender,
+    squadId: row.squad_id,
+    inviteId,
+    gameType: row.games.game_type,
+  };
+}

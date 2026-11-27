@@ -35,7 +35,6 @@ import type { NotificationRow } from "../../lib/api/notifications";
 import { colors, cardShadow } from "../../constants/theme";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { resolveNotificationTarget } from "../../lib/notificationTarget";
-import { fetchShortTeamInviteGameId } from "../../lib/api/squadTeamFill";
 import GradientFill from "../../components/GradientFill";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import { navigateIntoTab } from "../../navigation/RootNavigator";
@@ -283,16 +282,9 @@ export default function NotificationsScreen() {
         navigation.navigate("SquadDetail", target.params);
         break;
       case "SquadTeamInvite": {
-        const { squadId, inviteId } = target.params;
-        const open = (shortGameId: string | null) => {
-          if (shortGameId) navigation.navigate("TournamentMatches", { gameId: shortGameId, teamInviteId: inviteId });
-          else navigation.navigate("SquadDetail", { squadId, initialTab: "manage" });
-        };
-        if (inviteId && userId) {
-          fetchShortTeamInviteGameId(inviteId, userId).then(open, () => open(null));
-        } else {
-          open(null);
-        }
+        // The team's page (Manage tab) lists the invite with Accept /
+        // Decline — Accept opens the same steps as "Add Team".
+        navigation.navigate("SquadDetail", { squadId: target.params.squadId, initialTab: "manage" });
         break;
       }
       case "GameDetail":
