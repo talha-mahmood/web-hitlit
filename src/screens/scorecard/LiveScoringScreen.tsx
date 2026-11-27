@@ -1,8 +1,7 @@
-import SafeTextInput from "../../components/SafeTextInput";
-import { Children, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import BrandHeader from "../../components/BrandHeader";
-import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
-import { BrandButton } from "../../components/BrandForm";
+import SafeTextInput from "../../components/SafeTextInput";
+import { SHORT_NAME_MAX_LENGTH } from "../../lib/nameValidation";
+import { Children, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, Modal, TextInput, Share, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -39,8 +38,7 @@ import {
 import { describeBallCommentary, computePartnerships, computePlayerOfTheMatch } from "../../lib/cricketCommentary";
 import type { ScorecardStackParamList } from "../../navigation/ScorecardStackNavigator";
 import ScoringCodeBadge from "../../components/ScoringCodeBadge";
-import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
-import { LinearGradient } from "expo-linear-gradient";
+import GradientFill from "../../components/GradientFill";
 import { captureRef } from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
 import MatchSummaryShareCard, { type ShareCardInningsEntry } from "../../components/MatchSummaryShareCard";
@@ -54,7 +52,6 @@ import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { supabase } from "../../lib/supabase";
 import { uniqueChannelName } from "../../lib/realtimeChannel";
 import { useQueryClient } from "@tanstack/react-query";
-import { SHORT_NAME_MAX_LENGTH } from "../../lib/nameValidation";
 type Route = RouteProp<ScorecardStackParamList, "LiveScoring">;
 type Nav = NativeStackNavigationProp<ScorecardStackParamList, "LiveScoring">;
 
@@ -172,7 +169,6 @@ function SegmentedPill({
           className="flex-1 items-center rounded-full py-2.5"
           style={{ backgroundColor: selected === o.key ? colors.primary : "transparent" }}
         >
-          {selected === o.key ? <SunsetBackdrop radius={999} /> : null}
           <Text
             className="text-xs font-bold"
             numberOfLines={1}
@@ -231,7 +227,7 @@ function InningsCard({
           </View>
         </View>
         <View className="items-end">
-          <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 25, lineHeight: 27, textTransform: "uppercase" }}>
+          <Text className="text-ink font-extrabold" style={{ fontSize: 22 }}>
             {state.runs}/{state.wickets}
           </Text>
           <Text className="text-muted text-xs" numberOfLines={1}>
@@ -424,10 +420,10 @@ function SummaryTab({
   if (first && second) {
     if (second.state.runs > first.state.runs) {
       winnerName = second.teamName;
-      winnerColor = second.inn.batting_team === "A" ? colors.primary : "#2448D6";
+      winnerColor = second.inn.batting_team === "A" ? colors.primary : "#1D4ED8";
     } else if (first.state.runs > second.state.runs) {
       winnerName = first.teamName;
-      winnerColor = first.inn.batting_team === "A" ? colors.primary : "#2448D6";
+      winnerColor = first.inn.batting_team === "A" ? colors.primary : "#1D4ED8";
     }
   }
 
@@ -435,7 +431,7 @@ function SummaryTab({
     <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
       {scorecardInnings.map((si) => {
         const isTeamA = si.inn.batting_team === "A";
-        const color = isTeamA ? colors.primary : "#2448D6";
+        const color = isTeamA ? colors.primary : "#1D4ED8";
         const opposing = scorecardInnings.find((o) => o.inn.id !== si.inn.id);
         const topBatters = si.state.battingOrder
           .map((n) => si.state.battingStats[n])
@@ -867,7 +863,7 @@ function SelectPlayerPanel({
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
       <View className="flex-1 bg-app">
-        <BrandHeader
+        <GradientFill
           className="flex-row items-center px-4 pb-3"
           style={{ paddingTop: 54, gap: 12 }}
         >
@@ -875,7 +871,7 @@ function SelectPlayerPanel({
             <Ionicons name="close" size={24} color="white" />
           </Pressable>
           <Text className="text-jazba-white font-bold text-lg flex-1">{title}</Text>
-        </BrandHeader>
+        </GradientFill>
 
         <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 100 }}>
           {headerExtra}
@@ -917,10 +913,10 @@ function SelectPlayerPanel({
                         e.stopPropagation();
                         if (isBenched) onToggleBench(name);
                       }}
-                      className="rounded-[10px] px-2.5 py-1.5"
+                      className="rounded-lg px-2.5 py-1.5"
                       style={{ backgroundColor: !isBenched ? colors.primaryLight : colors.surfaceOverlay }}
                     >
-                      <Text className="" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase", color: !isBenched ? colors.primaryDark : colors.muted }}>
+                      <Text className="text-xs font-bold" style={{ color: !isBenched ? colors.primaryDark : colors.muted }}>
                         Playing
                       </Text>
                     </Pressable>
@@ -929,10 +925,10 @@ function SelectPlayerPanel({
                         e.stopPropagation();
                         if (!isBenched) onToggleBench(name);
                       }}
-                      className="rounded-[10px] px-2.5 py-1.5"
+                      className="rounded-lg px-2.5 py-1.5"
                       style={{ backgroundColor: isBenched ? colors.dangerLight : colors.surfaceOverlay }}
                     >
-                      <Text className="" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase", color: isBenched ? "#DC2626" : colors.muted }}>
+                      <Text className="text-xs font-bold" style={{ color: isBenched ? "#DC2626" : colors.muted }}>
                         Bench
                       </Text>
                     </Pressable>
@@ -1002,7 +998,6 @@ function ToggleOption({ label, selected, onPress }: { label: string; selected: b
         backgroundColor: selected ? colors.primary : colors.surface,
       }}
     >
-      {selected ? <SunsetBackdrop radius={12} /> : null}
       <Text className="font-bold text-sm" style={{ color: selected ? "white" : colors.ink }}>
         {label}
       </Text>
@@ -1063,12 +1058,12 @@ function RunOutPanel({
   return (
     <Modal visible animationType="slide" onRequestClose={onCancel}>
       <View className="flex-1 bg-app">
-        <BrandHeader className="flex-row items-center px-4 pb-3" style={{ paddingTop: 54, gap: 12 }}>
+        <GradientFill className="flex-row items-center px-4 pb-3" style={{ paddingTop: 54, gap: 12 }}>
           <Pressable onPress={onCancel} hitSlop={8}>
             <Ionicons name="close" size={24} color="white" />
           </Pressable>
           <Text className="text-jazba-white font-bold text-lg flex-1">Run Out</Text>
-        </BrandHeader>
+        </GradientFill>
 
         <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
           <Text className="text-ink font-bold text-sm mb-3">Select the batsman *</Text>
@@ -1138,7 +1133,6 @@ function RunOutPanel({
                   backgroundColor: runs === n ? colors.primary : colors.surface,
                 }}
               >
-                {runs === n ? <SunsetBackdrop radius={12} /> : null}
                 <Text className="font-bold" style={{ color: runs === n ? "white" : colors.ink }}>
                   {n}
                 </Text>
@@ -2132,17 +2126,21 @@ export default function LiveScoringScreen() {
     <View className="flex-1 bg-app">
       <BrandHeader
         className="overflow-hidden"
-        style={{ paddingTop: insets.top + 10, paddingBottom: 0 }}
+        style={{ paddingTop: insets.top + 12, paddingBottom: 4 }}
       >
-        <View className="flex-row items-center px-4" style={{ gap: 10, minHeight: 40 }}>
-          <BrandIconButton onPress={() => navigation.goBack()} />
-          <BrandHeaderTitle title="Match Centre" subtitle={`${match.team_a_name ?? ""} vs ${match.team_b_name ?? ""}`} />
+        <View className="flex-row items-center px-4" style={{ gap: 10 }}>
+          <Pressable onPress={() => navigation.goBack()} hitSlop={8}>
+            <Ionicons name="arrow-back" size={22} color="white" />
+          </Pressable>
+          <Text className="text-jazba-white font-bold text-lg flex-1" numberOfLines={1}>
+            Match Centre
+          </Text>
           <View className="flex-row items-center" style={{ gap: 8 }}>
             <ScoringCodeBadge code={match.scoring_code} variant="dark" />
             {match.status === "IN_PROGRESS" ? (
-              <View className="flex-row items-center" style={{ gap: 5 }}>
-                <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.blaze }} />
-                <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14, letterSpacing: 1.2, color: "#FF7A45" }}>LIVE</Text>
+              <View className="flex-row items-center bg-red-500 rounded-full px-2 py-0.5" style={{ gap: 4 }}>
+                <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: "#FFFFFF" }} />
+                <Text className="text-jazba-white text-[10px] font-bold">LIVE</Text>
               </View>
             ) : isMatchCompleted ? (
               <View className="flex-row items-center bg-surface/20 rounded-full px-2 py-0.5">
@@ -2152,68 +2150,22 @@ export default function LiveScoringScreen() {
           </View>
         </View>
 
-        {/* Brandbook score card inside the header (scoring tab): Obsidian
-            board, flip-digit score tiles, CRR / overs, extras & partnership. */}
-        {matchCentreTab === "scoring" && hasActiveInnings ? (
-          <View style={{ marginHorizontal: 16, marginTop: 8, borderRadius: 18, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: "#0B0B14", borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" }}>
-            <View className="flex-row items-center justify-between">
-              <Text numberOfLines={1} style={{ flex: 1, fontSize: 11, letterSpacing: 1.1, color: "#A6A6BC" }} className="font-bold">
-                {(battingTeamName ?? "").toUpperCase()} · {currentInnings?.innings_number === 2 ? "2ND INN" : "1ST INN"}
-              </Text>
-              <Text style={{ fontSize: 11, letterSpacing: 1.1, color: "#A6A6BC" }} className="font-bold">CRR {runRate.toFixed(2)}</Text>
-            </View>
-            <View className="flex-row items-center justify-between" style={{ marginTop: 4 }}>
-              <View className="flex-row items-center" style={{ gap: 3 }}>
-                {(() => {
-                  const runs = String(inningsState?.runs ?? 0).split("");
-                  const tile = (ch: string, key: string, accent?: boolean) => (
-                    <LinearGradient
-                      key={key}
-                      colors={["#1E1E2C", "#1E1E2C", "#181826", "#181826"]}
-                      locations={[0, 0.5, 0.5, 1]}
-                      style={{ minWidth: 30, height: 40, borderRadius: 7, paddingHorizontal: 3, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(255,255,255,0.06)" }}
-                    >
-                      <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 32, color: accent ? colors.blaze : "#FFFFFF" }}>{ch}</Text>
-                    </LinearGradient>
-                  );
-                  return [
-                    ...runs.map((ch, i) => tile(ch, `r${i}`, i === runs.length - 1 && runs.length > 1)),
-                    <Text key="slash" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 26, color: "#5E5E73", marginHorizontal: 2 }}>/</Text>,
-                    tile(String(inningsState?.wickets ?? 0), "w"),
-                  ];
-                })()}
-              </View>
-              <View className="items-end">
-                <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 21, color: "#FFFFFF" }}>{formatOvers(inningsState?.legalBalls ?? 0)}</Text>
-                <Text style={{ fontSize: 10, letterSpacing: 1, color: "#A6A6BC" }} className="font-bold">OVERS / {match.overs_limit}</Text>
-              </View>
-            </View>
-            <Text style={{ fontSize: 11, color: "#A6A6BC", marginTop: 6 }} className="font-semibold">
-              Extras <Text style={{ color: "#FFFFFF" }} className="font-bold">{extrasTotal}</Text>   Partnership <Text style={{ color: "#FFFFFF" }} className="font-bold">{partnershipRuns} ({partnershipBalls})</Text>
-              {target ? (
-                <>
-                  {"   "}Target <Text style={{ color: "#FFFFFF" }} className="font-bold">{target}</Text>
-                  {"   "}RRR <Text style={{ color: "#FFFFFF" }} className="font-bold">{requiredRunRate !== null ? requiredRunRate.toFixed(1) : "—"}</Text>
-                  {runsNeeded !== null && ballsLeft !== null ? `   Need ${runsNeeded} off ${ballsLeft}` : ""}
-                </>
-              ) : null}
-            </Text>
-          </View>
-        ) : null}
-
         {/* Match Centre tabs */}
-        <View style={{ marginTop: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 16 }}>
-            {(isMatchCompleted ? COMPLETED_TABS : LIVE_TABS).map((t) => (
-              <Pressable key={t.key} onPress={() => setMatchCentreTab(t.key)} style={{ paddingTop: 9 }}>
-                <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13.5, letterSpacing: 1.35, textTransform: "uppercase", color: matchCentreTab === t.key ? "#FFFFFF" : "rgba(255,255,255,0.5)" }}>
-                  {t.label}
-                </Text>
-                <View style={{ height: 3, marginTop: 8, borderRadius: 2, backgroundColor: matchCentreTab === t.key ? colors.blaze : "transparent" }} />
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, gap: 22 }}>
+          {(isMatchCompleted ? COMPLETED_TABS : LIVE_TABS).map((t) => (
+            <Pressable key={t.key} onPress={() => setMatchCentreTab(t.key)} className="items-center pb-3">
+              <Text
+                className="font-semibold text-sm"
+                style={{ color: matchCentreTab === t.key ? "white" : "rgba(255,255,255,0.5)" }}
+              >
+                {t.label}
+              </Text>
+              {matchCentreTab === t.key && (
+                <View style={{ height: 2.5, width: "100%", backgroundColor: "#FFFFFF", borderRadius: 2, marginTop: 6 }} />
+              )}
+            </Pressable>
+          ))}
+        </ScrollView>
       </BrandHeader>
 
       {matchCentreTab === "scoring" ? (
@@ -2239,8 +2191,44 @@ export default function LiveScoringScreen() {
               </View>
             )}
 
-            {/* Score summary now lives in the header score card. */}
-            <View style={{ height: 8 }} />
+            {/* Score card */}
+            <View className="items-center">
+              <Text className="text-ink font-extrabold text-lg text-center" numberOfLines={1}>
+                {(battingTeamName ?? "").toUpperCase()}
+              </Text>
+              <Text className="text-muted text-sm font-bold mt-0.5">
+                {currentInnings?.innings_number === 2 ? "2nd Innings" : "1st Innings"}
+              </Text>
+              <Text style={{ fontSize: 52, fontWeight: "800", color: colors.primary, marginTop: -2, lineHeight: 56 }}>
+                {inningsState?.runs ?? 0}-{inningsState?.wickets ?? 0}
+              </Text>
+            </View>
+
+            <View className="flex-row items-center justify-center flex-wrap" style={{ gap: 18, marginTop: -2 }}>
+              <Text className="text-muted text-sm font-bold">Extras - {extrasTotal}</Text>
+              <Text className="text-muted text-sm font-bold">
+                Overs - {formatOvers(inningsState?.legalBalls ?? 0)} / {match.overs_limit}
+              </Text>
+              <Text className="text-muted text-sm font-bold">CRR - {runRate.toFixed(1)}</Text>
+            </View>
+            <Text className="text-muted text-sm font-bold text-center mt-1">
+              Partnership - {partnershipRuns}({partnershipBalls})
+            </Text>
+            {target ? (
+              <View className="flex-row items-center justify-center flex-wrap mt-1" style={{ gap: 18 }}>
+                <Text className="text-muted text-sm">Target - {target}</Text>
+                <Text className="text-muted text-sm">
+                  RRR - {requiredRunRate !== null ? requiredRunRate.toFixed(1) : "—"}
+                </Text>
+                {runsNeeded !== null && ballsLeft !== null ? (
+                  <Text className="text-muted text-sm">
+                    Need {runsNeeded} off {ballsLeft}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+
+            <View className="h-px bg-border mt-4 mb-1" />
 
             {(inningsOver || !hasActiveInnings) && !isMatchCompleted ? (
               <View className="items-center py-6">
@@ -2259,11 +2247,27 @@ export default function LiveScoringScreen() {
                     instead. */}
                 {currentInnings?.innings_number === 1 || isBetweenInnings ? (
                   isScorer && (
-                    <BrandButton label="Start 2nd Innings" kind="soft" onPress={handleStartSecondInnings} disabled={markInningsComplete.isPending || startSecondInnings.isPending} style={{ marginTop: 16, alignSelf: "stretch" }} />
+                    <Pressable
+                      onPress={handleStartSecondInnings}
+                      disabled={markInningsComplete.isPending || startSecondInnings.isPending}
+                      style={primaryButtonShadow}
+                    >
+                      <GradientFill className="rounded-xl px-5 py-3 mt-4">
+                        <Text className="text-jazba-white font-semibold">Start 2nd Innings</Text>
+                      </GradientFill>
+                    </Pressable>
                   )
                 ) : hasActiveInnings ? (
                   isScorer && (
-                    <BrandButton label="Finish Match" kind="out" onPress={handleFinishMatch} disabled={markInningsComplete.isPending || completeMatch.isPending} style={{ marginTop: 16, alignSelf: "stretch" }} />
+                    <Pressable
+                      onPress={handleFinishMatch}
+                      disabled={markInningsComplete.isPending || completeMatch.isPending}
+                      style={primaryButtonShadow}
+                    >
+                      <GradientFill className="rounded-xl px-5 py-3 mt-4">
+                        <Text className="text-jazba-white font-semibold">Finish Match</Text>
+                      </GradientFill>
+                    </Pressable>
                   )
                 ) : (
                   <Pressable onPress={() => setMatchCentreTab("scorecard")} className="mt-4">
@@ -2275,147 +2279,168 @@ export default function LiveScoringScreen() {
               </View>
             ) : (
               <>
-                {/* Brandbook score card: batting + bowling tables and this
-                    over's balls in one card. The striker carries an orange
-                    "*"; the scorer can still tap a batsman's name to put
-                    them on strike (see setCurrentFacer). */}
-                <View className="bg-surface rounded-2xl overflow-hidden" style={{ marginTop: 2, ...cardShadow }}>
-                  <View className="flex-row items-center justify-between" style={{ paddingHorizontal: 14, paddingTop: 7, paddingBottom: 4 }}>
-                    <Text className="text-muted font-bold" style={{ fontSize: 10, letterSpacing: 1 }}>BATSMAN</Text>
-                    <View className="flex-row" style={{ gap: 10 }}>
-                      {["R", "B", "4S", "6S", "SR"].map((h) => (
-                        <Text key={h} className="text-muted font-bold" style={{ fontSize: 10, letterSpacing: 1, width: h === "SR" ? 38 : 26, textAlign: "right" }}>
-                          {h}
-                        </Text>
-                      ))}
-                    </View>
+                {/* Batsman table — every row (header included) carries its
+                    own bottom border, so there's a continuous grid line
+                    under the headers and between each player, matching the
+                    reference exactly instead of only separating data rows. */}
+                <View
+                  className="flex-row items-center justify-between mt-3 pb-1.5"
+                  style={{ borderBottomWidth: 1, borderBottomColor: colors.border }}
+                >
+                  <View className="flex-row items-center" style={{ gap: 6 }}>
+                    <Ionicons name="pencil" size={13} color={colors.muted} />
+                    <Text className="text-ink font-bold text-sm">Batsman</Text>
                   </View>
-                  {[{ name: effectiveStriker, stat: strikerStat, isStriker: true }, { name: effectiveNonStriker, stat: nonStrikerStat, isStriker: false }].map(
-                    (row) => {
-                      const name = row.name;
-                      if (!name) return null;
-                      // Only the scorer can tap a batsman's name to make them
-                      // the one on strike, and only once both ends are
-                      // actually filled — see setCurrentFacer/manualStrikeSwapped.
-                      const canTapToSwap = isScorer && canSwapStrike && hasActiveInnings && !inningsOver;
-                      return (
-                        <View
-                          key={name}
-                          className="flex-row items-center justify-between"
-                          style={{ paddingHorizontal: 14, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.border }}
+                  <View className="flex-row" style={{ gap: 10 }}>
+                    {["R", "B", "4s", "6s", "SR"].map((h) => (
+                      <Text key={h} className="text-muted text-sm font-bold" style={{ width: h === "SR" ? 38 : 26, textAlign: "center" }}>
+                        {h}
+                      </Text>
+                    ))}
+                  </View>
+                </View>
+                {[{ name: effectiveStriker, stat: strikerStat, isStriker: true }, { name: effectiveNonStriker, stat: nonStrikerStat, isStriker: false }].map(
+                  (row) => {
+                    const name = row.name;
+                    if (!name) return null;
+                    // Only the scorer can tap a batsman's name to make them
+                    // the one on strike, and only once both ends are
+                    // actually filled — see setCurrentFacer/manualStrikeSwapped.
+                    const canTapToSwap = isScorer && canSwapStrike && hasActiveInnings && !inningsOver;
+                    return (
+                      <View
+                        key={name}
+                        className="flex-row items-center justify-between py-1.5"
+                        style={{ borderBottomWidth: 1, borderBottomColor: colors.border }}
+                      >
+                        <Pressable
+                          className="flex-1 items-start"
+                          disabled={!canTapToSwap}
+                          onPress={() => setCurrentFacer(name)}
                         >
-                          <Pressable className="flex-1 items-start" disabled={!canTapToSwap} onPress={() => setCurrentFacer(name)}>
-                            <Text className="text-ink" numberOfLines={1} style={{ fontSize: 12.5, fontWeight: "800" }}>
+                          {row.isStriker ? (
+                            <GradientFill className="rounded-lg px-2.5 py-1">
+                              <Text className="text-jazba-white text-sm font-bold" numberOfLines={1}>
+                                {name} *
+                              </Text>
+                            </GradientFill>
+                          ) : (
+                            <Text className="text-ink text-sm font-semibold" numberOfLines={1}>
                               {name}
-                              {row.isStriker ? <Text style={{ color: colors.primary, fontWeight: "900" }}> *</Text> : null}
                             </Text>
-                          </Pressable>
-                          <View className="flex-row" style={{ gap: 10 }}>
-                            <Text className="text-ink" style={{ width: 26, textAlign: "right", fontSize: 12.5, fontWeight: "800" }}>{row.stat?.runs ?? 0}</Text>
-                            <Text className="text-ink font-semibold" style={{ width: 26, textAlign: "right", fontSize: 12.5 }}>{row.stat?.balls ?? 0}</Text>
-                            <Text className="text-ink font-semibold" style={{ width: 26, textAlign: "right", fontSize: 12.5 }}>{row.stat?.fours ?? 0}</Text>
-                            <Text className="text-ink font-semibold" style={{ width: 26, textAlign: "right", fontSize: 12.5 }}>{row.stat?.sixes ?? 0}</Text>
-                            <Text className="text-ink font-semibold" numberOfLines={1} style={{ width: 38, textAlign: "right", fontSize: 12.5 }}>
-                              {row.stat && row.stat.balls > 0 ? ((row.stat.runs / row.stat.balls) * 100).toFixed(1) : "0.0"}
-                            </Text>
-                          </View>
+                          )}
+                        </Pressable>
+                        <View className="flex-row" style={{ gap: 10 }}>
+                          <Text className="font-semibold text-sm" style={{ width: 26, textAlign: "center", color: colors.muted }}>{row.stat?.runs ?? 0}</Text>
+                          <Text className="text-sm" style={{ width: 26, textAlign: "center", color: colors.muted }}>{row.stat?.balls ?? 0}</Text>
+                          <Text className="text-sm" style={{ width: 26, textAlign: "center", color: colors.muted }}>{row.stat?.fours ?? 0}</Text>
+                          <Text className="text-sm" style={{ width: 26, textAlign: "center", color: colors.muted }}>{row.stat?.sixes ?? 0}</Text>
+                          <Text className="text-sm" numberOfLines={1} style={{ width: 38, textAlign: "center", color: colors.muted }}>
+                            {row.stat && row.stat.balls > 0 ? ((row.stat.runs / row.stat.balls) * 100).toFixed(1) : "0.0"}
+                          </Text>
                         </View>
-                      );
-                    }
-                  )}
+                      </View>
+                    );
+                  }
+                )}
 
-                  <View className="flex-row items-center justify-between" style={{ paddingHorizontal: 14, paddingTop: 7, paddingBottom: 4, borderTopWidth: 1, borderTopColor: colors.border }}>
-                    <Text className="text-muted font-bold" style={{ fontSize: 10, letterSpacing: 1 }}>BOWLER</Text>
+                {/* Bowler table */}
+                <View
+                  className="flex-row items-center justify-between mt-4 pb-1.5"
+                  style={{ borderBottomWidth: 1, borderBottomColor: colors.border }}
+                >
+                  <View className="flex-row items-center" style={{ gap: 6 }}>
+                    <Ionicons name="pencil" size={13} color={colors.muted} />
+                    <Text className="text-ink font-bold text-sm">Bowler</Text>
+                  </View>
+                  <View className="flex-row" style={{ gap: 10 }}>
+                    {["O", "M", "R", "W", "Eco"].map((h) => (
+                      <Text key={h} className="text-muted text-sm font-bold" style={{ width: h === "Eco" ? 38 : 26, textAlign: "center" }}>
+                        {h}
+                      </Text>
+                    ))}
+                  </View>
+                </View>
+                {effectiveBowler && (
+                  <View
+                    className="flex-row items-center justify-between py-1.5"
+                    style={{ borderBottomWidth: 1, borderBottomColor: colors.border }}
+                  >
+                    <Text className="text-ink text-sm font-semibold flex-1" numberOfLines={1}>{effectiveBowler}</Text>
                     <View className="flex-row" style={{ gap: 10 }}>
-                      {["O", "M", "R", "W", "ECO"].map((h) => (
-                        <Text key={h} className="text-muted font-bold" style={{ fontSize: 10, letterSpacing: 1, width: h === "ECO" ? 38 : 26, textAlign: "right" }}>
-                          {h}
-                        </Text>
-                      ))}
+                      <Text className="font-semibold text-sm" style={{ width: 26, textAlign: "center", color: colors.muted }}>{formatOvers(bowlerStat?.legalBalls ?? 0)}</Text>
+                      <Text className="text-sm" style={{ width: 26, textAlign: "center", color: colors.muted }}>{bowlerStat?.maidens ?? 0}</Text>
+                      <Text className="text-sm" style={{ width: 26, textAlign: "center", color: colors.muted }}>{bowlerStat?.runsConceded ?? 0}</Text>
+                      <Text className="text-sm" style={{ width: 26, textAlign: "center", color: colors.muted }}>{bowlerStat?.wickets ?? 0}</Text>
+                      <Text className="text-sm" numberOfLines={1} style={{ width: 38, textAlign: "center", color: colors.muted }}>
+                        {bowlerStat && bowlerStat.legalBalls > 0 ? ((bowlerStat.runsConceded / bowlerStat.legalBalls) * 6).toFixed(1) : "0.0"}
+                      </Text>
                     </View>
                   </View>
-                  {effectiveBowler && (
-                    <View
-                      className="flex-row items-center justify-between"
-                      style={{ paddingHorizontal: 14, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.border }}
-                    >
-                      <Text className="text-ink flex-1" numberOfLines={1} style={{ fontSize: 12.5, fontWeight: "800" }}>{effectiveBowler}</Text>
-                      <View className="flex-row" style={{ gap: 10 }}>
-                        <Text className="text-ink font-semibold" style={{ width: 26, textAlign: "right", fontSize: 12.5 }}>{formatOvers(bowlerStat?.legalBalls ?? 0)}</Text>
-                        <Text className="text-ink font-semibold" style={{ width: 26, textAlign: "right", fontSize: 12.5 }}>{bowlerStat?.maidens ?? 0}</Text>
-                        <Text className="text-ink font-semibold" style={{ width: 26, textAlign: "right", fontSize: 12.5 }}>{bowlerStat?.runsConceded ?? 0}</Text>
-                        <Text className="text-ink font-semibold" style={{ width: 26, textAlign: "right", fontSize: 12.5 }}>{bowlerStat?.wickets ?? 0}</Text>
-                        <Text className="text-ink font-semibold" numberOfLines={1} style={{ width: 38, textAlign: "right", fontSize: 12.5 }}>
-                          {bowlerStat && bowlerStat.legalBalls > 0 ? ((bowlerStat.runsConceded / bowlerStat.legalBalls) * 6).toFixed(1) : "0.0"}
-                        </Text>
-                      </View>
-                    </View>
-                  )}
+                )}
 
-                  {/* Overs so far — same one-over-per-page swipe as the Balls
-                      tab, starting on the current over. Balls are coloured by
-                      result (4 blue, 6 Sunset, wicket red); the current over
-                      shows an empty ring for each ball still to come. */}
-                  {displayOvers.length > 0 && (
-                    <ScrollView
-                      ref={mainOverScrollRef}
-                      horizontal
-                      pagingEnabled
-                      showsHorizontalScrollIndicator={false}
-                      style={{ borderTopWidth: 1, borderTopColor: colors.border }}
-                      onContentSizeChange={() =>
-                        mainOverScrollRef.current?.scrollTo({ x: (displayOvers.length - 1) * (screenWidth - 32), animated: true })
-                      }
-                    >
-                      {displayOvers.map((over, overIndex) => {
-                        const isCurrentOver = overIndex === displayOvers.length - 1;
-                        const legalInOver = over.filter((b) => b.extraType !== "WIDE" && b.extraType !== "NOBALL" && b.extraType !== "PENALTY").length;
-                        const emptySlots = isCurrentOver && !inningsOver ? Math.max(0, 6 - legalInOver) : 0;
-                        return (
-                          <View key={overIndex} className="flex-row items-center flex-wrap" style={{ width: screenWidth - 32, paddingHorizontal: 12, paddingVertical: 8, gap: 6 }}>
-                            <Text className="text-muted font-bold" style={{ fontSize: 10, letterSpacing: 1, marginRight: 2 }}>OV {overIndex + 1}</Text>
-                            {over.map((b, i) => {
-                              const label = ballLabel(b);
-                              const isFour = !b.isWicket && label === "4";
-                              const isSix = !b.isWicket && label === "6";
-                              // A run out on an extra (e.g. "3+Wd W") runs
-                              // longer than a single character, so a wicket
-                              // gets a bit more room and wraps to two lines.
-                              const size = b.isWicket && label.length > 2 ? 34 : 26;
-                              return (
-                                <View
-                                  key={i}
-                                  className="items-center justify-center rounded-full overflow-hidden"
+                {/* Overs so far — same one-over-per-page swipe as the Balls
+                    tab: exactly one over visible at a time, no balls from
+                    the previous or next over peeking in. Starts on the
+                    current over, with its most recent ball highlighted. */}
+                {displayOvers.length > 0 && (
+                  <ScrollView
+                    ref={mainOverScrollRef}
+                    horizontal
+                    pagingEnabled
+                    showsHorizontalScrollIndicator={false}
+                    className="mt-1"
+                    onContentSizeChange={() =>
+                      mainOverScrollRef.current?.scrollTo({ x: (displayOvers.length - 1) * (screenWidth - 32), animated: true })
+                    }
+                  >
+                    {displayOvers.map((over, overIndex) => (
+                      <View key={overIndex} style={{ width: screenWidth - 32 }}>
+                        <Text className="text-muted font-semibold mb-2" style={{ fontSize: 11 }}>Over {overIndex + 1}</Text>
+                        {/* flex-wrap so an over padded out with extra
+                            wide/no-ball deliveries drops the overflow onto a
+                            new line below instead of running off the edge of
+                            the screen and becoming invisible. */}
+                        <View className="flex-row flex-wrap" style={{ gap: 8 }}>
+                          {over.map((b, i) => {
+                            const isLast = i === over.length - 1;
+                            const label = ballLabel(b);
+                            // A wicket always stands out in red, whether or
+                            // not it's also the most recent ball — a run out
+                            // combined with an extra (e.g. "3+Wd W") runs
+                            // longer than this circle's usual single
+                            // character, so it gets a bit more room and
+                            // shrinks to fit on two lines instead of
+                            // truncating.
+                            const size = b.isWicket ? 44 : 32;
+                            return (
+                              <View
+                                key={i}
+                                className="items-center justify-center rounded-full"
+                                style={{
+                                  width: size,
+                                  height: size,
+                                  backgroundColor: b.isWicket ? colors.danger : isLast ? "#2563EB" : colors.border,
+                                }}
+                              >
+                                <Text
+                                  className="font-bold text-center"
+                                  numberOfLines={2}
                                   style={{
-                                    width: size,
-                                    height: size,
-                                    backgroundColor: b.isWicket ? "#E11D48" : isFour ? "#2F5BFF" : isSix ? colors.primary : colors.surfaceRaised,
+                                    color: b.isWicket || isLast ? "white" : colors.ink,
+                                    fontSize: label.length > 2 ? 10 : 12,
                                   }}
                                 >
-                                  {isSix ? <SunsetBackdrop radius={size / 2} /> : null}
-                                  <Text
-                                    numberOfLines={2}
-                                    style={{
-                                      fontFamily: "BarlowCondensed-BlackItalic",
-                                      textAlign: "center",
-                                      color: b.isWicket || isFour ? "#FFFFFF" : isSix ? colors.onPrimary : colors.ink,
-                                      fontSize: label.length > 2 ? 10 : 13,
-                                    }}
-                                  >
-                                    {label}
-                                  </Text>
-                                </View>
-                              );
-                            })}
-                            {Array.from({ length: emptySlots }).map((_, i) => (
-                              <View key={`e${i}`} style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: colors.border }} />
-                            ))}
-                          </View>
-                        );
-                      })}
-                    </ScrollView>
-                  )}
-                </View>
+                                  {label}
+                                </Text>
+                              </View>
+                            );
+                          })}
+                        </View>
+                      </View>
+                    ))}
+                  </ScrollView>
+                )}
               </>
             )}
           </ScrollView>
@@ -2434,15 +2459,9 @@ export default function LiveScoringScreen() {
               explicitly rather than relying on inningsOver/hasActiveInnings
               alone. */}
           {isScorer && hasActiveInnings && !inningsOver && !isMatchCompleted && (
-            <View
+            <GradientFill
               pointerEvents={addBall.isPending ? "none" : "auto"}
-              // Brand scoring panel: a dark raised slab (Obsidian / slate)
-              // instead of a Blaze fill, so the white keys read cleanly.
-              style={
-                readyToScore && panel === null
-                  ? { paddingTop: 8, paddingHorizontal: 16, paddingBottom: 10 }
-                  : { paddingTop: 8, paddingHorizontal: 20, paddingBottom: 18, backgroundColor: colors.header, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: colors.headerEdge === "transparent" ? 0 : 2, borderColor: colors.headerEdge }
-              }
+              style={{ paddingTop: 8, paddingHorizontal: 20, paddingBottom: 18 }}
             >
               {!readyToScore ? (
                 <>
@@ -2471,46 +2490,49 @@ export default function LiveScoringScreen() {
                   </View>
                 </>
               ) : panel === null ? (
-                // Brandbook keypad: 4 × 3 tiles — runs, 4 (Court blue), 6
-                // (Sunset), Out (red), More, then the extras — with Undo and
-                // Share underneath. More Runs and Bonus Runs live in More.
-                <>
-                  <View className="flex-row flex-wrap justify-between" style={{ rowGap: 6 }}>
-                    {([
-                      { key: "dot", label: "0", onPress: () => handleRuns(DOT_BALL) },
-                      ...RUN_OPTIONS.filter((n) => n !== 4 && n !== 6).map((n) => ({ key: `r${n}`, label: String(n), onPress: () => handleRuns(n) })),
-                      { key: "r4", label: "4", onPress: () => handleRuns(4), bg: "#2F5BFF", fg: "#FFFFFF" },
-                      { key: "r6", label: "6", onPress: () => handleRuns(6), bg: colors.primary, fg: colors.onPrimary },
-                      { key: "out", label: "Out", onPress: () => setPanel("WICKET"), bg: "#E11D48", fg: "#FFFFFF" },
-                      { key: "more", label: "More", onPress: () => setPanel("MORE_MENU") },
-                      { key: "wide", label: "Wide", onPress: () => setPanel("WIDE") },
-                      { key: "nb", label: "NB", onPress: () => setPanel("NOBALL") },
-                      { key: "bye", label: "Bye", onPress: () => setPanel("BYE") },
-                      { key: "lb", label: "LB", onPress: () => setPanel("LEGBYE") },
-                    ] as { key: string; label: string; onPress: () => void; bg?: string; fg?: string }[]).map((k) => (
-                      <Pressable
-                        key={k.key}
-                        onPress={k.onPress}
-                        className="items-center justify-center overflow-hidden"
-                        style={{
-                          width: "23.6%",
-                          height: 42,
-                          borderRadius: 12,
-                          backgroundColor: k.bg ?? colors.surface,
-                          borderWidth: k.bg ? 0 : 1,
-                          borderColor: colors.border,
-                        }}
-                      >
-                        {k.bg === colors.primary ? <SunsetBackdrop radius={12} /> : null}
-                        <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 21, color: k.fg ?? colors.ink }}>{k.label}</Text>
-                      </Pressable>
+                <View style={{ borderTopWidth: 1, borderColor: "rgba(255,255,255,0.25)" }}>
+                  <KeypadRow bottomBorder>
+                    {RUN_OPTIONS.map((n) => (
+                      <KeypadCell key={n} onPress={() => handleRuns(n)}>
+                        <Text className="text-jazba-white font-bold text-lg">{n}</Text>
+                      </KeypadCell>
                     ))}
-                  </View>
-                  <View className="flex-row" style={{ gap: 8, marginTop: 8 }}>
-                    <BrandButton small kind="out" icon="arrow-undo" label="Undo" onPress={handleUndo} disabled={ballEvents.length === 0 || deleteLastBall.isPending} style={{ flex: 1 }} />
-                    <BrandButton small kind="out" icon="share-outline" label="Share" onPress={handleShare} style={{ flex: 1 }} />
-                  </View>
-                </>
+                  </KeypadRow>
+                  <KeypadRow bottomBorder>
+                    <KeypadCell onPress={() => setPanel("LEGBYE")}>
+                      <Text className="text-jazba-white font-bold text-sm">LB</Text>
+                    </KeypadCell>
+                    <KeypadCell onPress={() => setPanel("BYE")}>
+                      <Text className="text-jazba-white font-bold text-sm">Bye</Text>
+                    </KeypadCell>
+                    <KeypadCell onPress={() => setPanel("WIDE")}>
+                      <Text className="text-jazba-white font-bold text-sm">Wide</Text>
+                    </KeypadCell>
+                    <KeypadCell onPress={() => setPanel("NOBALL")}>
+                      <Text className="text-jazba-white font-bold text-sm">NB</Text>
+                    </KeypadCell>
+                    <KeypadCell onPress={() => handleRuns(DOT_BALL)}>
+                      <View style={{ width: 7, height: 7, borderRadius: 3.5, backgroundColor: "#FFFFFF" }} />
+                    </KeypadCell>
+                  </KeypadRow>
+                  <KeypadRow>
+                    <KeypadCell onPress={() => setPanel("MORE_MENU")}>
+                      <Text className="text-jazba-white font-bold text-sm">More</Text>
+                    </KeypadCell>
+                    <KeypadCell onPress={() => setPanel("BONUS_RUNS")}>
+                      <MaterialCommunityIcons name="cricket" size={18} color="white" />
+                    </KeypadCell>
+                    <KeypadCell onPress={() => setPanel("MORE_RUNS")}>
+                      <Text className="text-jazba-white font-bold" style={{ fontSize: 12 }}>4 5 6 7</Text>
+                    </KeypadCell>
+                    <KeypadCell onPress={handleUndo} disabled={ballEvents.length === 0 || deleteLastBall.isPending}>
+                      <Text className="text-jazba-white font-bold text-sm">Undo</Text>
+                    </KeypadCell>
+                    <KeypadCell onPress={() => setPanel("WICKET")}>
+                      <Text className="text-jazba-white font-bold text-sm">Out</Text>
+                    </KeypadCell>
+                  </KeypadRow>
+                </View>
               ) : panel === "WIDE" ? (
                 <>
                   <Text className="text-jazba-white font-bold text-lg mb-4">Wide</Text>
@@ -2612,8 +2634,6 @@ export default function LiveScoringScreen() {
                   <Text className="text-jazba-white font-bold text-lg mb-4">More</Text>
                   <View className="flex-row flex-wrap" style={{ gap: 10 }}>
                     {([
-                      { label: "More Runs", onPress: () => setPanel("MORE_RUNS") },
-                      { label: "Bonus Runs", onPress: () => setPanel("BONUS_RUNS") },
                       { label: "Abandon", onPress: () => setDialog("ABANDON") },
                       { label: "End Innings", onPress: () => setDialog("END_INNINGS") },
                       { label: "Penalty", onPress: () => setPanel("PENALTY_TEAM") },
@@ -2803,18 +2823,18 @@ export default function LiveScoringScreen() {
                   {wicketType === "MANKAD" ? (
                     wicketEnd && (
                       <Pressable onPress={handleWicket} disabled={addBall.isPending} className="bg-surface rounded-xl py-3 items-center">
-                        <Text className="" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 17.5, letterSpacing: 0.8, textTransform: "uppercase", color: colors.primaryDark }}>Confirm Wicket</Text>
+                        <Text className="font-bold" style={{ color: colors.primaryDark }}>Confirm Wicket</Text>
                       </Pressable>
                     )
                   ) : (
                     <Pressable onPress={handleWicket} disabled={addBall.isPending} className="bg-surface rounded-xl py-3 items-center">
-                      <Text className="" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 17.5, letterSpacing: 0.8, textTransform: "uppercase", color: colors.primaryDark }}>Confirm Wicket</Text>
+                      <Text className="font-bold" style={{ color: colors.primaryDark }}>Confirm Wicket</Text>
                     </Pressable>
                   )}
                   {cancelRow}
                 </>
               ) : null}
-            </View>
+            </GradientFill>
           )}
         </>
       ) : matchCentreTab === "scorecard" ? (
@@ -2833,7 +2853,7 @@ export default function LiveScoringScreen() {
               style={{
                 position: "absolute", top: 0, right: 0, width: 0, height: 0,
                 borderTopWidth: 56, borderLeftWidth: 56,
-                borderTopColor: "#2448D6", borderLeftColor: "transparent",
+                borderTopColor: "#1D4ED8", borderLeftColor: "transparent",
               }}
             />
             <View className="p-5 items-center">
@@ -2856,7 +2876,7 @@ export default function LiveScoringScreen() {
                   </View>
                   <View style={{ width: 92 }} />
                   <View className="items-center" style={{ width: 92 }}>
-                    <TeamCrest color="#2448D6" icon="cricket" />
+                    <TeamCrest color="#1D4ED8" icon="cricket" />
                     <Text className="text-ink font-bold text-sm mt-2 text-center" numberOfLines={1}>{match.team_b_name}</Text>
                   </View>
                 </View>
@@ -2912,7 +2932,7 @@ export default function LiveScoringScreen() {
                     key={selected.inn.id}
                     teamName={selected.teamName}
                     inningsNumber={selected.inn.innings_number}
-                    color={isTeamA ? colors.primary : "#2448D6"}
+                    color={isTeamA ? colors.primary : "#1D4ED8"}
                     state={selected.state}
                     balls={balls}
                     allPlayers={allPlayers}
@@ -2943,7 +2963,7 @@ export default function LiveScoringScreen() {
       ) : matchCentreTab === "stats" ? (
         <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
           <View className="bg-surface rounded-2xl border border-border p-4" style={cardShadow}>
-            <Text className="text-ink font-black mb-3" style={{ fontSize: 19 }}>This Innings</Text>
+            <Text className="text-ink font-bold text-base mb-3">This Innings</Text>
             {[
               { label: "Run rate", value: runRate.toFixed(2) },
               { label: "Extras", value: String(extrasTotal) },
@@ -3100,7 +3120,6 @@ export default function LiveScoringScreen() {
                   backgroundColor: stumpedWide ? colors.primary : colors.surface,
                 }}
               >
-                {stumpedWide ? <SunsetBackdrop radius={12} /> : null}
                 <Text className="font-bold text-sm" style={{ color: stumpedWide ? "white" : colors.ink }}>
                   Wide
                 </Text>
