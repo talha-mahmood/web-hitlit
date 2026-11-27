@@ -1152,7 +1152,7 @@ export default function SquadDetailScreen() {
             </Text>
           </View>
         ) : (
-          <BrandButton label="Request to Join" kind="soft" onPress={handleJoin} />
+          <BrandButton label="Request to Join" kind="pri" onPress={handleJoin} />
         )}
       </View>
       )}

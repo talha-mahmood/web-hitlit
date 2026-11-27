@@ -139,7 +139,7 @@ function SquadCard({
                     {hasJoined || isMySquad ? (
                       <BrandPill label="Joined" kind="soft" />
                     ) : (
-                      <BrandPill label="Join" kind="soft" />
+                      <BrandPill label="Join" kind="pri" />
                     )}
                   </Bouncy>
                 )
