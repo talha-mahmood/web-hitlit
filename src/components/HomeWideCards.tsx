@@ -272,8 +272,8 @@ export function HomeEventCard({
   );
 }
 
-// The card's count line: "2/4 teams" for a tournament, "Team A 4/11 · Team B
-// 3/11" for a team-based game, "3/10 joined" for an older flat-list game.
+// The card's count line: "2/4 teams" for a tournament, "4/11 vs 3/11" (each
+// team's players) for a team-based game, "3/10 joined" for an older flat-list game.
 export function CardCountText({
   game,
   joinedCount,
@@ -299,8 +299,7 @@ export function CardCountText({
       <Text className="text-muted font-semibold" style={{ fontSize: 11, flexShrink: 1 }} numberOfLines={1}>
         {fills.map((f, i) => (
           <Text key={f.id}>
-            {i > 0 ? "  ·  " : ""}
-            {f.name}{" "}
+            {i > 0 ? "  vs  " : ""}
             <Text className="text-ink" style={big}>{f.joined}/{f.size}</Text>
           </Text>
         ))}
