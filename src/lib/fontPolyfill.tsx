@@ -261,6 +261,11 @@ function upperChildren(children: ReactNode): ReactNode {
 //
 // The masked view is a native module: on a build that doesn't include it yet,
 // everything renders exactly as before (solid Blaze) — nothing is wrapped.
+// Turned off: orange text shows in solid Blaze orange again (no gradient
+// fill). Buttons, cards and backgrounds keep their own gradients — this only
+// ever affected text. Set to true to bring the text gradient back.
+const ORANGE_TEXT_GRADIENT = false;
+
 const SUNSET = ["#FFC049", "#FF8A2A", "#F2541D", "#D93A16"] as const; // = colors.sunset
 const SUNSET_LOCATIONS = [0, 0.42, 0.78, 1] as const;
 
@@ -286,7 +291,7 @@ function gradientParts(): { MaskedView: any; LinearGradient: any } | null {
 // the binary). LitText uses it to pick the same masked gradient as every
 // other orange text.
 export function hasTextGradient(): boolean {
-  return gradientParts() !== null;
+  return ORANGE_TEXT_GRADIENT && gradientParts() !== null;
 }
 
 // Orange = the Blaze family (Blaze, Blaze-hot, Blaze-deep, sunset oranges).
@@ -446,7 +451,7 @@ const BrandText = forwardRef<unknown, BrandTextProps>(function BrandText(allProp
   const onPrimary = useContext(OnPrimaryContext);
   const onBanner = useContext(OnDarkBannerContext);
   const inheritedUpper = useContext(UppercaseContext);
-  if (!__plain && !noGradient && !nested && !isIconFont(props.style)) {
+  if (ORANGE_TEXT_GRADIENT && !__plain && !noGradient && !nested && !isIconFont(props.style)) {
     const rootOrange = ownOrange(props) === true;
     if (rootOrange || hasOrangeSpan(props.children, false)) {
       const parts = gradientParts();
