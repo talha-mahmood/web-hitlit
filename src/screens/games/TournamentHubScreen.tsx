@@ -1404,10 +1404,14 @@ export default function TournamentHubScreen() {
   // A completed tournament has nothing left to manage/score and no more
   // teams to join — drop both tabs for host and non-host alike once it's
   // done, same as a regular completed game's own "nothing left to do" state.
+  //
+  // A regular game is a single Team A vs Team B match, so the tournament-only
+  // tabs (TEAMS list, POINTS table, STATISTICS) aren't shown there.
+  const GAME_ONLY_HIDDEN: readonly HubTab[] = ["TEAMS", "POINTS", "STATISTICS"];
   const visibleTabs: readonly HubTab[] = isCompletedTournament
     ? HUB_TABS.filter((t) => t !== "MANAGE" && t !== "JOIN")
-    : !isTournament && !isHost
-      ? HUB_TABS.filter((t) => t !== "MANAGE")
+    : !isTournament
+      ? HUB_TABS.filter((t) => !GAME_ONLY_HIDDEN.includes(t) && (isHost || t !== "MANAGE"))
       : HUB_TABS;
 
   // If the tournament completes while this screen is already open on a tab
