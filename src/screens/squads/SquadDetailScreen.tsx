@@ -27,6 +27,7 @@ import {
   useSetMemberHost,
   useUpdateSquad,
   useTeamChallenges,
+  useConfirmCancelChallengeTo,
 } from "../../hooks/useSquads";
 import LocationMapPicker from "../../components/LocationMapPicker";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
@@ -354,6 +355,8 @@ export default function SquadDetailScreen() {
   const { data: myManagedTeams = [], refetch: refetchMyManagedTeams } = useMyOwnedSquads(params.showChallengeCta ? userId : undefined);
   const myManagedTeamIds = useMemo(() => myManagedTeams.map((t) => t.id).sort(), [myManagedTeams]);
   const { data: myChallenges = [] } = useTeamChallenges(params.showChallengeCta ? myManagedTeamIds : []);
+  // Withdraw a challenge my team already sent to this team (still waiting).
+  const confirmCancelChallenge = useConfirmCancelChallengeTo(myManagedTeamIds, myChallenges);
 
   // Resumes "Challenge" automatically once the user comes back here having
   // just created a matching team via TeamManagerRequiredModal's "Create
@@ -1127,7 +1130,10 @@ export default function SquadDetailScreen() {
       <View className="absolute bottom-0 left-0 right-0 bg-app px-3.5 pt-3 pb-3">
         {params.showChallengeCta ? (
           challengePending ? (
-            <BrandButton label="Challenge Pending" kind="mute" disabled />
+            <View style={{ gap: 8 }}>
+              <BrandButton label="Challenge Pending" kind="mute" disabled />
+              <BrandButton label="Cancel Challenge" kind="dan" onPress={() => confirmCancelChallenge(squad.id, squad.name)} />
+            </View>
           ) : (
             <BrandButton label="Challenge" icon="flash" onPress={handleChallenge} />
           )
