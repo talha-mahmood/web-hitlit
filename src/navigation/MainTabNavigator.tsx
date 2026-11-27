@@ -96,11 +96,7 @@ function BrandTabBar({ state, descriptors, navigation, insets }: BottomTabBarPro
         elevation: 16,
       }}
     >
-      {state.routes.flatMap((route, index) => {
-        // Profile has no button in the bar (it's opened from the avatar on
-        // Home); its screen stays registered so every navigate("Profile")
-        // keeps working.
-        if (route.name === "Profile") return [];
+      {state.routes.map((route, index) => {
         const focused = state.index === index;
         const { options } = descriptors[route.key];
         const label = route.name;
@@ -109,7 +105,7 @@ function BrandTabBar({ state, descriptors, navigation, insets }: BottomTabBarPro
           if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
         };
         const onLongPress = () => navigation.emit({ type: "tabLongPress", target: route.key });
-        const tab = (
+        return (
           <Pressable
             key={route.key}
             onPress={onPress}
@@ -149,7 +145,6 @@ function BrandTabBar({ state, descriptors, navigation, insets }: BottomTabBarPro
             )}
           </Pressable>
         );
-        return [tab];
       })}
     </View>
     </View>
