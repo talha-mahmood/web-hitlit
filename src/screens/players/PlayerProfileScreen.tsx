@@ -59,6 +59,7 @@ import {
   addImportedToBreakdown,
 } from "../../hooks/useImportedCricketStats";
 import type { HomeStackParamList } from "../../navigation/HomeStackNavigator";
+import { OnDarkBannerContext } from "../../lib/fontPolyfill";
 
 export type ProfileTab = "profile" | "overview" | "statistics" | "matches" | "teams" | "tournaments" | "clubs" | "insights" | "compare";
 
@@ -444,6 +445,9 @@ export default function PlayerProfileScreen() {
               disabled={toggleFollow.isPending || !viewerId}
             >
               {followState?.isFollowing ? (
+                // Light pill inside the dark header: keep its ink text dark
+                // (the banner otherwise lifts dark text to white).
+                <OnDarkBannerContext.Provider value={false}>
                 <View
                   className="flex-row items-center rounded-full px-3 py-1.5"
                   style={{ gap: 5, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface }}
@@ -457,6 +461,7 @@ export default function PlayerProfileScreen() {
                     </>
                   )}
                 </View>
+                </OnDarkBannerContext.Provider>
               ) : (
                 <GradientFill className="flex-row items-center rounded-full px-3 py-1.5" style={{ gap: 5 }}>
                   {toggleFollow.isPending ? (
@@ -476,6 +481,8 @@ export default function PlayerProfileScreen() {
             accessibilityRole="button"
             accessibilityLabel="See who this player follows"
           >
+            {/* Light pill inside the dark header — keep its text dark. */}
+            <OnDarkBannerContext.Provider value={false}>
             <View
               className="flex-row items-center rounded-full px-3 py-1.5"
               style={{ gap: 5, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface }}
@@ -485,6 +492,7 @@ export default function PlayerProfileScreen() {
                 {followingCount} Following
               </Text>
             </View>
+            </OnDarkBannerContext.Provider>
           </Pressable>
         </View>
         {!isLoading && player ? (
