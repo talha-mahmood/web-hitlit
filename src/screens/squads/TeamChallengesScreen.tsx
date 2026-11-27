@@ -132,7 +132,7 @@ export default function TeamChallengesScreen() {
     Alert.alert("Cancel Challenge", "Cancel this challenge? The other team will be told it's off.", [
       { text: "Keep", style: "cancel" },
       {
-        text: "Cancel Challenge",
+        text: "Cancel",
         style: "destructive",
         onPress: async () => {
           try {

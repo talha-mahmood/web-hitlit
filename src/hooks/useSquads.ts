@@ -320,7 +320,7 @@ export function useConfirmCancelChallengeTo(managerSquadIds: string[], challenge
     Alert.alert("Cancel Challenge", `Cancel your challenge to "${receiverName}"?`, [
       { text: "Keep", style: "cancel" },
       {
-        text: "Cancel Challenge",
+        text: "Cancel",
         style: "destructive",
         onPress: async () => {
           try {
