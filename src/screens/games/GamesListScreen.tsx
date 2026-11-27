@@ -13,7 +13,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useState, useEffect, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useGames, useJoinGame, useLeaveGame } from "../../hooks/useGames";
+import { useGames, useJoinGame } from "../../hooks/useGames";
 import { hasGameEnded, isGameLive, toPlaceholderGameDetail } from "../../lib/api/games";
 import { useRequestToJoinTeam } from "../../hooks/useTournamentTeams";
 import { useSports } from "../../hooks/useSports";
@@ -135,7 +135,6 @@ function GameCard({
   onPress,
   onJoinPress,
   onTeamJoinPress,
-  onCancelRequestPress,
   currentUserId,
   index,
 }: {
@@ -145,8 +144,6 @@ function GameCard({
   onJoinPress: () => void;
   // Team-based games/tournaments — opens the "pick a team" sheet instead.
   onTeamJoinPress: () => void;
-  // Withdraws the user's own pending join request (regular games).
-  onCancelRequestPress: () => void;
   currentUserId?: string;
   index: number;
 }) {
@@ -260,13 +257,6 @@ function GameCard({
                   <BrandPill label="Completed" kind="line" />
                 ) : isFull && !hasJoined ? (
                   <BrandPill label="Full" kind="mute" />
-                ) : hasRequested && !hasJoined ? (
-                  <View className="flex-row" style={{ gap: 6 }}>
-                    <BrandPill label="Requested" kind="line" />
-                    <Bouncy onPress={onCancelRequestPress} scaleTo={0.94}>
-                      <BrandPill label="Cancel" kind="line" />
-                    </Bouncy>
-                  </View>
                 ) : (
                   <Bouncy
                     onPress={isTeamBased ? (hasJoined ? onPress : onTeamJoinPress) : onJoinPress}
@@ -274,6 +264,8 @@ function GameCard({
                   >
                     {hasJoined ? (
                       <BrandPill label="Joined" kind="soft" />
+                    ) : hasRequested ? (
+                      <BrandPill label="Requested" kind="line" />
                     ) : (
                       <BrandPill label="Join" kind="pri" />
                     )}
@@ -423,22 +415,6 @@ export default function GamesListScreen() {
   // this tracks which regular game (if any) it's currently open for.
   const [joinTargetGame, setJoinTargetGame] = useState<GameListItem | null>(null);
   const joinGame = useJoinGame();
-  const leaveGame = useLeaveGame();
-  const handleCancelRequest = (game: GameListItem) => {
-    if (!userId) return;
-    Alert.alert("Cancel Request", `Withdraw your request to join "${game.title}"?`, [
-      { text: "Keep Request", style: "cancel" },
-      {
-        text: "Withdraw",
-        style: "destructive",
-        onPress: () =>
-          leaveGame.mutate(
-            { gameId: game.id, userId },
-            { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not withdraw. Try again.")) }
-          ),
-      },
-    ]);
-  };
   // Same shared-instance pattern for team-based games/tournaments — picking
   // a team here joins it directly (see requestToJoinTeam's rejoin-safe
   // upsert), no host approval step needed.
@@ -740,7 +716,6 @@ export default function GamesListScreen() {
                 }
               }}
               onJoinPress={() => setJoinTargetGame(item)}
-              onCancelRequestPress={() => handleCancelRequest(item)}
               onTeamJoinPress={() => setTeamJoinTargetGame(item)}
             />
           )}
@@ -758,6 +733,7 @@ export default function GamesListScreen() {
       />
 
       <JoinRequestModal
+        requireFields
         visible={!!joinTargetGame}
         onClose={() => setJoinTargetGame(null)}
         onSubmit={handleSubmitJoinRequest}

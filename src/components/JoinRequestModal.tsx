@@ -80,10 +80,15 @@ export default function JoinRequestModal({
   submitting,
   title = "Request to Join",
   subtitle,
+  requireFields = false,
 }: {
   visible: boolean;
   onClose: () => void;
   onSubmit: (skillLevel: SkillLevel | null, location: string) => void;
+  // Games & tournaments: skill level and location are required before the
+  // request can be sent (their original behaviour). Teams/clubs leave them
+  // optional.
+  requireFields?: boolean;
   submitting: boolean;
   title?: string;
   subtitle?: string;
@@ -92,10 +97,12 @@ export default function JoinRequestModal({
   const [skillLevel, setSkillLevel] = useState<SkillLevel | null>(null);
   const [location, setLocation] = useState("");
 
-  // Skill level and location are optional — the request goes out as soon
-  // as Send Request is tapped; whatever was filled in travels with it.
+  // Teams/clubs: both fields optional — the request goes out as soon as
+  // Send Request is tapped. Games/tournaments (requireFields): both must be
+  // filled in first, exactly as in the store release.
+  const canSend = !requireFields || (!!skillLevel && !!location.trim());
   const handleSend = () => {
-    if (submitting) return;
+    if (submitting || !canSend) return;
     onSubmit(skillLevel, location.trim());
   };
 
@@ -106,16 +113,16 @@ export default function JoinRequestModal({
       onClose={onClose}
       title={title}
       subtitle={subtitle}
-      footer={<BrandButton label="Send Request" kind="pri" onPress={handleSend} loading={submitting} />}
+      footer={<BrandButton label="Send Request" kind={canSend ? "pri" : "mute"} onPress={handleSend} disabled={!canSend} loading={submitting} />}
     >
-      <BrandLabel>Your Skill Level</BrandLabel>
+      <BrandLabel required={requireFields}>Your Skill Level</BrandLabel>
       <BrandSegRow>
         {SKILL_LEVELS.map((sk) => (
           <BrandSeg key={sk.value} label={sk.label} selected={skillLevel === sk.value} onPress={() => setSkillLevel(sk.value)} style={{ flex: 1 }} />
         ))}
       </BrandSegRow>
 
-      <BrandLabel style={{ marginTop: 14 }}>Your Location</BrandLabel>
+      <BrandLabel required={requireFields} style={{ marginTop: 14 }}>Your Location</BrandLabel>
       <LocationPickerField value={location} onChange={setLocation} showPinIcon />
     </BrandSheet>
   );

@@ -30,7 +30,7 @@
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandGameTile } from "../../components/BrandSportVisual";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal, TextInput, Alert } from "react-native";
 import { buildGameShareUrl, shareWithLink } from "../../lib/shareLinks";
 import * as Clipboard from "expo-clipboard";
@@ -50,7 +50,7 @@ import {
   useAddManualGamePlayer,
 } from "../../hooks/useGames";
 import { useCreateGameInvite } from "../../hooks/useInvites";
-import { useSendGameSquadInvite, useGameSquadInvitesForGame, useConfirmCancelGameSquadInvite } from "../../hooks/useSquadTeamFill";
+import { useSendGameSquadInvite, useGameSquadInvitesForGame } from "../../hooks/useSquadTeamFill";
 import LocationChoiceModal, { type LocationChoiceResult } from "../../components/LocationChoiceModal";
 import InviteUsersModal from "../../components/InviteUsersModal";
 import AddManualMemberModal from "../../components/AddManualMemberModal";
@@ -80,7 +80,7 @@ import { soloAwareTeamName, type TournamentMatch, type SquadVisual } from "../..
 import { LinkedMatchScoreDetails } from "../../components/MatchScoreDetails";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
 import ChatIcon from "../../components/ChatIcon";
-import TournamentTeamsSection, { HeadToHeadMatchCard } from "./TournamentTeamsSection";
+import TournamentTeamsSection from "./TournamentTeamsSection";
 import {
   TournamentDashboardTab,
   TournamentScoringTab,
@@ -788,27 +788,15 @@ function BoundaryCell({ label, value }: { label: string; value: number }) {
 // implementation, not a second copy to keep in sync. Only the top "Matches
 // List" card (how you get into this very Hub) is skipped — see
 // hideMatchesLink on TournamentTeamsSection.
-function TournamentJoinTab({ gameId, focusTeamInviteId }: { gameId: string; focusTeamInviteId?: string }) {
+function TournamentJoinTab({ gameId }: { gameId: string }) {
   const core = useHubCore(gameId);
-  const scrollRef = useRef<ScrollView>(null);
-  const scrolledRef = useRef(false);
   if (core.isLoading) return <HubLoading />;
   const { game } = core;
   if (!game) return null;
 
   return (
-    <ScrollView ref={scrollRef} style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ paddingVertical: 12, paddingBottom: 40 }}>
-      <TournamentTeamsSection
-        game={game}
-        hideMatchesLink
-        focusTeamInviteId={focusTeamInviteId}
-        onFocusCardY={(y) => {
-          // Bring the invited slot's card into view once, on arrival.
-          if (scrolledRef.current) return;
-          scrolledRef.current = true;
-          scrollRef.current?.scrollTo({ y: Math.max(y + 12 - 8, 0), animated: true });
-        }}
-      />
+    <ScrollView style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ paddingVertical: 12, paddingBottom: 40 }}>
+      <TournamentTeamsSection game={game} hideMatchesLink />
     </ScrollView>
   );
 }
@@ -1163,7 +1151,6 @@ function GameManageTab({ gameId }: { gameId: string }) {
   const navigation = useNavigation<Nav>();
   const userId = useAuthStore((s) => s.session?.user.id);
   const { data: game, isLoading } = useGameDetail(gameId);
-  const { data: teamsData } = useTournamentTeams(gameId);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showAddManualPlayer, setShowAddManualPlayer] = useState(false);
   const [addingManualPlayer, setAddingManualPlayer] = useState(false);
@@ -1173,7 +1160,6 @@ function GameManageTab({ gameId }: { gameId: string }) {
   const rejectPlayer = useRejectPlayer(gameId);
   const sendSquadInvite = useSendGameSquadInvite(gameId);
   const { data: squadInvites } = useGameSquadInvitesForGame(gameId);
-  const confirmCancelSquadInvite = useConfirmCancelGameSquadInvite(gameId);
   const createInvite = useCreateGameInvite(gameId);
   const cancelGame = useCancelGame();
   const { data: gameMatches } = useTournamentMatches(gameId);
@@ -1315,19 +1301,6 @@ function GameManageTab({ gameId }: { gameId: string }) {
         </ManageSection>
       )}
 
-      {/* The game's Team A vs Team B match — the host picks a scorer, or
-          opens the scorecard / enters the score straight from here. */}
-      {isTeamBased && !isCancelled && (
-        <ManageSection icon="clipboard-outline" title="Match" description="Select a scorer, go to the scorecard or enter the score manually.">
-          <HeadToHeadMatchCard
-            game={game}
-            isHost={!!userId && hostIds.includes(userId)}
-            teams={(teamsData ?? []).filter((t) => t.status !== "REJECTED")}
-            inManageTab
-          />
-        </ManageSection>
-      )}
-
       {isTeamBased && (
         <Text className="text-muted text-xs text-center px-4">Invite players or fill slots from each team's card on the Home or Join tab.</Text>
       )}
@@ -1336,8 +1309,7 @@ function GameManageTab({ gameId }: { gameId: string }) {
         visible={showInviteModal}
         onClose={() => setShowInviteModal(false)}
         title={`Invite Players · ${game.title}`}
-        sentInvite={{ kind: "game", targetId: game.id }}
-        excludeIds={[...hostIds, ...game.game_players.filter((p) => p.status === "JOINED" || p.status === "PENDING").map((p) => p.user_id).filter((id): id is string => !!id)]}
+        excludeIds={[...hostIds, ...game.game_players.map((p) => p.user_id).filter((id): id is string => !!id)]}
         onInvite={async (user) => {
           if (!userId) return;
           await createInvite.mutateAsync({ invitedUserId: user.id, invitedBy: userId });
@@ -1375,11 +1347,7 @@ function GameManageTab({ gameId }: { gameId: string }) {
         visible={showInviteSquadModal}
         onClose={() => setShowInviteSquadModal(false)}
         submitting={sendSquadInvite.isPending}
-        alreadyInvitedSquadIds={(squadInvites ?? []).filter((i) => i.status !== "declined").map((i) => i.squad_id)}
-        cancellableSquadIds={(squadInvites ?? []).filter((i) => i.status === "pending").map((i) => i.squad_id)}
-        onCancelInvite={(squadId, squadName) =>
-          confirmCancelSquadInvite.confirm((squadInvites ?? []).find((i) => i.squad_id === squadId && i.status === "pending")?.id, squadName)
-        }
+        alreadyInvitedSquadIds={(squadInvites ?? []).map((i) => i.squad_id)}
         onInvite={(squadId, squadName) => {
           if (!userId) return;
           sendSquadInvite.mutate(
@@ -1399,12 +1367,7 @@ export default function TournamentHubScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const gameId = params.gameId;
-  // Arriving from a team-slot invite opens the Join tab, where that slot's
-  // card (and its invite popup) lives.
-  const [activeTab, setActiveTab] = useState<HubTab>(params.teamInviteId ? "JOIN" : "HOME");
-  useEffect(() => {
-    if (params.teamInviteId) setActiveTab("JOIN");
-  }, [params.teamInviteId]);
+  const [activeTab, setActiveTab] = useState<HubTab>("HOME");
 
   const userId = useAuthStore((s) => s.session?.user.id);
   const { data: game } = useGameDetail(gameId);
@@ -1429,15 +1392,10 @@ export default function TournamentHubScreen() {
   // A completed tournament has nothing left to manage/score and no more
   // teams to join — drop both tabs for host and non-host alike once it's
   // done, same as a regular completed game's own "nothing left to do" state.
-  //
-  // A regular game is a single Team A vs Team B match, so the tournament-only
-  // tabs (TEAMS list, POINTS table, STATISTICS) add nothing there — its
-  // teams already show on Home/Join and its result on the MATCH tab.
-  const GAME_ONLY_HIDDEN: readonly HubTab[] = ["TEAMS", "POINTS", "STATISTICS"];
   const visibleTabs: readonly HubTab[] = isCompletedTournament
     ? HUB_TABS.filter((t) => t !== "MANAGE" && t !== "JOIN")
-    : !isTournament
-      ? HUB_TABS.filter((t) => !GAME_ONLY_HIDDEN.includes(t) && (isHost || t !== "MANAGE"))
+    : !isTournament && !isHost
+      ? HUB_TABS.filter((t) => t !== "MANAGE")
       : HUB_TABS;
 
   // If the tournament completes while this screen is already open on a tab
@@ -1507,7 +1465,7 @@ export default function TournamentHubScreen() {
       </BrandHeader>
       <View style={{ flex: 1 }}>
         {activeTab === "HOME" && <TournamentHomeTab gameId={gameId} />}
-        {activeTab === "JOIN" && <TournamentJoinTab gameId={gameId} focusTeamInviteId={params.teamInviteId} />}
+        {activeTab === "JOIN" && <TournamentJoinTab gameId={gameId} />}
         {activeTab === "TEAMS" && <TournamentTeamsTab gameId={gameId} />}
         {activeTab === "MATCHES" && <TournamentMatchesTab gameId={gameId} />}
         {activeTab === "POINTS" && <TournamentPointsTab gameId={gameId} />}
