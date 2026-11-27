@@ -1,6 +1,9 @@
+import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert } from "react-native";
 import { getFriendlyErrorMessage } from "../lib/friendlyError";
+import { supabase } from "../lib/supabase";
+import { uniqueChannelName } from "../lib/realtimeChannel";
 import { fetchMyOwnedSquads, fetchMySquads } from "../lib/api/squads";
 import {
   squadFillTournamentTeam,
@@ -109,19 +112,47 @@ export function useConfirmCancelGameSquadInvite(gameId: string) {
   return { confirm, isPending: cancel.isPending };
 }
 
+// Team invites change from the other side (the invited team accepts or
+// declines, the host withdraws), so both lists below listen for live changes
+// to game_squad_invites and reload straight away — same pattern as
+// useTournamentTeams. A light 20s reload while on screen backs this up.
+function useLiveSquadInvites(column: "game_id" | "squad_id", id: string, queryKey: readonly unknown[]) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!id) return;
+    const channel = supabase
+      .channel(uniqueChannelName(`game_squad_invites:${column}:${id}`))
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "game_squad_invites", filter: `${column}=eq.${id}` },
+        () => qc.invalidateQueries({ queryKey })
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+    // queryKey is rebuilt from column/id each render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [column, id, qc]);
+}
+
 export function useGameSquadInvitesForGame(gameId: string) {
+  useLiveSquadInvites("game_id", gameId, ["gameSquadInvites", gameId]);
   return useQuery({
     queryKey: ["gameSquadInvites", gameId],
     queryFn: () => fetchGameSquadInvitesForGame(gameId),
     enabled: !!gameId,
+    refetchInterval: 20_000,
   });
 }
 
 export function usePendingSquadInvites(squadId: string) {
+  useLiveSquadInvites("squad_id", squadId, ["pendingSquadInvites", squadId]);
   return useQuery({
     queryKey: ["pendingSquadInvites", squadId],
     queryFn: () => fetchPendingSquadInvites(squadId),
     enabled: !!squadId,
+    refetchInterval: 20_000,
   });
 }
 

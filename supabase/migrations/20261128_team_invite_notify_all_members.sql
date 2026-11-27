@@ -154,4 +154,18 @@ $$;
 revoke all on function public.cancel_game_squad_invite(uuid) from public, anon;
 grant execute on function public.cancel_game_squad_invite(uuid) to authenticated;
 
+-- Live updates: the host's team slot card and the invited team's page update
+-- the moment an invite is sent, accepted, declined or withdrawn. "replica
+-- identity full" lets the app's game_id / squad_id filters match deletes too.
+alter table public.game_squad_invites replica identity full;
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'game_squad_invites'
+  ) then
+    alter publication supabase_realtime add table public.game_squad_invites;
+  end if;
+end $$;
+
 notify pgrst, 'reload schema';
