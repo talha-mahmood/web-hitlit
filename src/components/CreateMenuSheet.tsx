@@ -185,10 +185,10 @@ export default function CreateMenuSheet({
                   onPress={() => onSelect({ kind: "create", option: item.key })}
                 />
               ))}
-              {/* Match — one card for every sport; the sport is picked next. */}
+              {/* Scorecard — one card for every sport; the sport is picked next. */}
               <TypeCard
                 wide
-                title="Match"
+                title="Scorecard"
                 sub="Pick a sport, then score it live"
                 icon={{ lib: "mci", name: "scoreboard-outline" }}
                 onPress={() => setStep("sport")}
