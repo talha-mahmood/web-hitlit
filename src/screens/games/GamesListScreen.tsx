@@ -22,7 +22,6 @@ import SelectSportModal from "../../components/SelectSportModal";
 import SelectDistanceModal from "../../components/SelectDistanceModal";
 import SelectLocationModal from "../../components/SelectLocationModal";
 import { SPORT_ICON_BADGE_SIZE } from "../../components/SportsBySportSection";
-import JoinRequestModal from "../../components/JoinRequestModal";
 import SelectJoinTeamModal, { type JoinableTeam } from "../../components/SelectJoinTeamModal";
 import Bouncy from "../../components/Bouncy";
 import { BrandGameTile } from "../../components/BrandSportVisual";
@@ -413,7 +412,6 @@ export default function GamesListScreen() {
 
   // Join-request modal is a single shared instance (not one per card) —
   // this tracks which regular game (if any) it's currently open for.
-  const [joinTargetGame, setJoinTargetGame] = useState<GameListItem | null>(null);
   const joinGame = useJoinGame();
   // Same shared-instance pattern for team-based games/tournaments — picking
   // a team here joins it directly (see requestToJoinTeam's rejoin-safe
@@ -449,15 +447,12 @@ export default function GamesListScreen() {
       }
     );
   };
-  const handleSubmitJoinRequest = (
-    skillLevel: Database["public"]["Enums"]["skill_level_type"] | null,
-    location: string
-  ) => {
-    if (!userId || !joinTargetGame) return;
+  // "Join" sends the request straight away — no extra sheet.
+  const handleSubmitJoinRequest = (target: GameListItem) => {
+    if (!userId || joinGame.isPending) return;
     joinGame.mutate(
-      { gameId: joinTargetGame.id, userId, skillLevel, location },
+      { gameId: target.id, userId, skillLevel: null, location: "" },
       {
-        onSuccess: () => setJoinTargetGame(null),
         onError: (err) =>
           Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")),
       }
@@ -715,7 +710,7 @@ export default function GamesListScreen() {
                   navigation.navigate("GameDetail", { gameId: item.id });
                 }
               }}
-              onJoinPress={() => setJoinTargetGame(item)}
+              onJoinPress={() => handleSubmitJoinRequest(item)}
               onTeamJoinPress={() => setTeamJoinTargetGame(item)}
             />
           )}
@@ -732,19 +727,6 @@ export default function GamesListScreen() {
         onClose={() => setCreateGameModalVisible(false)}
       />
 
-      <JoinRequestModal
-        requireFields
-        visible={!!joinTargetGame}
-        onClose={() => setJoinTargetGame(null)}
-        onSubmit={handleSubmitJoinRequest}
-        submitting={joinGame.isPending}
-        title="Request to Join"
-        subtitle={
-          joinTargetGame && joinTargetGame.entry_fee > 0
-            ? `Entry fee: Rs ${joinTargetGame.entry_fee.toLocaleString()} (pay at the venue). The host must approve your request before you're added.`
-            : "The host must approve your request before you're added."
-        }
-      />
 
       <SelectJoinTeamModal
         visible={!!teamJoinTargetGame}

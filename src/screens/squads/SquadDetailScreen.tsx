@@ -46,7 +46,6 @@ import { colors, primaryButtonShadow, cardShadow } from "../../constants/theme";
 import GradientFill from "../../components/GradientFill";
 import { PillRow } from "../../components/GameFormControls";
 import type { SquadsStackParamList } from "../../navigation/SquadsStackNavigator";
-import JoinRequestModal from "../../components/JoinRequestModal";
 import InviteUsersModal from "../../components/InviteUsersModal";
 import AddMemberByIdModal from "../../components/AddMemberByIdModal";
 import TeamManagerRequiredModal from "../../components/challenges/TeamManagerRequiredModal";
@@ -300,7 +299,6 @@ export default function SquadDetailScreen() {
   const userId = useAuthStore((s) => s.session?.user.id);
   const myGender = useProfileStore((s) => s.profile?.gender);
   const [codeCopied, setCodeCopied] = useState(false);
-  const [showJoinModal, setShowJoinModal] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showAddByIdModal, setShowAddByIdModal] = useState(false);
   // Challenge flow — only reachable via showChallengeCta (opened from the
@@ -503,9 +501,10 @@ export default function SquadDetailScreen() {
     squad.gender !== "mixed" && (!myGender || myGender !== squad.gender) && !hasJoined && !hasRequested;
   const pendingRequests = squad.squad_members.filter((m) => m.status === "PENDING");
 
+  // "Request to Join" sends the request straight away — no extra sheet.
   const handleJoin = () => {
-    if (!userId) return;
-    setShowJoinModal(true);
+    if (!userId || joinSquad.isPending) return;
+    handleSubmitJoinRequest(null, "");
   };
 
   const handleSubmitJoinRequest = (
@@ -516,7 +515,6 @@ export default function SquadDetailScreen() {
     joinSquad.mutate(
       { squadId: squad.id, userId, skillLevel, location },
       {
-        onSuccess: () => setShowJoinModal(false),
         onError: (err) =>
           Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request. Try again.")),
       }
@@ -1296,14 +1294,6 @@ export default function SquadDetailScreen() {
         </ScrollView>
       )}
 
-      <JoinRequestModal
-        visible={showJoinModal}
-        onClose={() => setShowJoinModal(false)}
-        onSubmit={handleSubmitJoinRequest}
-        submitting={joinSquad.isPending}
-        title="Request to Join"
-        subtitle="The captain must approve your request before you're added."
-      />
 
       <InviteUsersModal
         visible={showInviteModal}

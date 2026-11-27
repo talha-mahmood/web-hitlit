@@ -29,7 +29,6 @@ import { useAuthStore } from "../../store/authStore";
 import { colors, primaryButtonShadow, cardShadow } from "../../constants/theme";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import type { GameDetail } from "../../lib/api/games";
-import JoinRequestModal from "../../components/JoinRequestModal";
 import InviteUsersModal from "../../components/InviteUsersModal";
 import SquadFillModal from "../../components/SquadFillModal";
 import AddManualMemberModal from "../../components/AddManualMemberModal";
@@ -299,7 +298,6 @@ export default function GameDetailScreen() {
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
   const [codeCopied, setCodeCopied] = useState(false);
-  const [showJoinModal, setShowJoinModal] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showSquadFillModal, setShowSquadFillModal] = useState(false);
   const [showAddManualPlayer, setShowAddManualPlayer] = useState(false);
@@ -425,9 +423,10 @@ export default function GameDetailScreen() {
   const genderLabel = game.gender === "male" ? "Male Only" : game.gender === "female" ? "Female Only" : "Everyone";
   const genderPillColor = game.gender === "male" ? GENDER_COLORS.male : game.gender === "female" ? GENDER_COLORS.female : colors.primary;
 
+  // "Request to Join" sends the request straight away — no extra sheet.
   const handleJoin = () => {
-    if (!userId) return;
-    setShowJoinModal(true);
+    if (!userId || joinGame.isPending) return;
+    handleSubmitJoinRequest(null, "");
   };
 
   const handleSubmitJoinRequest = (skillLevel: Database["public"]["Enums"]["skill_level_type"] | null, location: string) => {
@@ -435,7 +434,6 @@ export default function GameDetailScreen() {
     joinGame.mutate(
       { gameId: game.id, userId, skillLevel, location },
       {
-        onSuccess: () => setShowJoinModal(false),
         onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request. Try again.")),
       },
     );
@@ -1036,7 +1034,6 @@ export default function GameDetailScreen() {
         </View>
       )}
 
-      <JoinRequestModal requireFields visible={showJoinModal} onClose={() => setShowJoinModal(false)} onSubmit={handleSubmitJoinRequest} submitting={joinGame.isPending} title="Request to Join" subtitle={game.entry_fee > 0 ? `Entry fee: Rs ${game.entry_fee.toLocaleString()} (pay at the venue). The host must approve your request before you're added.` : "The host must approve your request before you're added."} />
 
       <LocationChoiceModal
         visible={locationModalVisible}

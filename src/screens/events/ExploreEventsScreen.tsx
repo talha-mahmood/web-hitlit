@@ -19,7 +19,6 @@ import { distanceKm } from "../../lib/distance";
 import FieldInput from "../../components/FieldInput";
 import SelectDistanceModal from "../../components/SelectDistanceModal";
 import SelectLocationModal from "../../components/SelectLocationModal";
-import EventJoinRequestModal from "../../components/EventJoinRequestModal";
 import Bouncy from "../../components/Bouncy";
 import AvatarStack from "../../components/AvatarStack";
 import { colors, cardShadow, primaryButtonShadow, LIST_CARD_MIN_HEIGHT } from "../../constants/theme";
@@ -183,7 +182,6 @@ export default function ExploreEventsScreen() {
 
   // Join-request modal is a single shared instance (not one per card) —
   // this tracks which event (if any) it's currently open for.
-  const [joinTargetEvent, setJoinTargetEvent] = useState<EventListItem | null>(null);
   const joinEvent = useJoinEvent();
   const leaveEvent = useLeaveEvent();
   const handleCancelRequest = (event: EventListItem) => {
@@ -201,12 +199,12 @@ export default function ExploreEventsScreen() {
       },
     ]);
   };
-  const handleSubmitJoinRequest = (location: string) => {
-    if (!userId || !joinTargetEvent) return;
+  // "Join" sends the request straight away — no extra sheet.
+  const handleSubmitJoinRequest = (target: EventListItem) => {
+    if (!userId || joinEvent.isPending) return;
     joinEvent.mutate(
-      { eventId: joinTargetEvent.id, userId, location },
+      { eventId: target.id, userId, location: "" },
       {
-        onSuccess: () => setJoinTargetEvent(null),
         onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")),
       }
     );
@@ -362,21 +360,13 @@ export default function ExploreEventsScreen() {
               myGender={myGender}
               index={index}
               onPress={() => navigation.navigate("EventDetail", { eventId: item.id })}
-              onJoinPress={() => setJoinTargetEvent(item)}
+              onJoinPress={() => handleSubmitJoinRequest(item)}
               onCancelRequestPress={() => handleCancelRequest(item)}
             />
           )}
         />
       )}
 
-      <EventJoinRequestModal
-        visible={!!joinTargetEvent}
-        onClose={() => setJoinTargetEvent(null)}
-        onSubmit={handleSubmitJoinRequest}
-        submitting={joinEvent.isPending}
-        title="Request to Join"
-        subtitle="The event host will see this and can approve or reject your request."
-      />
     </View>
   );
 }

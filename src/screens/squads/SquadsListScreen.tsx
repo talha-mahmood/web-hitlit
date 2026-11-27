@@ -22,7 +22,6 @@ import SelectSportModal, { OTHER_SPORT_FILTER } from "../../components/SelectSpo
 import SelectDistanceModal from "../../components/SelectDistanceModal";
 import SelectLocationModal from "../../components/SelectLocationModal";
 import SelectGroupTypeModal from "../../components/SelectGroupTypeModal";
-import JoinRequestModal from "../../components/JoinRequestModal";
 import Bouncy from "../../components/Bouncy";
 import AvatarStack from "../../components/AvatarStack";
 import { colors, cardShadow, primaryButtonShadow, LIST_CARD_MIN_HEIGHT } from "../../constants/theme";
@@ -237,7 +236,6 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
 
   // Join-request modal is a single shared instance (not one per card) —
   // this tracks which squad (if any) it's currently open for.
-  const [joinTargetSquad, setJoinTargetSquad] = useState<SquadListItem | null>(null);
   const joinSquad = useJoinSquad();
   const leaveSquad = useLeaveSquad();
   const handleCancelRequest = (squad: SquadListItem) => {
@@ -255,15 +253,12 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
       },
     ]);
   };
-  const handleSubmitJoinRequest = (
-    skillLevel: Database["public"]["Enums"]["skill_level_type"] | null,
-    location: string
-  ) => {
-    if (!userId || !joinTargetSquad) return;
+  // "Join" sends the request straight away — no extra sheet.
+  const handleSubmitJoinRequest = (target: SquadListItem) => {
+    if (!userId || joinSquad.isPending) return;
     joinSquad.mutate(
-      { squadId: joinTargetSquad.id, userId, skillLevel, location },
+      { squadId: target.id, userId, skillLevel: null, location: "" },
       {
-        onSuccess: () => setJoinTargetSquad(null),
         onError: (err) =>
           Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")),
       }
@@ -478,21 +473,13 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
               myGender={myGender}
               index={index}
               onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
-              onJoinPress={() => setJoinTargetSquad(item)}
+              onJoinPress={() => handleSubmitJoinRequest(item)}
               onCancelRequestPress={() => handleCancelRequest(item)}
             />
           )}
         />
       )}
 
-      <JoinRequestModal
-        visible={!!joinTargetSquad}
-        onClose={() => setJoinTargetSquad(null)}
-        onSubmit={handleSubmitJoinRequest}
-        submitting={joinSquad.isPending}
-        title="Request to Join"
-        subtitle={`The ${joinTargetSquad ? GROUP_TYPE_LABELS[joinTargetSquad.group_type as SquadGroupType].toLowerCase() : "group"} captain will see this and can approve or reject your request.`}
-      />
     </View>
   );
 }

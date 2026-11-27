@@ -43,7 +43,6 @@ import { GENDER_COLORS } from "../../lib/badgeColors";
 import GradientFill from "../../components/GradientFill";
 import { PillRow } from "../../components/GameFormControls";
 import type { CommunityStackParamList } from "../../navigation/CommunityStackNavigator";
-import EventJoinRequestModal from "../../components/EventJoinRequestModal";
 import InviteUsersModal from "../../components/InviteUsersModal";
 import LocationMapPicker from "../../components/LocationMapPicker";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
@@ -253,7 +252,6 @@ function EventHomeTab({ eventId }: { eventId: string }) {
   const { userId, isOwner, canManage, hasJoined } = core;
   const myGender = useProfileStore((s) => s.profile?.gender);
   const [codeCopied, setCodeCopied] = useState(false);
-  const [showJoinModal, setShowJoinModal] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [confirmingLocation, setConfirmingLocation] = useState(false);
@@ -386,16 +384,17 @@ function EventHomeTab({ eventId }: { eventId: string }) {
     ]);
   };
 
+  // "Request to Join" sends the request straight away — no extra sheet.
   const handleJoin = () => {
-    if (!userId) return;
-    setShowJoinModal(true);
+    if (!userId || joinEvent.isPending) return;
+    handleSubmitJoinRequest("");
   };
 
   const handleSubmitJoinRequest = (location: string) => {
     if (!userId) return;
     joinEvent.mutate(
       { eventId: event.id, userId, location },
-      { onSuccess: () => setShowJoinModal(false), onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request. Try again.")) }
+      { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request. Try again.")) }
     );
   };
 
@@ -589,14 +588,6 @@ function EventHomeTab({ eventId }: { eventId: string }) {
         </View>
       )}
 
-      <EventJoinRequestModal
-        visible={showJoinModal}
-        onClose={() => setShowJoinModal(false)}
-        onSubmit={handleSubmitJoinRequest}
-        submitting={joinEvent.isPending}
-        title="Request to Join"
-        subtitle="The host must approve your request before you're added."
-      />
 
       <InviteUsersModal
         visible={showInviteModal}
