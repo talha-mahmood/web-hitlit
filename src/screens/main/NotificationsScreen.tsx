@@ -1,6 +1,6 @@
 import PullToRefresh from "../../components/PullToRefresh";
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchChallengeTeamNames } from "../../lib/api/teamChallenges";
 import { collapseNotifications } from "../../lib/collapseNotifications";
 import BrandHeader from "../../components/BrandHeader";
@@ -204,6 +204,7 @@ function NotificationCard({
 
 export default function NotificationsScreen() {
   const navigation = useNavigation<Nav>();
+  const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
 
@@ -283,7 +284,10 @@ export default function NotificationsScreen() {
         break;
       case "SquadTeamInvite": {
         // The team's page (Manage tab) lists the invite with Accept /
-        // Decline — Accept opens the same steps as "Add Team".
+        // Decline — Accept opens the same steps as "Add Team". The invite
+        // list is refreshed first so a just-sent invite is never hidden
+        // behind a cached copy.
+        queryClient.invalidateQueries({ queryKey: ["pendingSquadInvites", target.params.squadId] });
         navigation.navigate("SquadDetail", { squadId: target.params.squadId, initialTab: "manage" });
         break;
       }

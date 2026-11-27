@@ -1,6 +1,6 @@
 import { cancelScheduledFixturesForSquad } from "../../lib/api/teamChallenges";
 import PullToRefresh from "../../components/PullToRefresh";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandCourtArt } from "../../components/BrandSportVisual";
@@ -10,7 +10,7 @@ import { BrandButton } from "../../components/BrandForm";
 import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, Modal, Switch } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useIsFocused, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
+import { useFocusEffect, useIsFocused, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -311,6 +311,11 @@ export default function SquadDetailScreen() {
   // A join-request notification sends the host straight to Manage instead
   // of defaulting to Home — see notificationTarget.ts.
   const [teamTab, setTeamTab] = useState<SquadTeamTab>(params.initialTab === "manage" ? "manage" : "detail");
+  // Opened again from a notification while this page is already in the
+  // stack: switch to Manage, where the invite is listed.
+  useEffect(() => {
+    if (params.initialTab === "manage") setTeamTab("manage");
+  }, [params.initialTab]);
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [confirmingLocation, setConfirmingLocation] = useState(false);
   const [levelPickerVisible, setLevelPickerVisible] = useState(false);
@@ -337,7 +342,15 @@ export default function SquadDetailScreen() {
   const createInvite = useCreateSquadInvite(params.squadId);
   const acceptInvite = useAcceptSquadInvite(params.squadId);
   const declineInvite = useDeclineSquadInvite(params.squadId);
-  const { data: gameInvites } = usePendingSquadInvites(params.squadId);
+  const { data: gameInvites, refetch: refetchGameInvites } = usePendingSquadInvites(params.squadId);
+  // Invites arrive from other people (a host invites this team), so the
+  // cached list can be out of date — reload it every time this page comes
+  // into view (e.g. opened from a "Team invite" notification).
+  useFocusEffect(
+    useCallback(() => {
+      refetchGameInvites();
+    }, [refetchGameInvites])
+  );
   const respondToGameInvite = useRespondToSquadInvite(params.squadId);
   const [openingInvite, setOpeningInvite] = useState(false);
   const { data: myManagedTeams = [], refetch: refetchMyManagedTeams } = useMyOwnedSquads(params.showChallengeCta ? userId : undefined);
