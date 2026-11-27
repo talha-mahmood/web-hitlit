@@ -285,7 +285,8 @@ export function CardCountText({
   tournamentCounts: { joined: number; total: number } | null;
   fills: TeamFill[];
 }) {
-  const big = { fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 17 } as const;
+  // Same size as the labels so both teams fit on one line.
+  const big = { fontWeight: "800", fontSize: 11.5 } as const;
   if (tournamentCounts) {
     return (
       <Text className="text-muted font-semibold" style={{ fontSize: 11, flexShrink: 1 }} numberOfLines={1}>
@@ -399,10 +400,6 @@ export function HomeGameRowCard({
           </View>
           <View className="flex-row items-center justify-between" style={{ marginTop: 8 }}>
             <View className="flex-row items-center flex-1" style={{ gap: 6 }}>
-              <AvatarStack
-                people={joined}
-                size={24}
-              />
               <CardCountText game={game} joinedCount={joined.length} tournamentCounts={tournamentCounts} fills={fills} />
             </View>
             <BrandPill label={isTeamBased ? "View Details" : isFull ? "Full" : "Join"} kind={isTeamBased ? "soft" : isFull ? "mute" : "pri"} />

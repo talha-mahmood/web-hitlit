@@ -25,9 +25,8 @@ import { SPORT_ICON_BADGE_SIZE } from "../../components/SportsBySportSection";
 import JoinRequestModal from "../../components/JoinRequestModal";
 import SelectJoinTeamModal, { type JoinableTeam } from "../../components/SelectJoinTeamModal";
 import Bouncy from "../../components/Bouncy";
-import AvatarStack from "../../components/AvatarStack";
-import { BrandPill, CardCountText } from "../../components/HomeWideCards";
 import { BrandGameTile } from "../../components/BrandSportVisual";
+import { BrandPill, CardCountText } from "../../components/HomeWideCards";
 import { colors, cardShadow, primaryButtonShadow, LIST_CARD_MIN_HEIGHT } from "../../constants/theme";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import type { GameListItem } from "../../lib/api/games";
@@ -247,13 +246,6 @@ function GameCard({
 
             <View className="flex-row items-center justify-between" style={{ marginTop: 8, gap: 8 }}>
               <View className="flex-row items-center flex-1" style={{ gap: 6, minWidth: 0 }}>
-                <AvatarStack
-                  people={joined.map((p) => ({
-                    avatar: p.profiles?.avatar ?? null,
-                    name: p.profiles?.full_name ?? p.manual_name ?? null,
-                  }))}
-                  size={24}
-                />
                 <CardCountText
                   game={game}
                   joinedCount={joined.length}
