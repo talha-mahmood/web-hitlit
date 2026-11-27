@@ -54,6 +54,7 @@ import {
   DURATIONS,
   NUMBER_OF_TEAMS_OPTIONS,
   PLAYERS_PER_TEAM_OPTIONS,
+  MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL,
   NUMBER_OF_GROUPS_OPTIONS,
   addMinutesWithOverflow,
   addDays,
@@ -598,10 +599,10 @@ export default function CreateGameScreen() {
   // only ever has a team of 1 or 2 — no point scrolling through the full
   // 1-20 grid for those.
   const playersPerTeamOptions = isCricketSport
-    ? PLAYERS_PER_TEAM_OPTIONS.filter((n) => n !== 1)
+    ? PLAYERS_PER_TEAM_OPTIONS.filter((n) => n !== 1 && n <= MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL)
     : !isFootballSport && selectedSportName
       ? PLAYERS_PER_TEAM_OPTIONS.slice(0, 2)
-      : PLAYERS_PER_TEAM_OPTIONS;
+      : PLAYERS_PER_TEAM_OPTIONS.filter((n) => n <= MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL);
 
   const handleCreate = async () => {
     if (!userId) return;

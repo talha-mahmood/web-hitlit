@@ -17,7 +17,7 @@ import { useCreateGame } from "../../hooks/useGames";
 import { useAuthStore } from "../../store/authStore";
 import { isCricketFamily } from "../../lib/api/sports";
 import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter, TITLE_MAX_LENGTH } from "../../lib/nameValidation";
-import { PLAYERS_PER_TEAM_OPTIONS, addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
+import { PLAYERS_PER_TEAM_OPTIONS, MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL, addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
 import { createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import type { ImagePickerAsset } from "expo-image-picker";
@@ -152,10 +152,10 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
   const isCricketSport = isCricketFamily(selectedSportName);
   const isFootballSport = (selectedSportName ?? "").toLowerCase().includes("football");
   const playersPerTeamOptions = isCricketSport
-    ? PLAYERS_PER_TEAM_OPTIONS.filter((n) => n !== 1)
+    ? PLAYERS_PER_TEAM_OPTIONS.filter((n) => n !== 1 && n <= MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL)
     : !isFootballSport && selectedSportName
       ? PLAYERS_PER_TEAM_OPTIONS.slice(0, 2)
-      : PLAYERS_PER_TEAM_OPTIONS;
+      : PLAYERS_PER_TEAM_OPTIONS.filter((n) => n <= MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL);
 
   const handleClose = () => {
     if (submitting) return;

@@ -1,3 +1,4 @@
+import { formatCardDateRange, formatCardTimeRange, teamFills, tournamentTeamCounts, type TeamFill } from "../lib/gameCardSummary";
 import { View, Text, Pressable } from "react-native";
 import { SunsetBackdrop } from "./GradientFill";
 import Image from "./images/OptimizedImage";
@@ -271,12 +272,45 @@ export function HomeEventCard({
   );
 }
 
-function formatTimeRange(startTime: string): string {
-  return new Date(`2000-01-01T${startTime}`).toLocaleTimeString("en-PK", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
+// The card's count line: "2/4 teams" for a tournament, "Team A 4/11 · Team B
+// 3/11" for a team-based game, "3/10 joined" for an older flat-list game.
+export function CardCountText({
+  game,
+  joinedCount,
+  tournamentCounts,
+  fills,
+}: {
+  game: GameListItem;
+  joinedCount: number;
+  tournamentCounts: { joined: number; total: number } | null;
+  fills: TeamFill[];
+}) {
+  const big = { fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 17 } as const;
+  if (tournamentCounts) {
+    return (
+      <Text className="text-muted font-semibold" style={{ fontSize: 11, flexShrink: 1 }} numberOfLines={1}>
+        <Text className="text-ink" style={big}>{tournamentCounts.joined}/{tournamentCounts.total}</Text> teams
+      </Text>
+    );
+  }
+  if (fills.length > 0) {
+    return (
+      <Text className="text-muted font-semibold" style={{ fontSize: 11, flexShrink: 1 }} numberOfLines={1}>
+        {fills.map((f, i) => (
+          <Text key={f.id}>
+            {i > 0 ? "  ·  " : ""}
+            {f.name}{" "}
+            <Text className="text-ink" style={big}>{f.joined}/{f.size}</Text>
+          </Text>
+        ))}
+      </Text>
+    );
+  }
+  return (
+    <Text className="text-muted font-semibold" style={{ fontSize: 11, flexShrink: 1 }} numberOfLines={1}>
+      <Text className="text-ink" style={big}>{joinedCount}/{game.max_players}</Text> joined
+    </Text>
+  );
 }
 
 // Wide single-row card for both games and tournaments — thumbnail, title +
@@ -329,6 +363,11 @@ export function HomeGameRowCard({
   const badgeColor = timeBadgeColor(game.start_time);
   const placeName = game.venues?.name ?? game.custom_venue_name ?? "Location TBD";
   const isFull = game.status === "FULL" || (!isTeamBased && joined.length >= game.max_players);
+  // Tournaments: teams in out of the total. Team-based games: each team's
+  // players out of its team size. Older flat-list games: players joined.
+  const tournamentCounts = isTournament ? tournamentTeamCounts(game) : null;
+  const fills = isTeamBased && !isTournament ? teamFills(game) : [];
+  const dateRange = isTournament ? formatCardDateRange(game.game_date, game.end_date) : null;
 
   return (
     <Bouncy
@@ -344,7 +383,7 @@ export function HomeGameRowCard({
               {game.title}
             </Text>
             <View className="items-center justify-center" style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, backgroundColor: badgeColor }}>
-              <Text style={{ color: "#FFFFFF", fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, textTransform: "uppercase", letterSpacing: 1.1 }}>{dayLabel(game.game_date)}</Text>
+              <Text style={{ color: "#FFFFFF", fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, textTransform: "uppercase", letterSpacing: 1.1 }}>{dateRange ?? dayLabel(game.game_date)}</Text>
             </View>
           </View>
           <View className="flex-row items-center" style={{ gap: 5, marginTop: 3 }}>
@@ -356,7 +395,7 @@ export function HomeGameRowCard({
           </View>
           <View className="flex-row items-center" style={{ gap: 5, marginTop: 3 }}>
             <Ionicons name="time-outline" size={12} color={colors.muted} />
-            <Text className="text-muted" style={{ fontSize: 11.5 }}>{formatTimeRange(game.start_time)}</Text>
+            <Text className="text-muted flex-1" style={{ fontSize: 11.5 }} numberOfLines={1}>{formatCardTimeRange(game.start_time, game.end_time)}</Text>
           </View>
           <View className="flex-row items-center justify-between" style={{ marginTop: 8 }}>
             <View className="flex-row items-center flex-1" style={{ gap: 6 }}>
@@ -364,13 +403,7 @@ export function HomeGameRowCard({
                 people={joined}
                 size={24}
               />
-              <Text className="text-muted font-semibold" style={{ fontSize: 11 }} numberOfLines={1}>
-                <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 17 }}>
-                  {joined.length}
-                  {!isTeamBased ? `/${game.max_players}` : ""}
-                </Text>{" "}
-                joined
-              </Text>
+              <CardCountText game={game} joinedCount={joined.length} tournamentCounts={tournamentCounts} fills={fills} />
             </View>
             <BrandPill label={isTeamBased ? "View Details" : isFull ? "Full" : "Join"} kind={isTeamBased ? "soft" : isFull ? "mute" : "pri"} />
           </View>

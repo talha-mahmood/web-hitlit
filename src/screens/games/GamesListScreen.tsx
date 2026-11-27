@@ -1,3 +1,4 @@
+import { teamFills } from "../../lib/gameCardSummary";
 import PullToRefresh from "../../components/PullToRefresh";
 import { View, Text, FlatList, Pressable, ActivityIndicator, Alert, ScrollView } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -25,7 +26,7 @@ import JoinRequestModal from "../../components/JoinRequestModal";
 import SelectJoinTeamModal, { type JoinableTeam } from "../../components/SelectJoinTeamModal";
 import Bouncy from "../../components/Bouncy";
 import AvatarStack from "../../components/AvatarStack";
-import { BrandPill } from "../../components/HomeWideCards";
+import { BrandPill, CardCountText } from "../../components/HomeWideCards";
 import { BrandGameTile } from "../../components/BrandSportVisual";
 import { colors, cardShadow, primaryButtonShadow, LIST_CARD_MIN_HEIGHT } from "../../constants/theme";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
@@ -253,12 +254,12 @@ function GameCard({
                   }))}
                   size={24}
                 />
-                <Text className="text-muted font-semibold" style={{ fontSize: 11, flexShrink: 1 }} numberOfLines={1}>
-                  <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 17 }}>
-                    {isTeamBased ? `${approvedTeams.length}/${requiredTeams}` : `${joined.length}/${game.max_players}`}
-                  </Text>{" "}
-                  {isTeamBased ? "teams" : "joined"}
-                </Text>
+                <CardCountText
+                  game={game}
+                  joinedCount={joined.length}
+                  tournamentCounts={isTournament ? { joined: approvedTeams.length, total: requiredTeams } : null}
+                  fills={isTeamBased && !isTournament ? teamFills(game) : []}
+                />
               </View>
               <View style={{ flexShrink: 0 }}>
                 {isMyGame ? (

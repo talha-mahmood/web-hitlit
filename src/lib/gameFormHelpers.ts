@@ -114,6 +114,8 @@ export const TOURNAMENT_DURATIONS_DAYS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as cons
 export const MAX_PLAYERS_OPTIONS = Array.from({ length: 29 }, (_, i) => i + 2); // 2..30
 export const NUMBER_OF_TEAMS_OPTIONS = Array.from({ length: 31 }, (_, i) => i + 2); // 2..32
 export const PLAYERS_PER_TEAM_OPTIONS = Array.from({ length: 20 }, (_, i) => i + 1); // 1..20
+// A cricket or football side is at most 11 players, in games and tournaments.
+export const MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL = 11;
 // Pool format's group count — odd counts are fine (distributeTeamsIntoGroups
 // balances an uneven split), so this just caps how many groups a host can
 // pick from, not which ones are valid for a given team count.
