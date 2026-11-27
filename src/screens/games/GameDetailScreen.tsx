@@ -272,9 +272,13 @@ function PendingRequestRow({ name, avatar, skill, location, onApprove, onReject,
           <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>
             {name ?? "Player"}
           </Text>
-          <Text className="text-muted mt-0.5" style={{ fontSize: 11.5 }} numberOfLines={1}>
-            {skillLevelLabel(skill)} · {location ?? "Location not specified"}
-          </Text>
+          {/* Skill level and location are no longer asked for — shown only on
+              older requests that still carry them. */}
+          {skill || location ? (
+            <Text className="text-muted mt-0.5" style={{ fontSize: 11.5 }} numberOfLines={1}>
+              {[skill ? skillLevelLabel(skill) : null, location].filter(Boolean).join(" · ")}
+            </Text>
+          ) : null}
         </View>
         <Pressable onPress={onApprove} disabled={disabled || approveDisabled} style={{ opacity: disabled || approveDisabled ? 0.5 : 1 }}>
           <BrandPill label="Approve" kind="pri" />
