@@ -42,6 +42,7 @@ import { challengeFormatsForSport } from "../../lib/teamChallengeFormats";
 import TeamManagerRequiredModal from "../../components/challenges/TeamManagerRequiredModal";
 import TeamChallengeComposerModal from "../../components/challenges/TeamChallengeComposerModal";
 import LitText from "../../components/LitText";
+import CreateFab from "../../components/CreateFab";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const VENUE_CARD_WIDTH = Math.min(176, Math.round((SCREEN_WIDTH - 14 - 10) * 0.44));
@@ -401,7 +402,8 @@ export default function HomeScreen() {
     <View className="flex-1 bg-app">
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingBottom: 24 }}
+        // Room under the last card for the floating Create (+) button.
+        contentContainerStyle={{ paddingBottom: 92 }}
         refreshControl={<PullToRefresh refreshing={isRefreshing} onRefresh={handleRefresh} />}
       >
       {/* Hero banner (brandbook): one dark rounded band from the top of the
@@ -717,6 +719,8 @@ export default function HomeScreen() {
           Alert.alert("Challenge sent", "The other team’s managers have been notified.");
         }}
       />
+      {/* Create (+) — Home screen only, bottom-right above the tab bar. */}
+      <CreateFab />
     </View>
   );
 }
