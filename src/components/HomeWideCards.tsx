@@ -167,6 +167,7 @@ export function HomeSquadCard({
             <Text className="text-muted" style={{ fontSize: 11, marginTop: 2 }} numberOfLines={1}>
               {active.length}{squad.max_players ? `/${squad.max_players}` : ""} {active.length === 1 && !squad.max_players ? "member" : "members"}
             </Text>
+
           </View>
         </View>
         {distanceLabel ? (
@@ -176,23 +177,32 @@ export function HomeSquadCard({
           </View>
         ) : null}
         <View className="flex-row items-center justify-between" style={{ marginTop: 10 }}>
-          <AvatarStack
-            people={active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }))}
-            size={24}
-          />
           {onChallenge && challengePending ? (
-            <View className="flex-row" style={{ gap: 6 }}>
-              <BrandPill label="Pending" kind="line" />
-              {onCancelChallenge ? (
-                <Pressable
-                  onPress={(event) => { event.stopPropagation(); onCancelChallenge(); }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Cancel challenge to ${squad.name}`}
-                >
-                  <BrandPill label="Cancel" kind="line" />
-                </Pressable>
-              ) : null}
+            // A pending challenge swaps the member photos for a small
+            // "Pending" tag so it fits on one row with Cancel, keeping this
+            // card the same height as the others in the row.
+            <View className="flex-row items-center" style={{ gap: 4, flexShrink: 1 }}>
+              <Ionicons name="time-outline" size={14} color={colors.primaryDark} />
+              <Text style={{ color: colors.primaryDark, fontWeight: "700", fontSize: 11.5 }} numberOfLines={1}>Pending</Text>
             </View>
+          ) : (
+            <AvatarStack
+              people={active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }))}
+              size={24}
+            />
+          )}
+          {onChallenge && challengePending ? (
+            onCancelChallenge ? (
+              <Pressable
+                onPress={(event) => { event.stopPropagation(); onCancelChallenge(); }}
+                accessibilityRole="button"
+                accessibilityLabel={`Cancel challenge to ${squad.name}`}
+              >
+                <BrandPill label="Cancel" kind="line" />
+              </Pressable>
+            ) : (
+              <BrandPill label="Pending" kind="line" />
+            )
           ) : onChallenge ? (
             <Pressable
               onPress={(event) => { event.stopPropagation(); onChallenge(); }}
