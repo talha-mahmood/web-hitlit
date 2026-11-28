@@ -9,6 +9,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors, primaryButtonShadow } from "../../constants/theme";
 import GradientFill from "../../components/GradientFill";
 import AddMemberByIdField from "../../components/AddMemberByIdField";
+import InviteUsersModal from "../../components/InviteUsersModal";
+import { useCreateSquadInvite } from "../../hooks/useInvites";
 import { useMyOwnedSquads, useSquadFillTournamentTeam } from "../../hooks/useSquadTeamFill";
 import { useSquadDetail } from "../../hooks/useSquads";
 import type { SquadListItem } from "../../lib/api/squads";
@@ -63,6 +65,11 @@ export default function AddTeamScreen() {
   const { data: ownedSquads, isLoading: squadsLoading } = useMyOwnedSquads(userId);
   const { data: squad, isLoading: squadLoading } = useSquadDetail(selectedSquadId ?? "");
   const squadFillTeam = useSquadFillTournamentTeam(params.gameId);
+  // "Invite Player" — search any app player by name or ID and send them an
+  // invite to this team (they're notified; accepting adds them to the team
+  // as an active member, same as Add Player by ID).
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const createInvite = useCreateSquadInvite(selectedSquadId ?? "");
 
   const required = params.requiredSize;
   const excludeSet = new Set(params.excludeUserIds);
@@ -243,6 +250,36 @@ export default function AddTeamScreen() {
                     groupNoun="team"
                   />
                 </View>
+                <Pressable
+                  onPress={() => setInviteOpen(true)}
+                  className="flex-row items-center justify-center rounded-2xl mt-3"
+                  style={{ borderWidth: 1.5, borderColor: colors.primary, paddingVertical: 12, gap: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Invite Player"
+                >
+                  <Ionicons name="paper-plane-outline" size={16} color={colors.primaryDark} />
+                  <Text className="font-bold text-sm" style={{ color: colors.primaryDark }}>Invite Player</Text>
+                </Pressable>
+                <Text className="text-muted text-xs mt-2 text-center">
+                  Search a player by name or ID and send an invite — they join your team when they accept.
+                </Text>
+                <InviteUsersModal
+                  visible={inviteOpen}
+                  onClose={() => setInviteOpen(false)}
+                  title={`Invite Players · ${squad.name}`}
+                  sentInvite={{ kind: "squad", targetId: squad.id }}
+                  excludeIds={[
+                    ...new Set([
+                      squad.squad_owner_id,
+                      ...squad.squad_members.filter((m) => m.status === "ACTIVE" || m.status === "PENDING").map((m) => m.user_id),
+                      ...params.excludeUserIds,
+                    ]),
+                  ]}
+                  onInvite={async (user) => {
+                    if (!userId) return;
+                    await createInvite.mutateAsync({ invitedUserId: user.id, invitedBy: userId });
+                  }}
+                />
               </>
             ) : count === required ? (
               <>

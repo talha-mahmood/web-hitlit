@@ -279,6 +279,15 @@ function TeamCard({
     (team.status === "FORMING" || team.status === "PENDING_HOST_APPROVAL") &&
     !rosterLockedByVenue;
 
+  // "Invite a Player" — for a joined (non-host) team member only; the host
+  // invites players from Add Team instead.
+  const showInvitePlayer = !isHost && canManageRecruiting && !!onInvitePlayer;
+  // "Add Team" — claim this still-empty slot with one of my own teams.
+  // Shown to the host and to everyone else alike (it replaced the old
+  // individual "Join Team" button), same flow for both.
+  const showAddTeam =
+    isEmpty && !!onAddTeam && isRosterEditable && !isTeamFull && !gameClosed && (isHost ? canManageRecruiting : true);
+
   const chatButton = isJoinedMember ? (
     <Pressable
       onPress={onOpenChat}
@@ -426,7 +435,7 @@ function TeamCard({
           member just gets a progress readout, and anyone else can register a
           whole squad via Create Team. A team moves on automatically the
           instant it's full (see auto_approve_full_team). */}
-      {isRosterEditable && !gameClosed && (
+      {isRosterEditable && !gameClosed && isJoinedMember && (
         <View className="mt-4">
           {isJoinedMember && (
             <View className={`rounded-xl py-2.5 items-center ${isTeamFull ? "bg-green-50" : "bg-gray-100"}`}>
@@ -441,18 +450,6 @@ function TeamCard({
               here — they use "Add Myself" in the header (any non-full team,
               picked from one dropdown) instead of a bulk squad-register
               button on every empty card. */}
-          {/* A non-host without a team of their own gets a plain, instant
-              individual join instead — on every open (not full) team card,
-              not just an empty one. Hidden the moment they're on any team in
-              this tournament, and back once they leave it. */}
-          {!isHost && canJoinTeam && onJoinTeam && (
-            <Pressable onPress={onJoinTeam} disabled={disabled} className="mt-3">
-              <GradientFill className="flex-row items-center justify-center rounded-full py-3.5" style={{ gap: 8 }}>
-                <Ionicons name="add" size={17} color="white" />
-                <Text className="text-jazba-white font-bold text-sm">Join Team</Text>
-              </GradientFill>
-            </Pressable>
-          )}
         </View>
       )}
 
@@ -473,9 +470,9 @@ function TeamCard({
           (instant invite, approved from their Notifications), or (only
           while the team is still completely empty) claiming the whole slot
           at once with one of my own team-type groups. */}
-      {canManageRecruiting && (onInvitePlayer || (isEmpty && onAddTeam)) && (
+      {(showInvitePlayer || showAddTeam) && (
         <View className="flex-row mt-3" style={{ gap: 8 }}>
-          {onInvitePlayer && (
+          {showInvitePlayer && (
             <Pressable
               onPress={onInvitePlayer}
               disabled={disabled}
@@ -486,7 +483,7 @@ function TeamCard({
               <Text className="text-primary font-bold text-xs">Invite a Player</Text>
             </Pressable>
           )}
-          {isEmpty && onAddTeam && (
+          {showAddTeam && (
             <Pressable onPress={onAddTeam} disabled={disabled} className="flex-1">
               <GradientFill className="flex-row items-center justify-center rounded-full py-3" style={{ gap: 6 }}>
                 <Ionicons name="people-outline" size={15} color="white" />
