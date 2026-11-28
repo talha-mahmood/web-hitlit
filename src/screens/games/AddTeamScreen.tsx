@@ -19,7 +19,7 @@ import { useAuthStore } from "../../store/authStore";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { supabase } from "../../lib/supabase";
 import { respondToSquadInvite } from "../../lib/api/squadTeamFill";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 type Route = RouteProp<GamesStackParamList, "AddTeam">;
 type Nav = NativeStackNavigationProp<GamesStackParamList, "AddTeam">;
@@ -76,7 +76,22 @@ export default function AddTeamScreen() {
   const genderEligible = (s: SquadListItem) => params.gameGender === "mixed" || s.gender === params.gameGender;
   const eligibleCountFor = (s: SquadListItem) =>
     s.squad_members.filter((m) => m.status === "ACTIVE" && !excludeSet.has(m.user_id)).length;
-  const teamSquads = (ownedSquads ?? []).filter((s) => s.group_type === "team");
+  // Only teams of the game's/tournament's own sport can be added.
+  const { data: gameSport, isLoading: gameSportLoading } = useQuery({
+    queryKey: ["addTeamGameSport", params.gameId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("games").select("sport_id, sports(name)").eq("id", params.gameId).single();
+      if (error) throw new Error(error.message);
+      const sports = data.sports as { name: string } | { name: string }[] | null;
+      const name = Array.isArray(sports) ? sports[0]?.name : sports?.name;
+      return { sportId: data.sport_id as string | null, name: name ?? null };
+    },
+  });
+  const gameSportId = gameSport?.sportId ?? null;
+  const sportLabel = gameSport?.name ?? null;
+  const teamSquads = (ownedSquads ?? []).filter(
+    (s) => s.group_type === "team" && (!gameSportId || s.sports?.id === gameSportId)
+  );
 
   const handleSelectSquad = (id: string) => {
     setSelectedSquadId(id);
@@ -87,6 +102,8 @@ export default function AddTeamScreen() {
     navigation.navigate("CreateSquad", {
       presetType: "team",
       lockType: true,
+      // A new team is created with the game's/tournament's sport, fixed.
+      ...(gameSportId ? { presetSportId: gameSportId, lockSport: true } : {}),
       returnTo: {
         gameId: params.gameId,
         teamId: params.teamId,
@@ -172,14 +189,16 @@ export default function AddTeamScreen() {
           </Text>
         ) : !selectedSquadId ? (
           <>
-            <Text className="text-ink text-sm font-bold mb-3">Select one of your teams</Text>
-            {squadsLoading ? (
+            <Text className="text-ink text-sm font-bold mb-3">
+              {sportLabel ? `Select one of your ${sportLabel} teams` : "Select one of your teams"}
+            </Text>
+            {squadsLoading || gameSportLoading ? (
               <ActivityIndicator color={colors.primary} className="mt-4" />
             ) : teamSquads.length === 0 ? (
               <View className="border border-dashed border-border rounded-xl p-6 items-center">
                 <Ionicons name="people-outline" size={28} color={colors.border} />
                 <Text className="text-muted text-sm text-center mt-2 mb-4">
-                  You don't have a team yet.
+                  {sportLabel ? `You don't have a ${sportLabel} team yet.` : "You don't have a team yet."}
                 </Text>
                 <Pressable onPress={handleCreateTeam} style={primaryButtonShadow}>
                   <GradientFill className="rounded-xl px-5 py-3">
