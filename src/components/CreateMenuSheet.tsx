@@ -74,36 +74,31 @@ function TypeCard({
         width: wide ? "100%" : "48.5%",
         backgroundColor: colors.surface,
         borderRadius: 16,
-        paddingVertical: wide ? 10 : 11,
+        paddingVertical: 18,
         paddingHorizontal: 10,
         alignItems: "center",
-        flexDirection: wide ? "row" : "column",
-        justifyContent: "center",
-        gap: wide ? 10 : 0,
         borderWidth: 2,
         borderColor: pressed ? colors.primary : "transparent",
         ...cardShadow,
       }}
     >
       {photo ? (
-        <Image source={photo} style={{ width: 38, height: 38 }} resizeMode="contain" />
+        <Image source={photo} style={{ width: 56, height: 56 }} resizeMode="contain" />
       ) : icon ? (
-        <GradientFill style={{ width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" }}>
+        <GradientFill style={{ width: 56, height: 56, borderRadius: 18, alignItems: "center", justifyContent: "center" }}>
           {icon.lib === "ion" ? (
-            <Ionicons name={icon.name} size={20} color={colors.onPrimary} />
+            <Ionicons name={icon.name} size={28} color={colors.onPrimary} />
           ) : (
-            <MaterialCommunityIcons name={icon.name} size={21} color={colors.onPrimary} />
+            <MaterialCommunityIcons name={icon.name} size={29} color={colors.onPrimary} />
           )}
         </GradientFill>
       ) : null}
-      <View style={{ alignItems: wide ? "flex-start" : "center", flexShrink: 1 }}>
-        <Text className="text-ink" numberOfLines={1} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 16, lineHeight: 19, textTransform: "uppercase", marginTop: wide ? 0 : 4 }}>
-          {title}
-        </Text>
-        <Text className="text-muted" numberOfLines={1} style={{ fontSize: 10.5, lineHeight: 14, textAlign: wide ? "left" : "center" }}>
-          {sub}
-        </Text>
-      </View>
+      <Text className="text-ink" numberOfLines={1} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 20, textTransform: "uppercase", marginTop: 6 }}>
+        {title}
+      </Text>
+      <Text className="text-muted" numberOfLines={2} style={{ fontSize: 11, lineHeight: 15, textAlign: "center" }}>
+        {sub}
+      </Text>
     </Pressable>
   );
 }
@@ -179,7 +174,7 @@ export default function CreateMenuSheet({
 
         <ScrollView key={step} style={{ maxHeight: maxListHeight }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 4 }} showsVerticalScrollIndicator={false}>
           {step === "menu" ? (
-            <View className="flex-row flex-wrap justify-between" style={{ rowGap: 8 }}>
+            <View className="flex-row flex-wrap justify-between" style={{ rowGap: 10 }}>
               {ITEMS.map((item) => (
                 <TypeCard
                   key={item.key}
@@ -200,7 +195,7 @@ export default function CreateMenuSheet({
               />
             </View>
           ) : (
-            <View className="flex-row flex-wrap justify-between" style={{ rowGap: 8 }}>
+            <View className="flex-row flex-wrap justify-between" style={{ rowGap: 10 }}>
               {SPORTS.map((sp) => (
                 <TypeCard
                   key={sp.route}

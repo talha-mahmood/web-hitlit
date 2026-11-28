@@ -44,38 +44,6 @@ export function BrandPill({ label, kind }: { label: string; kind: PillKind }) {
   );
 }
 
-// "Join as Team" / "Join as Player" — the two join buttons on a team-based
-// game or tournament card, side by side under the card's details.
-export function CardJoinButtons({
-  onJoinAsTeam,
-  onJoinAsPlayer,
-}: {
-  onJoinAsTeam: () => void;
-  onJoinAsPlayer: () => void;
-}) {
-  const label = { fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13.5, letterSpacing: 0.6, textTransform: "uppercase" as const };
-  return (
-    <View className="flex-row" style={{ gap: 8, marginTop: 10 }}>
-      <Bouncy onPress={onJoinAsTeam} scaleTo={0.95} style={{ flex: 1 }}>
-        <View className="flex-row items-center justify-center" style={{ height: 32, borderRadius: 10, gap: 5, overflow: "hidden" }}>
-          <SunsetBackdrop radius={10} />
-          <Ionicons name="people" size={14} color={colors.onPrimary} />
-          <Text numberOfLines={1} style={{ ...label, color: colors.onPrimary }}>Join as Team</Text>
-        </View>
-      </Bouncy>
-      <Bouncy onPress={onJoinAsPlayer} scaleTo={0.95} style={{ flex: 1 }}>
-        <View
-          className="flex-row items-center justify-center"
-          style={{ height: 32, borderRadius: 10, gap: 5, backgroundColor: colors.primaryLight }}
-        >
-          <Ionicons name="person-add" size={13} color={colors.primaryDark} />
-          <Text numberOfLines={1} style={{ ...label, color: colors.primaryDark }}>Join as Player</Text>
-        </View>
-      </Bouncy>
-    </View>
-  );
-}
-
 // Shared square sport image tile used on Home and Create Group. Photo tiles
 // use the full square canvas so no dark inset frame remains around the image.
 export function HomeSportTile({
@@ -364,17 +332,10 @@ export function HomeGameRowCard({
   game,
   distanceKm,
   onPress,
-  currentUserId,
-  onJoinAsTeam,
-  onJoinAsPlayer,
 }: {
   game: GameListItem;
   distanceKm: number | null;
   onPress: () => void;
-  currentUserId?: string;
-  // Team-based games/tournaments: "Join as Team" / "Join as Player" buttons.
-  onJoinAsTeam?: () => void;
-  onJoinAsPlayer?: () => void;
 }) {
   const isTournament = game.game_type === "TOURNAMENT";
   // True for real tournaments and for regular games created with the newer
@@ -417,14 +378,6 @@ export function HomeGameRowCard({
   const tournamentCounts = isTournament ? tournamentTeamCounts(game) : null;
   const fills = isTeamBased && !isTournament ? teamFills(game) : [];
   const dateRange = isTournament ? formatCardDateRange(game.game_date, game.end_date) : null;
-  const isMine = !!currentUserId && (game.creator_id === currentUserId || (game.co_host_ids ?? []).includes(currentUserId));
-  const hasJoinedTeam =
-    !!currentUserId &&
-    (game.tournament_teams ?? []).some(
-      (t) => t.status !== "REJECTED" && t.tournament_team_members.some((m) => m.user_id === currentUserId && m.status === "JOINED" && !m.deleted_at)
-    );
-  const showJoinButtons =
-    isTeamBased && !!onJoinAsTeam && !!onJoinAsPlayer && !isMine && !hasJoinedTeam && !isFull && game.status !== "COMPLETED";
 
   return (
     <Bouncy
@@ -460,7 +413,6 @@ export function HomeGameRowCard({
             </View>
             <BrandPill label={isTeamBased ? "View Details" : isFull ? "Full" : "Join"} kind={isTeamBased ? "soft" : isFull ? "mute" : "pri"} />
           </View>
-          {showJoinButtons ? <CardJoinButtons onJoinAsTeam={onJoinAsTeam!} onJoinAsPlayer={onJoinAsPlayer!} /> : null}
         </View>
       </View>
     </Bouncy>

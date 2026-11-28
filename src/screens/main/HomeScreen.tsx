@@ -43,10 +43,6 @@ import TeamManagerRequiredModal from "../../components/challenges/TeamManagerReq
 import TeamChallengeComposerModal from "../../components/challenges/TeamChallengeComposerModal";
 import LitText from "../../components/LitText";
 import CreateFab from "../../components/CreateFab";
-import SelectJoinTeamModal, { type JoinableTeam } from "../../components/SelectJoinTeamModal";
-import { useRequestToJoinTeam } from "../../hooks/useTournamentTeams";
-import { joinAsTeamParams } from "../../lib/joinAsTeam";
-import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { SquadIcon, FindPlayersIcon, ChallengeIcon, TrophyIcon, TurfIcon } from "../../components/CommunityIcons";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -315,48 +311,6 @@ export default function HomeScreen() {
       }
     });
   }, [isFocused, resumeChallengeAfterTeamCreate, challengeOpponent, refetchOwnedSquads]);
-
-  // Game/tournament cards: "Join as Player" opens the same pick-a-team sheet
-  // as the Games list; "Join as Team" opens the host's Add Team flow on the
-  // first empty team slot.
-  const [teamJoinTargetGame, setTeamJoinTargetGame] = useState<GameListItem | null>(null);
-  const requestToJoinTeam = useRequestToJoinTeam(teamJoinTargetGame?.id ?? "");
-  const joinableTeams: JoinableTeam[] = teamJoinTargetGame
-    ? teamJoinTargetGame.tournament_teams
-        .filter((t) => t.status !== "REJECTED")
-        .filter((t) => {
-          const joinedCount = t.tournament_team_members.filter((m) => m.status === "JOINED").length;
-          const requiredSize = teamJoinTargetGame.players_per_team ?? 0;
-          return requiredSize <= 0 || joinedCount < requiredSize;
-        })
-        .map((t) => ({
-          id: t.id,
-          name: t.name,
-          joinedCount: t.tournament_team_members.filter((m) => m.status === "JOINED").length,
-          requiredSize: teamJoinTargetGame.players_per_team ?? 0,
-        }))
-    : [];
-  const handleSelectJoinTeam = (teamId: string) => {
-    if (!userId || !teamJoinTargetGame) return;
-    requestToJoinTeam.mutate(
-      { teamId, userId },
-      {
-        onSuccess: () => {
-          setTeamJoinTargetGame(null);
-          qc.invalidateQueries({ queryKey: ["games"] });
-        },
-        onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not join this team.")),
-      }
-    );
-  };
-  const handleJoinAsTeam = (target: GameListItem) => {
-    const addTeam = joinAsTeamParams(target);
-    if (!addTeam) {
-      Alert.alert("No Empty Team Slot", "Every team here already has players. You can still join as a player.");
-      return;
-    }
-    navigation.navigate("AddTeam", addTeam);
-  };
 
   const beginChallenge = (opponent: SquadListItem) => {
     setChallengeOpponent(opponent);
@@ -676,9 +630,6 @@ export default function HomeScreen() {
             <HomeGameRowCard
               game={item}
               distanceKm={km}
-              currentUserId={userId}
-              onJoinAsTeam={() => handleJoinAsTeam(item)}
-              onJoinAsPlayer={() => setTeamJoinTargetGame(item)}
               onPress={() => {
                 // Same team-based-or-not split GamesListScreen uses — every
                 // new regular game is team-based, so this is the common case.
@@ -708,9 +659,6 @@ export default function HomeScreen() {
             <HomeGameRowCard
               game={item}
               distanceKm={km}
-              currentUserId={userId}
-              onJoinAsTeam={() => handleJoinAsTeam(item)}
-              onJoinAsPlayer={() => setTeamJoinTargetGame(item)}
               onPress={() => {
                 // Seed the Hub's own query with what this card already has,
                 // so it renders instantly instead of a spinner; invalidate
@@ -748,13 +696,6 @@ export default function HomeScreen() {
       </ScrollView>
       {/* Keeps the status bar readable once the banner scrolls away. */}
       <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top, backgroundColor: colors.header, zIndex: 10 }} />
-      <SelectJoinTeamModal
-        visible={!!teamJoinTargetGame}
-        onClose={() => setTeamJoinTargetGame(null)}
-        teams={joinableTeams}
-        submitting={requestToJoinTeam.isPending}
-        onSelect={handleSelectJoinTeam}
-      />
       <TeamManagerRequiredModal
         visible={managerRequiredVisible}
         onClose={() => { setManagerRequiredVisible(false); setChallengeOpponent(null); }}

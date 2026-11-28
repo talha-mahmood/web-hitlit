@@ -48,14 +48,14 @@ export default function CreateFab() {
           position: "absolute",
           right: 16,
           bottom: 14,
-          width: 48,
-          height: 48,
-          borderRadius: 24,
+          width: 58,
+          height: 58,
+          borderRadius: 19,
           shadowColor: colors.blaze,
-          shadowOffset: { width: 0, height: 6 },
-          shadowOpacity: 0.4,
-          shadowRadius: 10,
-          elevation: 8,
+          shadowOffset: { width: 0, height: 10 },
+          shadowOpacity: 0.45,
+          shadowRadius: 12,
+          elevation: 10,
         }}
       >
         <LinearGradient
@@ -63,9 +63,9 @@ export default function CreateFab() {
           locations={colors.sunsetLocations}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={{ flex: 1, borderRadius: 24, alignItems: "center", justifyContent: "center" }}
+          style={{ flex: 1, borderRadius: 19, alignItems: "center", justifyContent: "center" }}
         >
-          <Ionicons name="add" size={26} color={colors.onPrimary} />
+          <Ionicons name="add" size={32} color={colors.onPrimary} />
         </LinearGradient>
       </Pressable>
       <CreateMenuSheet visible={open} onClose={() => setOpen(false)} onSelect={onCreate} />

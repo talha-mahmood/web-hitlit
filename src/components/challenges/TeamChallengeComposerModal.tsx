@@ -1,9 +1,8 @@
 import { SunsetBackdrop } from "../GradientFill";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import GeneratedEntityVisual from "../GeneratedEntityVisual";
-import LocationChoiceModal from "../LocationChoiceModal";
 import { BrandButton, BrandInputBox, BrandLabel, BrandSeg, BrandSegRow, BrandSheet } from "../BrandForm";
 import { OnPrimaryContext } from "../../lib/fontPolyfill";
 import { colors } from "../../constants/theme";
@@ -51,7 +50,6 @@ export default function TeamChallengeComposerModal({
   const sendChallenge = useSendTeamChallenge(teamIds);
   const [senderSquadId, setSenderSquadId] = useState(senderTeams[0]?.id ?? "");
   const [venue, setVenue] = useState("");
-  const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [date, setDate] = useState(DAYS[0]?.iso ?? "");
   const [time, setTime] = useState("");
   const [format, setFormat] = useState<TeamChallengeFormat>("5v5");
@@ -69,7 +67,6 @@ export default function TeamChallengeComposerModal({
     if (!visible) return;
     setSenderSquadId(matchingSenderTeams[0]?.id ?? "");
     setVenue("");
-    setLocationModalVisible(false);
     setDate(DAYS[0]?.iso ?? "");
     setTime("");
     setFormat(initialFormat && formats.some((option) => option.value === initialFormat) ? initialFormat : formats[0]?.value ?? "5v5");
@@ -129,16 +126,8 @@ export default function TeamChallengeComposerModal({
   });
   const segText = (selected: boolean) => ({ fontSize: 12, color: selected ? colors.onPrimary : colors.inkSecondary });
 
-  // Location — the same picker as Create Game (a venue from the app, or a
-  // place on the map); the picked place's name is sent as the venue text.
-  const openLocationModal = () => {
-    Keyboard.dismiss();
-    setLocationModalVisible(true);
-  };
-
   // Brandbook "Send Challenge" bottom sheet — same fields and submit logic.
   return (
-    <>
     <BrandSheet
       visible={visible}
       onClose={onClose}
@@ -180,11 +169,9 @@ export default function TeamChallengeComposerModal({
         </>
       ) : null}
 
-      <BrandLabel style={{ marginTop: 14 }}>Location</BrandLabel>
-      <BrandInputBox icon="location-outline" onPress={openLocationModal}>
-        <Text numberOfLines={1} style={{ fontSize: 13.5, color: venue ? colors.ink : colors.muted }}>
-          {venue || "Tap to set location"}
-        </Text>
+      <BrandLabel style={{ marginTop: 14 }}>Venue</BrandLabel>
+      <BrandInputBox icon="location-outline">
+        <TextInput value={venue} onChangeText={setVenue} placeholder="Enter venue" placeholderTextColor={colors.muted} style={{ color: colors.ink, fontSize: 13.5, paddingVertical: 12 }} maxLength={160} returnKeyType="done" />
       </BrandInputBox>
 
       <BrandLabel style={{ marginTop: 14 }}>Date</BrandLabel>
@@ -253,12 +240,5 @@ export default function TeamChallengeComposerModal({
         </>
       )}
     </BrandSheet>
-    <LocationChoiceModal
-      visible={locationModalVisible}
-      onClose={() => setLocationModalVisible(false)}
-      sportId={opponent?.sport_id ?? null}
-      onConfirm={(result) => setVenue((result.kind === "venue" ? result.label : result.name).slice(0, 160))}
-    />
-    </>
   );
 }

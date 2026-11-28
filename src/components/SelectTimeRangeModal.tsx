@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, Modal, FlatList, type NativeSyntheticEvent, type NativeScrollEvent } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SunsetBackdrop } from "./GradientFill";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors, cardShadow } from "../constants/theme";
@@ -217,8 +216,6 @@ export default function SelectTimeRangeModal({
   // these (see e.g. TournamentHubScreen's handleSaveTime).
   onConfirm: (startTime: string, endTime: string) => void;
 }) {
-  // Keeps Cancel / Save above Android's on-screen navigation buttons.
-  const insets = useSafeAreaInsets();
   const [start, setStart] = useState(() => parseTime12(initialStartTime));
   const [end, setEnd] = useState(() => parseTime12(initialEndTime));
 
@@ -232,9 +229,9 @@ export default function SelectTimeRangeModal({
   }, [visible]);
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View className="flex-1 justify-end" style={{ backgroundColor: "rgba(0,0,0,0.45)" }}>
-        <View className="rounded-t-3xl px-5 pt-3" style={{ paddingBottom: 24 + insets.bottom, backgroundColor: colors.surface, ...cardShadow, shadowOffset: { width: 0, height: -6 } }}>
+        <View className="rounded-t-3xl px-5 pt-3 pb-6" style={{ backgroundColor: colors.surface, ...cardShadow, shadowOffset: { width: 0, height: -6 } }}>
           <View className="items-center">
             <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border }} />
           </View>
