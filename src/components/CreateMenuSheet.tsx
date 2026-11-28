@@ -178,7 +178,7 @@ export default function CreateMenuSheet({
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: (_, g) => g.dy > 4 && Math.abs(g.dy) > Math.abs(g.dx),
         ...dragHandlers,
       }),
     [dragHandlers]
@@ -186,7 +186,16 @@ export default function CreateMenuSheet({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onBack} statusBarTranslucent>
-      <Pressable className="flex-1 bg-black/40" onPress={onClose} accessibilityLabel="Close create menu" />
+      {/* The shade fades out as the sheet is dragged down, so nothing is
+          left behind once it is swiped closed. */}
+      <Animated.View
+        style={{
+          flex: 1,
+          opacity: dragY.interpolate({ inputRange: [0, Math.max(1, height * 0.6)], outputRange: [1, 0], extrapolate: "clamp" }),
+        }}
+      >
+        <Pressable className="flex-1 bg-black/40" onPress={onClose} accessibilityLabel="Close create menu" />
+      </Animated.View>
       <Animated.View {...pan.panHandlers} style={{ transform: [{ translateY: dragY }] }}>
       <View
         className="bg-sheet rounded-t-[26px]"
@@ -196,7 +205,7 @@ export default function CreateMenuSheet({
           <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border }} />
         </View>
 
-        <View {...handlePan.panHandlers} className="flex-row items-start justify-between px-5 pt-3 pb-4" style={{ gap: 10 }}>
+        <View className="flex-row items-start justify-between px-5 pt-3 pb-4" style={{ gap: 10 }}>
           {step === "sport" ? (
             <Pressable
               onPress={() => setStep("menu")}
@@ -208,7 +217,7 @@ export default function CreateMenuSheet({
               <Ionicons name="chevron-back" size={18} color={colors.ink} />
             </Pressable>
           ) : null}
-          <View className="flex-1">
+          <View className="flex-1" {...handlePan.panHandlers}>
             <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 25, lineHeight: 27, textTransform: "uppercase" }}>
               {step === "sport" ? "Create a Match" : "Create"}
             </Text>
