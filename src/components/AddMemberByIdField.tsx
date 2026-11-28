@@ -5,6 +5,8 @@ import { primaryButtonShadow } from "../constants/theme";
 import FieldInput from "./FieldInput";
 import GradientFill from "./GradientFill";
 import { useLookupProfileByUserCode, useAddSquadMemberDirect } from "../hooks/useSquads";
+import { useCreateSquadInvite } from "../hooks/useInvites";
+import { useAuthStore } from "../store/authStore";
 import type { UserCodeLookupResult } from "../lib/api/squads";
 import { getFriendlyErrorMessage } from "../lib/friendlyError";
 
@@ -21,6 +23,7 @@ export default function AddMemberByIdField({
   disabledReason,
   onAdded,
   groupNoun = "group",
+  mode = "add",
 }: {
   squadId: string;
   // Already-in-the-group ids — blocks a redundant add client-side with a
@@ -44,11 +47,19 @@ export default function AddMemberByIdField({
   // "already in this ___" message — a caller that doesn't know/care (or
   // whose squad list is genuinely mixed-kind) leaves this as "group".
   groupNoun?: string;
+  // "add" puts the player straight into the group. "invite" sends them an
+  // invite instead (squad_invites) — they're notified, and accepting it adds
+  // them to the group as an active member, same as "add".
+  mode?: "add" | "invite";
 }) {
+  const userId = useAuthStore((s) => s.session?.user.id);
   const [code, setCode] = useState("");
   const [result, setResult] = useState<UserCodeLookupResult | null | "not_searched">("not_searched");
   const lookup = useLookupProfileByUserCode();
   const addDirect = useAddSquadMemberDirect(squadId);
+  const createInvite = useCreateSquadInvite(squadId);
+  const isInvite = mode === "invite";
+  const actionPending = isInvite ? createInvite.isPending : addDirect.isPending;
 
   const handleLookup = () => {
     if (!code.trim()) return;
@@ -66,6 +77,21 @@ export default function AddMemberByIdField({
     }
     if (excludeUserIds.includes(result.id)) {
       Alert.alert("Already Added", `${result.full_name ?? "This player"} is already in this ${groupNoun}.`);
+      return;
+    }
+    if (isInvite) {
+      if (!userId) return;
+      createInvite.mutate(
+        { invitedUserId: result.id, invitedBy: userId },
+        {
+          onSuccess: () => {
+            Alert.alert("Invite Sent", `${result.full_name ?? "The player"} has been invited. They'll join your ${groupNoun} once they accept.`);
+            setCode("");
+            setResult("not_searched");
+          },
+          onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send this invite.")),
+        }
+      );
       return;
     }
     addDirect.mutate(result.id, {
@@ -128,12 +154,12 @@ export default function AddMemberByIdField({
             <Text className="text-ink font-semibold text-sm">{result.full_name || "No name set"}</Text>
             <Text className="text-muted text-xs mt-0.5">ID: {result.user_code}</Text>
           </View>
-          <Pressable onPress={handleAdd} disabled={addDirect.isPending}>
+          <Pressable onPress={handleAdd} disabled={actionPending}>
             <GradientFill className="rounded-lg px-3 py-2">
-              {addDirect.isPending ? (
+              {actionPending ? (
                 <ActivityIndicator size="small" color="white" />
               ) : (
-                <Text className="text-jazba-white text-xs font-semibold">Add</Text>
+                <Text className="text-jazba-white text-xs font-semibold">{isInvite ? "Invite" : "Add"}</Text>
               )}
             </GradientFill>
           </Pressable>

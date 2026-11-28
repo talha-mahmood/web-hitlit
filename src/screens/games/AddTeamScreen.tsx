@@ -59,6 +59,7 @@ export default function AddTeamScreen() {
 
   const [selectedSquadId, setSelectedSquadId] = useState<string | null>(params.squadId ?? null);
   const [pickedIds, setPickedIds] = useState<Set<string>>(new Set());
+  const [showInvite, setShowInvite] = useState(false);
 
   const { data: ownedSquads, isLoading: squadsLoading } = useMyOwnedSquads(userId);
   const { data: squad, isLoading: squadLoading } = useSquadDetail(selectedSquadId ?? "");
@@ -73,6 +74,7 @@ export default function AddTeamScreen() {
 
   const handleSelectSquad = (id: string) => {
     setSelectedSquadId(id);
+    setShowInvite(false);
     setPickedIds(new Set());
   };
 
@@ -243,6 +245,38 @@ export default function AddTeamScreen() {
                     groupNoun="team"
                   />
                 </View>
+                {/* Invite Player by ID — the player gets an invite; once they
+                    accept they're added to the team, same as Add Player. */}
+                <Pressable
+                  onPress={() => setShowInvite((v) => !v)}
+                  className="flex-row items-center justify-center rounded-2xl mt-3"
+                  style={{ borderWidth: 1.5, borderColor: colors.primary, paddingVertical: 12, gap: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Invite Player by ID"
+                >
+                  <Ionicons name={showInvite ? "close" : "paper-plane-outline"} size={16} color={colors.primaryDark} />
+                  <Text className="font-bold text-sm" style={{ color: colors.primaryDark }}>
+                    {showInvite ? "Close Invite" : "Invite Player by ID"}
+                  </Text>
+                </Pressable>
+                {showInvite ? (
+                  <View className="mt-3">
+                    <Text className="text-muted text-xs mb-2">
+                      The player gets an invite notification and joins your team when they accept.
+                    </Text>
+                    <AddMemberByIdField
+                      mode="invite"
+                      squadId={squad.id}
+                      excludeUserIds={[
+                        squad.squad_owner_id,
+                        ...squad.squad_members.filter((m) => m.status === "ACTIVE" || m.status === "PENDING").map((m) => m.user_id),
+                      ]}
+                      blockedUserIds={params.excludeUserIds}
+                      blockedMessage="This player is already playing for another team in this match."
+                      groupNoun="team"
+                    />
+                  </View>
+                ) : null}
               </>
             ) : count === required ? (
               <>

@@ -25,7 +25,8 @@ import { SPORT_ICON_BADGE_SIZE } from "../../components/SportsBySportSection";
 import SelectJoinTeamModal, { type JoinableTeam } from "../../components/SelectJoinTeamModal";
 import Bouncy from "../../components/Bouncy";
 import { BrandGameTile } from "../../components/BrandSportVisual";
-import { BrandPill, CardCountText } from "../../components/HomeWideCards";
+import { BrandPill, CardCountText, CardJoinButtons } from "../../components/HomeWideCards";
+import { joinAsTeamParams } from "../../lib/joinAsTeam";
 import { colors, cardShadow, primaryButtonShadow, LIST_CARD_MIN_HEIGHT } from "../../constants/theme";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import type { GameListItem } from "../../lib/api/games";
@@ -134,6 +135,7 @@ function GameCard({
   onPress,
   onJoinPress,
   onTeamJoinPress,
+  onJoinAsTeamPress,
   currentUserId,
   index,
 }: {
@@ -143,6 +145,8 @@ function GameCard({
   onJoinPress: () => void;
   // Team-based games/tournaments — opens the "pick a team" sheet instead.
   onTeamJoinPress: () => void;
+  // Team-based games/tournaments — "Join as Team" (the host's Add Team flow).
+  onJoinAsTeamPress: () => void;
   currentUserId?: string;
   index: number;
 }) {
@@ -170,6 +174,9 @@ function GameCard({
   const isFull = game.status === "FULL" || (isTeamBased ? teamsLeft <= 0 : spotsLeft <= 0);
   const isCompleted = game.status === "COMPLETED";
   const isMyGame = game.creator_id === currentUserId || (!!currentUserId && (game.co_host_ids ?? []).includes(currentUserId));
+  // Team-based game/tournament the viewer can still join: "Join as Team" and
+  // "Join as Player" buttons sit under the card's details.
+  const showJoinButtons = isTeamBased && !isMyGame && !isCompleted && !isFull && !hasJoined;
   const skill = game.skill_level;
   const skillColor = skill ? GAME_SKILL_COLORS[skill] : null;
   const skillLabel =
@@ -256,7 +263,7 @@ function GameCard({
                   <BrandPill label="Completed" kind="line" />
                 ) : isFull && !hasJoined ? (
                   <BrandPill label="Full" kind="mute" />
-                ) : (
+                ) : showJoinButtons ? null : (
                   <Bouncy
                     onPress={isTeamBased ? (hasJoined ? onPress : onTeamJoinPress) : onJoinPress}
                     scaleTo={0.94}
@@ -272,6 +279,7 @@ function GameCard({
                 )}
               </View>
             </View>
+            {showJoinButtons ? <CardJoinButtons onJoinAsTeam={onJoinAsTeamPress} onJoinAsPlayer={onTeamJoinPress} /> : null}
           </View>
         </View>
       </Bouncy>
@@ -457,6 +465,17 @@ export default function GamesListScreen() {
           Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")),
       }
     );
+  };
+
+  // "Join as Team" — the same Add Team flow the host uses, on the first
+  // empty team slot.
+  const handleJoinAsTeam = (target: GameListItem) => {
+    const addTeam = joinAsTeamParams(target);
+    if (!addTeam) {
+      Alert.alert("No Empty Team Slot", "Every team here already has players. You can still join as a player.");
+      return;
+    }
+    navigation.navigate("AddTeam", addTeam);
   };
 
   const listPage = useIncrementalList(games ?? []);
@@ -712,6 +731,7 @@ export default function GamesListScreen() {
               }}
               onJoinPress={() => handleSubmitJoinRequest(item)}
               onTeamJoinPress={() => setTeamJoinTargetGame(item)}
+              onJoinAsTeamPress={() => handleJoinAsTeam(item)}
             />
           )}
         />
