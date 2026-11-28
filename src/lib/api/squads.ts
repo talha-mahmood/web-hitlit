@@ -121,14 +121,12 @@ const SUPERADMIN_LIST_SELECT =
 // Superadmin-only: every group regardless of owner — squads_select_all
 // already lets anyone see non-deleted squads, so this only adds search +
 // the superadmin-shaped select (owner email, for identifying who made it).
-export async function fetchAllSquads(search?: string, groupType?: SquadGroupType): Promise<AllSquadsListItem[]> {
+export async function fetchAllSquads(search?: string): Promise<AllSquadsListItem[]> {
   let query = supabase
     .from("squads")
     .select(SUPERADMIN_LIST_SELECT)
     .is("deleted_at", null)
     .order("created_at", { ascending: false });
-  // Superadmin Teams / Clubs / Training Camps tabs — one kind only.
-  if (groupType) query = query.eq("group_type", groupType);
 
   const term = search ? sanitizeSearchTerm(search) : "";
   if (term) {

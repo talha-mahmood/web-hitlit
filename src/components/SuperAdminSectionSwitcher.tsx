@@ -11,20 +11,17 @@ import { signOutGoogle } from "../lib/googleAuth";
 import { signOutWithPushCleanup } from "../lib/pushNotifications";
 
 type Nav = NativeStackNavigationProp<SuperAdminStackParamList>;
-type SectionKey = "venues" | "games" | "groups" | "teams" | "clubs" | "trainingCamps" | "events" | "moderation" | "users" | "import" | "importTeam";
+type SectionKey = "venues" | "games" | "groups" | "events" | "moderation" | "users" | "import" | "importTeam";
 
 const ITEMS: {
   key: SectionKey;
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
-  screen: "AllVenuesList" | "AllGamesList" | "AllGroupsList" | "AllTeamsList" | "AllClubsList" | "AllTrainingCampsList" | "AllEventsList" | "AdminModeration" | "AllUsersList" | "ImportPlayerProfile" | "ImportTeamStats";
+  screen: "AllVenuesList" | "AllGamesList" | "AllGroupsList" | "AllEventsList" | "AdminModeration" | "AllUsersList" | "ImportPlayerProfile" | "ImportTeamStats";
 }[] = [
   { key: "venues", label: "Venues", icon: "business-outline", screen: "AllVenuesList" },
   { key: "games", label: "Games", icon: "trophy-outline", screen: "AllGamesList" },
   { key: "groups", label: "Groups", icon: "people-outline", screen: "AllGroupsList" },
-  { key: "teams", label: "Teams", icon: "shield-outline", screen: "AllTeamsList" },
-  { key: "clubs", label: "Clubs", icon: "people-circle-outline", screen: "AllClubsList" },
-  { key: "trainingCamps", label: "Training Camps", icon: "flame-outline", screen: "AllTrainingCampsList" },
   { key: "events", label: "Events", icon: "calendar-outline", screen: "AllEventsList" },
   { key: "moderation", label: "Reports", icon: "flag-outline", screen: "AdminModeration" },
   { key: "users", label: "Users", icon: "person-outline", screen: "AllUsersList" },

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Modal, PanResponder, View, Text, Pressable, ScrollView, useWindowDimensions, type ImageSourcePropType } from "react-native";
+import { useEffect, useState } from "react";
+import { Modal, View, Text, Pressable, ScrollView, useWindowDimensions, type ImageSourcePropType } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors, heroShadow, cardShadow } from "../constants/theme";
@@ -135,41 +135,9 @@ export default function CreateMenuSheet({
 
   const onBack = () => (step === "sport" ? setStep("menu") : onClose());
 
-  // Swipe down to close: dragging the sheet down (from anywhere on it, while
-  // its list is scrolled to the top) follows the finger; let go far or fast
-  // enough and it closes, otherwise it springs back.
-  const dragY = useRef(new Animated.Value(0)).current;
-  const scrollTop = useRef(0);
-  // A new step shows a fresh list, scrolled to the top.
-  useEffect(() => {
-    scrollTop.current = 0;
-  }, [step, visible]);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  useEffect(() => {
-    if (visible) dragY.setValue(0);
-  }, [visible, dragY]);
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponderCapture: (_, g) => g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5 && scrollTop.current <= 0,
-        onPanResponderMove: (_, g) => dragY.setValue(Math.max(0, g.dy)),
-        onPanResponderRelease: (_, g) => {
-          if (g.dy > 110 || g.vy > 1.1) {
-            Animated.timing(dragY, { toValue: height, duration: 180, useNativeDriver: true }).start(() => onCloseRef.current());
-          } else {
-            Animated.spring(dragY, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
-          }
-        },
-        onPanResponderTerminate: () => Animated.spring(dragY, { toValue: 0, useNativeDriver: true }).start(),
-      }),
-    [dragY, height]
-  );
-
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onBack} statusBarTranslucent>
       <Pressable className="flex-1 bg-black/40" onPress={onClose} accessibilityLabel="Close create menu" />
-      <Animated.View {...pan.panHandlers} style={{ transform: [{ translateY: dragY }] }}>
       <View
         className="bg-sheet rounded-t-[26px]"
         style={{ paddingBottom: 20 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
@@ -209,13 +177,7 @@ export default function CreateMenuSheet({
           </Pressable>
         </View>
 
-        <ScrollView
-          key={step}
-          onScroll={(e) => {
-            scrollTop.current = e.nativeEvent.contentOffset.y;
-          }}
-          scrollEventThrottle={16}
-          style={{ maxHeight: maxListHeight }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 4 }} showsVerticalScrollIndicator={false}>
+        <ScrollView key={step} style={{ maxHeight: maxListHeight }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 4 }} showsVerticalScrollIndicator={false}>
           {step === "menu" ? (
             <View className="flex-row flex-wrap justify-between" style={{ rowGap: 8 }}>
               {ITEMS.map((item) => (
@@ -253,7 +215,6 @@ export default function CreateMenuSheet({
           )}
         </ScrollView>
       </View>
-      </Animated.View>
     </Modal>
   );
 }

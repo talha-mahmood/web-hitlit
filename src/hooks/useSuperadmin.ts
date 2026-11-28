@@ -15,7 +15,7 @@ import {
 } from "../lib/api/superadmin";
 import { createVenue, type CreateVenueInput } from "../lib/api/venuesAdmin";
 import { fetchAllGames, deleteGame } from "../lib/api/games";
-import { fetchAllSquads, disbandSquad, type SquadGroupType } from "../lib/api/squads";
+import { fetchAllSquads, disbandSquad } from "../lib/api/squads";
 import { fetchAllEvents, disbandEvent } from "../lib/api/events";
 import {
   fetchContentReports,
@@ -120,10 +120,10 @@ export function useDeleteGameAsSuperadmin() {
   });
 }
 
-export function useAllSquads(search?: string, groupType?: SquadGroupType) {
+export function useAllSquads(search?: string) {
   return useQuery({
-    queryKey: ["allSquads", search, groupType],
-    queryFn: () => fetchAllSquads(search, groupType),
+    queryKey: ["allSquads", search],
+    queryFn: () => fetchAllSquads(search),
   });
 }
 
@@ -201,13 +201,10 @@ export function useSetUserActive() {
 // Venues): permanently deletes EVERY entry of that tab, whatever the search
 // box says, using the exact same per-item delete as each card's trash icon
 // (so the same cascades/RLS apply). Asks twice before doing anything.
-type DeleteAllKind = "games" | "groups" | "teams" | "clubs" | "trainingCamps" | "events";
+type DeleteAllKind = "games" | "groups" | "events";
 const DELETE_ALL: Record<DeleteAllKind, { noun: string; queryKey: string; fetchIds: () => Promise<string[]>; remove: (id: string) => Promise<void> }> = {
   games: { noun: "games and tournaments", queryKey: "allGames", fetchIds: async () => (await fetchAllGames()).map((g) => g.id), remove: deleteGame },
   groups: { noun: "groups", queryKey: "allSquads", fetchIds: async () => (await fetchAllSquads()).map((g) => g.id), remove: disbandSquad },
-  teams: { noun: "teams", queryKey: "allSquads", fetchIds: async () => (await fetchAllSquads(undefined, "team")).map((g) => g.id), remove: disbandSquad },
-  clubs: { noun: "clubs", queryKey: "allSquads", fetchIds: async () => (await fetchAllSquads(undefined, "club")).map((g) => g.id), remove: disbandSquad },
-  trainingCamps: { noun: "training camps", queryKey: "allSquads", fetchIds: async () => (await fetchAllSquads(undefined, "training_camp")).map((g) => g.id), remove: disbandSquad },
   events: { noun: "events", queryKey: "allEvents", fetchIds: async () => (await fetchAllEvents()).map((g) => g.id), remove: disbandEvent },
 };
 

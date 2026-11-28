@@ -3,7 +3,7 @@ import AllVenuesListScreen from "../screens/superadmin/AllVenuesListScreen";
 import CreateVenueScreen from "../screens/superadmin/CreateVenueScreen";
 import AssignAdminScreen from "../screens/superadmin/AssignAdminScreen";
 import AllGamesListScreen from "../screens/superadmin/AllGamesListScreen";
-import AllGroupsListScreen, { AllTeamsListScreen, AllClubsListScreen, AllTrainingCampsListScreen } from "../screens/superadmin/AllGroupsListScreen";
+import AllGroupsListScreen from "../screens/superadmin/AllGroupsListScreen";
 import AllEventsListScreen from "../screens/superadmin/AllEventsListScreen";
 import AdminModerationScreen from "../screens/superadmin/AdminModerationScreen";
 import AllUsersListScreen from "../screens/superadmin/AllUsersListScreen";
@@ -29,9 +29,6 @@ export type SuperAdminStackParamList = VenueEditingParamList & {
   CreateVenue: undefined;
   AllGamesList: undefined;
   AllGroupsList: undefined;
-  AllTeamsList: undefined;
-  AllClubsList: undefined;
-  AllTrainingCampsList: undefined;
   AllEventsList: undefined;
   AdminModeration: undefined;
   AllUsersList: undefined;
@@ -51,9 +48,6 @@ export default function SuperAdminNavigator() {
       <Stack.Screen name="AssignAdmin" component={AssignAdminScreen} />
       <Stack.Screen name="AllGamesList" component={AllGamesListScreen} />
       <Stack.Screen name="AllGroupsList" component={AllGroupsListScreen} />
-      <Stack.Screen name="AllTeamsList" component={AllTeamsListScreen} />
-      <Stack.Screen name="AllClubsList" component={AllClubsListScreen} />
-      <Stack.Screen name="AllTrainingCampsList" component={AllTrainingCampsListScreen} />
       <Stack.Screen name="AllEventsList" component={AllEventsListScreen} />
       <Stack.Screen name="AdminModeration" component={AdminModerationScreen} />
       <Stack.Screen name="AllUsersList" component={AllUsersListScreen} />
