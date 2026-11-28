@@ -73,6 +73,8 @@ import { getSportIcon } from "../../lib/sportIcons";
 import { GAME_SKILL_COLORS, GENDER_COLORS } from "../../lib/badgeColors";
 import { addMinutesWithOverflow, addDays, diffMinutes, dailyHoursForWindow } from "../../lib/gameFormHelpers";
 import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
+import CalendarPickerModal from "../../components/CalendarPickerModal";
+import { toLocalDateStr } from "../../lib/gameFormHelpers";
 import EditDescriptionModal from "../../components/EditDescriptionModal";
 import type { Database } from "../../types/database.types";
 import { isCricketFamily } from "../../lib/api/sports";
@@ -314,6 +316,10 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   const updateGame = useUpdateGame();
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [timePickerVisible, setTimePickerVisible] = useState(false);
+  // Editing the date: a game picks one date; a tournament picks its Start
+  // Date, then its End Date.
+  const [dateStep, setDateStep] = useState<"start" | "end" | null>(null);
+  const [draftStartDate, setDraftStartDate] = useState<string | null>(null);
   const [descriptionVisible, setDescriptionVisible] = useState(false);
   const [levelPickerVisible, setLevelPickerVisible] = useState(false);
   const [genderPickerVisible, setGenderPickerVisible] = useState(false);
@@ -403,6 +409,21 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
     setTimePickerVisible(false);
   };
 
+  // Same end-date rule as handleSaveTime above: a multi-day tournament keeps
+  // its own End Date; a single day only runs into the next day if the
+  // Start→End time window crosses midnight.
+  const saveDates = (startDate: string, pickedEndDate: string | null) => {
+    const startHm = (game.start_time ?? "09:00").slice(0, 5);
+    const endHm = (game.end_time ?? "10:00").slice(0, 5);
+    const dayEnd = addMinutesWithOverflow(startHm, diffMinutes(startHm, endHm));
+    const isMultiDay = !!pickedEndDate && pickedEndDate !== startDate;
+    const endDateValue = isMultiDay ? pickedEndDate : dayEnd.daysOverflow > 0 ? addDays(startDate, dayEnd.daysOverflow) : null;
+    updateGame.mutate(
+      { ...buildUpdateBase(), gameDate: startDate, endDate: endDateValue },
+      { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not save the date.")) }
+    );
+  };
+
   const handleSaveLevel = (level: Database["public"]["Enums"]["game_skill_level_type"]) => {
     updateGame.mutate({ ...buildUpdateBase(), skillLevel: level });
     setLevelPickerVisible(false);
@@ -479,7 +500,11 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
                 </Text>
               </Pressable>
             )}
-            <Text className="mt-0.5" style={{ color: colors.muted, fontSize: 13 }}>{dateRange}</Text>
+            {/* Editable exactly as long as the time is (host, until scoring
+                starts) — orange while it can still be changed. */}
+            <Pressable disabled={!canEditTime} onPress={() => setDateStep("start")} className="self-start">
+              <Text className="mt-0.5" style={{ color: canEditTime ? colors.primary : colors.muted, fontSize: 13 }}>{dateRange}</Text>
+            </Pressable>
             {!!game.game_code && (
               <View className="flex-row items-center mt-0.5" style={{ gap: 6 }}>
                 <Text style={{ color: colors.muted, fontSize: 12 }}>{game.game_type === "TOURNAMENT" ? "Tour ID" : "Game ID"}: {game.game_code}</Text>
@@ -654,6 +679,37 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
       onClose={() => setLocationModalVisible(false)}
       sportId={game.sport_id}
       onConfirm={handleConfirmLocation}
+    />
+
+    <CalendarPickerModal
+      visible={dateStep === "start"}
+      onClose={() => setDateStep(null)}
+      value={game.game_date}
+      title={game.game_type === "TOURNAMENT" ? "Select Start Date" : "Select Date"}
+      minDateIso={toLocalDateStr(new Date())}
+      onConfirm={(iso) => {
+        if (game.game_type === "TOURNAMENT") {
+          setDraftStartDate(iso);
+          // Let the Start Date sheet finish closing first — iOS won't open
+          // a second modal while one is still dismissing.
+          setDateStep(null);
+          setTimeout(() => setDateStep("end"), 400);
+        } else {
+          setDateStep(null);
+          saveDates(iso, null);
+        }
+      }}
+    />
+    <CalendarPickerModal
+      visible={dateStep === "end"}
+      onClose={() => setDateStep(null)}
+      value={game.end_date && draftStartDate && game.end_date >= draftStartDate ? game.end_date : draftStartDate}
+      title="Select End Date"
+      minDateIso={draftStartDate}
+      onConfirm={(iso) => {
+        setDateStep(null);
+        if (draftStartDate) saveDates(draftStartDate, iso);
+      }}
     />
 
     <SelectTimeRangeModal

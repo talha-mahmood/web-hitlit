@@ -2841,7 +2841,10 @@ export default function LiveScoringScreen() {
           )}
         </>
       ) : matchCentreTab === "scorecard" ? (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+        // A key per tab: Stats, Scorecard and Super Stars are all a ScrollView
+        // in this same slot, so without it switching Stats → Scorecard reused
+        // the Stats card's view for the crest card and it came up blank.
+        <ScrollView key="tab-scorecard" className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
           {/* Team crests + result, with a winner ribbon — same layout the
               old standalone FullScorecardScreen used. */}
           <View className="bg-surface rounded-2xl mb-4 overflow-hidden" style={{ ...cardShadow, position: "relative" }}>
@@ -2964,7 +2967,7 @@ export default function LiveScoringScreen() {
       ) : matchCentreTab === "info" ? (
         <InfoTab match={match} />
       ) : matchCentreTab === "stats" ? (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
+        <ScrollView key="tab-stats" className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
           <View className="bg-surface rounded-2xl border border-border p-4" style={cardShadow}>
             <Text className="text-ink font-bold text-base mb-3">This Innings</Text>
             {[
@@ -2982,7 +2985,7 @@ export default function LiveScoringScreen() {
           </View>
         </ScrollView>
       ) : matchCentreTab === "superstars" ? (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
+        <ScrollView key="tab-superstars" className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
           {(() => {
             const topBatter = Object.values(inningsState?.battingStats ?? {}).sort((a, b) => b.runs - a.runs)[0];
             const topBowler = Object.values(inningsState?.bowlingStats ?? {}).sort((a, b) => b.wickets - a.wickets || a.runsConceded - b.runsConceded)[0];

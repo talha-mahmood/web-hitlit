@@ -293,6 +293,20 @@ export function applyBall(prev: InningsState, ball: BallEvent): InningsState {
   if (ball.extraType === "PENALTY") {
     state.runs += ball.extraRuns;
     state.extras.penalty += ball.extraRuns;
+    // Still not a delivery (no stats, no over progress) — but the scorer had
+    // to pick the bowler/batsmen to award it, and those names are recorded
+    // on this event. Keep them for any slot that's still empty (e.g. bonus
+    // runs before the first ball of the innings, or right after an over),
+    // otherwise the next ball would ask for the same bowler again.
+    if (!state.currentBowler && ball.bowlerName) state.currentBowler = ball.bowlerName;
+    if (!state.striker && ball.strikerName && !state.battingStats[ball.strikerName]?.isOut) {
+      ensureBatsman(state, ball.strikerName);
+      state.striker = ball.strikerName;
+    }
+    if (!state.nonStriker && ball.nonStrikerName && ball.nonStrikerName !== state.striker && !state.battingStats[ball.nonStrikerName]?.isOut) {
+      ensureBatsman(state, ball.nonStrikerName);
+      state.nonStriker = ball.nonStrikerName;
+    }
     return state;
   }
 

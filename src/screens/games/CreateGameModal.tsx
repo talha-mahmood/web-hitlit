@@ -17,7 +17,8 @@ import { useCreateGame } from "../../hooks/useGames";
 import { useAuthStore } from "../../store/authStore";
 import { isCricketFamily } from "../../lib/api/sports";
 import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter, TITLE_MAX_LENGTH } from "../../lib/nameValidation";
-import { PLAYERS_PER_TEAM_OPTIONS, MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL, addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
+import { PLAYERS_PER_TEAM_OPTIONS, MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL, addMinutesWithOverflow, addDays, diffMinutes, dailyHoursForWindow, isTimeSlotPast, formatTime12 } from "../../lib/gameFormHelpers";
+import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
 import { createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import type { ImagePickerAsset } from "expo-image-picker";
@@ -145,6 +146,11 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [date, setDate] = useState(todayIso());
   const [datePickerVisible, setDatePickerVisible] = useState(false);
+  // Start/End time ("HH:MM") — picked with the same Select Time wheel as the
+  // game's own detail page; required.
+  const [startTime, setStartTime] = useState<string | null>(null);
+  const [endTime, setEndTime] = useState<string | null>(null);
+  const [timePickerVisible, setTimePickerVisible] = useState(false);
   const [playersPerTeam, setPlayersPerTeam] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -199,15 +205,23 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
       Alert.alert("Missing Info", "Please select a team size.");
       return;
     }
+    if (!startTime || !endTime) {
+      Alert.alert("Missing Info", "Please select a time.");
+      return;
+    }
+    if (isTimeSlotPast(date, startTime)) {
+      Alert.alert("Invalid Time", "That start time has already passed. Please pick a later time.");
+      return;
+    }
     setSubmitting(true);
 
-    // Time-of-day isn't collected in this simplified form — default to a
-    // 1-hour window; the host can set the real start/end time later from
-    // the game's own "Select Time" on its detail page.
-    const defaultStartTime = "09:00";
-    const singleDayEnd = addMinutesWithOverflow(defaultStartTime, 60);
-    const endDateValue = singleDayEnd.daysOverflow > 0 ? addDays(date, singleDayEnd.daysOverflow) : null;
-    const endTimeValue = `${singleDayEnd.time}:00`;
+    // Same as saving "Select Time" on the game's detail page: End Time is
+    // stored as picked, and the game only runs into the next day if the
+    // Start→End window itself crosses midnight.
+    const dailyHoursValue = dailyHoursForWindow(startTime, endTime);
+    const dayEnd = addMinutesWithOverflow(startTime, diffMinutes(startTime, endTime));
+    const endDateValue = dayEnd.daysOverflow > 0 ? addDays(date, dayEnd.daysOverflow) : null;
+    const endTimeValue = `${endTime}:00`;
 
     let navigatedAway = false;
 
@@ -222,7 +236,7 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
         customVenueLng: location?.kind === "manual" ? location.lng : null,
         gameDate: date,
         endDate: endDateValue,
-        startTime: `${defaultStartTime}:00`,
+        startTime: `${startTime}:00`,
         endTime: endTimeValue,
         maxPlayers: perTeam * 2,
         skillLevel: null,
@@ -234,7 +248,7 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
         numberOfTeams: 2,
         playersPerTeam: perTeam,
         tournamentFormat: null,
-        dailyHours: null,
+        dailyHours: dailyHoursValue,
         poolQualifiersPerGroup: null,
       });
 
@@ -321,6 +335,13 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
           </Text>
         </BrandInputBox>
 
+        <BrandLabel required style={{ marginTop: 14 }}>Time</BrandLabel>
+        <BrandInputBox icon="time-outline" onPress={() => setTimePickerVisible(true)}>
+          <Text numberOfLines={1} style={{ fontSize: 13.5, color: startTime && endTime ? colors.ink : colors.muted }}>
+            {startTime && endTime ? `${formatTime12(startTime)} – ${formatTime12(endTime)}` : "Select Time"}
+          </Text>
+        </BrandInputBox>
+
         <BrandStepper
           label="Team Size"
           style={{ marginTop: 10, paddingLeft: 0 }}
@@ -341,6 +362,18 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
         onClose={() => setLocationModalVisible(false)}
         sportId={sportId}
         onConfirm={(result) => setLocation(result)}
+      />
+      <SelectTimeRangeModal
+        visible={timePickerVisible}
+        onClose={() => setTimePickerVisible(false)}
+        initialStartTime={startTime ?? "09:00"}
+        initialEndTime={endTime ?? "10:00"}
+        description="Set your game's start time and end time."
+        onConfirm={(start, end) => {
+          setStartTime(start);
+          setEndTime(end);
+          setTimePickerVisible(false);
+        }}
       />
       <CalendarPickerModal
         visible={datePickerVisible}

@@ -120,3 +120,10 @@ export const MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL = 11;
 // balances an uneven split), so this just caps how many groups a host can
 // pick from, not which ones are valid for a given team count.
 export const NUMBER_OF_GROUPS_OPTIONS = Array.from({ length: 7 }, (_, i) => i + 2); // 2..8
+
+// "HH:MM" (24-hour) → "9:30 AM" — for showing a picked Start/End time.
+export function formatTime12(time: string): string {
+  const [h, m] = time.split(":").map(Number);
+  const hh = h % 12 === 0 ? 12 : h % 12;
+  return `${hh}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+}

@@ -17,7 +17,8 @@ import { useCreateGame } from "../../hooks/useGames";
 import { useAuthStore } from "../../store/authStore";
 import { isCricketFamily } from "../../lib/api/sports";
 import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter, TITLE_MAX_LENGTH } from "../../lib/nameValidation";
-import { NUMBER_OF_TEAMS_OPTIONS, PLAYERS_PER_TEAM_OPTIONS, MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL } from "../../lib/gameFormHelpers";
+import { NUMBER_OF_TEAMS_OPTIONS, PLAYERS_PER_TEAM_OPTIONS, MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL, addMinutesWithOverflow, addDays, diffMinutes, dailyHoursForWindow, isTimeSlotPast, formatTime12 } from "../../lib/gameFormHelpers";
+import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
 import { distributeTeamsIntoGroups } from "../../lib/tournamentFixtures";
 import { createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
 import { createPools } from "../../lib/api/tournamentPools";
@@ -186,6 +187,11 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
   const [endDate, setEndDate] = useState<string | null>(null);
   const [startDatePickerVisible, setStartDatePickerVisible] = useState(false);
   const [endDatePickerVisible, setEndDatePickerVisible] = useState(false);
+  // Start/End time ("HH:MM") — picked with the same Select Time wheel as the
+  // tournament's own detail page; required.
+  const [startTime, setStartTime] = useState<string | null>(null);
+  const [endTime, setEndTime] = useState<string | null>(null);
+  const [timePickerVisible, setTimePickerVisible] = useState(false);
   const [tournamentFormat, setTournamentFormat] = useState<TournamentFormat | null>(null);
   const [numberOfTeams, setNumberOfTeams] = useState<number | null>(null);
   const [playersPerTeam, setPlayersPerTeam] = useState<number | null>(null);
@@ -221,6 +227,14 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
       Alert.alert("Missing Info", "Please select a tournament type.");
       return;
     }
+    if (!startTime || !endTime) {
+      Alert.alert("Missing Info", "Please select a time.");
+      return;
+    }
+    if (isTimeSlotPast(startDate, startTime)) {
+      Alert.alert("Invalid Time", "That start time has already passed. Please pick a later time.");
+      return;
+    }
     if (!endDate) {
       Alert.alert("Missing Info", "Please select an end date.");
       return;
@@ -242,10 +256,15 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
     // 2-hour window used to auto-complete a same-day tournament at 11 am,
     // which dropped its Join/Manage tabs and locked every team slot before
     // the host had even finished setting it up.)
-    const defaultStartTime = "09:00";
+    // Same as saving "Select Time" on the tournament's detail page: End Time
+    // is stored as picked; a multi-day tournament keeps its End Date, a
+    // single-day one only runs into the next day if Start→End crosses
+    // midnight.
+    const dailyHoursValue = dailyHoursForWindow(startTime, endTime);
+    const dayEnd = addMinutesWithOverflow(startTime, diffMinutes(startTime, endTime));
     const isMultiDay = !!endDate && endDate !== startDate;
-    const endDateValue = isMultiDay ? endDate : null;
-    const endTimeValue = "23:59:59";
+    const endDateValue = isMultiDay ? endDate : dayEnd.daysOverflow > 0 ? addDays(startDate, dayEnd.daysOverflow) : null;
+    const endTimeValue = `${endTime}:00`;
 
     const teamNames = Array.from({ length: teams }, (_, i) => `Team ${indexToLetters(i)}`);
     let navigatedAway = false;
@@ -261,7 +280,7 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
         customVenueLng: location?.kind === "manual" ? location.lng : null,
         gameDate: startDate,
         endDate: endDateValue,
-        startTime: `${defaultStartTime}:00`,
+        startTime: `${startTime}:00`,
         endTime: endTimeValue,
         maxPlayers: teams * perTeam,
         skillLevel: null,
@@ -273,7 +292,7 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
         numberOfTeams: teams,
         playersPerTeam: perTeam,
         tournamentFormat,
-        dailyHours: null,
+        dailyHours: dailyHoursValue,
         poolQualifiersPerGroup: tournamentFormat === "POOL" ? 2 : null,
         season: null,
       });
@@ -399,6 +418,13 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
           </View>
         </View>
 
+        <BrandLabel required style={{ marginTop: 14 }}>Time</BrandLabel>
+        <BrandInputBox icon="time-outline" onPress={() => setTimePickerVisible(true)}>
+          <Text numberOfLines={1} style={{ fontSize: 13.5, color: startTime && endTime ? colors.ink : colors.muted }}>
+            {startTime && endTime ? `${formatTime12(startTime)} – ${formatTime12(endTime)}` : "Select Time"}
+          </Text>
+        </BrandInputBox>
+
         <BrandLabel required style={{ marginTop: 14 }}>Tournament Type</BrandLabel>
         <BrandSegRow>
           {FORMAT_OPTIONS.map((f) => (
@@ -445,6 +471,18 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
         onClose={() => setLocationModalVisible(false)}
         sportId={sportId}
         onConfirm={(result) => setLocation(result)}
+      />
+      <SelectTimeRangeModal
+        visible={timePickerVisible}
+        onClose={() => setTimePickerVisible(false)}
+        initialStartTime={startTime ?? "09:00"}
+        initialEndTime={endTime ?? "10:00"}
+        description="Set your tournament's start time and end time."
+        onConfirm={(start, end) => {
+          setStartTime(start);
+          setEndTime(end);
+          setTimePickerVisible(false);
+        }}
       />
       <CalendarPickerModal
         visible={startDatePickerVisible}
