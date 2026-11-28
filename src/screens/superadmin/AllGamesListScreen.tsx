@@ -2,13 +2,13 @@ import PullToRefresh from "../../components/PullToRefresh";
 import { useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
-import { View, Text, Pressable, FlatList, Alert } from "react-native";
+import { View, Text, Pressable, FlatList, Alert, ActivityIndicator } from "react-native";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
-import { useAllGames, useDeleteGameAsSuperadmin } from "../../hooks/useSuperadmin";
+import { useAllGames, useDeleteGameAsSuperadmin, useDeleteAllAsSuperadmin } from "../../hooks/useSuperadmin";
 import { useUnreadNotificationCount } from "../../hooks/useNotifications";
 import { useAuthStore } from "../../store/authStore";
 import { colors } from "../../constants/theme";
@@ -31,6 +31,7 @@ export default function AllGamesListScreen() {
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
   const { data: unreadCount } = useUnreadNotificationCount(userId);
+  const deleteAll = useDeleteAllAsSuperadmin("games");
   const [search, setSearch] = useState("");
   const { data: games, isLoading, refetch, isRefetching } = useAllGames(search || undefined);
   const deleteGame = useDeleteGameAsSuperadmin();
@@ -65,6 +66,12 @@ export default function AllGamesListScreen() {
             <Text className="font-bold" style={{ fontSize: 10.5, letterSpacing: 1.5, color: colors.blaze }}>SUPERADMIN</Text>
             <Text numberOfLines={1} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 24, color: "#FFFFFF", textTransform: "uppercase" }}>All Games</Text>
           </View>
+          {/* Delete every entry of this tab (asks twice). */}
+          {deleteAll.running ? (
+            <ActivityIndicator color={colors.danger} style={{ width: 40 }} />
+          ) : (
+            <BrandIconButton icon="trash-outline" accessibilityLabel="Delete all" onPress={deleteAll.start} />
+          )}
           <BrandIconButton icon="notifications-outline" accessibilityLabel="Notifications" badge={unreadCount || null} onPress={() => navigation.navigate("AdminNotifications")} />
           <SuperAdminSignOutPill />
         </View>
