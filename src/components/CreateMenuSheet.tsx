@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Animated, Modal, PanResponder, View, Text, Pressable, ScrollView, useWindowDimensions, type ImageSourcePropType } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -146,21 +146,27 @@ export default function CreateMenuSheet({
   }, [step, visible]);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  useEffect(() => {
-    if (visible) dragY.setValue(0);
+  // Every open starts with the sheet in place (also after a swipe-close).
+  useLayoutEffect(() => {
+    if (visible) {
+      dragY.stopAnimation();
+      dragY.setValue(0);
+    }
   }, [visible, dragY]);
+  // JS-driven (not native) so the sheet's touch areas always match where it
+  // is drawn — a native-driven drag left the X untappable after a swipe-close.
   const dragHandlers = useMemo(
     () => ({
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_: unknown, g: { dy: number }) => dragY.setValue(Math.max(0, g.dy)),
       onPanResponderRelease: (_: unknown, g: { dy: number; vy: number }) => {
         if (g.dy > 110 || g.vy > 1.1) {
-          Animated.timing(dragY, { toValue: height, duration: 180, useNativeDriver: true }).start(() => onCloseRef.current());
+          Animated.timing(dragY, { toValue: height, duration: 180, useNativeDriver: false }).start(() => onCloseRef.current());
         } else {
-          Animated.spring(dragY, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+          Animated.spring(dragY, { toValue: 0, useNativeDriver: false, bounciness: 4 }).start();
         }
       },
-      onPanResponderTerminate: () => Animated.spring(dragY, { toValue: 0, useNativeDriver: true }).start(),
+      onPanResponderTerminate: () => Animated.spring(dragY, { toValue: 0, useNativeDriver: false }).start(),
     }),
     [dragY, height]
   );
@@ -226,6 +232,9 @@ export default function CreateMenuSheet({
             </Text>
           </View>
           <Pressable
+            // Closes on touch, so the tap can never be lost to the swipe.
+            onPressIn={onClose}
+            // Screen readers activate with onPress.
             onPress={onClose}
             className="items-center justify-center"
             style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceRaised }}
