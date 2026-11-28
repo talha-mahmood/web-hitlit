@@ -6,7 +6,8 @@ import { colors, heroShadow, primaryButtonShadow } from "../constants/theme";
 import GradientFill from "./GradientFill";
 import { BrandInputBox, BrandLabel } from "./BrandForm";
 import LocationChoiceModal from "./LocationChoiceModal";
-import { DAYS, TIME_SLOTS, isTimeSlotPast } from "../lib/gameFormHelpers";
+import SelectTimeRangeModal from "./SelectTimeRangeModal";
+import { DAYS, TIME_SLOTS, isTimeSlotPast, formatTime12 } from "../lib/gameFormHelpers";
 
 // Manual per-match scheduling — no automatic conflict-checking against
 // venue slot/pitch availability, just "when (and optionally where) did you
@@ -37,6 +38,10 @@ export default function SetMatchTimeModal({
   const insets = useSafeAreaInsets();
   const [dateIso, setDateIso] = useState(DAYS[0].iso);
   const [timeValue, setTimeValue] = useState<string | null>(null);
+  // Shown with the start time in the Time field (same as Create Game); the
+  // match keeps its start time only.
+  const [endTimeValue, setEndTimeValue] = useState<string | null>(null);
+  const [timePickerVisible, setTimePickerVisible] = useState(false);
   const [venueName, setVenueName] = useState("");
   const [locationModalVisible, setLocationModalVisible] = useState(false);
 
@@ -47,15 +52,17 @@ export default function SetMatchTimeModal({
       const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       setDateIso(iso);
       setTimeValue(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`);
+      setEndTimeValue(`${String((d.getHours() + 1) % 24).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`);
     } else {
       setDateIso(DAYS[0].iso);
       setTimeValue(null);
+      setEndTimeValue(null);
     }
+    setTimePickerVisible(false);
     setVenueName(initialVenueName ?? "");
   }, [visible, initialIso, initialVenueName]);
 
-  const availableTimes = TIME_SLOTS.filter((t) => !isTimeSlotPast(dateIso, t.value));
-  const canConfirm = !!timeValue && availableTimes.some((t) => t.value === timeValue);
+  const canConfirm = !!timeValue && !isTimeSlotPast(dateIso, timeValue);
 
   const handleConfirm = () => {
     if (!canConfirm || !timeValue) return;
@@ -91,7 +98,10 @@ export default function SetMatchTimeModal({
                     key={d.iso}
                     onPress={() => {
                       setDateIso(d.iso);
-                      if (timeValue && isTimeSlotPast(d.iso, timeValue)) setTimeValue(null);
+                      if (timeValue && isTimeSlotPast(d.iso, timeValue)) {
+                        setTimeValue(null);
+                        setEndTimeValue(null);
+                      }
                     }}
                   >
                     {selected ? (
@@ -110,25 +120,21 @@ export default function SetMatchTimeModal({
               })}
             </ScrollView>
 
-            <Text className="text-ink text-xs font-bold mt-4 mb-2">Time</Text>
-            <View className="flex-row flex-wrap" style={{ gap: 8 }}>
-              {availableTimes.map((t) => {
-                const selected = timeValue === t.value;
-                return (
-                  <Pressable key={t.value} onPress={() => setTimeValue(t.value)}>
-                    {selected ? (
-                      <GradientFill className="px-3.5 py-2.5 rounded-2xl">
-                        <Text className="text-sm font-medium text-jazba-white">{t.label}</Text>
-                      </GradientFill>
-                    ) : (
-                      <View className="px-3.5 py-2.5 rounded-2xl" style={{ borderWidth: 1.5, borderColor: colors.border }}>
-                        <Text className="text-sm font-medium text-ink">{t.label}</Text>
-                      </View>
-                    )}
-                  </Pressable>
-                );
-              })}
-            </View>
+            {/* Time — same field as Create Game: tap to pick a start and end
+                time on the wheel picker. */}
+            <BrandLabel required style={{ marginTop: 14 }}>Time</BrandLabel>
+            <BrandInputBox icon="time-outline" onPress={() => setTimePickerVisible(true)}>
+              <Text numberOfLines={1} style={{ fontSize: 13.5, color: timeValue ? colors.ink : colors.muted }}>
+                {timeValue
+                  ? endTimeValue
+                    ? `${formatTime12(timeValue)} – ${formatTime12(endTimeValue)}`
+                    : formatTime12(timeValue)
+                  : "Select Time"}
+              </Text>
+            </BrandInputBox>
+            {timeValue && isTimeSlotPast(dateIso, timeValue) ? (
+              <Text className="text-xs mt-1.5" style={{ color: colors.danger }}>This time has already passed — pick a later time.</Text>
+            ) : null}
 
             <BrandLabel style={{ marginTop: 14 }}>Venue (optional)</BrandLabel>
             <BrandInputBox
@@ -168,7 +174,18 @@ export default function SetMatchTimeModal({
         </View>
       </View>
 
-      {/* Rendered inside this Modal so it opens on top of the sheet on iOS. */}
+      {/* Rendered inside this Modal so they open on top of the sheet on iOS. */}
+      <SelectTimeRangeModal
+        visible={timePickerVisible}
+        onClose={() => setTimePickerVisible(false)}
+        initialStartTime={timeValue ?? "09:00"}
+        initialEndTime={endTimeValue ?? "10:00"}
+        onConfirm={(start, end) => {
+          setTimeValue(start);
+          setEndTimeValue(end);
+          setTimePickerVisible(false);
+        }}
+      />
       <LocationChoiceModal
         visible={locationModalVisible}
         onClose={() => setLocationModalVisible(false)}
