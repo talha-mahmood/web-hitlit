@@ -30,10 +30,9 @@ import { MatchRow, formatMatchSchedule } from "./TournamentMatchesScreen";
 import SetMatchTimeModal from "../../components/SetMatchTimeModal";
 import { useAuthStore } from "../../store/authStore";
 import { useProfileStore } from "../../store/profileStore";
-import { colors, cardShadow, primaryButtonShadow } from "../../constants/theme";
+import { colors, cardShadow } from "../../constants/theme";
 import CreateTeamModal from "../../components/CreateTeamModal";
 import RenameTeamModal from "../../components/RenameTeamModal";
-import SelectJoinTeamModal, { type JoinableTeam } from "../../components/SelectJoinTeamModal";
 import InviteUsersModal from "../../components/InviteUsersModal";
 import AddManualMemberModal from "../../components/AddManualMemberModal";
 import SelectScorerModal, { type ScorerCandidate } from "../../components/SelectScorerModal";
@@ -279,14 +278,26 @@ function TeamCard({
     (team.status === "FORMING" || team.status === "PENDING_HOST_APPROVAL") &&
     !rosterLockedByVenue;
 
-  // "Invite a Player" — for a joined (non-host) team member only; the host
-  // invites players from Add Team instead.
-  const showInvitePlayer = !isHost && canManageRecruiting && !!onInvitePlayer;
+  // Regular (non-tournament) games get their own "Join Team" + "Invite a
+  // Player" pair on every team card, for the host and everyone else alike.
+  const isGameCard = noun === "game";
+  // "Join Team" (games only) — straight onto this team, same one-tap join
+  // as before; hidden once the user is on a team already (leave it first).
+  const showJoinTeam = isGameCard && canJoinTeam && !gameClosed && !!onJoinTeam;
+  // "Invite a Player" — in a tournament, for a joined (non-host) team member
+  // only (the host invites players from Add Team instead). In a game, the
+  // host gets it on every team card too. Anyone else only on the team
+  // they've joined — tournament_team_invites_insert_member only lets the
+  // game's creator or a team's own joined members send a team invite.
+  const showInvitePlayer = (isGameCard || !isHost) && canManageRecruiting && !gameClosed && !!onInvitePlayer;
+  // On a game card it sits next to "Join Team"; "Add Team" goes on its own row.
+  const inviteInJoinRow = isGameCard && showInvitePlayer;
   // "Add Team" — claim this still-empty slot with one of my own teams.
   // Shown to the host and to everyone else alike (it replaced the old
   // individual "Join Team" button), same flow for both.
+  // Tournaments only — a regular game's team cards don't offer it.
   const showAddTeam =
-    isEmpty && !!onAddTeam && isRosterEditable && !isTeamFull && !gameClosed && (isHost ? canManageRecruiting : true);
+    !isGameCard && isEmpty && !!onAddTeam && isRosterEditable && !isTeamFull && !gameClosed && (isHost ? canManageRecruiting : true);
 
   const chatButton = isJoinedMember ? (
     <Pressable
@@ -447,9 +458,7 @@ function TeamCard({
             </View>
           )}
           {/* The tournament host no longer gets a per-card "Create Team"
-              here — they use "Add Myself" in the header (any non-full team,
-              picked from one dropdown) instead of a bulk squad-register
-              button on every empty card. */}
+              here — no bulk squad-register button on every empty card. */}
         </View>
       )}
 
@@ -470,9 +479,32 @@ function TeamCard({
           (instant invite, approved from their Notifications), or (only
           while the team is still completely empty) claiming the whole slot
           at once with one of my own team-type groups. */}
-      {(showInvitePlayer || showAddTeam) && (
+      {(showJoinTeam || inviteInJoinRow) && (
         <View className="flex-row mt-3" style={{ gap: 8 }}>
-          {showInvitePlayer && (
+          {showJoinTeam && (
+            <Pressable onPress={onJoinTeam} disabled={disabled} className="flex-1">
+              <GradientFill className="flex-row items-center justify-center rounded-full py-3" style={{ gap: 6 }}>
+                <Ionicons name="enter-outline" size={15} color="white" />
+                <Text className="text-jazba-white font-bold text-xs">Join Team</Text>
+              </GradientFill>
+            </Pressable>
+          )}
+          {inviteInJoinRow && (
+            <Pressable
+              onPress={onInvitePlayer}
+              disabled={disabled}
+              className="flex-1 flex-row items-center justify-center rounded-full border border-primary py-3"
+              style={{ gap: 6 }}
+            >
+              <Ionicons name="person-add-outline" size={15} color={colors.primary} />
+              <Text className="text-primary font-bold text-xs">Invite a Player</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
+      {((showInvitePlayer && !inviteInJoinRow) || showAddTeam) && (
+        <View className="flex-row mt-3" style={{ gap: 8 }}>
+          {showInvitePlayer && !inviteInJoinRow && (
             <Pressable
               onPress={onInvitePlayer}
               disabled={disabled}
@@ -494,8 +526,10 @@ function TeamCard({
         </View>
       )}
       {/* Host-only — invite a whole app team into this empty slot (next to
-          "Add Team"), or the pending invite with a way to take it back. */}
-      {isHost && canManageRecruiting && isEmpty && (invitedTeamName || onInviteTeam) && (
+          "Add Team"), or the pending invite with a way to take it back. A
+          regular game no longer offers "Invite Team", but an invite sent
+          before that still shows here so it can be cancelled. */}
+      {isHost && canManageRecruiting && isEmpty && (invitedTeamName || (onInviteTeam && !isGameCard)) && (
         invitedTeamName ? (
           <View className="flex-row items-center rounded-xl px-3 py-2.5 mt-2" style={{ backgroundColor: colors.primaryLight, gap: 8 }}>
             <Ionicons name="time-outline" size={16} color={colors.primaryDark} />
@@ -966,7 +1000,6 @@ export default function TournamentTeamsSection({
   // included, can join, invite, fill, or manually add a player anymore.
   const isCompleted = game.status === "COMPLETED";
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [showJoinTeamModal, setShowJoinTeamModal] = useState(false);
   const [invitePlayerTeamId, setInvitePlayerTeamId] = useState<string | null>(null);
   const [addManuallyTeamId, setAddManuallyTeamId] = useState<string | null>(null);
   const [addingManually, setAddingManually] = useState(false);
@@ -1043,21 +1076,6 @@ export default function TournamentTeamsSection({
       .filter((m) => m.status === "JOINED" && m.user_id)
       .map((m) => m.user_id as string)
   );
-  // "Add Myself" — every active team with an open slot, offered to the host
-  // only while they don't already have a team of their own in this
-  // tournament (see myTeam above; leaving one makes this available again).
-  const joinableTeams: JoinableTeam[] = activeTeams
-    .filter((t) => {
-      const joinedCount = t.tournament_team_members.filter((m) => m.status === "JOINED").length;
-      return requiredSize <= 0 || joinedCount < requiredSize;
-    })
-    .map((t) => ({
-      id: t.id,
-      name: t.name,
-      joinedCount: t.tournament_team_members.filter((m) => m.status === "JOINED").length,
-      requiredSize,
-    }));
-
   const handleLeave = (teamId: string) => {
     if (!userId) return;
     Alert.alert("Leave Team", "Are you sure you want to leave this team?", [
@@ -1123,19 +1141,8 @@ export default function TournamentTeamsSection({
     );
   };
 
-  const handleAddMyself = (teamId: string) => {
-    if (!userId) return;
-    requestToJoinTeam.mutate(
-      { teamId, userId },
-      {
-        onSuccess: () => setShowJoinTeamModal(false),
-        onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not join this team.")),
-      }
-    );
-  };
-
-  // A non-host's plain "Join Team" tap, straight from that team's own card
-  // (no picker needed — the card it's on is the team being joined).
+  // A plain "Join Team" tap, straight from that team's own card (no picker
+  // needed — the card it's on is the team being joined).
   const handleJoinTeam = (teamId: string) => {
     if (!userId) return;
     requestToJoinTeam.mutate(
@@ -1181,28 +1188,6 @@ export default function TournamentTeamsSection({
           Teams ({activeTeams.length}/{requiredTeams || "—"})
         </Text>
         <View className="flex-row" style={{ gap: 8 }}>
-          {/* The host can add themselves straight onto any existing,
-              not-yet-full team — hidden again once they're already on one
-              (see myTeam); leaving that team brings this back. */}
-          {isHost && !myTeam && !isCompleted && (
-            <Pressable onPress={() => setShowJoinTeamModal(true)} style={primaryButtonShadow}>
-              <GradientFill
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  borderRadius: 999,
-                  paddingHorizontal: 16,
-                  paddingVertical: 10,
-                  gap: 6,
-                }}
-              >
-                <Ionicons name="person-add-outline" size={16} color="white" />
-                <Text className="text-jazba-white text-sm font-bold">Add Myself</Text>
-              </GradientFill>
-            </Pressable>
-          )}
           {canCreateTeam && (
             <Pressable onPress={() => setShowCreateModal(true)}>
               <GradientFill className="flex-row items-center rounded-[10px] px-3 py-1.5" style={{ gap: 4 }}>
@@ -1293,15 +1278,6 @@ export default function TournamentTeamsSection({
         }}
       />
 
-      {isHost && (
-        <SelectJoinTeamModal
-          visible={showJoinTeamModal}
-          onClose={() => setShowJoinTeamModal(false)}
-          teams={joinableTeams}
-          submitting={requestToJoinTeam.isPending}
-          onSelect={handleAddMyself}
-        />
-      )}
 
       <InviteUsersModal
         visible={!!invitePlayerTeamId}

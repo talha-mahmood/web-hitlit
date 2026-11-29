@@ -29,7 +29,7 @@ import { useSports } from "../../hooks/useSports";
 import { isCricketFamily } from "../../lib/api/sports";
 import { useVenues } from "../../hooks/useVenues";
 import { useCreateGame } from "../../hooks/useGames";
-import { createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
+import { addHostToFirstTeam, createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
 import { createPools } from "../../lib/api/tournamentPools";
 import { generateMatches, generatePoolMatches } from "../../lib/api/tournamentMatches";
 import { useAuthStore } from "../../store/authStore";
@@ -777,7 +777,9 @@ export default function CreateGameScreen() {
         // Regular games skip the "create a team" step entirely — both teams
         // already exist the moment the game is created, ready to be joined
         // (individually or filled with a squad) right away.
-        await createTournamentTeamPlaceholders(game.id, ["Team A", "Team B"]);
+        const gameTeams = await createTournamentTeamPlaceholders(game.id, ["Team A", "Team B"]);
+        // The host starts out on Team A.
+        await addHostToFirstTeam(gameTeams, userId);
       }
       // The icon bucket's RLS requires the game to already exist (it checks
       // creator_id via the game row), so the upload can only happen after

@@ -19,7 +19,7 @@ import { isCricketFamily } from "../../lib/api/sports";
 import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter, TITLE_MAX_LENGTH } from "../../lib/nameValidation";
 import { PLAYERS_PER_TEAM_OPTIONS, MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL, addMinutesWithOverflow, addDays, diffMinutes, dailyHoursForWindow, isTimeSlotPast, formatTime12 } from "../../lib/gameFormHelpers";
 import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
-import { createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
+import { addHostToFirstTeam, createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import type { ImagePickerAsset } from "expo-image-picker";
 import { useQueryClient } from "@tanstack/react-query";
@@ -272,7 +272,10 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
       navigatedAway = true;
       onClose();
 
-      await createTournamentTeamPlaceholders(game.id, ["Team A", "Team B"]);
+      const gameTeams = await createTournamentTeamPlaceholders(game.id, ["Team A", "Team B"]);
+      // The host starts out on Team A.
+      await addHostToFirstTeam(gameTeams, userId);
+      queryClient.invalidateQueries({ queryKey: ["tournamentTeams", game.id] });
     } catch (err) {
       Alert.alert(
         "Error",
