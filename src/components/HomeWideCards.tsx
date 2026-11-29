@@ -117,12 +117,16 @@ export function HomeSquadCard({
   onChallenge,
   challengePending = false,
   onCancelChallenge,
+  onJoin,
 }: {
   squad: SquadListItem;
   currentUserId?: string;
   myGender?: string | null;
   onPress: () => void;
   distanceLabel?: string;
+  // Sends the join request straight from the card (same as the Teams/Clubs
+  // list's own Join) — turns the "Join" pill into a tappable Blaze button.
+  onJoin?: () => void;
   onChallenge?: () => void;
   // A challenge to this squad is already pending their response — shows a
   // disabled "Pending" pill instead of the "Challenge" button until they
@@ -148,8 +152,11 @@ export function HomeSquadCard({
         : "Female Only"
       : hasJoined
         ? "Joined"
-        : "Join";
-  const statusKind: PillKind = isClosedToJoins || isGenderRestricted ? "mute" : "soft";
+        : hasRequested && onJoin
+          ? "Requested"
+          : "Join";
+  const statusKind: PillKind = isClosedToJoins || isGenderRestricted || statusLabel === "Requested" ? "mute" : "soft";
+  const canJoinFromCard = !!onJoin && statusLabel === "Join";
 
   return (
     <Bouncy
@@ -211,6 +218,14 @@ export function HomeSquadCard({
             >
               <BrandPill label="Challenge" kind="pri" />
             </Pressable>
+          ) : canJoinFromCard ? (
+            <Pressable
+              onPress={(event) => { event.stopPropagation(); onJoin?.(); }}
+              accessibilityRole="button"
+              accessibilityLabel={`Join ${squad.name}`}
+            >
+              <BrandPill label="Join" kind="pri" />
+            </Pressable>
           ) : (
             <BrandPill label={statusLabel} kind={statusKind} />
           )}
@@ -228,11 +243,14 @@ export function HomeEventCard({
   currentUserId,
   myGender,
   onPress,
+  onJoin,
 }: {
   event: EventListItem;
   currentUserId?: string;
   myGender?: string | null;
   onPress: () => void;
+  // Same inline join as the Events list — makes "Join" a tappable Blaze button.
+  onJoin?: () => void;
 }) {
   const active = event.event_members.filter((m) => m.status === "ACTIVE");
   const isClosedToJoins = event.join_requests_blocked;
@@ -249,8 +267,11 @@ export function HomeEventCard({
         : "Female Only"
       : hasJoined
         ? "Joined"
-        : "Join";
-  const statusKind: PillKind = isClosedToJoins || isGenderRestricted ? "mute" : "soft";
+        : hasRequested && onJoin
+          ? "Requested"
+          : "Join";
+  const statusKind: PillKind = isClosedToJoins || isGenderRestricted || statusLabel === "Requested" ? "mute" : "soft";
+  const canJoinFromCard = !!onJoin && statusLabel === "Join";
 
   return (
     <Bouncy
@@ -275,7 +296,17 @@ export function HomeEventCard({
             people={active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }))}
             size={24}
           />
-          <BrandPill label={statusLabel} kind={statusKind} />
+          {canJoinFromCard ? (
+            <Pressable
+              onPress={(e) => { e.stopPropagation(); onJoin?.(); }}
+              accessibilityRole="button"
+              accessibilityLabel={`Join ${event.name}`}
+            >
+              <BrandPill label="Join" kind="pri" />
+            </Pressable>
+          ) : (
+            <BrandPill label={statusLabel} kind={statusKind} />
+          )}
         </View>
       </View>
     </Bouncy>
@@ -332,10 +363,16 @@ export function HomeGameRowCard({
   game,
   distanceKm,
   onPress,
+  currentUserId,
+  onJoin,
 }: {
   game: GameListItem;
   distanceKm: number | null;
   onPress: () => void;
+  currentUserId?: string;
+  // Games only (not tournaments): shows a tappable Blaze "Join" button
+  // while there's still room and the user isn't playing in it yet.
+  onJoin?: () => void;
 }) {
   const isTournament = game.game_type === "TOURNAMENT";
   // True for real tournaments and for regular games created with the newer
@@ -378,6 +415,25 @@ export function HomeGameRowCard({
   const tournamentCounts = isTournament ? tournamentTeamCounts(game) : null;
   const fills = isTeamBased && !isTournament ? teamFills(game) : [];
   const dateRange = isTournament ? formatCardDateRange(game.game_date, game.end_date) : null;
+  // Games near you "Join" — never on a tournament card.
+  const hasJoinedGame =
+    !!currentUserId &&
+    (directPlayers.some((p) => p.user_id === currentUserId) ||
+      (game.tournament_teams ?? []).some(
+        (t) =>
+          t.status !== "REJECTED" &&
+          (t.tournament_team_members ?? []).some((m) => m.user_id === currentUserId && m.status === "JOINED" && !m.deleted_at)
+      ));
+  const allTeamsFull = fills.length > 0 && fills.every((f) => f.size > 0 && f.joined >= f.size);
+  const gameIsFull = isTeamBased ? game.status === "FULL" || allTeamsFull : isFull;
+  const showJoinButton = !isTournament && !!onJoin && !hasJoinedGame && !gameIsFull;
+  const pill: { label: string; kind: PillKind } = isTournament || !onJoin
+    ? { label: isTeamBased ? "View Details" : isFull ? "Full" : "Join", kind: isTeamBased ? "soft" : isFull ? "mute" : "pri" }
+    : hasJoinedGame
+      ? { label: "Joined", kind: "soft" }
+      : gameIsFull
+        ? { label: "Full", kind: "mute" }
+        : { label: "Join", kind: "pri" };
 
   return (
     <Bouncy
@@ -411,7 +467,17 @@ export function HomeGameRowCard({
             <View className="flex-row items-center flex-1" style={{ gap: 6 }}>
               <CardCountText game={game} joinedCount={joined.length} tournamentCounts={tournamentCounts} fills={fills} />
             </View>
-            <BrandPill label={isTeamBased ? "View Details" : isFull ? "Full" : "Join"} kind={isTeamBased ? "soft" : isFull ? "mute" : "pri"} />
+            {showJoinButton ? (
+              <Pressable
+                onPress={(e) => { e.stopPropagation(); onJoin?.(); }}
+                accessibilityRole="button"
+                accessibilityLabel={`Join ${game.title}`}
+              >
+                <BrandPill label="Join" kind="pri" />
+              </Pressable>
+            ) : (
+              <BrandPill label={pill.label} kind={pill.kind} />
+            )}
           </View>
         </View>
       </View>

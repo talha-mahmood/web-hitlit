@@ -19,7 +19,7 @@ export type VenuesStackParamList = {
   // real GameDetail screen), never while browsing venues from this tab.
   GameDetail: { gameId: string };
   // teamInviteId: open on the Join tab with that team-slot invite's popup.
-  TournamentMatches: { gameId: string; teamInviteId?: string };
+  TournamentMatches: { gameId: string; teamInviteId?: string; initialTab?: "JOIN" };
 };
 
 const Stack = createNativeStackNavigator<VenuesStackParamList>();

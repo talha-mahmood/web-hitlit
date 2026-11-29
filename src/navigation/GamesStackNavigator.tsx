@@ -51,7 +51,7 @@ export type GamesStackParamList = {
   TeamChat: { teamId: string; teamName?: string; sportName?: string };
   EditGame: { gameId: string };
   // teamInviteId: open on the Join tab with that team-slot invite's popup.
-  TournamentMatches: { gameId: string; teamInviteId?: string };
+  TournamentMatches: { gameId: string; teamInviteId?: string; initialTab?: "JOIN" };
   TournamentTeamDetail: { gameId: string; teamId: string };
   AddTeam: AddTeamParams;
   CreateSquad: CreateSquadRouteParams;

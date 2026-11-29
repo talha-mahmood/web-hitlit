@@ -33,7 +33,7 @@ export type SquadsStackParamList = {
   // the bottom tab bar's highlight over to Games.
   GameDetail: { gameId: string };
   // teamInviteId: open on the Join tab with that team-slot invite's popup.
-  TournamentMatches: { gameId: string; teamInviteId?: string };
+  TournamentMatches: { gameId: string; teamInviteId?: string; initialTab?: "JOIN" };
   LiveScoring: { matchId: string; teamAName?: string; teamBName?: string };
   FullScorecard: { matchId: string };
   PadelLiveScoring: { matchId: string };

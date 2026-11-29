@@ -14,8 +14,9 @@ import type { MainTabParamList } from "../../navigation/MainTabNavigator";
 import { useProfileStore } from "../../store/profileStore";
 import { useSports } from "../../hooks/useSports";
 import { useGames } from "../../hooks/useGames";
-import { useSquads, useTeamChallenges, useConfirmCancelChallengeTo } from "../../hooks/useSquads";
-import { useEvents } from "../../hooks/useEvents";
+import { useSquads, useTeamChallenges, useConfirmCancelChallengeTo, useJoinSquad } from "../../hooks/useSquads";
+import { useEvents, useJoinEvent } from "../../hooks/useEvents";
+import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { useVenues } from "../../hooks/useVenues";
 import { useUnreadNotificationCount } from "../../hooks/useNotifications";
 import { useDeviceLocation } from "../../hooks/useDeviceLocation";
@@ -161,6 +162,24 @@ export default function HomeScreen() {
   const qc = useQueryClient();
   const profile = useProfileStore((s) => s.profile);
   const userId = useAuthStore((s) => s.session?.user.id);
+  // "Join" on a Teams/Clubs/Events near-you card sends the join request
+  // straight away — the same inline join the Teams/Clubs and Events lists use.
+  const joinSquad = useJoinSquad();
+  const joinEvent = useJoinEvent();
+  const handleJoinSquad = (squad: SquadListItem) => {
+    if (!userId || joinSquad.isPending) return;
+    joinSquad.mutate(
+      { squadId: squad.id, userId, skillLevel: null, location: "" },
+      { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")) }
+    );
+  };
+  const handleJoinEvent = (event: EventListItem) => {
+    if (!userId || joinEvent.isPending) return;
+    joinEvent.mutate(
+      { eventId: event.id, userId, location: "" },
+      { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")) }
+    );
+  };
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
   const themePreference = useThemeStore((s) => s.preference);
@@ -589,6 +608,7 @@ export default function HomeScreen() {
                 squad={item}
                 currentUserId={userId}
                 myGender={profile?.gender}
+                onJoin={() => handleJoinSquad(item)}
                 onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
               />
             </View>
@@ -610,6 +630,7 @@ export default function HomeScreen() {
                 squad={item}
                 currentUserId={userId}
                 myGender={profile?.gender}
+                onJoin={() => handleJoinSquad(item)}
                 onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
               />
             </View>
@@ -637,6 +658,19 @@ export default function HomeScreen() {
                   qc.setQueryData(["game", item.id], toPlaceholderGameDetail(item));
                   qc.invalidateQueries({ queryKey: ["game", item.id] });
                   navigation.navigate("TournamentMatches", { gameId: item.id });
+                } else {
+                  navigation.navigate("GameDetail", { gameId: item.id });
+                }
+              }}
+              currentUserId={userId}
+              onJoin={() => {
+                // A team-based game opens straight on its Join tab to pick
+                // Team A or Team B; an older flat-list game joins from its
+                // detail page, same as tapping the card.
+                if (item.number_of_teams != null) {
+                  qc.setQueryData(["game", item.id], toPlaceholderGameDetail(item));
+                  qc.invalidateQueries({ queryKey: ["game", item.id] });
+                  navigation.navigate("TournamentMatches", { gameId: item.id, initialTab: "JOIN" });
                 } else {
                   navigation.navigate("GameDetail", { gameId: item.id });
                 }
@@ -686,6 +720,7 @@ export default function HomeScreen() {
                 event={item}
                 currentUserId={userId}
                 myGender={profile?.gender}
+                onJoin={() => handleJoinEvent(item)}
                 onPress={() => navigation.navigate("EventDetail", { eventId: item.id })}
               />
             </View>

@@ -1435,7 +1435,9 @@ export default function TournamentHubScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const gameId = params.gameId;
-  const [activeTab, setActiveTab] = useState<HubTab>("HOME");
+  // Home's "Join" on a Games near you card opens straight on the JOIN tab
+  // (falls back to HOME below if that tab isn't shown for this game).
+  const [activeTab, setActiveTab] = useState<HubTab>(params.initialTab ?? "HOME");
 
   const userId = useAuthStore((s) => s.session?.user.id);
   const { data: game } = useGameDetail(gameId);

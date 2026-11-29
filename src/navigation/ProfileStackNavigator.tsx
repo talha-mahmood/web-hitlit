@@ -56,7 +56,7 @@ export type ProfileStackParamList = {
   TeamChat: { teamId: string; teamName?: string };
   EditGame: { gameId: string };
   // teamInviteId: open on the Join tab with that team-slot invite's popup.
-  TournamentMatches: { gameId: string; teamInviteId?: string };
+  TournamentMatches: { gameId: string; teamInviteId?: string; initialTab?: "JOIN" };
   TournamentTeamDetail: { gameId: string; teamId: string };
   SquadDetail: { squadId: string; initialTab?: "manage"; showChallengeCta?: boolean };
   SquadChat: { squadId: string; squadName?: string };
