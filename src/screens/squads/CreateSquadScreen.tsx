@@ -250,7 +250,9 @@ export default function CreateSquadScreen() {
           Alert.alert("Image not uploaded", getFriendlyErrorMessage(iconErr, `Your ${noun.toLowerCase()} was created, but the cover image couldn't be uploaded.`));
         }
       }
-      await savePaymentDetailsAfterCreate("squad", squad.id, paymentDetails, noun.toLowerCase());
+      if (groupType !== "team") {
+        await savePaymentDetailsAfterCreate("squad", squad.id, paymentDetails, noun.toLowerCase());
+      }
       if (params?.returnTo) {
         navigation.replace("AddTeam", { ...params.returnTo, squadId: squad.id });
       } else {
@@ -405,10 +407,13 @@ export default function CreateSquadScreen() {
           </View>
         )}
 
-        <View style={{ marginTop: 6 }}>
-          <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} compact />
-          <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} compact />
-        </View>
+        {/* Entry fee + payment details: clubs and training camps only, not teams. */}
+        {groupType !== "team" && (
+          <View style={{ marginTop: 6 }}>
+            <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} compact />
+            <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} compact />
+          </View>
+        )}
 
         <Pressable
           onPress={handleCreate}

@@ -1051,7 +1051,9 @@ export default function SquadDetailScreen() {
 
         {/* Description */}
         {/* Payment details + receipts (only when the host added payment details). */}
-        <PaymentSection entityType="squad" entityId={squad.id} viewerKey={`${hasJoined}-${hasRequested}`} />
+        {squad.group_type !== "team" && (
+          <PaymentSection entityType="squad" entityId={squad.id} viewerKey={`${hasJoined}-${hasRequested}`} />
+        )}
 
         {(!!squad.description || canManage) && (
           <View className="px-3.5 mt-6">
