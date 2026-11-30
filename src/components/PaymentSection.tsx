@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { View, Text, Pressable, Alert, Modal, ActivityIndicator, type StyleProp, type ViewStyle } from "react-native";
+import { useRef, useState, type ReactNode } from "react";
+import { View, Text, Pressable, Alert, Modal, ActivityIndicator, ScrollView, type StyleProp, type ViewStyle } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -122,6 +122,71 @@ function ReceiptImage({ uri, onPress }: { uri: string; onPress: () => void }) {
         <Text style={{ color: "#FFFFFF", fontSize: 11 }} className="font-bold">View</Text>
       </View>
     </Pressable>
+  );
+}
+
+const RECEIPT_CARD_WIDTH = 250;
+const RECEIPT_CARD_GAP = 10;
+
+function ScrollArrow({ side, enabled, onPress }: { side: "left" | "right"; enabled: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!enabled}
+      accessibilityRole="button"
+      accessibilityLabel={side === "left" ? "Scroll left" : "Scroll right"}
+      hitSlop={6}
+      className="bg-surface border border-border items-center justify-center"
+      style={{
+        position: "absolute",
+        top: 110,
+        [side]: -6,
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        opacity: enabled ? 1 : 0.4,
+        zIndex: 2,
+        ...cardShadow,
+      }}
+    >
+      <Ionicons name={side === "left" ? "chevron-back" : "chevron-forward"} size={18} color={enabled ? colors.primaryDark : colors.muted} />
+    </Pressable>
+  );
+}
+
+// Horizontal row of receipt cards with a scroll arrow on each side; an
+// arrow dims once there's nothing more to scroll that way.
+function ReceiptCarousel({ children }: { children: ReactNode }) {
+  const scrollRef = useRef<ScrollView>(null);
+  const [offset, setOffset] = useState(0);
+  const [viewWidth, setViewWidth] = useState(0);
+  const [contentWidth, setContentWidth] = useState(0);
+  const maxOffset = Math.max(0, contentWidth - viewWidth);
+  const canLeft = offset > 2;
+  const canRight = offset < maxOffset - 2;
+  const scrollBy = (dir: 1 | -1) => {
+    const next = Math.min(maxOffset, Math.max(0, offset + dir * (RECEIPT_CARD_WIDTH + RECEIPT_CARD_GAP)));
+    scrollRef.current?.scrollTo({ x: next, animated: true });
+  };
+  return (
+    <View>
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={RECEIPT_CARD_WIDTH + RECEIPT_CARD_GAP}
+        decelerationRate="fast"
+        scrollEventThrottle={16}
+        onScroll={(e) => setOffset(e.nativeEvent.contentOffset.x)}
+        onLayout={(e) => setViewWidth(e.nativeEvent.layout.width)}
+        onContentSizeChange={(w) => setContentWidth(w)}
+        contentContainerStyle={{ gap: RECEIPT_CARD_GAP, paddingVertical: 4, paddingHorizontal: 2, alignItems: "flex-start" }}
+      >
+        {children}
+      </ScrollView>
+      <ScrollArrow side="left" enabled={canLeft} onPress={() => scrollBy(-1)} />
+      <ScrollArrow side="right" enabled={canRight} onPress={() => scrollBy(1)} />
+    </View>
   );
 }
 
@@ -364,12 +429,12 @@ export default function PaymentSection({
           <Text className="text-muted font-bold" style={{ fontSize: 10.5, letterSpacing: 1.3, textTransform: "uppercase", marginBottom: 8 }}>
             Payment Receipts · {otherReceipts.length}
           </Text>
-          <View style={{ gap: 10 }}>
+          <ReceiptCarousel>
             {otherReceipts.map((r) => {
               const name = r.profiles?.full_name ?? "Player";
               const busy = reviewingId === r.id;
               return (
-                <View key={r.id} className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 12 }}>
+                <View key={r.id} className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 12, width: RECEIPT_CARD_WIDTH }}>
                   <View className="flex-row items-center" style={{ gap: 10, marginBottom: 9 }}>
                     <BrandAvatar name={name} uri={r.profiles?.avatar} size={34} />
                     <Text className="text-ink font-bold flex-1" style={{ fontSize: 13.5 }} numberOfLines={1}>{name}</Text>
@@ -405,7 +470,7 @@ export default function PaymentSection({
                 </View>
               );
             })}
-          </View>
+          </ReceiptCarousel>
         </View>
       )}
 
