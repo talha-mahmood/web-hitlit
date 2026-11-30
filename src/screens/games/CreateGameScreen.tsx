@@ -39,6 +39,8 @@ import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import type { MainTabParamList } from "../../navigation/MainTabNavigator";
 import type { Database } from "../../types/database.types";
 import { SectionLabel, PillRow } from "../../components/GameFormControls";
+import PaymentDetailsField from "../../components/PaymentDetailsField";
+import { EMPTY_PAYMENT_DETAILS, savePaymentDetailsAfterCreate, type PaymentDetailsInput } from "../../lib/api/paymentReceipts";
 import VenueSearchField from "../../components/VenueSearchField";
 import LocationMapPicker from "../../components/LocationMapPicker";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
@@ -458,6 +460,7 @@ export default function CreateGameScreen() {
   const visibility: Visibility = "public";
   const [gender, setGender] = useState<Gender>("mixed");
   const [description, setDescription] = useState("");
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsInput>(EMPTY_PAYMENT_DETAILS);
   const [entryFee, setEntryFee] = useState("0");
 
   // Scroll-linked progress tracker state — each section reports its own Y
@@ -736,6 +739,7 @@ export default function CreateGameScreen() {
       // and filling in via its existing realtime subscriptions (team slots,
       // matches, icon) rather than keeping the host staring at this
       // screen's button spinner for every one of those extra steps.
+      await savePaymentDetailsAfterCreate("game", game.id, paymentDetails, isTournament ? "tournament" : "game");
       navigation.replace("GameDetail", { gameId: game.id });
       navigatedAway = true;
       if (isTournament) {
@@ -1282,6 +1286,9 @@ export default function CreateGameScreen() {
         <Text className="text-muted text-xs mt-1">
           Add any additional details (meeting point, rules, prizes, etc.).
         </Text>
+
+        {/* Payment Details (optional) */}
+        <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
 
         {isTournament && (
           <View>

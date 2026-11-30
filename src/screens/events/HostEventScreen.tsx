@@ -23,6 +23,8 @@ import { BrandGameTile } from "../../components/BrandSportVisual";
 import { supabase } from "../../lib/supabase";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import { addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
+import PaymentDetailsField from "../../components/PaymentDetailsField";
+import { EMPTY_PAYMENT_DETAILS, savePaymentDetailsAfterCreate, type PaymentDetailsInput } from "../../lib/api/paymentReceipts";
 
 type Nav = NativeStackNavigationProp<CommunityStackParamList, "HostEvent">;
 
@@ -78,6 +80,7 @@ export default function HostEventScreen() {
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [confirmingLocation, setConfirmingLocation] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsInput>(EMPTY_PAYMENT_DETAILS);
 
   const handleConfirmMapLocation = async (lat: number, lng: number) => {
     setConfirmingLocation(true);
@@ -155,6 +158,7 @@ export default function HostEventScreen() {
           Alert.alert("Image not uploaded", getFriendlyErrorMessage(iconErr, "Your event was created, but the cover image couldn't be uploaded."));
         }
       }
+      await savePaymentDetailsAfterCreate("event", event.id, paymentDetails, "event");
       navigation.replace("EventDetail", { eventId: event.id });
     } catch (err) {
       Alert.alert("Error", getFriendlyErrorMessage(err, "Could not create event. Please try again."));
@@ -227,6 +231,10 @@ export default function HostEventScreen() {
           <UnderlineRow>
             <TapField value={location} placeholder="Tap to set location" onPress={() => setLocationModalVisible(true)} />
           </UnderlineRow>
+        </View>
+
+        <View style={{ marginTop: 6 }}>
+          <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} compact />
         </View>
 
         <Pressable

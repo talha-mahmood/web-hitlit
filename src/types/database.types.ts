@@ -841,6 +841,48 @@ export type Database = {
           },
         ]
       }
+      entity_payment_details: {
+        Row: {
+          account_number: string | null
+          account_title: string | null
+          bank_name: string | null
+          created_at: string
+          created_by: string
+          entity_id: string
+          entity_type: string
+          updated_at: string
+          wallet_account_title: string | null
+          wallet_name: string | null
+          wallet_number: string | null
+        }
+        Insert: {
+          account_number?: string | null
+          account_title?: string | null
+          bank_name?: string | null
+          created_at?: string
+          created_by?: string
+          entity_id: string
+          entity_type: string
+          updated_at?: string
+          wallet_account_title?: string | null
+          wallet_name?: string | null
+          wallet_number?: string | null
+        }
+        Update: {
+          account_number?: string | null
+          account_title?: string | null
+          bank_name?: string | null
+          created_at?: string
+          created_by?: string
+          entity_id?: string
+          entity_type?: string
+          updated_at?: string
+          wallet_account_title?: string | null
+          wallet_name?: string | null
+          wallet_number?: string | null
+        }
+        Relationships: []
+      }
       event_chat_reads: {
         Row: {
           event_id: string
@@ -2216,6 +2258,56 @@ export type Database = {
             columns: ["match_id"]
             isOneToOne: false
             referencedRelation: "padel_matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_receipts: {
+        Row: {
+          created_at: string
+          entity_id: string
+          entity_type: string
+          id: string
+          image_url: string
+          reject_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          entity_id: string
+          entity_type: string
+          id?: string
+          image_url: string
+          reject_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          entity_id?: string
+          entity_type?: string
+          id?: string
+          image_url?: string
+          reject_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_receipts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -4343,6 +4435,35 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cancel_payment_receipt: {
+        Args: { p_id: string; p_type: string }
+        Returns: undefined
+      }
+      payment_viewer_role: {
+        Args: { p_id: string; p_type: string }
+        Returns: string
+      }
+      review_payment_receipt: {
+        Args: { p_approve: boolean; p_reason: string | null; p_receipt_id: string }
+        Returns: undefined
+      }
+      save_payment_details: {
+        Args: {
+          p_account_number: string
+          p_account_title: string
+          p_bank_name: string
+          p_id: string
+          p_type: string
+          p_wallet_account_title: string
+          p_wallet_name: string
+          p_wallet_number: string
+        }
+        Returns: undefined
+      }
+      submit_payment_receipt: {
+        Args: { p_id: string; p_image_url: string; p_type: string }
+        Returns: undefined
+      }
       accept_friend_request: {
         Args: { p_request_id: string }
         Returns: undefined

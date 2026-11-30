@@ -1,4 +1,5 @@
 import PullToRefresh from "../../components/PullToRefresh";
+import PaymentSection from "../../components/PaymentSection";
 import { useState } from "react";
 import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, Modal, TextInput } from "react-native";
 import Image from "../../components/images/OptimizedImage";
@@ -860,6 +861,17 @@ export default function GameDetailScreen() {
           )}
           </View>
         </View>
+
+        {/* Payment details + receipts (only when the host added payment details). */}
+        <PaymentSection
+          entityType="game"
+          entityId={game.id}
+          viewerKey={[
+            hasJoined,
+            hasRequested,
+            ...(tournamentTeams ?? []).flatMap((t) => t.tournament_team_members.filter((m) => m.user_id === userId).map((m) => `${t.id}:${m.status}`)),
+          ].join("|")}
+        />
 
         {/* Description */}
         {!!game.description && (

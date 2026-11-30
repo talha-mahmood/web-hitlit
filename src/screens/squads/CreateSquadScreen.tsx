@@ -27,6 +27,8 @@ import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import { addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
 import type { SquadGroupType } from "../../lib/api/squads";
 import type { AddTeamParams } from "../../navigation/addTeamTypes";
+import PaymentDetailsField from "../../components/PaymentDetailsField";
+import { EMPTY_PAYMENT_DETAILS, savePaymentDetailsAfterCreate, type PaymentDetailsInput } from "../../lib/api/paymentReceipts";
 
 // This screen is registered identically in the Squads/Community/Home/Games
 // stacks (same pattern as PlayerProfile etc.) — typed against
@@ -143,6 +145,7 @@ export default function CreateSquadScreen() {
   const [startDatePickerVisible, setStartDatePickerVisible] = useState(false);
   const [endDatePickerVisible, setEndDatePickerVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsInput>(EMPTY_PAYMENT_DETAILS);
   const [imageAsset, setImageAsset] = useState<ImagePickerAsset | null>(null);
 
   const selectedSportName = sports?.find((s) => s.id === sportId)?.name ?? null;
@@ -247,6 +250,7 @@ export default function CreateSquadScreen() {
           Alert.alert("Image not uploaded", getFriendlyErrorMessage(iconErr, `Your ${noun.toLowerCase()} was created, but the cover image couldn't be uploaded.`));
         }
       }
+      await savePaymentDetailsAfterCreate("squad", squad.id, paymentDetails, noun.toLowerCase());
       if (params?.returnTo) {
         navigation.replace("AddTeam", { ...params.returnTo, squadId: squad.id });
       } else {
@@ -400,6 +404,10 @@ export default function CreateSquadScreen() {
             </View>
           </View>
         )}
+
+        <View style={{ marginTop: 6 }}>
+          <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} compact />
+        </View>
 
         <Pressable
           onPress={handleCreate}

@@ -1,4 +1,5 @@
 import { cancelScheduledFixturesForSquad } from "../../lib/api/teamChallenges";
+import PaymentSection from "../../components/PaymentSection";
 import PullToRefresh from "../../components/PullToRefresh";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
@@ -1049,6 +1050,9 @@ export default function SquadDetailScreen() {
         </View>
 
         {/* Description */}
+        {/* Payment details + receipts (only when the host added payment details). */}
+        <PaymentSection entityType="squad" entityId={squad.id} viewerKey={`${hasJoined}-${hasRequested}`} />
+
         {(!!squad.description || canManage) && (
           <View className="px-3.5 mt-6">
             <Pressable

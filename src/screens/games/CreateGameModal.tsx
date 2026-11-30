@@ -27,6 +27,8 @@ import CreateImagePickerCard, { uploadCreatedImage } from "../../components/Crea
 import { BrandGameTile } from "../../components/BrandSportVisual";
 import { supabase } from "../../lib/supabase";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
+import PaymentDetailsField from "../../components/PaymentDetailsField";
+import { EMPTY_PAYMENT_DETAILS, savePaymentDetailsAfterCreate, type PaymentDetailsInput } from "../../lib/api/paymentReceipts";
 
 type Nav = NativeStackNavigationProp<GamesStackParamList>;
 
@@ -153,6 +155,7 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
   const [timePickerVisible, setTimePickerVisible] = useState(false);
   const [playersPerTeam, setPlayersPerTeam] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsInput>(EMPTY_PAYMENT_DETAILS);
 
   const selectedSportName = sports?.find((s) => s.id === sportId)?.name ?? null;
   const isCricketSport = isCricketFamily(selectedSportName);
@@ -268,6 +271,8 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
         }
       }
 
+      await savePaymentDetailsAfterCreate("game", game.id, paymentDetails, "game");
+
       navigation.replace("TournamentMatches", { gameId: game.id });
       navigatedAway = true;
       onClose();
@@ -358,6 +363,8 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
             if (sizeIdx < playersPerTeamOptions.length - 1) setPlayersPerTeam(playersPerTeamOptions[sizeIdx + 1]);
           }}
         />
+
+        <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
       </BrandSheet>
 
       <LocationChoiceModal

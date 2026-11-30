@@ -183,7 +183,7 @@ export function HomeSquadCard({
             <Text className="text-muted flex-1" style={{ fontSize: 11.5 }} numberOfLines={1}>{distanceLabel} away</Text>
           </View>
         ) : null}
-        <View className="flex-row items-center justify-between" style={{ marginTop: 10 }}>
+        <View className="flex-row items-center justify-between" style={{ marginTop: 10, gap: 8 }}>
           {onChallenge && challengePending ? (
             // A pending challenge swaps the member photos for a small
             // "Pending" tag so it fits on one row with Cancel, keeping this
@@ -196,6 +196,7 @@ export function HomeSquadCard({
             <AvatarStack
               people={active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }))}
               size={24}
+              fit
             />
           )}
           {onChallenge && challengePending ? (
@@ -291,10 +292,11 @@ export function HomeEventCard({
             </Text>
           </View>
         </View>
-        <View className="flex-row items-center justify-between" style={{ marginTop: 10 }}>
+        <View className="flex-row items-center justify-between" style={{ marginTop: 10, gap: 8 }}>
           <AvatarStack
             people={active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }))}
             size={24}
+            fit
           />
           {canJoinFromCard ? (
             <Pressable
@@ -463,8 +465,8 @@ export function HomeGameRowCard({
             <Ionicons name="time-outline" size={12} color={colors.muted} />
             <Text className="text-muted flex-1" style={{ fontSize: 11.5 }} numberOfLines={1}>{formatCardTimeRange(game.start_time, game.end_time)}</Text>
           </View>
-          <View className="flex-row items-center justify-between" style={{ marginTop: 8 }}>
-            <View className="flex-row items-center flex-1" style={{ gap: 6 }}>
+          <View className="flex-row items-center justify-between" style={{ marginTop: 8, gap: 8 }}>
+            <View className="flex-row items-center flex-1" style={{ gap: 6, minWidth: 0 }}>
               <CardCountText game={game} joinedCount={joined.length} tournamentCounts={tournamentCounts} fills={fills} />
             </View>
             {showJoinButton ? (

@@ -28,6 +28,7 @@
 // in) rather than literal hex, purely so the screen stays readable in dark
 // mode too; nothing about the visual result in light mode changes.
 import BrandHeader from "../../components/BrandHeader";
+import PaymentSection from "../../components/PaymentSection";
 import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandGameTile } from "../../components/BrandSportVisual";
 import { useEffect, useState } from "react";
@@ -476,6 +477,15 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
     shareWithLink(buildGameShareUrl(game.id), `${game.title}${locationLine ? ` at ${locationLine}` : ""} — ${dateRange}`);
   };
 
+  // The viewer's own team/game membership — re-checks their payment
+  // receipt access the moment they join, leave or get approved.
+  const paymentViewerKey = [
+    ...(core.teamsData ?? []).flatMap((t) =>
+      t.tournament_team_members.filter((m) => m.user_id === userId).map((m) => `${t.id}:${m.status}`)
+    ),
+    ...(game.game_players ?? []).filter((p) => p.user_id === userId).map((p) => p.status),
+  ].join("|");
+
   const handleCopyCode = async () => {
     if (!game.game_code) return;
     await Clipboard.setStringAsync(game.game_code);
@@ -577,6 +587,9 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
           </View>
         </View>
       </View>
+
+      {/* Payment details + receipts (only when the host added payment details). */}
+      <PaymentSection entityType="game" entityId={game.id} viewerKey={paymentViewerKey} style={{ marginTop: 16 }} />
 
       {/* Host-only placeholder, same as "Select Time" above — a member
           sees nothing until the host has actually written one. */}

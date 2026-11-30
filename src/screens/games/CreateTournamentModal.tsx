@@ -31,6 +31,8 @@ import { BrandGameTile } from "../../components/BrandSportVisual";
 import { supabase } from "../../lib/supabase";
 import { useSelectPulse } from "../../lib/useSelectPulse";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
+import PaymentDetailsField from "../../components/PaymentDetailsField";
+import { EMPTY_PAYMENT_DETAILS, savePaymentDetailsAfterCreate, type PaymentDetailsInput } from "../../lib/api/paymentReceipts";
 import type { Database } from "../../types/database.types";
 
 type TournamentFormat = Database["public"]["Enums"]["tournament_format_type"];
@@ -196,6 +198,7 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
   const [numberOfTeams, setNumberOfTeams] = useState<number | null>(null);
   const [playersPerTeam, setPlayersPerTeam] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsInput>(EMPTY_PAYMENT_DETAILS);
 
   const selectedSportName = sports?.find((s) => s.id === sportId)?.name ?? null;
   const isCricketSport = isCricketFamily(selectedSportName);
@@ -310,6 +313,8 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
           Alert.alert("Image not uploaded", getFriendlyErrorMessage(iconErr, "Your tournament was created, but the cover image couldn't be uploaded."));
         }
       }
+
+      await savePaymentDetailsAfterCreate("game", game.id, paymentDetails, "tournament");
 
       navigation.replace("TournamentMatches", { gameId: game.id });
       navigatedAway = true;
@@ -464,6 +469,8 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
             if (sizeIdx < playersPerTeamOptions.length - 1) setPlayersPerTeam(playersPerTeamOptions[sizeIdx + 1]);
           }}
         />
+
+        <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
       </BrandSheet>
 
       <LocationChoiceModal

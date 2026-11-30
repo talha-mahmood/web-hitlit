@@ -3,6 +3,7 @@
 // rather than relabeled, since there's no non-host alternative content for
 // that slot). Route name/params are unchanged ("EventDetail", { eventId }).
 import PullToRefresh from "../../components/PullToRefresh";
+import PaymentSection from "../../components/PaymentSection";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandGameTile } from "../../components/BrandSportVisual";
@@ -494,6 +495,9 @@ function EventHomeTab({ eventId }: { eventId: string }) {
           )}
         </View>
       </View>
+
+      {/* Payment details + receipts (only when the host added payment details). */}
+      <PaymentSection entityType="event" entityId={event.id} viewerKey={`${hasJoined}-${hasRequested}`} />
 
       {(!!event.description || canManage) && (
         <View className="px-3.5 mt-6">
