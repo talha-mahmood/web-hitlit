@@ -8,6 +8,8 @@ import FieldInput from "./FieldInput";
 import { PaymentDetailsInputs } from "./PaymentDetailsField";
 import { BrandAvatar, BrandButton, BrandSheet } from "./BrandForm";
 import { BrandPill } from "./HomeWideCards";
+import { SunsetBackdrop } from "./GradientFill";
+import { OnPrimaryContext } from "../lib/fontPolyfill";
 import { colors, cardShadow } from "../constants/theme";
 import { useAuthStore } from "../store/authStore";
 import { pickImages } from "../lib/upload";
@@ -235,7 +237,7 @@ export default function PaymentSection({
       subtitle="Leave every field empty to remove payment details."
       footer={<BrandButton label="Save" onPress={() => handleSaveDetails()} loading={saveDetails.isPending} />}
     >
-      {draft && <PaymentDetailsInputs value={draft} onChange={setDraft} />}
+      {draft && <PaymentDetailsInputs value={draft} onChange={setDraft} showEntryFee />}
     </BrandSheet>
   );
 
@@ -270,6 +272,12 @@ export default function PaymentSection({
 
   const hasBank = !!(details.bank_name || details.account_title || details.account_number);
   const hasWallet = !!(details.wallet_name || details.wallet_account_title || details.wallet_number);
+  const entryFee = details.individual_entry_fee != null && details.individual_entry_fee > 0 ? details.individual_entry_fee : null;
+  const editPill = isHost ? (
+    <Pressable onPress={openEdit} hitSlop={8}>
+      <BrandPill label="Edit" kind="soft" />
+    </Pressable>
+  ) : null;
 
   const handleUpload = async () => {
     if (submitReceipt.isPending) return;
@@ -325,14 +333,37 @@ export default function PaymentSection({
 
   return (
     <View className="px-3.5 mt-6" style={style}>
+      {/* Individual Entry Fee — Blaze card above the payment details. */}
+      {entryFee !== null && (
+        <OnPrimaryContext.Provider value>
+          <View
+            className="flex-row items-center"
+            style={{ ...cardShadow, borderRadius: 18, overflow: "hidden", padding: 14, gap: 12, backgroundColor: colors.primary, marginBottom: hasBank || hasWallet ? 18 : 0 }}
+          >
+            <SunsetBackdrop radius={18} />
+            <View className="items-center justify-center" style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: "rgba(11,11,20,0.14)" }}>
+              <Ionicons name="cash-outline" size={24} color={colors.onPrimary} />
+            </View>
+            <View className="flex-1">
+              <Text className="font-bold" style={{ fontSize: 10.5, letterSpacing: 1.3, textTransform: "uppercase", color: colors.onPrimary }}>
+                Individual Entry Fee
+              </Text>
+              <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 34, lineHeight: 38, color: colors.onPrimary }} numberOfLines={1} adjustsFontSizeToFit>
+                Rs {entryFee.toLocaleString()}
+              </Text>
+              <Text className="font-semibold" style={{ fontSize: 11.5, color: colors.onPrimary }}>per player</Text>
+            </View>
+            {!(hasBank || hasWallet) && editPill}
+          </View>
+        </OnPrimaryContext.Provider>
+      )}
+
+      {(hasBank || hasWallet) && (
+      <>
       <View className="flex-row items-center mb-3" style={{ gap: 7 }}>
         <Ionicons name="wallet" size={17} color={colors.primaryDark} />
         <Text className="text-ink font-black flex-1" style={{ fontSize: 18.5 }}>Payment Details</Text>
-        {isHost && (
-          <Pressable onPress={openEdit} hitSlop={8}>
-            <BrandPill label="Edit" kind="soft" />
-          </Pressable>
-        )}
+        {editPill}
       </View>
 
       {/* Details card — Blaze border so it stands out for players. */}
@@ -379,6 +410,8 @@ export default function PaymentSection({
           )}
         </View>
       </View>
+      </>
+      )}
 
       {/* Your own receipt (non-host) */}
       {canUpload && !myReceipt && (

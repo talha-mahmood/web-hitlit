@@ -31,7 +31,7 @@ import { BrandGameTile } from "../../components/BrandSportVisual";
 import { supabase } from "../../lib/supabase";
 import { useSelectPulse } from "../../lib/useSelectPulse";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
-import PaymentDetailsField from "../../components/PaymentDetailsField";
+import PaymentDetailsField, { EntryFeeField } from "../../components/PaymentDetailsField";
 import { EMPTY_PAYMENT_DETAILS, savePaymentDetailsAfterCreate, type PaymentDetailsInput } from "../../lib/api/paymentReceipts";
 import type { Database } from "../../types/database.types";
 
@@ -470,6 +470,7 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
           }}
         />
 
+        <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} />
         <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
       </BrandSheet>
 

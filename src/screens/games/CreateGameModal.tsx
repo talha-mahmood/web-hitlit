@@ -27,7 +27,7 @@ import CreateImagePickerCard, { uploadCreatedImage } from "../../components/Crea
 import { BrandGameTile } from "../../components/BrandSportVisual";
 import { supabase } from "../../lib/supabase";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
-import PaymentDetailsField from "../../components/PaymentDetailsField";
+import PaymentDetailsField, { EntryFeeField } from "../../components/PaymentDetailsField";
 import { EMPTY_PAYMENT_DETAILS, savePaymentDetailsAfterCreate, type PaymentDetailsInput } from "../../lib/api/paymentReceipts";
 
 type Nav = NativeStackNavigationProp<GamesStackParamList>;
@@ -364,6 +364,7 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
           }}
         />
 
+        <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} />
         <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
       </BrandSheet>
 

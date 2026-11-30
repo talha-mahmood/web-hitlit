@@ -16,6 +16,8 @@ export type PaymentDetailsRow = Database["public"]["Tables"]["entity_payment_det
 export type PaymentReceiptStatus = "pending" | "approved" | "rejected";
 
 export type PaymentDetailsInput = {
+  // Whole rupees, digits only ("" = not set).
+  entryFee: string;
   bankName: string;
   accountTitle: string;
   accountNumber: string;
@@ -25,6 +27,7 @@ export type PaymentDetailsInput = {
 };
 
 export const EMPTY_PAYMENT_DETAILS: PaymentDetailsInput = {
+  entryFee: "",
   bankName: "",
   accountTitle: "",
   accountNumber: "",
@@ -44,13 +47,25 @@ export type PaymentOverview = {
   receipts: PaymentReceipt[];
 };
 
+export function parseEntryFee(value: string): number | null {
+  const n = parseInt(value.replace(/[^0-9]/g, ""), 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+// Bank account / digital wallet only (not the entry fee).
+export function hasBankOrWalletDetails(input: PaymentDetailsInput): boolean {
+  const { entryFee: _fee, ...rest } = input;
+  return Object.values(rest).some((v) => v.trim().length > 0);
+}
+
 export function hasPaymentDetails(input: PaymentDetailsInput): boolean {
-  return Object.values(input).some((v) => v.trim().length > 0);
+  return hasBankOrWalletDetails(input) || parseEntryFee(input.entryFee) !== null;
 }
 
 export function paymentDetailsToInput(row: PaymentDetailsRow | null): PaymentDetailsInput {
   if (!row) return { ...EMPTY_PAYMENT_DETAILS };
   return {
+    entryFee: row.individual_entry_fee != null && row.individual_entry_fee > 0 ? String(row.individual_entry_fee) : "",
     bankName: row.bank_name ?? "",
     accountTitle: row.account_title ?? "",
     accountNumber: row.account_number ?? "",
@@ -103,6 +118,7 @@ export async function savePaymentDetails(
     p_wallet_name: input.walletName.trim(),
     p_wallet_account_title: input.walletAccountTitle.trim(),
     p_wallet_number: input.walletNumber.trim(),
+    p_individual_entry_fee: parseEntryFee(input.entryFee),
   });
   if (error) throw error;
 }

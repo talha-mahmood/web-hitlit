@@ -3,7 +3,7 @@ import { View, Text, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import FieldInput from "./FieldInput";
 import { colors, cardShadow } from "../constants/theme";
-import { hasPaymentDetails, type PaymentDetailsInput } from "../lib/api/paymentReceipts";
+import { hasBankOrWalletDetails, type PaymentDetailsInput } from "../lib/api/paymentReceipts";
 
 // Optional "Add Payment Details" dropdown on the create pages (game,
 // tournament, event, team, club, training camp) — and the host's edit sheet
@@ -21,7 +21,48 @@ function SubLabel({ title, icon }: { title: string; icon: keyof typeof Ionicons.
   );
 }
 
-export function PaymentDetailsInputs({
+// Optional "Individual Entry Fee" (numbers only) — shown on every create
+// page just above the payment details dropdown, and in the host's edit sheet.
+export function EntryFeeInput({
+  value,
+  onChange,
+  compact,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  compact?: boolean;
+}) {
+  return (
+    <View>
+      <View className="flex-row items-center" style={{ marginBottom: 7 }}>
+        <Text className="text-muted font-bold" style={{ fontSize: 10.5, letterSpacing: 1.3, textTransform: "uppercase" }}>
+          Individual Entry Fee (Rs)
+        </Text>
+        <Text className="text-muted" style={{ fontSize: 10.5, marginLeft: 5 }}>· Optional</Text>
+      </View>
+      <FieldInput
+        compact={compact}
+        value={value}
+        onChangeText={(t) => onChange(t.replace(/[^0-9]/g, "").replace(/^0+(?=\d)/, ""))}
+        keyboardType="number-pad"
+        inputMode="numeric"
+        placeholder="e.g. 500"
+        maxLength={7}
+        left={<Text className="text-muted mr-2">Rs</Text>}
+        right={
+          value.length > 0 ? (
+            <Pressable onPress={() => onChange("")} hitSlop={8} accessibilityLabel="Clear entry fee">
+              <Ionicons name="close" size={18} color={colors.muted} />
+            </Pressable>
+          ) : undefined
+        }
+      />
+      <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 4 }}>Amount each player pays. Leave empty if free.</Text>
+    </View>
+  );
+}
+
+export function EntryFeeField({
   value,
   onChange,
   compact,
@@ -30,9 +71,32 @@ export function PaymentDetailsInputs({
   onChange: (next: PaymentDetailsInput) => void;
   compact?: boolean;
 }) {
+  return (
+    <View className="mt-3.5">
+      <EntryFeeInput value={value.entryFee} onChange={(entryFee) => onChange({ ...value, entryFee })} compact={compact} />
+    </View>
+  );
+}
+
+export function PaymentDetailsInputs({
+  value,
+  onChange,
+  compact,
+  showEntryFee,
+}: {
+  value: PaymentDetailsInput;
+  onChange: (next: PaymentDetailsInput) => void;
+  compact?: boolean;
+  showEntryFee?: boolean;
+}) {
   const set = (key: keyof PaymentDetailsInput) => (text: string) => onChange({ ...value, [key]: text });
   return (
     <View>
+      {showEntryFee && (
+        <View style={{ marginBottom: 14 }}>
+          <EntryFeeInput value={value.entryFee} onChange={set("entryFee")} compact={compact} />
+        </View>
+      )}
       <SubLabel title="Bank Account" icon="business-outline" />
       <View style={{ gap: 8 }}>
         <FieldInput compact={compact} value={value.bankName} onChangeText={set("bankName")} placeholder="Bank name (e.g. Meezan Bank)" maxLength={60} />
@@ -75,8 +139,8 @@ export default function PaymentDetailsField({
   onChange: (next: PaymentDetailsInput) => void;
   compact?: boolean;
 }) {
-  const [open, setOpen] = useState(() => hasPaymentDetails(value));
-  const filled = hasPaymentDetails(value);
+  const [open, setOpen] = useState(() => hasBankOrWalletDetails(value));
+  const filled = hasBankOrWalletDetails(value);
 
   return (
     <View className="mt-3.5">

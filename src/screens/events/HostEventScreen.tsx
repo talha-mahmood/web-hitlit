@@ -23,7 +23,7 @@ import { BrandGameTile } from "../../components/BrandSportVisual";
 import { supabase } from "../../lib/supabase";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import { addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
-import PaymentDetailsField from "../../components/PaymentDetailsField";
+import PaymentDetailsField, { EntryFeeField } from "../../components/PaymentDetailsField";
 import { EMPTY_PAYMENT_DETAILS, savePaymentDetailsAfterCreate, type PaymentDetailsInput } from "../../lib/api/paymentReceipts";
 
 type Nav = NativeStackNavigationProp<CommunityStackParamList, "HostEvent">;
@@ -234,6 +234,7 @@ export default function HostEventScreen() {
         </View>
 
         <View style={{ marginTop: 6 }}>
+          <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} compact />
           <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} compact />
         </View>
 

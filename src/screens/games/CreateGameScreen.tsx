@@ -39,7 +39,7 @@ import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import type { MainTabParamList } from "../../navigation/MainTabNavigator";
 import type { Database } from "../../types/database.types";
 import { SectionLabel, PillRow } from "../../components/GameFormControls";
-import PaymentDetailsField from "../../components/PaymentDetailsField";
+import PaymentDetailsField, { EntryFeeField } from "../../components/PaymentDetailsField";
 import { EMPTY_PAYMENT_DETAILS, savePaymentDetailsAfterCreate, type PaymentDetailsInput } from "../../lib/api/paymentReceipts";
 import VenueSearchField from "../../components/VenueSearchField";
 import LocationMapPicker from "../../components/LocationMapPicker";
@@ -1288,6 +1288,7 @@ export default function CreateGameScreen() {
         </Text>
 
         {/* Payment Details (optional) */}
+        <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} />
         <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
 
         {isTournament && (

@@ -850,6 +850,7 @@ export type Database = {
           created_by: string
           entity_id: string
           entity_type: string
+          individual_entry_fee: number | null
           updated_at: string
           wallet_account_title: string | null
           wallet_name: string | null
@@ -863,6 +864,7 @@ export type Database = {
           created_by?: string
           entity_id: string
           entity_type: string
+          individual_entry_fee?: number | null
           updated_at?: string
           wallet_account_title?: string | null
           wallet_name?: string | null
@@ -876,6 +878,7 @@ export type Database = {
           created_by?: string
           entity_id?: string
           entity_type?: string
+          individual_entry_fee?: number | null
           updated_at?: string
           wallet_account_title?: string | null
           wallet_name?: string | null
@@ -4453,6 +4456,7 @@ export type Database = {
           p_account_title: string
           p_bank_name: string
           p_id: string
+          p_individual_entry_fee?: number | null
           p_type: string
           p_wallet_account_title: string
           p_wallet_name: string

@@ -27,7 +27,7 @@ import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import { addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
 import type { SquadGroupType } from "../../lib/api/squads";
 import type { AddTeamParams } from "../../navigation/addTeamTypes";
-import PaymentDetailsField from "../../components/PaymentDetailsField";
+import PaymentDetailsField, { EntryFeeField } from "../../components/PaymentDetailsField";
 import { EMPTY_PAYMENT_DETAILS, savePaymentDetailsAfterCreate, type PaymentDetailsInput } from "../../lib/api/paymentReceipts";
 
 // This screen is registered identically in the Squads/Community/Home/Games
@@ -406,6 +406,7 @@ export default function CreateSquadScreen() {
         )}
 
         <View style={{ marginTop: 6 }}>
+          <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} compact />
           <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} compact />
         </View>
 
