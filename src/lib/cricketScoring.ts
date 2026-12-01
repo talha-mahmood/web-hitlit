@@ -399,6 +399,13 @@ export function applyBall(prev: InningsState, ball: BallEvent): InningsState {
     // next ball.
     if (ball.dismissedName === state.striker) state.striker = null;
     else if (ball.dismissedName === state.nonStriker) state.nonStriker = null;
+    // Last Man Stand: once only one batter is left (e.g. a 2-player side
+    // after its first wicket), there's no one to send in — the survivor
+    // takes strike and keeps batting alone until they're out too.
+    if (state.lastManStand && state.wickets === state.totalPlayers - 1 && !state.striker && state.nonStriker) {
+      state.striker = state.nonStriker;
+      state.nonStriker = null;
+    }
   }
 
   // Strike rotates on odd runs actually run.

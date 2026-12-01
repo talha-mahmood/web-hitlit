@@ -28,7 +28,10 @@ export async function fetchTournamentsForMatches(sport: GenericSport, matchIds: 
   const { data: games, error: gamesError } = await supabase
     .from("games")
     .select("id, title, icon_url, game_date")
-    .in("id", gameIds);
+    .in("id", gameIds)
+    // Only real tournaments — a regular game (e.g. one created from an
+    // accepted challenge) also has tournament_matches rows for its two teams.
+    .eq("game_type", "TOURNAMENT");
   if (gamesError) throw new Error(gamesError.message);
   return (games ?? []).map((g) => ({ gameId: g.id, title: g.title ?? "Tournament", iconUrl: g.icon_url, gameDate: g.game_date }));
 }

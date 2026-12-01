@@ -69,6 +69,30 @@ describe("Last Man Stand", () => {
     expect(state.isComplete).toBe(true);
   });
 
+  it("2-player side: when the striker is out, the survivor takes strike and bats on alone", () => {
+    let state = createInitialInningsState("A", 5, 2, "P1", "P2", 0, true);
+    state = applyBall(state, ball({ seq: 1, isWicket: true, wicketType: "BOWLED", dismissedName: "P1", strikerName: "P1", runsBatted: 0 }));
+    // Not "innings complete" — P2 moves onto strike with no one at the other end.
+    expect(state.wickets).toBe(1);
+    expect(state.isComplete).toBe(false);
+    expect(state.striker).toBe("P2");
+    expect(state.nonStriker).toBeNull();
+
+    state = applyBall(state, ball({ seq: 2, strikerName: "P2", nonStrikerName: null, runsBatted: 2 }));
+    expect(state.battingStats["P2"].runs).toBe(2);
+    expect(state.isComplete).toBe(false);
+
+    state = applyBall(state, ball({ seq: 3, isWicket: true, wicketType: "BOWLED", dismissedName: "P2", strikerName: "P2", nonStrikerName: null, runsBatted: 0 }));
+    expect(state.wickets).toBe(2);
+    expect(state.isComplete).toBe(true);
+  });
+
+  it("2-player side with Last Man Stand off: innings ends after the first wicket", () => {
+    let state = createInitialInningsState("A", 5, 2, "P1", "P2");
+    state = applyBall(state, ball({ seq: 1, isWicket: true, wicketType: "BOWLED", dismissedName: "P1", strikerName: "P1", runsBatted: 0 }));
+    expect(state.isComplete).toBe(true);
+  });
+
   it("matchResultSummary counts wickets in hand correctly under Last Man Stand", () => {
     const firstInnings = applyBall(createInitialInningsState("A", 5, 3, "X1", "X2"), ball({ seq: 1, runsBatted: 5 }));
     let secondInnings = createInitialInningsState("B", 5, 3, "P1", "P2", 0, true);

@@ -1052,7 +1052,12 @@ export default function SquadDetailScreen() {
         {/* Description */}
         {/* Payment details + receipts (only when the host added payment details). */}
         {squad.group_type !== "team" && (
-          <PaymentSection entityType="squad" entityId={squad.id} viewerKey={`${hasJoined}-${hasRequested}`} />
+          <PaymentSection
+            entityType="squad"
+            entityId={squad.id}
+            viewerKey={`${hasJoined}-${hasRequested}`}
+            allowMonthlyRefresh={squad.group_type === "training_camp"}
+          />
         )}
 
         {(!!squad.description || canManage) && (

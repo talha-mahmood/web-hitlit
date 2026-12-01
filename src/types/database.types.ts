@@ -851,6 +851,8 @@ export type Database = {
           entity_id: string
           entity_type: string
           individual_entry_fee: number | null
+          last_receipts_refresh: string | null
+          monthly_refresh_day: number | null
           updated_at: string
           wallet_account_title: string | null
           wallet_name: string | null
@@ -865,6 +867,8 @@ export type Database = {
           entity_id: string
           entity_type: string
           individual_entry_fee?: number | null
+          last_receipts_refresh?: string | null
+          monthly_refresh_day?: number | null
           updated_at?: string
           wallet_account_title?: string | null
           wallet_name?: string | null
@@ -879,6 +883,8 @@ export type Database = {
           entity_id?: string
           entity_type?: string
           individual_entry_fee?: number | null
+          last_receipts_refresh?: string | null
+          monthly_refresh_day?: number | null
           updated_at?: string
           wallet_account_title?: string | null
           wallet_name?: string | null
@@ -4457,6 +4463,7 @@ export type Database = {
           p_bank_name: string
           p_id: string
           p_individual_entry_fee?: number | null
+          p_monthly_refresh_day?: number | null
           p_type: string
           p_wallet_account_title: string
           p_wallet_name: string

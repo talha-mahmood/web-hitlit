@@ -251,7 +251,12 @@ export default function CreateSquadScreen() {
         }
       }
       if (groupType !== "team") {
-        await savePaymentDetailsAfterCreate("squad", squad.id, paymentDetails, noun.toLowerCase());
+        await savePaymentDetailsAfterCreate(
+          "squad",
+          squad.id,
+          groupType === "training_camp" ? paymentDetails : { ...paymentDetails, refreshDay: "" },
+          noun.toLowerCase()
+        );
       }
       if (params?.returnTo) {
         navigation.replace("AddTeam", { ...params.returnTo, squadId: squad.id });
@@ -411,7 +416,7 @@ export default function CreateSquadScreen() {
         {groupType !== "team" && (
           <View style={{ marginTop: 6 }}>
             <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} compact />
-            <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} compact />
+            <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} compact allowMonthlyRefresh={groupType === "training_camp"} />
           </View>
         )}
 

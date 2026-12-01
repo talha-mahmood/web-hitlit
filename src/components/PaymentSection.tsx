@@ -5,7 +5,7 @@ import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Image from "./images/OptimizedImage";
 import FieldInput from "./FieldInput";
-import { PaymentDetailsInputs } from "./PaymentDetailsField";
+import { PaymentDetailsInputs, RefreshDayPickerSheet } from "./PaymentDetailsField";
 import { BrandAvatar, BrandButton, BrandSheet } from "./BrandForm";
 import { BrandPill } from "./HomeWideCards";
 import { SunsetBackdrop } from "./GradientFill";
@@ -22,6 +22,7 @@ import {
   useSubmitPaymentReceipt,
 } from "../hooks/usePaymentReceipts";
 import {
+  ordinalDay,
   paymentDetailsToInput,
   type PaymentDetailsInput,
   type PaymentEntityType,
@@ -196,6 +197,7 @@ export default function PaymentSection({
   entityType,
   entityId,
   viewerKey,
+  allowMonthlyRefresh,
   style,
 }: {
   entityType: PaymentEntityType;
@@ -203,6 +205,8 @@ export default function PaymentSection({
   // Changes whenever the viewer's membership changes (joined / requested /
   // left) so their upload access is re-checked straight away.
   viewerKey?: string;
+  // Training camps: monthly receipt refresh (toggle + date).
+  allowMonthlyRefresh?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const insets = useSafeAreaInsets();
@@ -219,6 +223,7 @@ export default function PaymentSection({
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [editVisible, setEditVisible] = useState(false);
   const [draft, setDraft] = useState<PaymentDetailsInput | null>(null);
+  const [refreshPickerVisible, setRefreshPickerVisible] = useState(false);
 
   const details = data?.details;
   if (!data || !userId) return null;
@@ -237,7 +242,7 @@ export default function PaymentSection({
       subtitle="Leave every field empty to remove payment details."
       footer={<BrandButton label="Save" onPress={() => handleSaveDetails()} loading={saveDetails.isPending} />}
     >
-      {draft && <PaymentDetailsInputs value={draft} onChange={setDraft} showEntryFee />}
+      {draft && <PaymentDetailsInputs value={draft} onChange={setDraft} showEntryFee allowMonthlyRefresh={allowMonthlyRefresh} />}
     </BrandSheet>
   );
 
@@ -272,6 +277,16 @@ export default function PaymentSection({
 
   const hasBank = !!(details.bank_name || details.account_title || details.account_number);
   const hasWallet = !!(details.wallet_name || details.wallet_account_title || details.wallet_number);
+  const refreshDay = allowMonthlyRefresh ? details.monthly_refresh_day ?? null : null;
+  const handleSaveRefreshDay = (day: number) => {
+    saveDetails.mutate(
+      { ...paymentDetailsToInput(details), refreshDay: String(day) },
+      {
+        onSuccess: () => setRefreshPickerVisible(false),
+        onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not save the refresh date. Try again.")),
+      }
+    );
+  };
   const entryFee = details.individual_entry_fee != null && details.individual_entry_fee > 0 ? details.individual_entry_fee : null;
   const editPill = isHost ? (
     <Pressable onPress={openEdit} hitSlop={8}>
@@ -411,6 +426,36 @@ export default function PaymentSection({
         </View>
       </View>
       </>
+      )}
+
+      {/* Training camp: receipts are cleared every month on this date. */}
+      {refreshDay ? (
+        <View
+          className="bg-surface border border-border flex-row items-center"
+          style={{ ...cardShadow, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 11, gap: 10, marginTop: 12 }}
+        >
+          <View className="items-center justify-center" style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.primaryLight }}>
+            <Ionicons name="refresh" size={17} color={colors.primaryDark} />
+          </View>
+          <View className="flex-1">
+            <Text className="text-ink font-bold" style={{ fontSize: 13.5 }}>Receipts refresh monthly</Text>
+            <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }}>Every month on the {ordinalDay(refreshDay)}</Text>
+          </View>
+          {isHost && (
+            <Pressable onPress={() => setRefreshPickerVisible(true)} hitSlop={8}>
+              <BrandPill label="Change" kind="soft" />
+            </Pressable>
+          )}
+        </View>
+      ) : null}
+      {isHost && allowMonthlyRefresh && (
+        <RefreshDayPickerSheet
+          visible={refreshPickerVisible}
+          value={refreshDay}
+          onClose={() => setRefreshPickerVisible(false)}
+          onSelect={handleSaveRefreshDay}
+          saving={saveDetails.isPending}
+        />
       )}
 
       {/* Your own receipt (non-host) */}

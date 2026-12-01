@@ -15,17 +15,15 @@ import { colors, cardShadow } from "../constants/theme";
 const ROW_HEIGHT = 40;
 const HOURS = Array.from({ length: 12 }, (_, i) => String(i + 1));
 const AMPM = ["AM", "PM"];
-// Minutes come in half-hour steps: on the hour or half past.
-const MINUTES = ["00", "30"];
+// Any minute of the hour: 00–59.
+const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0"));
 
-// The minute wheel offers :00 or :30 — any other stored minute rounds to
-// the nearest of those two when the sheet opens.
 function parseTime12(time: string): { hourIndex: number; minuteIndex: number; ampmIndex: number } {
   const h = parseInt(time.slice(0, 2), 10);
   const m = parseInt(time.slice(3, 5), 10) || 0;
   const ampmIndex = h >= 12 ? 1 : 0;
   const hour12 = h % 12 === 0 ? 12 : h % 12;
-  return { hourIndex: hour12 - 1, minuteIndex: m >= 30 ? 1 : 0, ampmIndex };
+  return { hourIndex: hour12 - 1, minuteIndex: Math.min(59, Math.max(0, m)), ampmIndex };
 }
 
 function toTime24(hourIndex: number, minuteIndex: number, ampmIndex: number): string {
@@ -183,12 +181,12 @@ function TimeWheelCard({
           className="absolute rounded-full"
           style={{ top: CHEVRON_ROW_HEIGHT + ROW_HEIGHT, left: 10, right: 10, height: ROW_HEIGHT, backgroundColor: colors.surface }}
         />
-        {/* Hour loops past 12 back to 1 (and before 1 back to 12) — a real
-            24-hour clock has no "last" hour. Minute (:00 / :30) and AM/PM
-            have just two values each, so neither needs to loop. */}
+        {/* Hour loops past 12 back to 1 (and before 1 back to 12), and
+            minute (00–59) loops past 59 back to 00 — a clock has no "last"
+            value. AM/PM has just two values, so it doesn't loop. */}
         <WheelColumn items={HOURS} index={hourIndex} onChange={onChangeHour} cyclic />
         <ColonSpacer />
-        <WheelColumn items={MINUTES} index={minuteIndex} onChange={onChangeMinute} />
+        <WheelColumn items={MINUTES} index={minuteIndex} onChange={onChangeMinute} cyclic />
         <WheelColumn items={AMPM} index={ampmIndex} onChange={onChangeAmPm} />
       </View>
     </View>
@@ -203,6 +201,7 @@ export default function SelectTimeRangeModal({
   title = "Select Time",
   description = "Set your start time and end time.",
   submitting = false,
+  startOnly = false,
   onConfirm,
 }: {
   visible: boolean;
@@ -213,6 +212,9 @@ export default function SelectTimeRangeModal({
   title?: string;
   description?: string;
   submitting?: boolean;
+  // Only the Start Time wheel (e.g. Send Challenge, where the game's length
+  // is fixed by the server) — onConfirm's endTime is then just echoed back.
+  startOnly?: boolean;
   // Both "HH:MM", 24-hour — the caller works out dailyHours/endDate from
   // these (see e.g. TournamentHubScreen's handleSaveTime).
   onConfirm: (startTime: string, endTime: string) => void;
@@ -266,6 +268,7 @@ export default function SelectTimeRangeModal({
               onChangeMinute={(i) => setStart((s) => ({ ...s, minuteIndex: i }))}
               onChangeAmPm={(i) => setStart((s) => ({ ...s, ampmIndex: i }))}
             />
+            {!startOnly && (
             <TimeWheelCard
               label="End Time"
               hourIndex={end.hourIndex}
@@ -275,6 +278,7 @@ export default function SelectTimeRangeModal({
               onChangeMinute={(i) => setEnd((s) => ({ ...s, minuteIndex: i }))}
               onChangeAmPm={(i) => setEnd((s) => ({ ...s, ampmIndex: i }))}
             />
+            )}
           </View>
 
           <View className="flex-row mt-6" style={{ gap: 12 }}>
