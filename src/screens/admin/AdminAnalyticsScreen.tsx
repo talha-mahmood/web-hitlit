@@ -1,5 +1,8 @@
 import { useMemo, useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert } from "react-native";
+import { SunsetBackdrop } from "../../components/GradientFill";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -140,11 +143,9 @@ export default function AdminAnalyticsScreen() {
 
   return (
     <View className="flex-1 bg-gray-100">
-      <View className="flex-row items-center px-4 pb-4 border-b border-border" style={{ paddingTop: insets.top + 16 }}>
-        <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="text-base font-bold text-ink flex-1" numberOfLines={1}>
+      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
+        <BrandIconButton onPress={() => navigation.goBack()} />
+        <Text className="text-ink flex-1 font-black" numberOfLines={1} style={{ fontSize: 23 }}>
           AI Analytics · {venue?.name ?? ""}
         </Text>
         <Pressable
@@ -162,7 +163,7 @@ export default function AdminAnalyticsScreen() {
             </>
           )}
         </Pressable>
-      </View>
+      </BrandHeader>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
         {sportOptions.length > 0 && (
@@ -176,6 +177,7 @@ export default function AdminAnalyticsScreen() {
                 backgroundColor: !selectedSport ? colors.primary : colors.surface,
               }}
             >
+              {!selectedSport ? <SunsetBackdrop radius={12} /> : null}
               <Text className={`text-sm font-medium ${!selectedSport ? "text-jazba-white" : "text-ink"}`}>
                 All Sports
               </Text>
@@ -193,6 +195,7 @@ export default function AdminAnalyticsScreen() {
                     backgroundColor: selected ? colors.primary : colors.surface,
                   }}
                 >
+                  {selected ? <SunsetBackdrop radius={12} /> : null}
                   <Text className={`text-sm font-medium ${selected ? "text-jazba-white" : "text-ink"}`}>{sport}</Text>
                 </Pressable>
               );
@@ -258,8 +261,8 @@ export default function AdminAnalyticsScreen() {
             />
             <StatCard
               icon="pricetag"
-              iconBg="#DBEAFE"
-              iconColor="#2563EB"
+              iconBg="#E5EBFF"
+              iconColor="#2F5BFF"
               label="Avg. Booking Value"
               value={`Rs ${analytics.avgBookingValue.toLocaleString()}`}
             />
@@ -307,7 +310,7 @@ export default function AdminAnalyticsScreen() {
 
         {sportBreakdown.length > 0 && (
           <View className="bg-surface rounded-2xl p-5 mb-4" style={cardShadow}>
-            <Text className="text-ink font-bold text-base mb-1">Court Performance by Sport</Text>
+            <Text className="text-ink font-black mb-1" style={{ fontSize: 19 }}>Court Performance by Sport</Text>
             <Text className="text-muted text-xs mb-3">How each sport contributes to this venue's business.</Text>
             {sportBreakdown.map((s) => (
               <View key={s.sportName} className="flex-row items-center justify-between py-2 border-b border-border">

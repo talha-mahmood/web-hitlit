@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { View, Text, Pressable } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../constants/theme";
 import {
   statisticsByFormat,
@@ -9,6 +10,8 @@ import {
   type MatchFigures,
 } from "../lib/playerCricketStats";
 import { usePlayerCricketFigures } from "./PlayerCricketOverview";
+import { useImportedCricketStats } from "../hooks/useImportedCricketStats";
+import { mergeStatisticsByFormat, hasImportedData } from "../lib/importedCricketStats";
 import GradientFill from "./GradientFill";
 import { SkeletonCardRows } from "./Skeleton";
 
@@ -118,14 +121,25 @@ function MatchWiseCard({ row }: { row: { matchId: string; date: string; format: 
   );
 }
 
-export default function PlayerCricketStatistics({ fullName, sportId }: { fullName: string; sportId?: string | null }) {
-  const { data: figures, isLoading } = usePlayerCricketFigures(fullName, sportId);
+export default function PlayerCricketStatistics({ fullName, sportId, userId }: { fullName: string; sportId?: string | null; userId?: string | null }) {
+  const { data: figures, isLoading: figuresLoading } = usePlayerCricketFigures(fullName, sportId);
+  // Career stats a superadmin imported from Excel (Super Admin → Import
+  // Profile) — added on top of the scored-match numbers below.
+  const { data: imported, isLoading: importedLoading } = useImportedCricketStats(userId, sportId);
+  const isLoading = figuresLoading || importedLoading;
   const [subTab, setSubTab] = useState<SubTab>("BAT");
 
   if (isLoading) return <View className="mt-4"><SkeletonCardRows count={3} /></View>;
-  if (!figures || figures.length === 0) return null;
+  if ((!figures || figures.length === 0) && !hasImportedData(imported)) {
+    return (
+      <View className="items-center py-10">
+        <Ionicons name="stats-chart-outline" size={32} color={colors.muted} />
+        <Text className="text-muted text-sm mt-2">No data yet</Text>
+      </View>
+    );
+  }
 
-  const stats = statisticsByFormat(figures);
+  const stats = mergeStatisticsByFormat(statisticsByFormat(figures ?? []), imported);
 
   return (
     <View>
@@ -183,7 +197,7 @@ export default function PlayerCricketStatistics({ fullName, sportId }: { fullNam
 
       {subTab === "MATCH-WISE" ? (
         <View className="mt-4">
-          {matchWiseRows(figures).map((row) => (
+          {matchWiseRows(figures ?? []).map((row) => (
             <MatchWiseCard key={row.matchId} row={row} />
           ))}
         </View>

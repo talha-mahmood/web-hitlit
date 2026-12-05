@@ -10,7 +10,8 @@ import GameDetailScreen from "../screens/games/GameDetailScreen";
 import GameChatScreen from "../screens/games/GameChatScreen";
 import TeamChatScreen from "../screens/games/TeamChatScreen";
 import EditGameScreen from "../screens/games/EditGameScreen";
-import TournamentMatchesScreen from "../screens/games/TournamentMatchesScreen";
+import TournamentHubScreen from "../screens/games/TournamentHubScreen";
+import TournamentTeamDetailScreen from "../screens/games/TournamentTeamDetailScreen";
 import SquadsListScreen from "../screens/squads/SquadsListScreen";
 import CreateSquadScreen from "../screens/squads/CreateSquadScreen";
 import SquadDetailScreen from "../screens/squads/SquadDetailScreen";
@@ -21,6 +22,7 @@ import ExploreEventsScreen from "../screens/events/ExploreEventsScreen";
 import EventDetailScreen from "../screens/events/EventDetailScreen";
 import EventChatScreen from "../screens/events/EventChatScreen";
 import NotificationsScreen from "../screens/main/NotificationsScreen";
+import DirectChatScreen from "../screens/players/DirectChatScreen";
 import TeamChallengesScreen from "../screens/squads/TeamChallengesScreen";
 import ChallengeTeamsScreen from "../screens/squads/ChallengeTeamsScreen";
 import TeamChallengeDetailsScreen from "../screens/squads/TeamChallengeDetailsScreen";
@@ -75,13 +77,15 @@ export type HomeStackParamList = {
   TeamChat: { teamId: string; teamName?: string };
   EditGame: { gameId: string };
   TournamentMatches: { gameId: string };
+  TournamentTeamDetail: { gameId: string; teamId: string };
   AddTeam: AddTeamParams;
   PlayersDashboard: undefined;
   // sportId/sportName: set when opened from Top Players with a sport filter on.
   PlayerProfile: { userId: string; sportId?: string; sportName?: string };
+  DirectChat: { friendshipId: string; otherUserId?: string; otherUserName?: string };
   ManualScore: ManualScoreParams;
   NewMatch: { prefill?: ScorecardPrefill; teamFixture?: TeamFixturePrefill } | undefined;
-  LiveScoring: { matchId: string };
+  LiveScoring: { matchId: string; teamAName?: string; teamBName?: string };
   FullScorecard: { matchId: string };
   PadelNewMatch: { prefill?: ScorecardPrefill; teamFixture?: TeamFixturePrefill } | undefined;
   PadelLiveScoring: { matchId: string };
@@ -99,8 +103,14 @@ export type HomeStackParamList = {
   // rows, hosted here for the same reason tournaments are above — so
   // browsing them never jumps the tab bar's highlight over to Community.
   SquadsList: undefined;
+  // "Clubs near you" row — same SquadsListScreen, locked to club-type
+  // squads only, same pattern CommunityStackNavigator's ExploreTrainingCamps
+  // already uses for training camps.
+  ExploreClubs: undefined;
+  // "Teams near you" row — same pattern, locked to team-type squads.
+  ExploreTeams: undefined;
   CreateSquad: CreateSquadRouteParams;
-  SquadDetail: { squadId: string };
+  SquadDetail: { squadId: string; initialTab?: "manage"; showChallengeCta?: boolean };
   SquadChat: { squadId: string; squadName?: string };
   EditSquad: { squadId: string };
   // Events, same reasoning — reachable from the Home screen's "Events near
@@ -133,10 +143,12 @@ export default function HomeStackNavigator() {
       <Stack.Screen name="GameChat" component={GameChatScreen} />
       <Stack.Screen name="TeamChat" component={TeamChatScreen} />
       <Stack.Screen name="EditGame" component={EditGameScreen} />
-      <Stack.Screen name="TournamentMatches" component={TournamentMatchesScreen} />
+      <Stack.Screen name="TournamentMatches" component={TournamentHubScreen} />
+      <Stack.Screen name="TournamentTeamDetail" component={TournamentTeamDetailScreen} />
       <Stack.Screen name="AddTeam" component={AddTeamScreen} />
       <Stack.Screen name="PlayersDashboard" component={PlayersDashboardScreen} />
       <Stack.Screen name="PlayerProfile" component={PlayerProfileScreen} />
+      <Stack.Screen name="DirectChat" component={DirectChatScreen} />
       <Stack.Screen name="ManualScore" component={ManualScoreScreen} />
       <Stack.Screen name="NewMatch" component={NewMatchScreen} />
       <Stack.Screen name="LiveScoring" component={LiveScoringScreen} />
@@ -154,6 +166,12 @@ export default function HomeStackNavigator() {
       <Stack.Screen name="FootballNewMatch" component={FootballNewMatchScreen} />
       <Stack.Screen name="FootballLiveScoring" component={FootballLiveScoringScreen} />
       <Stack.Screen name="SquadsList" component={SquadsListScreen} />
+      <Stack.Screen name="ExploreClubs">
+        {(props) => <SquadsListScreen {...props} lockedGroupType="club" />}
+      </Stack.Screen>
+      <Stack.Screen name="ExploreTeams">
+        {(props) => <SquadsListScreen {...props} lockedGroupType="team" />}
+      </Stack.Screen>
       <Stack.Screen name="CreateSquad" component={CreateSquadScreen} />
       <Stack.Screen name="SquadDetail" component={SquadDetailScreen} />
       <Stack.Screen name="SquadChat" component={SquadChatScreen} />

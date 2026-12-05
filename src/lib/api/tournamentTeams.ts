@@ -1,6 +1,7 @@
 import { supabase } from "../supabase";
 import { isUniqueViolation } from "../nameValidation";
 import type { Database } from "../../types/database.types";
+import { toSquadVisual, type SquadVisual, type JoinedSquad } from "./tournamentMatches";
 
 type TeamRow = Database["public"]["Tables"]["tournament_teams"]["Row"];
 type TeamMemberRow = Database["public"]["Tables"]["tournament_team_members"]["Row"];
@@ -14,10 +15,16 @@ export type TournamentTeam = TeamRow & {
   > & {
     profiles: { id: string; full_name: string | null; avatar: string | null } | null;
   })[];
+  // The squad this team was filled by (see "Add Team"/squad_fill_tournament_
+  // team), resolved to exactly what GeneratedEntityVisual needs to render
+  // that squad's own real icon — same shape tournamentMatches.ts resolves
+  // for match cards, see toSquadVisual.
+  squad: SquadVisual | null;
 };
 
 const TEAM_SELECT =
-  "*, tournament_team_members(id, status, user_id, manual_name, joined_at, skill_level, location, profiles(id, full_name, avatar))";
+  "*, tournament_team_members(id, status, user_id, manual_name, joined_at, skill_level, location, profiles(id, full_name, avatar)), " +
+  "filled_by_squad:squads!tournament_teams_filled_by_squad_id_fkey(id, name, icon_url, group_type, sports(name))";
 
 export async function fetchTeamsForTournament(gameId: string): Promise<TournamentTeam[]> {
   const { data, error } = await supabase
@@ -28,7 +35,9 @@ export async function fetchTeamsForTournament(gameId: string): Promise<Tournamen
     .order("sort_order", { ascending: true, nullsFirst: false })
     .order("created_at", { ascending: true });
   if (error) throw new Error(error.message);
-  return (data ?? []) as unknown as TournamentTeam[];
+  return ((data ?? []) as unknown as (TournamentTeam & { filled_by_squad: JoinedSquad })[]).map(
+    ({ filled_by_squad, ...team }) => ({ ...team, squad: toSquadVisual(filled_by_squad) })
+  );
 }
 
 export async function createTeam(

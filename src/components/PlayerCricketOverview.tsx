@@ -17,6 +17,9 @@ import { supabase } from "../lib/supabase";
 import { uniqueChannelName } from "../lib/realtimeChannel";
 import GradientFill from "./GradientFill";
 import { SkeletonCardRows } from "./Skeleton";
+import { useThemeStore, getResolvedTheme } from "../store/themeStore";
+import { useImportedCricketStats } from "../hooks/useImportedCricketStats";
+import { combineFormats, hasImportedData, mergeBatting, mergeBowling, mergeFielding } from "../lib/importedCricketStats";
 
 // Every match (any status) this player appears in — shared cache key so the
 // Overview/Statistics/Matches tabs all reuse the same single fetch.
@@ -127,9 +130,21 @@ function TogglePill({ options, value, onChange }: { options: string[]; value: st
   );
 }
 
+// Dark theme only — a plain surface card has no border, just a drop shadow,
+// so on a background nearly the same shade as the card it reads as
+// invisible — same fix PlayerStatCards'/PlayerSportOverview's own cards
+// already got. The colored bat/bowl/field StatPanel above is untouched
+// (its header/body colors are already visible, and deliberately pixel-
+// matched to the reference screenshots). Light theme is untouched.
+function useDarkCardBorder() {
+  const isDark = useThemeStore((s) => getResolvedTheme(s) === "dark");
+  return isDark ? { borderWidth: 1, borderColor: colors.border } : null;
+}
+
 function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
+  const darkCardBorder = useDarkCardBorder();
   return (
-    <View className="bg-surface rounded-2xl p-4 mt-5" style={cardShadow}>
+    <View className="bg-surface rounded-2xl p-4 mt-5" style={{ ...cardShadow, ...darkCardBorder }}>
       <Text className="text-ink font-bold text-base mb-3">{title}</Text>
       {children}
     </View>
@@ -149,8 +164,14 @@ function TableHeader({ cols }: { cols: string[] }) {
   );
 }
 
-export default function PlayerCricketOverview({ fullName, sportId }: { fullName: string; sportId?: string | null }) {
-  const { data: figures, isLoading } = usePlayerCricketFigures(fullName, sportId);
+export default function PlayerCricketOverview({ fullName, sportId, userId }: { fullName: string; sportId?: string | null; userId?: string | null }) {
+  const { data: matchFigures, isLoading: figuresLoading } = usePlayerCricketFigures(fullName, sportId);
+  // Career stats a superadmin imported from Excel (Super Admin → Import
+  // Profile) — added to the Batting/Bowling/Fielding totals only; Recent
+  // Form, Yearly and Best Against Team stay match-based.
+  const { data: imported, isLoading: importedLoading } = useImportedCricketStats(userId, sportId);
+  const isLoading = figuresLoading || importedLoading;
+  const figures = matchFigures ?? [];
   const [yearlyTab, setYearlyTab] = useState<"Batting" | "Bowling">("Batting");
   const [opponentTab, setOpponentTab] = useState<"Batting" | "Bowling">("Batting");
   const [formPage, setFormPage] = useState(0);
@@ -158,11 +179,19 @@ export default function PlayerCricketOverview({ fullName, sportId }: { fullName:
   if (isLoading) {
     return <View className="mt-4"><SkeletonCardRows count={3} /></View>;
   }
-  if (!figures || figures.length === 0) return null;
+  if (figures.length === 0 && !hasImportedData(imported)) {
+    return (
+      <View className="items-center py-10">
+        <Ionicons name="stats-chart-outline" size={32} color={colors.muted} />
+        <Text className="text-muted text-sm mt-2">No data yet</Text>
+      </View>
+    );
+  }
 
-  const bat = aggregateBatting(figures);
-  const bowl = aggregateBowling(figures);
-  const field = aggregateFielding(figures);
+  const importedAll = combineFormats(imported);
+  const bat = mergeBatting(aggregateBatting(figures), importedAll?.batting);
+  const bowl = mergeBowling(aggregateBowling(figures), importedAll?.bowling);
+  const field = mergeFielding(aggregateFielding(figures), importedAll?.fielding);
   const yearly = yearlyOverview(figures);
   const opponents = bestAgainstTeam(figures);
 

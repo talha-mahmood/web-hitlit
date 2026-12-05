@@ -69,7 +69,7 @@ export default function SquadTeamTournaments({ squad }: { squad: SquadDetail }) 
           subtitleIcon="calendar-outline"
           pillLabel="Tournament"
           sportName={squad.sports?.name ?? "cricket"}
-          onPress={() => navigation.navigate("GameDetail", { gameId: t.gameId })}
+          onPress={() => navigation.navigate("TournamentMatches", { gameId: t.gameId })}
         />
       ))}
     </View>

@@ -1,4 +1,7 @@
 import { View, Text, Pressable, FlatList, RefreshControl } from "react-native";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandHeaderTitle } from "../../components/BrandHeaderParts";
+import { brandGroupedRow } from "../../components/BrandForm";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -28,11 +31,20 @@ export default function AdminVenueListScreen() {
   // admins — worse, since AdminDashboard was reached via replace(), this
   // screen was regenerated as a *new* instance in the stack, so the
   // auto-skip fired every visit, not just the first. Always show the list.
+  const signOut = async () => {
+    await signOutGoogle();
+    signOutWithPushCleanup();
+  };
+  // Brandbook: title + "Sign out" pill in the header, venues as one
+  // grouped card of rows.
   return (
-    <View className="flex-1 bg-gray-100">
-      <View className="px-6" style={{ paddingTop: insets.top + 16, paddingBottom: 16 }}>
-        <Text className="text-2xl font-bold text-ink">Your Venues</Text>
-      </View>
+    <View className="flex-1 bg-app">
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18, marginBottom: 20 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandHeaderTitle title="Your Venues" subtitle="Venue admin" />
+          <BrandHeaderPill label="Sign out" onPress={signOut} />
+        </View>
+      </BrandHeader>
 
       {isLoading ? (
         <View className="px-3.5">
@@ -42,50 +54,34 @@ export default function AdminVenueListScreen() {
       <FlatList
         data={venues ?? []}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 40, gap: 12 }}
+        contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 40 }}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
         ListEmptyComponent={
-          <View className="border border-dashed border-border rounded-2xl p-8 items-center">
-            <Ionicons name="business-outline" size={32} color={colors.border} />
-            <Text className="text-muted text-sm text-center mt-2">
+          <View className="items-center" style={{ paddingVertical: 26, paddingHorizontal: 18, borderRadius: 18, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.border }}>
+            <View className="items-center justify-center" style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: colors.primaryLight, marginBottom: 10 }}>
+              <Ionicons name="business-outline" size={24} color={colors.primaryDark} />
+            </View>
+            <Text className="text-muted text-center" style={{ fontSize: 12 }}>
               No venues assigned to you yet. Contact the app admin.
             </Text>
           </View>
         }
-        renderItem={({ item }) => (
-          <Pressable
-            onPress={() => navigation.navigate("AdminDashboard", { venueId: item.id })}
-            className="flex-row items-center border border-border rounded-2xl p-3"
-          >
+        renderItem={({ item, index }) => (
+          <Pressable onPress={() => navigation.navigate("AdminDashboard", { venueId: item.id })} style={brandGroupedRow(index, venues?.length ?? 0)}>
             {item.venue_images[0] ? (
-              <Image source={{ uri: item.venue_images[0].image_url }} className="w-14 h-14 rounded-xl bg-gray-100 mr-3" />
+              <Image source={{ uri: item.venue_images[0].image_url }} style={{ width: 36, height: 36, borderRadius: 11 }} />
             ) : (
-              <View className="w-14 h-14 rounded-xl bg-primary-light items-center justify-center mr-3">
-                <Ionicons name="business-outline" size={22} color={colors.primary} />
+              <View className="items-center justify-center" style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.primaryLight }}>
+                <Ionicons name="business-outline" size={17} color={colors.primaryDark} />
               </View>
             )}
             <View className="flex-1">
-              <Text className="text-ink font-semibold text-sm" numberOfLines={1}>
-                {item.name}
-              </Text>
-              <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>
-                {item.city ?? "City not set"}
-              </Text>
+              <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>{item.name}</Text>
+              <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }} numberOfLines={1}>{item.city ?? "City not set"}</Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+            <Ionicons name="chevron-forward" size={15} color={colors.muted} />
           </Pressable>
         )}
-        ListFooterComponent={
-          <Pressable
-            onPress={async () => {
-              await signOutGoogle();
-              signOutWithPushCleanup();
-            }}
-            className="border border-danger rounded-xl py-3 items-center mt-4"
-          >
-            <Text className="text-danger font-semibold">Sign out</Text>
-          </Pressable>
-        }
       />
       )}
     </View>

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
 import {
   View,
   Text,
@@ -16,13 +18,15 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSquadMessages, useSendSquadMessage } from "../../hooks/useSquadMessages";
+import { useSquadDetail } from "../../hooks/useSquads";
 import { useDeleteChatMessage } from "../../hooks/useChatThread";
 import { useSeenBy } from "../../hooks/useChatReads";
 import { useBlockedUserIds, useBlockUser, useReportMessage } from "../../hooks/useModeration";
 import { showReportBlockActions } from "../../lib/moderationActions";
 import { useAuthStore } from "../../store/authStore";
+import { OnPrimaryContext } from "../../lib/fontPolyfill";
 import { colors, cardShadow } from "../../constants/theme";
-import GradientFill from "../../components/GradientFill";
+import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import type { SquadsStackParamList } from "../../navigation/SquadsStackNavigator";
 import { markSquadChatRead, type SquadMessage } from "../../lib/api/squadMessages";
 import ChatIcon from "../../components/ChatIcon";
@@ -88,92 +92,80 @@ function MessageBubble({
   onPressAvatar: () => void;
 }) {
   const name = message.profiles?.full_name ?? "Member";
-  const initials = name.charAt(0).toUpperCase();
+  const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
   const isDeleted = !!message.deleted_at;
-  const bubbleContent = isDeleted ? (
-    <Text className={`text-sm ${isOwn ? "text-jazba-white/80" : "text-muted"}`} style={{ fontStyle: "italic" }}>
-      This message was deleted
-    </Text>
-  ) : (
-    <>
-      {parent && <QuotedPreview parent={parent} isOwn={isOwn} onPress={onJumpToParent} />}
-      <Text className={isOwn ? "text-jazba-white text-sm" : "text-ink text-sm"}>{message.message}</Text>
-    </>
-  );
+  const avatarBg = ["#2F5BFF", "#C2370A", "#15803D", "#6D28D9", "#B45309", "#0369A1", "#BE185D"][name.length % 7];
 
+  // Brandbook chat bubble: small initials avatar, white (others) or Blaze
+  // (own) bubble with the sender name, and Reply + time inside it.
   return (
     <Pressable
       onLongPress={isDeleted ? undefined : onLongPress}
       className={`flex-row px-4 py-1.5 ${isOwn ? "justify-end" : "justify-start"}`}
-      style={{ gap: 8 }}
+      style={{ gap: 8, alignItems: "flex-end" }}
     >
       {!isOwn && (
-        <View style={{ position: "relative" }}>
-          <Pressable onPress={onPressAvatar}>
-            {message.profiles?.avatar ? (
-              <Image source={{ uri: message.profiles.avatar }} className="w-11 h-11 rounded-full bg-primary-light" />
-            ) : (
-              <View className="w-11 h-11 rounded-full bg-primary-light items-center justify-center">
-                <Text className="text-primary font-bold text-sm">{initials}</Text>
-              </View>
-            )}
-          </Pressable>
-          <View
-            style={{
-              position: "absolute",
-              right: -1,
-              bottom: -1,
-              width: 12,
-              height: 12,
-              borderRadius: 6,
-              backgroundColor: "#22C55E",
-              borderWidth: 2,
-              borderColor: "white",
-            }}
-          />
-        </View>
-      )}
-      <View style={{ maxWidth: "75%" }}>
-        {!isOwn && <Text className="text-ink text-sm font-bold mb-1 ml-1">{name}</Text>}
-        <View style={{ position: "relative" }}>
-          {!isDeleted && message.poll_id ? (
-            <PollMessageCard pollId={message.poll_id} fallbackQuestion={message.message} viewerId={viewerId} />
-          ) : isOwn ? (
-            <GradientFill
-              className="px-3 py-2 rounded-2xl"
-              style={isHighlighted ? { borderWidth: 2, borderColor: colors.warning ?? "#F59E0B" } : undefined}
-            >
-              {bubbleContent}
-            </GradientFill>
+        <Pressable onPress={onPressAvatar}>
+          {message.profiles?.avatar ? (
+            <Image source={{ uri: message.profiles.avatar }} style={{ width: 30, height: 30, borderRadius: 15 }} />
           ) : (
-            <View
-              className="px-3 py-2 rounded-2xl bg-gray-100"
-              style={isHighlighted ? { borderWidth: 2, borderColor: colors.warning ?? "#F59E0B" } : undefined}
-            >
-              {bubbleContent}
+            <View className="items-center justify-center" style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: avatarBg }}>
+              <Text style={{ color: "#FFFFFF", fontSize: 10.5 }} className="font-extrabold">{initials}</Text>
             </View>
           )}
-          {isOwn && !isDeleted && (
+        </Pressable>
+      )}
+      <View style={{ maxWidth: "76%" }}>
+        {!isDeleted && message.poll_id ? (
+          <PollMessageCard pollId={message.poll_id} fallbackQuestion={message.message} viewerId={viewerId} />
+        ) : (
+          <OnPrimaryContext.Provider value={isOwn && !isDeleted}>
             <View
-              className="items-center justify-center rounded-full"
-              style={{ position: "absolute", right: -6, bottom: -6, width: 20, height: 20, backgroundColor: colors.surface, ...cardShadow }}
+              style={{
+                paddingHorizontal: 12,
+                paddingTop: 9,
+                paddingBottom: 7,
+                borderRadius: 16,
+                borderBottomRightRadius: isOwn ? 6 : 16,
+                borderBottomLeftRadius: isOwn ? 16 : 6,
+                backgroundColor: isOwn && !isDeleted ? colors.primary : colors.surface,
+                borderWidth: isHighlighted ? 2 : isOwn && !isDeleted ? 0 : 1,
+                borderColor: isHighlighted ? colors.ember : colors.border,
+                ...cardShadow,
+              }}
             >
-              <Ionicons name="checkmark-done" size={12} color={colors.primary} />
+              {isOwn && !isDeleted ? <SunsetBackdrop radius={16} /> : null}
+              {!isOwn && !isDeleted && (
+                <Text className="font-bold" style={{ fontSize: 11.5, color: colors.primaryDark, marginBottom: 2 }} numberOfLines={1}>
+                  {name}
+                </Text>
+              )}
+              {isDeleted ? (
+                <Text className="text-muted" style={{ fontSize: 13, fontStyle: "italic" }}>
+                  This message was deleted
+                </Text>
+              ) : (
+                <>
+                  {parent && <QuotedPreview parent={parent} isOwn={isOwn} onPress={onJumpToParent} />}
+                  <Text style={{ fontSize: 13.5, lineHeight: 19, color: isOwn ? colors.onPrimary : colors.ink }}>{message.message}</Text>
+                </>
+              )}
+              <View className="flex-row items-center justify-end" style={{ gap: 8, marginTop: 4 }}>
+                {!isDeleted && (
+                  <Pressable onPress={onReply} hitSlop={8}>
+                    <Text className="font-bold" style={{ fontSize: 10.5, color: isOwn ? colors.onPrimary : colors.primaryDark }}>Reply</Text>
+                  </Pressable>
+                )}
+                <Text style={{ fontSize: 10, color: isOwn && !isDeleted ? "rgba(11,11,20,0.65)" : colors.muted }}>{formatMessageTime(message.created_at)}</Text>
+                {isOwn && !isDeleted && <Ionicons name="checkmark-done" size={13} color={colors.onPrimary} />}
+                {isOwn && !isDeleted && (
+                  <Pressable onPress={onDelete} hitSlop={8}>
+                    <Ionicons name="trash-outline" size={12} color={colors.onPrimary} />
+                  </Pressable>
+                )}
+              </View>
             </View>
-          )}
-        </View>
-        {!isDeleted && (
-          <View className={`flex-row items-center mt-1 ${isOwn ? "justify-end mr-1" : "ml-1"}`} style={{ gap: 12 }}>
-            <Text className="text-muted text-xs">{formatMessageTime(message.created_at)}</Text>
-            <Pressable onPress={onReply} hitSlop={8}>
-              <Text className="text-primary text-xs font-medium">Reply</Text>
-            </Pressable>
-            {isOwn && (
-              <Pressable onPress={onDelete} hitSlop={8}>
-                <Ionicons name="trash-outline" size={13} color={colors.muted} />
-              </Pressable>
-            )}
-          </View>
+          </OnPrimaryContext.Provider>
         )}
       </View>
     </Pressable>
@@ -193,6 +185,11 @@ export default function SquadChatScreen() {
   const [pollModalOpen, setPollModalOpen] = useState(false);
 
   const { data: allMessages, isLoading, error } = useSquadMessages(params.squadId);
+  // Usually already warm from SquadDetailScreen (the screen this one is
+  // always entered from) — this screen itself only needs the one word.
+  const { data: squadDetail } = useSquadDetail(params.squadId);
+  const groupNoun = squadDetail?.group_type === "club" ? "club" : squadDetail?.group_type === "training_camp" ? "training camp" : squadDetail?.group_type === "team" ? "team" : "group";
+  const chatTitle = squadDetail?.group_type === "club" ? "Club Chat" : squadDetail?.group_type === "training_camp" ? "Training Camp Chat" : squadDetail?.group_type === "team" ? "Team Chat" : "Group Chat";
   const sendMessage = useSendSquadMessage(params.squadId);
   const createPoll = useCreatePoll();
   const { data: blockedIds } = useBlockedUserIds(userId);
@@ -324,17 +321,11 @@ export default function SquadChatScreen() {
       />
 
       {/* Header */}
-      <View className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
-        <Pressable
-          onPress={() => navigation.goBack()}
-          className="items-center justify-center bg-surface rounded-full mr-3"
-          style={{ width: 44, height: 44, ...cardShadow }}
-        >
-          <Ionicons name="arrow-back" size={20} color={colors.ink} />
-        </Pressable>
+      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
+        <BrandIconButton onPress={() => navigation.goBack()} />
         <View className="flex-1">
-          <Text className="font-extrabold text-ink" style={{ fontSize: 21 }} numberOfLines={1}>
-            Squad Chat
+          <Text className="text-ink font-black" style={{ fontSize: 23 }} numberOfLines={1}>
+            {chatTitle}
           </Text>
           {params.squadName ? (
             <View className="flex-row items-center mt-1" style={{ gap: 5 }}>
@@ -345,7 +336,7 @@ export default function SquadChatScreen() {
             </View>
           ) : null}
         </View>
-      </View>
+      </BrandHeader>
 
       {isLoading ? (
         <View className="flex-1 items-center justify-center">
@@ -423,7 +414,7 @@ export default function SquadChatScreen() {
                 <ChatIcon size={40} />
               </View>
               <Text className="text-muted text-sm text-center">
-                No messages yet. Say hi to the squad!
+                No messages yet. Say hi to the {groupNoun}!
               </Text>
             </View>
           }
@@ -469,7 +460,8 @@ export default function SquadChatScreen() {
         <TextInput
           value={draft}
           onChangeText={setDraft}
-          placeholder="Message the squad..."
+          placeholder={`Message the ${groupNoun}...`}
+          placeholderTextColor={colors.muted}
           className="flex-1 border border-border rounded-2xl px-4 py-2.5 text-ink"
           style={{ maxHeight: 140, textAlignVertical: "top" }}
           maxLength={500}

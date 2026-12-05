@@ -72,7 +72,7 @@ export default function CommunityBanner({ width }: { width: number }) {
   return (
     <View style={{ width, height, borderRadius: 20, overflow: "hidden" }}>
       <LinearGradient
-        colors={["#0B6E3F", "#12924E", "#1BAA5A"]}
+        colors={["#0B0B14", "#2A1410", "#C2370A"]}
         start={{ x: 0, y: 0.3 }}
         end={{ x: 1, y: 0.7 }}
         style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}
@@ -139,7 +139,7 @@ export default function CommunityBanner({ width }: { width: number }) {
             {"More\nSports\nMore Friends"}
           </Text>
           <Svg width={62} height={6} viewBox="0 0 62 6" style={{ marginTop: 0 }}>
-            <Path d="M2 4c14-3 32-4 56-1" fill="none" stroke="#8FD9AE" strokeWidth={1.6} strokeLinecap="round" />
+            <Path d="M2 4c14-3 32-4 56-1" fill="none" stroke="#FFCDB6" strokeWidth={1.6} strokeLinecap="round" />
           </Svg>
         </View>
         {[
@@ -157,7 +157,7 @@ export default function CommunityBanner({ width }: { width: number }) {
               width: p.w,
               height: 1.6,
               borderRadius: 1,
-              backgroundColor: "#8FD9AE",
+              backgroundColor: "#FFCDB6",
               transform: [{ rotate: p.rotate }],
             }}
           />

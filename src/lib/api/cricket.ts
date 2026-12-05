@@ -105,7 +105,7 @@ export async function createCricketMatch(params: {
   // stats to the right sub-sport instead of lumping every cricket match
   // together.
   sportId?: string | null;
-}): Promise<{ matchId: string; inningsId: string; battingTeam: "A" | "B" }> {
+}): Promise<{ matchId: string; inningsId: string; battingTeam: "A" | "B"; matchDetail: CricketMatchDetail }> {
   const { data: match, error } = await supabase
     .from("cricket_matches")
     .insert({
@@ -136,7 +136,14 @@ export async function createCricketMatch(params: {
     .single();
   if (inningsError) throw new Error(inningsError.message);
 
-  return { matchId: match.id, inningsId: innings.id, battingTeam };
+  // The match + its first (empty, no balls yet) innings — the real initial
+  // state, not a guess, since it's exactly the rows just inserted. Lets the
+  // caller seed LiveScoringScreen's own query cache with this so it renders
+  // immediately instead of a spinner while that same data is re-fetched
+  // from the database right behind it.
+  const matchDetail: CricketMatchDetail = { ...match, cricket_innings: [{ ...innings, cricket_balls: [] }] };
+
+  return { matchId: match.id, inningsId: innings.id, battingTeam, matchDetail };
 }
 
 export async function startSecondInnings(

@@ -1,4 +1,6 @@
 import { View, Text, FlatList, Pressable, RefreshControl, Alert } from "react-native";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -132,27 +134,27 @@ export default function AdminNotificationsScreen() {
   };
 
   return (
-    <View className="flex-1 bg-gray-100" style={{ paddingTop: insets.top + 16 }}>
-      <View className="flex-row items-center justify-between px-3.5 mb-4">
-        <View className="flex-row items-center" style={{ gap: 10 }}>
-          <Pressable onPress={() => navigation.goBack()} className="p-1 -ml-1">
-            <Ionicons name="arrow-back" size={22} color={colors.ink} />
-          </Pressable>
-          <Text className="text-2xl font-bold text-ink">Notifications</Text>
+    <View className="flex-1 bg-gray-100">
+      <BrandHeader style={{ paddingTop: insets.top + 16, paddingBottom: 14, marginBottom: 16 }}>
+        <View className="flex-row items-center justify-between px-3.5">
+          <View className="flex-row items-center" style={{ gap: 10 }}>
+            <BrandIconButton onPress={() => navigation.goBack()} />
+            <Text className="text-ink font-black" style={{ fontSize: 23 }}>Notifications</Text>
+          </View>
+          <View className="flex-row items-center" style={{ gap: 16 }}>
+            {hasUnread && (
+              <Pressable onPress={() => markAllRead.mutate()} disabled={markAllRead.isPending}>
+                <Text className="text-primary font-semibold text-sm">Mark all read</Text>
+              </Pressable>
+            )}
+            {(notifications?.length ?? 0) > 0 && (
+              <Pressable onPress={handleDeleteAll} disabled={deleteAll.isPending} hitSlop={8}>
+                <Text className="text-danger font-semibold text-sm">Delete all</Text>
+              </Pressable>
+            )}
+          </View>
         </View>
-        <View className="flex-row items-center" style={{ gap: 16 }}>
-          {hasUnread && (
-            <Pressable onPress={() => markAllRead.mutate()} disabled={markAllRead.isPending}>
-              <Text className="text-primary font-semibold text-sm">Mark all read</Text>
-            </Pressable>
-          )}
-          {(notifications?.length ?? 0) > 0 && (
-            <Pressable onPress={handleDeleteAll} disabled={deleteAll.isPending} hitSlop={8}>
-              <Text className="text-danger font-semibold text-sm">Delete all</Text>
-            </Pressable>
-          )}
-        </View>
-      </View>
+      </BrandHeader>
 
       {isLoading ? (
         <View className="px-5"><SkeletonCardRows /></View>
@@ -165,7 +167,7 @@ export default function AdminNotificationsScreen() {
           ListEmptyComponent={
             <View className="items-center mt-16" style={{ gap: 12 }}>
               <Ionicons name="notifications-outline" size={48} color={colors.border} />
-              <Text className="text-ink font-semibold text-base">No notifications yet</Text>
+              <Text className="text-ink font-black" style={{ fontSize: 19 }}>No notifications yet</Text>
               <Text className="text-muted text-sm text-center px-8">
                 You'll see updates here when your venues get new bookings or cancellations.
               </Text>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, RefreshControl } from "react-native";
+import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, RefreshControl, Modal, TextInput } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -7,7 +7,8 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Clipboard from "expo-clipboard";
-import { useGameDetail, useJoinGame, useLeaveGame, useCancelGame, useApprovePlayer, useRejectPlayer, useRemovePlayer, useAddManualGamePlayer } from "../../hooks/useGames";
+import { useGameDetail, useJoinGame, useLeaveGame, useCancelGame, useApprovePlayer, useRejectPlayer, useRemovePlayer, useAddManualGamePlayer, useUpdateGame } from "../../hooks/useGames";
+import LocationChoiceModal, { type LocationChoiceResult } from "../../components/LocationChoiceModal";
 import { useGameChatUnreadCount } from "../../hooks/useGameMessages";
 import { useTournamentTeams } from "../../hooks/useTournamentTeams";
 import {
@@ -35,11 +36,14 @@ import BlinkingEyeIcon from "../../components/BlinkingEyeIcon";
 import TournamentTeamsSection from "./TournamentTeamsSection";
 import type { Database } from "../../types/database.types";
 import { getSportIcon } from "../../lib/sportIcons";
-import { GAME_SKILL_COLORS, timeBadgeColor, dayLabel } from "../../lib/badgeColors";
+import { GAME_SKILL_COLORS, GENDER_COLORS, timeBadgeColor, dayLabel } from "../../lib/badgeColors";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { addMinutesWithOverflow } from "../../lib/gameFormHelpers";
-import WaveDivider from "../../components/WaveDivider";
-import GradientFill from "../../components/GradientFill";
+import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandCourtArt } from "../../components/BrandSportVisual";
+import { BrandPill } from "../../components/HomeWideCards";
+import { BrandButton, BrandNote } from "../../components/BrandForm";
 import { SkeletonDetailHeader } from "../../components/Skeleton";
 
 type DetailRoute = RouteProp<GamesStackParamList, "GameDetail">;
@@ -89,6 +93,8 @@ function InfoRow({
   pillColor,
   badge,
   divider = true,
+  onPress,
+  valueColor,
 }: {
   icon: React.ComponentProps<typeof Ionicons>["name"];
   label: string;
@@ -104,15 +110,21 @@ function InfoRow({
   // Thin separator under the row — every row has one except the last in a
   // given section (pass divider={false} there).
   divider?: boolean;
+  // Makes the whole row tappable (e.g. a host filling in "Set Location").
+  onPress?: () => void;
+  // Overrides the plain-text value's color — used for a "Set X" placeholder.
+  valueColor?: string;
 }) {
   return (
-    <View
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
       className="flex-row items-center py-3"
       style={{ gap: 12, borderBottomWidth: divider ? 1 : 0, borderBottomColor: colors.border }}
     >
       <View
-        className="items-center justify-center rounded-full"
-        style={{ width: 36, height: 36, backgroundColor: colors.primaryLight }}
+        className="items-center justify-center"
+        style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.primaryLight }}
       >
         <Ionicons name={icon} size={17} color={colors.primaryDark} />
       </View>
@@ -160,13 +172,17 @@ function InfoRow({
             </View>
           )
         ) : (
-          <Text className="text-ink text-sm font-medium mt-0.5">{value}</Text>
+          <Text className="text-ink font-bold mt-0.5" style={{ fontSize: 13.5, ...(valueColor ? { color: valueColor } : {}) }}>
+            {value}
+          </Text>
         )}
       </View>
       {action}
-    </View>
+    </Pressable>
   );
 }
+
+const AVATAR_COLORS = ["#2F5BFF", "#C2370A", "#15803D", "#6D28D9", "#B45309", "#0369A1", "#BE185D"];
 
 function PlayerAvatar({
   name,
@@ -185,17 +201,23 @@ function PlayerAvatar({
   onRemove?: () => void;
   onPressAvatar?: () => void;
 }) {
-  const initials = (name ?? "?").charAt(0).toUpperCase();
+  const initials = (name ?? "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
+  const bg = AVATAR_COLORS[(name ?? "").length % AVATAR_COLORS.length];
   return (
-    <View className="items-center" style={{ width: 64 }}>
+    <View className="items-center" style={{ width: "20%" }}>
       <Pressable onPress={onPressAvatar} disabled={!onPressAvatar}>
         {isManual ? (
-          <Image source={require("../../../assets/avatar.png")} className="w-12 h-12 rounded-full bg-gray-200" />
+          <Image source={require("../../../assets/avatar.png")} style={{ width: 42, height: 42, borderRadius: 21 }} />
         ) : avatar ? (
-          <Image source={{ uri: avatar }} className="w-12 h-12 rounded-full bg-primary-light" />
+          <Image source={{ uri: avatar }} style={{ width: 42, height: 42, borderRadius: 21 }} />
         ) : (
-          <View className="w-12 h-12 rounded-full bg-primary-light items-center justify-center">
-            <Text className="text-primary font-bold text-base">{initials}</Text>
+          <View className="items-center justify-center" style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: bg }}>
+            <Text style={{ color: "#FFFFFF", fontSize: 13 }} className="font-extrabold">{initials}</Text>
+          </View>
+        )}
+        {isCreator && (
+          <View style={{ position: "absolute", bottom: -5, alignSelf: "center", backgroundColor: colors.ember, paddingHorizontal: 4, borderRadius: 4 }}>
+            <Text style={{ color: "#0B0B14", fontSize: 7, letterSpacing: 0.4 }} className="font-extrabold">HOST</Text>
           </View>
         )}
         {onRemove && (
@@ -204,12 +226,7 @@ function PlayerAvatar({
           </Pressable>
         )}
       </Pressable>
-      {isCreator && (
-        <GradientFill className="rounded-full px-1.5 py-0.5 mt-1">
-          <Text className="text-jazba-white text-xs font-medium">Host</Text>
-        </GradientFill>
-      )}
-      <Text className="text-muted text-xs mt-1 text-center" numberOfLines={1}>
+      <Text className="mt-1.5 text-center font-semibold" style={{ fontSize: 10.5, color: colors.inkSecondary }} numberOfLines={1}>
         {(name ?? "Player").split(" ")[0]}
       </Text>
     </View>
@@ -218,11 +235,11 @@ function PlayerAvatar({
 
 function EmptySlot() {
   return (
-    <View className="items-center" style={{ width: 64 }}>
-      <View className="w-12 h-12 rounded-full border-2 border-dashed border-border items-center justify-center">
-        <Ionicons name="add" size={20} color={colors.border} />
+    <View className="items-center" style={{ width: "20%" }}>
+      <View className="items-center justify-center" style={{ width: 42, height: 42, borderRadius: 21, borderWidth: 2, borderColor: colors.border }}>
+        <Ionicons name="add" size={16} color={colors.muted} />
       </View>
-      <Text className="text-border text-xs mt-1">Open</Text>
+      <Text className="text-muted mt-1.5 font-semibold" style={{ fontSize: 10.5 }}>Open</Text>
     </View>
   );
 }
@@ -233,34 +250,33 @@ function skillLevelLabel(skill: string | null): string {
 }
 
 function PendingRequestRow({ name, avatar, skill, location, onApprove, onReject, onPressAvatar, disabled, approveDisabled }: { name: string | null; avatar: string | null; skill: string | null; location: string | null; onApprove: () => void; onReject: () => void; onPressAvatar?: () => void; disabled: boolean; approveDisabled?: boolean }) {
-  const initials = (name ?? "?").charAt(0).toUpperCase();
+  const initials = (name ?? "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
+  const bg = AVATAR_COLORS[(name ?? "").length % AVATAR_COLORS.length];
   return (
-    <View className="py-3 border-b border-border">
-      <View className="flex-row items-center" style={{ gap: 12 }}>
+    <View className="bg-surface border border-border mb-2" style={{ ...cardShadow, borderRadius: 18, paddingVertical: 11, paddingHorizontal: 14 }}>
+      <View className="flex-row items-center" style={{ gap: 11 }}>
         <Pressable onPress={onPressAvatar} disabled={!onPressAvatar}>
           {avatar ? (
-            <Image source={{ uri: avatar }} className="w-10 h-10 rounded-full bg-primary-light" />
+            <Image source={{ uri: avatar }} style={{ width: 38, height: 38, borderRadius: 19 }} />
           ) : (
-            <View className="w-10 h-10 rounded-full bg-primary-light items-center justify-center">
-              <Text className="text-primary font-bold">{initials}</Text>
+            <View className="items-center justify-center" style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: bg }}>
+              <Text style={{ color: "#FFFFFF", fontSize: 12 }} className="font-extrabold">{initials}</Text>
             </View>
           )}
         </Pressable>
         <View className="flex-1">
-          <Text className="text-ink font-medium text-sm" numberOfLines={1}>
+          <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>
             {name ?? "Player"}
           </Text>
-          <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>
+          <Text className="text-muted mt-0.5" style={{ fontSize: 11.5 }} numberOfLines={1}>
             {skillLevelLabel(skill)} · {location ?? "Location not specified"}
           </Text>
         </View>
-        <Pressable onPress={onReject} disabled={disabled} className="border border-border rounded-lg px-3 py-1.5">
-          <Text className="text-muted text-xs font-semibold">Reject</Text>
+        <Pressable onPress={onApprove} disabled={disabled || approveDisabled} style={{ opacity: disabled || approveDisabled ? 0.5 : 1 }}>
+          <BrandPill label="Approve" kind="pri" />
         </Pressable>
-        <Pressable onPress={onApprove} disabled={disabled || approveDisabled}>
-          <GradientFill className="rounded-lg px-3 py-1.5">
-            <Text className="text-jazba-white text-xs font-semibold">Approve</Text>
-          </GradientFill>
+        <Pressable onPress={onReject} disabled={disabled}>
+          <BrandPill label="Reject" kind="line" />
         </Pressable>
       </View>
     </View>
@@ -282,6 +298,10 @@ export default function GameDetailScreen() {
   const [addingManualPlayer, setAddingManualPlayer] = useState(false);
   const [showInviteSquadModal, setShowInviteSquadModal] = useState(false);
   const [detailsExpanded, setDetailsExpanded] = useState(false);
+  const [locationModalVisible, setLocationModalVisible] = useState(false);
+  const [seasonModalVisible, setSeasonModalVisible] = useState(false);
+  const [seasonDraft, setSeasonDraft] = useState("");
+  const updateGame = useUpdateGame();
 
   const squadFillSlots = useSquadFillGameSlots(params.gameId);
   const sendSquadInvite = useSendGameSquadInvite(params.gameId);
@@ -326,7 +346,7 @@ export default function GameDetailScreen() {
   if (error || !game) {
     return (
       <View className="flex-1 bg-app items-center justify-center px-6">
-        <Text className="text-ink font-semibold text-base mb-2">Game not found</Text>
+        <Text className="text-ink font-black mb-2" style={{ fontSize: 19 }}>Game not found</Text>
         <Pressable onPress={() => navigation.goBack()}>
           <Text className="text-primary font-medium">Go back</Text>
         </Pressable>
@@ -391,7 +411,7 @@ export default function GameDetailScreen() {
   const skillPillColor = game.skill_level ? GAME_SKILL_COLORS[game.skill_level] : colors.muted;
 
   const genderLabel = game.gender === "male" ? "Male Only" : game.gender === "female" ? "Female Only" : "Everyone";
-  const genderPillColor = game.gender === "male" ? "#2563EB" : game.gender === "female" ? "#EC4899" : colors.primary;
+  const genderPillColor = game.gender === "male" ? GENDER_COLORS.male : game.gender === "female" ? GENDER_COLORS.female : colors.primary;
 
   const handleJoin = () => {
     if (!userId) return;
@@ -550,6 +570,43 @@ export default function GameDetailScreen() {
     setTimeout(() => setCodeCopied(false), 1500);
   };
 
+  // Shared base for a "Set Location"/"Set Season" edit — UpdateGameParams
+  // requires every field, so an edit here just carries the game's current
+  // values through unchanged except for the one field being set.
+  const buildUpdateBase = () => ({
+    gameId: game.id,
+    title: game.title,
+    venueId: game.venue_id,
+    customVenueName: game.custom_venue_name,
+    gameDate: game.game_date,
+    startTime: game.start_time,
+    endTime: game.end_time,
+    maxPlayers: game.max_players,
+    skillLevel: game.skill_level,
+    visibility: game.visibility,
+    gender: game.gender,
+    description: game.description ?? "",
+    entryFee: game.entry_fee,
+    numberOfTeams: game.number_of_teams,
+    playersPerTeam: game.players_per_team,
+    endDate: game.end_date,
+  });
+
+  const handleConfirmLocation = (result: LocationChoiceResult) => {
+    updateGame.mutate({
+      ...buildUpdateBase(),
+      venueId: result.kind === "venue" ? result.venueId : null,
+      customVenueName: result.kind === "manual" ? result.name : null,
+      customVenueLat: result.kind === "manual" ? result.lat : null,
+      customVenueLng: result.kind === "manual" ? result.lng : null,
+    });
+  };
+
+  const handleSaveSeason = () => {
+    updateGame.mutate({ ...buildUpdateBase(), season: seasonDraft.trim() || null });
+    setSeasonModalVisible(false);
+  };
+
   const isBusy = joinGame.isPending || leaveGame.isPending || cancelGame.isPending;
   const isApprovingOrRejecting = approvePlayer.isPending || rejectPlayer.isPending || removePlayer.isPending;
 
@@ -557,36 +614,25 @@ export default function GameDetailScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      {/* Hero header — dark gradient with a decorative ball + sport-icon
-          watermark, and a wave divider fading into the page background. */}
-      <View style={{ position: "relative" }}>
+      {/* Hero (brandbook): court illustration with the sport cut-out,
+          glass buttons, tag chips and the condensed title. */}
+      <View style={{ borderBottomLeftRadius: 26, borderBottomRightRadius: 26, overflow: "hidden", backgroundColor: "#0B0B14" }}>
+        <BrandCourtArt sport={game.sports?.name} />
         <LinearGradient
-          colors={["#07301D", colors.primaryDark, "#18C66A"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{ paddingTop: insets.top + 10, paddingBottom: 28, paddingHorizontal: 16, overflow: "hidden" }}
-        >
-          {/* Decorative sport-icon watermark, generic across sports */}
-          {sportIconInfo && (
-            <MaterialCommunityIcons
-              name={sportIconInfo.icon}
-              size={84}
-              color="white"
-              style={{ position: "absolute", right: -14, bottom: -10, opacity: 0.14, transform: [{ rotate: "-10deg" }] }}
-            />
-          )}
-
-          <View className="flex-row items-center">
-            <Pressable
-              onPress={() => navigation.goBack()}
-              className="items-center justify-center rounded-full mr-3"
-              style={{ width: 38, height: 38, backgroundColor: "rgba(255,255,255,0.16)", borderWidth: 1, borderColor: "rgba(255,255,255,0.3)" }}
-            >
-              <Ionicons name="arrow-back" size={20} color="white" />
-            </Pressable>
-            <Text className="text-jazba-white font-extrabold flex-1" style={{ fontSize: 19 }} numberOfLines={1}>
-              {game.title}
-            </Text>
+          colors={["rgba(11,11,20,0.25)", "rgba(11,11,20,0.35)", "rgba(11,11,20,0.92)"]}
+          locations={[0, 0.45, 1]}
+          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+        />
+        <View style={{ paddingTop: insets.top + 10, paddingBottom: 20, paddingHorizontal: 16, minHeight: insets.top + 250, justifyContent: "space-between" }}>
+          <View className="flex-row items-center" style={{ gap: 8 }}>
+            <BrandIconButton onPress={() => navigation.goBack()} style={{ backgroundColor: "rgba(11,11,20,0.55)" }} />
+            <View className="flex-1" />
+            {isCreator && !isTeamBased && !isCancelled && !hasEnded && (
+              <BrandIconButton icon="person-add-outline" accessibilityLabel="Invite players" onPress={() => setShowInviteModal(true)} style={{ backgroundColor: "rgba(11,11,20,0.55)" }} />
+            )}
+            {isCreator && !isTeamBased && !isCancelled && !hasEnded && (
+              <BrandIconButton icon="people-outline" accessibilityLabel="Invite a group" onPress={() => setShowInviteSquadModal(true)} style={{ backgroundColor: "rgba(11,11,20,0.55)" }} />
+            )}
             {(isCreator || hasJoined || isApprovedTournamentParticipant) && (
               <Pressable
                 onPress={() =>
@@ -597,78 +643,38 @@ export default function GameDetailScreen() {
                     sportName: game.sports?.name,
                   })
                 }
-                className="ml-3 items-center justify-center rounded-full"
-                style={{
-                  width: 42,
-                  height: 42,
-                  backgroundColor: colors.surface,
-                  shadowColor: "#0F172A",
-                  shadowOffset: { width: 0, height: 3 },
-                  shadowOpacity: 0.12,
-                  shadowRadius: 6,
-                  elevation: 2,
-                }}
+                accessibilityLabel="Open chat"
+                className="items-center justify-center"
+                style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "rgba(11,11,20,0.55)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}
               >
-                <ChatIcon size={23} unreadCount={chatUnreadCount} />
+                <ChatIcon size={20} unreadCount={chatUnreadCount} />
               </Pressable>
             )}
           </View>
 
-          <View className="flex-row items-center flex-wrap mt-2.5" style={{ gap: 8 }}>
-            {sportIconInfo && game.sports?.name && (
-              <View
-                className="flex-row items-center bg-surface"
-                style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, gap: 5 }}
-              >
-                <MaterialCommunityIcons name={sportIconInfo.icon} size={13} color={sportIconInfo.fg} />
-                <Text style={{ color: sportIconInfo.fg, fontSize: 12, fontWeight: "700" }}>{game.sports.name}</Text>
-              </View>
-            )}
-            {isTournament && (
-              <View
-                className="flex-row items-center"
-                style={{ backgroundColor: "rgba(0,0,0,0.22)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, gap: 5 }}
-              >
-                <Ionicons name="trophy" size={12} color="white" />
-                <Text className="text-jazba-white font-semibold" style={{ fontSize: 12 }}>Tournament</Text>
-              </View>
-            )}
-            {isCreator && !isTeamBased && !isCancelled && !hasEnded && (
-              <Pressable
-                onPress={() => setShowInviteModal(true)}
-                className="items-center justify-center rounded-full"
-                style={{ width: 28, height: 28, backgroundColor: "rgba(255,255,255,0.16)" }}
-              >
-                <Ionicons name="person-add-outline" size={14} color="white" />
-              </Pressable>
-            )}
-            {isCreator && !isTeamBased && !isCancelled && !hasEnded && (
-              <Pressable
-                onPress={() => setShowInviteSquadModal(true)}
-                className="items-center justify-center rounded-full"
-                style={{ width: 28, height: 28, backgroundColor: "rgba(255,255,255,0.16)" }}
-              >
-                <Ionicons name="people-outline" size={14} color="white" />
-              </Pressable>
-            )}
-            {isCancelled && (
-              <View className="bg-surface px-2 py-1 rounded-lg">
-                <Text className="text-red-600 text-xs font-semibold">Cancelled</Text>
-              </View>
-            )}
-            {!isCancelled && hasEnded && (
-              <View className="bg-surface px-2 py-1 rounded-lg">
-                <Text className="text-muted text-xs font-semibold">Ended</Text>
-              </View>
-            )}
-            {!isCancelled && !hasEnded && isFull && (
-              <View className="bg-surface px-2 py-1 rounded-lg">
-                <Text className="text-orange-600 text-xs font-semibold">Full</Text>
-              </View>
-            )}
+          <View>
+            <View className="flex-row items-center flex-wrap" style={{ gap: 6, marginBottom: 8 }}>
+              {(() => {
+                const tag = isCancelled ? { label: "Cancelled", bg: "#E11D48" } : hasEnded ? { label: "Ended", bg: "#5E5E73" } : isFull ? { label: "Full", bg: "#B45309" } : { label: "Open", bg: "#15803D" };
+                const chips = [
+                  { label: dayLabel(game.game_date), bg: timeBadgeColor(game.start_time) },
+                  tag,
+                  ...(game.sports?.name ? [{ label: game.sports.name, bg: "rgba(11,11,20,0.7)" }] : []),
+                  ...(isTournament ? [{ label: "Tournament", bg: colors.blaze }] : []),
+                ];
+                return chips.map((c) => (
+                  <View key={c.label} style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, backgroundColor: c.bg, justifyContent: "center", borderWidth: c.bg.startsWith("rgba") ? 1 : 0, borderColor: "rgba(255,255,255,0.25)" }}>
+                    {c.bg === colors.blaze ? <SunsetBackdrop radius={6} /> : null}
+                    <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, letterSpacing: 1.1, textTransform: "uppercase", color: c.bg === colors.blaze ? "#0B0B14" : "#FFFFFF" }}>{c.label}</Text>
+                  </View>
+                ));
+              })()}
+            </View>
+            <Text numberOfLines={2} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 36, lineHeight: 34, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 4 }}>
+              {game.title}
+            </Text>
           </View>
-        </LinearGradient>
-        <WaveDivider color={colors.background} height={22} />
+        </View>
       </View>
 
       <ScrollView
@@ -763,14 +769,8 @@ export default function GameDetailScreen() {
                   label={isTournament ? "Tournament ID" : "Game ID"}
                   value={game.game_code}
                   action={
-                    <Pressable
-                      onPress={handleCopyGameCode}
-                      hitSlop={8}
-                      className="flex-row items-center px-3 py-1.5 rounded-lg bg-surface"
-                      style={{ gap: 4, borderWidth: 1, borderColor: colors.border }}
-                    >
-                      <Ionicons name={codeCopied ? "checkmark" : "copy-outline"} size={14} color={codeCopied ? colors.primary : colors.muted} />
-                      <Text className={`text-xs font-medium ${codeCopied ? "text-primary" : "text-muted"}`}>{codeCopied ? "Copied" : "Copy"}</Text>
+                    <Pressable onPress={handleCopyGameCode} hitSlop={8}>
+                      <BrandPill label={codeCopied ? "Copied" : "Copy"} kind="soft" />
                     </Pressable>
                   }
                 />
@@ -802,7 +802,40 @@ export default function GameDetailScreen() {
                   <InfoRow icon="time-outline" label="Time" value={`${formatTime(game.game_date, game.start_time)} – ${formatTime(game.game_date, game.end_time)}`} />
                 </>
               )}
-              {(game.venues || game.custom_venue_name) && <InfoRow icon="location-outline" label="Venue" value={game.venues ? `${game.venues.name}${game.venues.city ? `, ${game.venues.city}` : ""}` : (game.custom_venue_name as string)} />}
+              {game.venues || game.custom_venue_name ? (
+                <InfoRow
+                  icon="location-outline"
+                  label="Venue"
+                  value={game.venues ? `${game.venues.name}${game.venues.city ? `, ${game.venues.city}` : ""}` : (game.custom_venue_name as string)}
+                  onPress={isTournament && isCreator ? () => setLocationModalVisible(true) : undefined}
+                />
+              ) : (
+                isTournament && (
+                  <InfoRow
+                    icon="location-outline"
+                    label="Venue"
+                    value="Set Location"
+                    valueColor={isCreator ? colors.primary : colors.muted}
+                    onPress={isCreator ? () => setLocationModalVisible(true) : undefined}
+                  />
+                )
+              )}
+              {isTournament && (
+                <InfoRow
+                  icon="calendar-number-outline"
+                  label="Season"
+                  value={game.season ? `Season ${game.season}` : "Set Season"}
+                  valueColor={game.season ? undefined : isCreator ? colors.primary : colors.muted}
+                  onPress={
+                    isCreator
+                      ? () => {
+                          setSeasonDraft(game.season ?? String(new Date().getFullYear()));
+                          setSeasonModalVisible(true);
+                        }
+                      : undefined
+                  }
+                />
+              )}
               <InfoRow icon="speedometer-outline" label="Skill Level" value={skillLabel} pillColor={skillPillColor} />
               <InfoRow icon="people-outline" label="Open To" value={genderLabel} pillColor={genderPillColor} />
               {!isTeamBased && <InfoRow icon="person-outline" label="Team Size" value={`${Math.floor(game.max_players / 2)} players per team (2 teams)`} />}
@@ -821,17 +854,9 @@ export default function GameDetailScreen() {
         {/* Description */}
         {!!game.description && (
           <View className="px-3.5 mt-6">
-            <View className="flex-row items-center bg-surface rounded-2xl p-4" style={{ ...cardShadow, gap: 12 }}>
-              <View
-                className="items-center justify-center rounded-full"
-                style={{ width: 40, height: 40, backgroundColor: colors.primaryLight }}
-              >
-                <Ionicons name="megaphone-outline" size={19} color={colors.primaryDark} />
-              </View>
-              <View className="flex-1">
-                <Text className="text-ink font-bold text-base mb-1">About this {isTournament ? "tournament" : "game"}</Text>
-                <Text className="text-muted text-sm leading-relaxed">{game.description}</Text>
-              </View>
+            <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 14 }}>
+              <Text className="text-ink font-black" style={{ fontSize: 17 }}>About</Text>
+              <Text className="text-ink mt-1.5" style={{ fontSize: 13, lineHeight: 19 }}>{game.description}</Text>
             </View>
           </View>
         )}
@@ -843,33 +868,31 @@ export default function GameDetailScreen() {
         ) : (
           <>
             <View className="px-3.5 mt-6">
-              <View className="flex-row items-center justify-between mb-3">
-                <Text className="text-ink font-semibold text-sm">
-                  Players ({joinedPlayers.length}/{game.max_players})
+              <View className="flex-row items-center mb-3" style={{ gap: 7 }}>
+                <Ionicons name="people" size={17} color={colors.primaryDark} />
+                <Text className="text-ink font-black" style={{ fontSize: 18.5 }}>Players</Text>
+              </View>
+              <View className="bg-surface border border-border mb-3" style={{ ...cardShadow, borderRadius: 18, padding: 14 }}>
+              <View className="flex-row items-center justify-between">
+                <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 26 }}>
+                  {joinedPlayers.length} / {game.max_players}
                 </Text>
                 {emptySlots > 0 ? (
-                  <View className="bg-green-50 px-2 py-0.5 rounded-full">
-                    <Text className="text-primary text-xs font-medium">
-                      {emptySlots} spot{emptySlots !== 1 ? "s" : ""} left
-                    </Text>
-                  </View>
+                  <BrandPill label={`${emptySlots} spot${emptySlots !== 1 ? "s" : ""} left`} kind="soft" />
                 ) : (
-                  <View className="bg-red-50 px-2 py-0.5 rounded-full">
-                    <Text className="text-red-600 text-xs font-medium">Full</Text>
-                  </View>
+                  <BrandPill label="Full" kind="mute" />
                 )}
               </View>
-              {emptySlots > 0 && !isCancelled && !hasEnded && (
-                <Pressable onPress={() => setShowSquadFillModal(true)} className="border border-primary rounded-lg py-2 items-center mb-3">
-                  <Text className="text-primary text-xs font-semibold">Fill Open Spots With My Squad</Text>
-                </Pressable>
-              )}
-              {isCreator && emptySlots > 0 && !isCancelled && !hasEnded && (
-                <Pressable onPress={() => setShowAddManualPlayer(true)} className="border border-border rounded-lg py-2 items-center mb-3">
-                  <Text className="text-muted text-xs font-semibold">Add Player Manually</Text>
-                </Pressable>
-              )}
-              <View className="flex-row flex-wrap" style={{ gap: 12 }}>
+              <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surfaceRaised, marginTop: 10, marginBottom: 14, overflow: "hidden" }}>
+                <LinearGradient
+                  colors={colors.sunset}
+                  locations={colors.sunsetLocations}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={{ height: 6, width: `${Math.min(100, Math.round((joinedPlayers.length / Math.max(1, game.max_players)) * 100))}%` }}
+                />
+              </View>
+              <View className="flex-row flex-wrap" style={{ rowGap: 12 }}>
                 {joinedPlayers.map((p) => (
                   <PlayerAvatar
                     key={p.id}
@@ -885,13 +908,23 @@ export default function GameDetailScreen() {
                   <EmptySlot key={`empty-${i}`} />
                 ))}
               </View>
+              </View>
+              {emptySlots > 0 && !isCancelled && !hasEnded && (
+                <BrandButton label="Fill Open Spots With My Group" kind="out" icon="people-outline" small onPress={() => setShowSquadFillModal(true)} style={{ marginBottom: 8 }} />
+              )}
+              {isCreator && emptySlots > 0 && !isCancelled && !hasEnded && (
+                <BrandButton label="Add Player Manually" kind="out" icon="add" small onPress={() => setShowAddManualPlayer(true)} style={{ marginBottom: 8 }} />
+              )}
             </View>
 
             {/* Pending join requests — host only */}
             {isCreator && pendingRequests.length > 0 && (
               <View className="px-3.5 mt-6">
-                <Text className="text-ink font-semibold text-sm mb-1">Join Requests ({pendingRequests.length})</Text>
-                <Text className="text-muted text-xs mb-2">Approve players before they're added to the game.</Text>
+                <View className="flex-row items-center mb-3" style={{ gap: 7 }}>
+                  <Ionicons name="megaphone-outline" size={17} color={colors.primaryDark} />
+                  <Text className="text-ink font-black" style={{ fontSize: 18.5 }}>Join Requests ({pendingRequests.length})</Text>
+                </View>
+                <BrandNote>Approve players before they're added to the game.</BrandNote>
                 {pendingRequests.map((p) => (
                   <PendingRequestRow key={p.id} name={p.profiles?.full_name ?? null} avatar={p.profiles?.avatar ?? null} skill={p.skill_level} location={p.location} disabled={isApprovingOrRejecting} approveDisabled={isFull || isCancelled || hasEnded} onApprove={() => handleApprove(p.id, p.profiles?.full_name ?? null)} onReject={() => handleReject(p.id, p.profiles?.full_name ?? null)} onPressAvatar={p.user_id ? () => navigation.navigate("PlayerProfile", { userId: p.user_id as string }) : undefined} />
                 ))}
@@ -947,20 +980,14 @@ export default function GameDetailScreen() {
                     style={isVenueBooked ? undefined : primaryButtonShadow}
                   >
                     {isVenueBooked ? (
-                      <View className="rounded-xl py-4 items-center bg-gray-100">
-                        <Text className="font-semibold text-base text-muted">Venue Booked</Text>
-                      </View>
+                      <BrandButton label="Venue Booked" kind="mute" disabled />
                     ) : (
-                      <GradientFill className="rounded-xl py-4 items-center">
-                        <Text className="font-semibold text-base text-jazba-white">Book Venue</Text>
-                      </GradientFill>
+                      <BrandButton label="Book Venue" kind="soft" icon="calendar-outline" onPress={() => navigation.navigate("VenueDetail", { venueId: game.venue_id!, forGameId: game.id })} />
                     )}
                   </Pressable>
                 )}
                 {!isVenueBooked && (
-                  <Pressable onPress={handleCancel} className="border border-danger rounded-xl py-4 items-center">
-                    <Text className="text-danger font-semibold">Cancel This {isTournament ? "Tournament" : "Game"}</Text>
-                  </Pressable>
+                  <BrandButton label={`Cancel This ${isTournament ? "Tournament" : "Game"}`} kind="dan" onPress={handleCancel} />
                 )}
               </>
             )}
@@ -973,37 +1000,62 @@ export default function GameDetailScreen() {
           games created with the team flow), non-host actions (create/join a
           team) live inline in TournamentTeamsSection instead of here. */}
       {showsFixedBottomBar && (
-        <View className="absolute bottom-0 left-0 right-0 bg-surface border-t border-border px-3.5 pt-3 pb-3">
+        <View className="absolute bottom-0 left-0 right-0 bg-app px-3.5 pt-3 pb-3">
           {isBusy ? (
             <ActivityIndicator color={colors.primary} />
           ) : hasJoined ? (
-            <Pressable onPress={handleLeave} className="border border-danger rounded-xl py-4 items-center">
-              <Text className="text-danger font-semibold">Leave Game</Text>
-            </Pressable>
+            <BrandButton label="Leave Game" kind="dan" onPress={handleLeave} />
           ) : hasRequested ? (
             <View style={{ gap: 8 }}>
-              <View className="bg-orange-50 rounded-xl py-3 items-center">
-                <Text className="text-orange-600 font-semibold">Request Sent — Awaiting Host Approval</Text>
-              </View>
-              <Pressable onPress={handleCancelRequest} className="border border-danger rounded-xl py-3 items-center">
-                <Text className="text-danger font-semibold">Cancel Request</Text>
-              </Pressable>
+              <BrandButton label="Request Sent — Awaiting Host Approval" kind="soft" disabled />
+              <BrandButton label="Cancel Request" kind="dan" onPress={handleCancelRequest} />
             </View>
           ) : isFull ? (
-            <View className="bg-gray-100 rounded-xl py-4 items-center">
-              <Text className="text-muted font-semibold">Game is Full</Text>
-            </View>
+            <BrandButton label="Game is Full" kind="mute" disabled />
           ) : (
-            <Pressable onPress={handleJoin} style={primaryButtonShadow}>
-              <GradientFill className="rounded-xl py-4 items-center">
-                <Text className="text-jazba-white font-semibold text-base">{game.entry_fee > 0 ? `Request to Join · Rs ${game.entry_fee.toLocaleString()}` : "Request to Join"}</Text>
-              </GradientFill>
-            </Pressable>
+            <BrandButton
+              label={game.entry_fee > 0 ? `Request to Join · Rs ${game.entry_fee.toLocaleString()}` : "Request to Join"}
+              icon="flash"
+              onPress={handleJoin}
+            />
           )}
         </View>
       )}
 
       <JoinRequestModal visible={showJoinModal} onClose={() => setShowJoinModal(false)} onSubmit={handleSubmitJoinRequest} submitting={joinGame.isPending} title="Request to Join" subtitle={game.entry_fee > 0 ? `Entry fee: Rs ${game.entry_fee.toLocaleString()} (pay at the venue). The host must approve your request before you're added.` : "The host must approve your request before you're added."} />
+
+      <LocationChoiceModal
+        visible={locationModalVisible}
+        onClose={() => setLocationModalVisible(false)}
+        sportId={game.sport_id}
+        onConfirm={handleConfirmLocation}
+      />
+
+      <Modal visible={seasonModalVisible} animationType="fade" transparent onRequestClose={() => setSeasonModalVisible(false)}>
+        <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: "rgba(0,0,0,0.45)" }}>
+          <View className="w-full rounded-3xl p-5 bg-surface" style={{ maxWidth: 380, ...cardShadow }}>
+            <Text className="text-ink font-extrabold mb-3" style={{ fontSize: 18 }}>Season / Year</Text>
+            <TextInput
+              value={seasonDraft}
+              onChangeText={setSeasonDraft}
+              placeholder="e.g. 2026"
+              placeholderTextColor={colors.muted}
+              keyboardType="number-pad"
+              maxLength={9}
+              className="rounded-2xl px-4 text-ink"
+              style={{ borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.background, height: 48, fontSize: 15 }}
+            />
+            <View className="flex-row justify-end mt-4" style={{ gap: 20 }}>
+              <Pressable onPress={() => setSeasonModalVisible(false)} hitSlop={8}>
+                <Text className="text-muted font-bold text-sm">Cancel</Text>
+              </Pressable>
+              <Pressable onPress={handleSaveSeason} hitSlop={8}>
+                <Text className="text-primary font-bold text-sm">Save</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {!isTeamBased && (
         <InviteUsersModal
@@ -1028,7 +1080,7 @@ export default function GameDetailScreen() {
           userId={userId}
           requiredCount={emptySlots}
           submitting={squadFillSlots.isPending}
-          title="Fill Open Spots With Your Squad"
+          title="Fill Open Spots With Your Group"
           onSubmit={(squadId, memberUserIds) => {
             squadFillSlots.mutate(
               { squadId, memberUserIds },
@@ -1078,6 +1130,7 @@ export default function GameDetailScreen() {
           visible={showInviteSquadModal}
           onClose={() => setShowInviteSquadModal(false)}
           submitting={sendSquadInvite.isPending}
+          title="Invite a Group"
           alreadyInvitedSquadIds={(squadInvites ?? []).map((i) => i.squad_id)}
           onInvite={(squadId, squadName) => {
             if (!userId) return;

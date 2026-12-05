@@ -8,11 +8,14 @@ import GameDetailScreen from "../screens/games/GameDetailScreen";
 import GameChatScreen from "../screens/games/GameChatScreen";
 import TeamChatScreen from "../screens/games/TeamChatScreen";
 import EditGameScreen from "../screens/games/EditGameScreen";
-import TournamentMatchesScreen from "../screens/games/TournamentMatchesScreen";
+import TournamentHubScreen from "../screens/games/TournamentHubScreen";
+import TournamentTeamDetailScreen from "../screens/games/TournamentTeamDetailScreen";
 import SquadDetailScreen from "../screens/squads/SquadDetailScreen";
 import SquadChatScreen from "../screens/squads/SquadChatScreen";
 import EditSquadScreen from "../screens/squads/EditSquadScreen";
 import PlayerProfileScreen from "../screens/players/PlayerProfileScreen";
+import DirectChatScreen from "../screens/players/DirectChatScreen";
+import FriendsListScreen from "../screens/players/FriendsListScreen";
 import VenueDetailScreen from "../screens/venues/VenueDetailScreen";
 import SlotPickerScreen from "../screens/venues/SlotPickerScreen";
 import BookingCheckoutScreen from "../screens/venues/BookingCheckoutScreen";
@@ -52,7 +55,8 @@ export type ProfileStackParamList = {
   TeamChat: { teamId: string; teamName?: string };
   EditGame: { gameId: string };
   TournamentMatches: { gameId: string };
-  SquadDetail: { squadId: string };
+  TournamentTeamDetail: { gameId: string; teamId: string };
+  SquadDetail: { squadId: string; initialTab?: "manage"; showChallengeCta?: boolean };
   SquadChat: { squadId: string; squadName?: string };
   EditSquad: { squadId: string };
   // Reachable by tapping any member's avatar in a group/game/chat screen
@@ -60,6 +64,10 @@ export type ProfileStackParamList = {
   // PlayerProfile, so every screen shared across stacks can navigate to it
   // the same way regardless of which tab it was opened from.
   PlayerProfile: { userId: string; sportId?: string; sportName?: string };
+  DirectChat: { friendshipId: string; otherUserId?: string; otherUserName?: string };
+  // The logged-in user's own accepted friends — entry point is a row on
+  // ProfileScreen itself (next to the follower count).
+  FriendsList: undefined;
   // Reachable from a tournament's "Book Venue" button (see GameDetailScreen)
   // and its "Go To Scorecard" button (see TournamentMatchesScreen) — hosted
   // here too so browsing/booking from Profile never jumps the tab
@@ -70,7 +78,7 @@ export type ProfileStackParamList = {
   BookingConfirmation: BookingConfirmationParams;
   ManualScore: ManualScoreParams;
   NewMatch: { prefill?: ScorecardPrefill } | undefined;
-  LiveScoring: { matchId: string };
+  LiveScoring: { matchId: string; teamAName?: string; teamBName?: string };
   FullScorecard: { matchId: string };
   PadelNewMatch: { prefill?: ScorecardPrefill } | undefined;
   PadelLiveScoring: { matchId: string };
@@ -100,11 +108,14 @@ export default function ProfileStackNavigator() {
       <Stack.Screen name="GameChat" component={GameChatScreen} />
       <Stack.Screen name="TeamChat" component={TeamChatScreen} />
       <Stack.Screen name="EditGame" component={EditGameScreen} />
-      <Stack.Screen name="TournamentMatches" component={TournamentMatchesScreen} />
+      <Stack.Screen name="TournamentMatches" component={TournamentHubScreen} />
+      <Stack.Screen name="TournamentTeamDetail" component={TournamentTeamDetailScreen} />
       <Stack.Screen name="SquadDetail" component={SquadDetailScreen} />
       <Stack.Screen name="SquadChat" component={SquadChatScreen} />
       <Stack.Screen name="EditSquad" component={EditSquadScreen} />
       <Stack.Screen name="PlayerProfile" component={PlayerProfileScreen} />
+      <Stack.Screen name="DirectChat" component={DirectChatScreen} />
+      <Stack.Screen name="FriendsList" component={FriendsListScreen} />
       <Stack.Screen name="VenueDetail" component={VenueDetailScreen} />
       <Stack.Screen name="SlotPicker" component={SlotPickerScreen} />
       <Stack.Screen name="BookingCheckout" component={BookingCheckoutScreen} />

@@ -6,7 +6,8 @@ export type MessageSource =
   | "team_message"
   | "event_message"
   | "community_message"
-  | "profile";
+  | "profile"
+  | "direct_message";
 
 export async function reportMessage(params: {
   reporterId: string;

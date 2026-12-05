@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, ScrollView, Pressable, ActivityIndicator, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -69,7 +71,7 @@ function InningsCard({
           </View>
         </View>
         <View className="items-end">
-          <Text className="text-ink font-extrabold" style={{ fontSize: 22 }}>
+          <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 25, lineHeight: 27, textTransform: "uppercase" }}>
             {state.runs}/{state.wickets}
           </Text>
           <Text className="text-muted text-xs" numberOfLines={1}>
@@ -235,35 +237,35 @@ export default function FullScorecardScreen() {
   const timeLabel = matchDate.toLocaleTimeString("en-PK", { hour: "numeric", minute: "2-digit" });
 
   return (
-    <View className="flex-1 bg-app" style={{ paddingTop: insets.top + 16 }}>
-      <View className="flex-row items-center px-4 pb-3" style={{ gap: 6 }}>
-        <Pressable onPress={() => navigation.goBack()} hitSlop={8} className="p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <View className="flex-1">
-          <Text className="text-ink font-extrabold text-base" numberOfLines={1}>Match Complete</Text>
-          <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>
-            Cricket · {dayLabel(match.created_at.slice(0, 10))}, {timeLabel}
-          </Text>
+    <View className="flex-1 bg-app">
+      <BrandHeader style={{ paddingTop: insets.top + 16, paddingBottom: 14, marginBottom: 14 }}>
+        <View className="flex-row items-center px-4 pb-3" style={{ gap: 6 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <View className="flex-1">
+            <Text className="text-ink font-black" numberOfLines={1} style={{ fontSize: 23 }}>Match Complete</Text>
+            <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>
+              Cricket · {dayLabel(match.created_at.slice(0, 10))}, {timeLabel}
+            </Text>
+          </View>
+          {innings.length > 0 && (
+            <Pressable
+              onPress={handleGenerateMatchReport}
+              disabled={generatingReport}
+            >
+              <GradientFill className="flex-row items-center rounded-full px-4 py-2.5" style={{ gap: 6 }}>
+                {generatingReport ? (
+                  <ActivityIndicator size="small" color="white" />
+                ) : (
+                  <>
+                    <Ionicons name="document-text-outline" size={18} color="white" />
+                    <Text className="text-jazba-white font-bold text-sm">Generate Match Report</Text>
+                  </>
+                )}
+              </GradientFill>
+            </Pressable>
+          )}
         </View>
-        {innings.length > 0 && (
-          <Pressable
-            onPress={handleGenerateMatchReport}
-            disabled={generatingReport}
-          >
-            <GradientFill className="flex-row items-center rounded-full px-4 py-2.5" style={{ gap: 6 }}>
-              {generatingReport ? (
-                <ActivityIndicator size="small" color="white" />
-              ) : (
-                <>
-                  <Ionicons name="document-text-outline" size={18} color="white" />
-                  <Text className="text-jazba-white font-bold text-sm">Generate Match Report</Text>
-                </>
-              )}
-            </GradientFill>
-          </Pressable>
-        )}
-      </View>
+      </BrandHeader>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         {/* Team crests + result, with a winner ribbon */}
@@ -279,7 +281,7 @@ export default function FullScorecardScreen() {
             style={{
               position: "absolute", top: 0, right: 0, width: 0, height: 0,
               borderTopWidth: 56, borderLeftWidth: 56,
-              borderTopColor: "#1D4ED8", borderLeftColor: "transparent",
+              borderTopColor: "#2448D6", borderLeftColor: "transparent",
             }}
           />
           <View className="p-5 items-center">
@@ -302,7 +304,7 @@ export default function FullScorecardScreen() {
                 </View>
                 <View style={{ width: 92 }} />
                 <View className="items-center" style={{ width: 92 }}>
-                  <TeamCrest color="#1D4ED8" icon="cricket" />
+                  <TeamCrest color="#2448D6" icon="cricket" />
                   <Text className="text-ink font-bold text-sm mt-2 text-center" numberOfLines={1}>{match.team_b_name}</Text>
                 </View>
               </View>
@@ -326,8 +328,8 @@ export default function FullScorecardScreen() {
                 key={inn.id}
                 teamName={teamName}
                 inningsNumber={inn.innings_number}
-                color={isTeamA ? colors.primary : "#1D4ED8"}
-                bg={isTeamA ? colors.primaryLight : "#DBEAFE"}
+                color={isTeamA ? colors.primary : "#2448D6"}
+                bg={isTeamA ? colors.primaryLight : "#E5EBFF"}
                 state={state}
               />
             );

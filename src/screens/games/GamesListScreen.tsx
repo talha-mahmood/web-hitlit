@@ -1,4 +1,7 @@
 import { View, Text, FlatList, Pressable, ActivityIndicator, RefreshControl, Alert, ScrollView } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
 import Image from "../../components/images/OptimizedImage";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -9,7 +12,7 @@ import { useState, useEffect, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useGames, useJoinGame } from "../../hooks/useGames";
-import { hasGameEnded, isGameLive } from "../../lib/api/games";
+import { hasGameEnded, isGameLive, toPlaceholderGameDetail } from "../../lib/api/games";
 import { useRequestToJoinTeam } from "../../hooks/useTournamentTeams";
 import { useSports } from "../../hooks/useSports";
 import FieldInput from "../../components/FieldInput";
@@ -21,6 +24,8 @@ import JoinRequestModal from "../../components/JoinRequestModal";
 import SelectJoinTeamModal, { type JoinableTeam } from "../../components/SelectJoinTeamModal";
 import Bouncy from "../../components/Bouncy";
 import AvatarStack from "../../components/AvatarStack";
+import { BrandPill } from "../../components/HomeWideCards";
+import { BrandGameTile } from "../../components/BrandSportVisual";
 import { colors, cardShadow, primaryButtonShadow, LIST_CARD_MIN_HEIGHT } from "../../constants/theme";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import type { GameListItem } from "../../lib/api/games";
@@ -36,6 +41,8 @@ import { distanceKm } from "../../lib/distance";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import GradientFill from "../../components/GradientFill";
 import { SkeletonCardRows } from "../../components/Skeleton";
+import CreateTournamentModal from "./CreateTournamentModal";
+import CreateGameModal from "./CreateGameModal";
 
 type Nav = NativeStackNavigationProp<GamesStackParamList, "GamesList">;
 type GamesListRoute = RouteProp<GamesStackParamList, "GamesList">;
@@ -173,7 +180,9 @@ function GameCard({
     isTournament && game.end_date && game.end_date !== game.game_date
       ? formatDateRange(game.game_date, game.end_date)
       : `${cardDayLabel(game.game_date)} · ${formatTimeRange(game.start_time, game.end_time)}`;
-  const badgeColor = isTournament ? "#7C3AED" : timeBadgeColor(game.start_time);
+  // Varies by time of day for every card, tournament or not — a single
+  // flat tournament color read as monotone next to the games' own variety.
+  const badgeColor = timeBadgeColor(game.start_time);
 
   const sportName = game.sports?.name ?? "";
   const sportPhoto = getSportCardThumb(sportName);
@@ -190,112 +199,30 @@ function GameCard({
         // Bouncy's explicit style prop (needed for the press animation)
         // takes priority over a className-derived margin, so a margin set
         // here never actually showed up.
-        style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 24 }}
+        style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 18 }}
         scaleTo={0.98}
       >
-        {/* Laid out as the same five rows (and the same min height / font
-            sizes) as the Squads list card: CTA pinned top-right, sport
-            picture in the disc on the right edge, then title, location,
-            people line, badge line, skill + price line. */}
+        {/* Brandbook row card (same as Home): sport tile · title + day badge ·
+            venue · time · people + action pill. */}
         <View
-          className="border border-border overflow-hidden bg-surface"
-          style={{ borderRadius: 24, position: "relative", minHeight: LIST_CARD_MIN_HEIGHT }}
+          className="border border-border bg-surface flex-row"
+          style={{ borderRadius: 18, padding: 12, gap: 12, alignItems: "center" }}
         >
-          {/* Join/Joined/Requested/Full/hosting CTA — pinned to the top-right
-              corner. Nested Bouncy so a tap here doesn't also trigger the
-              card's own onPress. */}
-          <View style={{ position: "absolute", top: 10, right: 10, zIndex: 5 }}>
-            {isMyGame ? (
-              <View className="bg-blue-50 rounded-2xl px-2 py-1">
-                <Text className="text-blue-600 font-bold" style={{ fontSize: 11.5 }}>{isTournament ? "My Tournament" : "My Game"}</Text>
-              </View>
-            ) : isCompleted ? (
-              <View className="bg-gray-100 rounded-2xl px-2 py-1">
-                <Text className="text-muted font-bold" style={{ fontSize: 11.5 }}>Completed</Text>
-              </View>
-            ) : isFull && !hasJoined ? (
-              <View className="bg-red-50 rounded-2xl px-2 py-1">
-                <Text className="text-red-600 font-bold" style={{ fontSize: 11.5 }}>Full</Text>
-              </View>
-            ) : (
-              <Bouncy
-                onPress={isTeamBased ? (hasJoined ? onPress : onTeamJoinPress) : onJoinPress}
-                scaleTo={0.94}
-              >
-                {hasJoined ? (
-                  <View
-                    className="flex-row items-center justify-center bg-green-50 rounded-2xl px-2 py-1"
-                    style={{ gap: 3, minWidth: 60 }}
-                  >
-                    <Ionicons name="checkmark-circle" size={13} color={colors.primary} />
-                    <Text className="text-primary font-semibold" style={{ fontSize: 11.5 }}>Joined</Text>
-                  </View>
-                ) : hasRequested ? (
-                  <View className="items-center justify-center bg-orange-50 rounded-2xl px-2 py-1" style={{ minWidth: 60 }}>
-                    <Text className="text-orange-600 font-semibold" style={{ fontSize: 11.5 }}>Requested</Text>
-                  </View>
-                ) : (
-                  <GradientFill
-                    className="items-center justify-center rounded-2xl px-2 py-1"
-                    style={{ minWidth: 60, ...primaryButtonShadow }}
-                  >
-                    <Text className="text-jazba-white font-bold" style={{ fontSize: 11.5 }}>Join</Text>
-                  </GradientFill>
-                )}
-              </Bouncy>
-            )}
-          </View>
+          <BrandGameTile id={game.id} sport={sportName} imageUrl={game.icon_url} size={62} />
 
-          {/* Generated game/tournament visual in a soft green disc, tucked
-              into the right edge — pushed down (and slightly further
-              off-card) below the CTA badge above it, since a longer badge
-              ("My Tournament", "Completed") is wider than "Join"/"Full" and
-              was overlapping this disc when the two sat closer together. */}
-          <View
-            pointerEvents="none"
-            className="items-center justify-center overflow-hidden"
-            style={{
-              position: "absolute",
-              right: -28,
-              top: 44,
-              width: 82,
-              height: 82,
-              borderRadius: 41,
-              backgroundColor: colors.primaryLight,
-            }}
-          >
-            <GeneratedEntityVisual
-              id={game.id}
-              name={game.title}
-              sport={sportName}
-              kind={isTournament ? "tournament" : "game"}
-              imageUrl={game.icon_url}
-              size={48}
-              style={{ marginRight: 17 }}
-            />
-          </View>
-
-          <View className="px-2.5 pt-2 pb-2">
-            {/* Row 1: Icon (if the host set a custom one) + Title — kept clear
-                of the corner CTA via a wider right gutter, one line. */}
-            <View className="flex-row items-center mb-1" style={{ gap: 6, paddingRight: 80 }}>
-              <View
-                className="items-center justify-center overflow-hidden"
-                style={{ width: SPORT_ICON_BADGE_SIZE, height: SPORT_ICON_BADGE_SIZE, borderRadius: SPORT_ICON_BADGE_SIZE * 0.2, backgroundColor: colors.primaryLight }}
-              >
-                {sportPhoto ? (
-                  <Image source={sportPhoto} style={{ width: SPORT_ICON_BADGE_SIZE, height: SPORT_ICON_BADGE_SIZE * 0.58 }} resizeMode="contain" />
-                ) : (
-                  <MaterialCommunityIcons name={sportGlyph.icon} size={SPORT_ICON_BADGE_SIZE * 0.6} color={sportGlyph.fg} style={{ opacity: 0.8 }} />
-                )}
-              </View>
-              <Text className="text-ink font-extrabold flex-1" style={{ fontSize: 14 }} numberOfLines={1}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View className="flex-row items-center" style={{ gap: 6 }}>
+              <Text className="text-ink font-bold flex-1" style={{ fontSize: 13.5 }} numberOfLines={1}>
                 {game.title}
               </Text>
+              <View className="items-center justify-center" style={{ backgroundColor: badgeColor, paddingHorizontal: 7, height: 20, borderRadius: 6, flexShrink: 0 }}>
+                <Text style={{ color: "#FFFFFF", fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, letterSpacing: 1.1, textTransform: "uppercase" }} numberOfLines={1}>
+                  {isTournament && game.end_date && game.end_date !== game.game_date ? formatDateRange(game.game_date, game.end_date) : cardDayLabel(game.game_date)}
+                </Text>
+              </View>
             </View>
 
-            {/* Row 2: Location */}
-            <View className="flex-row items-center mb-1" style={{ gap: 4, ...rightGutter }}>
+            <View className="flex-row items-center" style={{ gap: 5, marginTop: 3 }}>
               <Ionicons name="location-outline" size={12} color={colors.muted} />
               <Text className="text-muted flex-1" style={{ fontSize: 11.5 }} numberOfLines={1}>
                 {game.venues
@@ -304,67 +231,51 @@ function GameCard({
               </Text>
             </View>
 
-            {/* Row 3: avatar stack + going/teams count and how many are left
-                + the sport pill, pinned to the right of that text. */}
-            <View className="flex-row items-center mb-1.5" style={{ gap: 5, ...rightGutter }}>
-              <AvatarStack
-                people={joined.map((p) => ({
-                  avatar: p.profiles?.avatar ?? null,
-                  name: p.profiles?.full_name ?? p.manual_name ?? null,
-                }))}
-                size={20}
-              />
-              <Text className="text-muted font-medium" style={{ fontSize: 11.5, flexShrink: 1 }} numberOfLines={1}>
-                {isTeamBased
-                  ? `${approvedTeams.length} team${approvedTeams.length !== 1 ? "s" : ""} · ${Math.max(teamsLeft, 0)} left`
-                  : `${joined.length} Going · ${Math.max(spotsLeft, 0)} left`}
+            <View className="flex-row items-center" style={{ gap: 5, marginTop: 3 }}>
+              <Ionicons name="time-outline" size={12} color={colors.muted} />
+              <Text className="text-muted flex-1" style={{ fontSize: 11.5 }} numberOfLines={1}>
+                {formatTimeRange(game.start_time, game.end_time)}
               </Text>
-              <View className="bg-primary-light px-2.5 py-0.5 rounded-full" style={{ flexShrink: 0 }}>
-                <Text className="text-primary text-xs font-bold" numberOfLines={1}>
-                  {game.sports?.name ?? "Sport"}
-                </Text>
-              </View>
             </View>
 
-            {/* Row 4: when — alone on its own row now that the sport pill
-                moved up to Row 3. */}
-            <View className="flex-row items-center" style={{ gap: 8 }}>
-              <View
-                className="flex-row items-center px-2 py-0.5 rounded-full"
-                style={{ backgroundColor: badgeColor, gap: 3, flexShrink: 1 }}
-              >
-                <Ionicons
-                  name={isTournament && game.end_date && game.end_date !== game.game_date ? "calendar-outline" : "time-outline"}
-                  size={11}
-                  color="white"
+            <View className="flex-row items-center justify-between" style={{ marginTop: 8, gap: 8 }}>
+              <View className="flex-row items-center flex-1" style={{ gap: 6, minWidth: 0 }}>
+                <AvatarStack
+                  people={joined.map((p) => ({
+                    avatar: p.profiles?.avatar ?? null,
+                    name: p.profiles?.full_name ?? p.manual_name ?? null,
+                  }))}
+                  size={24}
                 />
-                <Text className="text-jazba-white text-xs font-bold" numberOfLines={1} style={{ flexShrink: 1 }}>
-                  {badgeLabel}
+                <Text className="text-muted font-semibold" style={{ fontSize: 11, flexShrink: 1 }} numberOfLines={1}>
+                  <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 17 }}>
+                    {isTeamBased ? `${approvedTeams.length}/${requiredTeams}` : `${joined.length}/${game.max_players}`}
+                  </Text>{" "}
+                  {isTeamBased ? "teams" : "joined"}
                 </Text>
               </View>
-            </View>
-
-            {/* Row 5: skill pill + entry fee */}
-            <View className="flex-row items-center mt-1.5" style={{ minHeight: 22 }}>
-              {skillColor && skillLabel && (
-                <View
-                  className="flex-row items-center"
-                  style={{ backgroundColor: skillColor, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, gap: 4 }}
-                >
-                  <Ionicons name="stats-chart" size={11} color="white" />
-                  <Text style={{ color: "white", fontSize: 11, fontWeight: "700" }}>{skillLabel}</Text>
-                </View>
-              )}
-              {skillColor && skillLabel ? (
-                <View style={{ width: 1, height: 16, backgroundColor: colors.border, marginHorizontal: 8 }} />
-              ) : null}
-              <Ionicons name="ticket-outline" size={13} color={colors.muted} style={{ marginRight: 5 }} />
-              <Text className="flex-1" style={{ fontSize: 12 }} numberOfLines={1}>
-                <Text className="font-bold" style={{ color: colors.primary }}>
-                  {game.entry_fee > 0 ? `Rs ${game.entry_fee.toLocaleString()}` : "Free"}
-                </Text>
-                <Text className="text-muted">{isTournament ? " per team" : " per person"}</Text>
-              </Text>
+              <View style={{ flexShrink: 0 }}>
+                {isMyGame ? (
+                  <BrandPill label={isTournament ? "My Tournament" : "My Game"} kind="soft" />
+                ) : isCompleted ? (
+                  <BrandPill label="Completed" kind="line" />
+                ) : isFull && !hasJoined ? (
+                  <BrandPill label="Full" kind="mute" />
+                ) : (
+                  <Bouncy
+                    onPress={isTeamBased ? (hasJoined ? onPress : onTeamJoinPress) : onJoinPress}
+                    scaleTo={0.94}
+                  >
+                    {hasJoined ? (
+                      <BrandPill label="Joined" kind="soft" />
+                    ) : hasRequested ? (
+                      <BrandPill label="Requested" kind="line" />
+                    ) : (
+                      <BrandPill label="Join" kind="pri" />
+                    )}
+                  </Bouncy>
+                )}
+              </View>
             </View>
           </View>
         </View>
@@ -406,6 +317,15 @@ export default function GamesListScreen() {
   // Tournaments") just starts the toggle on; the user can still flip it.
   const [showTournaments, setShowTournaments] = useState(gameType === "TOURNAMENT");
   const isTournamentList = showTournaments;
+  const [createTournamentModalVisible, setCreateTournamentModalVisible] = useState(false);
+  const [createGameModalVisible, setCreateGameModalVisible] = useState(false);
+  const handleCreatePress = () => {
+    if (isTournamentList) {
+      setCreateTournamentModalVisible(true);
+    } else {
+      setCreateGameModalVisible(true);
+    }
+  };
 
   // navigation.navigate() re-focuses this screen (already mounted in the
   // stack) instead of remounting it, so a new sportId param wouldn't
@@ -540,77 +460,39 @@ export default function GamesListScreen() {
   return (
     <View className="flex-1 bg-app">
       {/* Compact dark header; filter, create, and back actions are unchanged. */}
-      <View
-        style={{
-          paddingTop: insets.top + 8,
-          paddingBottom: 12,
-          paddingHorizontal: 14,
-          backgroundColor: colors.background,
-        }}
-      >
-        <View className="flex-row items-center justify-between">
-          <View className="flex-row items-center flex-1" style={{ gap: 10 }}>
-            {navigation.canGoBack() && (
-              <Pressable onPress={() => navigation.goBack()} hitSlop={8}>
-                <Ionicons name="arrow-back" size={22} color={colors.ink} />
-              </Pressable>
-            )}
-            <View className="flex-1">
-              <Text className="text-ink font-extrabold" style={{ fontSize: 19 }}>
-                {gameType === "TOURNAMENT" ? "Tournaments" : "Games"}
-              </Text>
-              <Text className="text-muted" style={{ fontSize: 10.5, marginTop: 1 }} numberOfLines={1}>
-                {isTournamentList ? "Find and join tournaments nearby" : "Find and join games nearby"}
-              </Text>
-            </View>
-          </View>
-          <Pressable
-            onPress={() => navigation.navigate("CreateGame", gameType ? { gameType } : undefined)}
-            className="flex-row items-center bg-surface rounded-full px-3.5 py-2"
-            style={{ gap: 4, ...cardShadow }}
-          >
-            <Ionicons name="add" size={16} color={colors.primaryDark} />
-            <Text className="font-bold" style={{ fontSize: 13, color: colors.primaryDark }}>
-              Create
-            </Text>
-          </Pressable>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingBottom: 14, paddingHorizontal: 16 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          {navigation.canGoBack() && <BrandIconButton onPress={() => navigation.goBack()} />}
+          <BrandHeaderTitle
+            title={gameType === "TOURNAMENT" ? "Tournaments" : "Games"}
+            subtitle={isTournamentList ? "Find and join tournaments nearby" : "Find and join games nearby"}
+          />
+          <BrandHeaderPill active icon="add" label="Create" onPress={handleCreatePress} />
         </View>
-      </View>
 
-      <View style={{ paddingTop: 16 }}>
-      {/* Search — the sport filter used to sit as an icon button here; it's
-          now the "Sports" pill in the filter row below instead. */}
-      <View className="px-3.5 mb-3">
-        <FieldInput
-          value={searchInput}
-          onChangeText={setSearchInput}
-          placeholder={isTournamentList ? "Search tournaments..." : "Search games, tournaments..."}
-          autoCapitalize="none"
-          autoCorrect={false}
-          containerStyle={{ borderRadius: 28, height: 52 }}
-          left={<Ionicons name="search-outline" size={20} color={colors.muted} style={{ marginRight: 8 }} />}
-        />
-      </View>
+        {/* Search — the sport filter used to sit as an icon button here; it's
+            now the "Sports" pill in the filter row below instead. */}
+        <View style={{ marginTop: 14 }}>
+          <FieldInput
+            value={searchInput}
+            onChangeText={setSearchInput}
+            placeholder={isTournamentList ? "Search tournaments..." : "Search games, tournaments..."}
+            placeholderTextColor="rgba(255,255,255,0.6)"
+            autoCapitalize="none"
+            autoCorrect={false}
+            containerStyle={brandHeaderSearchStyle}
+            style={{ fontSize: 14 }}
+            left={<Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.6)" style={{ marginRight: 10 }} />}
+          />
+        </View>
 
-      {/* All / My Games / Time / Distance — one row, evenly spaced. Wrapped in
-          a relatively-positioned box so the Distance dropdown below can float
-          over "Filter by location" instead of pushing it down. */}
-      <View style={{ position: "relative", zIndex: 20 }}>
-      <View
-  style={{
-    marginBottom: 12,
-  }}
->
-  <ScrollView
-    horizontal
-    showsHorizontalScrollIndicator={false}
-    contentContainerStyle={{
-      paddingHorizontal: 14,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-    }}
-  >
+        {/* Status row: All / Upcoming / Live / Completed / My Games. */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginTop: 14, marginHorizontal: -16 }}
+          contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
+        >
           {(
             [
               { key: "all", label: "All" },
@@ -622,8 +504,10 @@ export default function GamesListScreen() {
           ).map((p) => {
             const active = listFilter === p.key;
             return (
-              <Pressable
+              <BrandHeaderPill
                 key={p.key}
+                label={p.label}
+                active={active}
                 onPress={() => {
                   setDistanceOpen(false);
                   // Tapping the already-active pill again clears it back to
@@ -631,121 +515,43 @@ export default function GamesListScreen() {
                   // pill of its own to tap, so it's the natural reset state.
                   setListFilter(active && p.key !== "all" ? "all" : p.key);
                 }}
-                style={{
-                  borderRadius: 999,
-                  borderWidth: 1,
-                  borderColor: active ? colors.primary : colors.border,
-                }}
-              >
-                <FilterPillFill active={active} className="rounded-full" style={{ paddingHorizontal: 9, paddingVertical: 5 }}>
-                  <Text className="font-medium" style={{ fontSize: 11.5, color: active ? "white" : colors.muted }}>
-                    {p.label}
-                  </Text>
-                </FilterPillFill>
-              </Pressable>
+              />
             );
           })}
-          {/* "Sports" — opens the same sport-select sheet the filter icon
-              next to the search box used to open. Right after All/My Games. */}
-          <Pressable
+        </ScrollView>
+
+        {/* Filter row: Location / Sports / Distance / Date sheets. */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginTop: 10, marginHorizontal: -16 }}
+          contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
+        >
+          <BrandHeaderPill
+            icon="location-outline"
+            active={locationTags.length > 0}
+            onPress={() => setLocationOpen(true)}
+            label={
+              locationTags.length > 0
+                ? locationTags.length === 1
+                  ? locationTags[0]
+                  : `${locationTags.length} locations`
+                : "Location"
+            }
+          />
+          <BrandHeaderPill
+            label="Sports"
+            trailingIcon="chevron-down"
+            active={!!selectedSportId}
             onPress={() => {
               setDistanceOpen(false);
               setSportSheetOpen(true);
             }}
-            style={{
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: selectedSportId ? colors.primary : colors.border,
-            }}
-          >
-            <FilterPillFill
-              active={!!selectedSportId}
-              className="flex-row items-center rounded-full"
-              style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5 }}
-            >
-              <Ionicons name="options-outline" size={14} color={selectedSportId ? "white" : colors.muted} />
-              <Text
-                className="font-medium"
-                style={{ fontSize: 11.5, color: selectedSportId ? "white" : colors.muted }}
-                numberOfLines={1}
-              >
-                Sports
-              </Text>
-            </FilterPillFill>
-          </Pressable>
-          {/* "Location" — opens a bottom sheet with a free-text field plus
-              city suggestions (multi-select), in place of the old
-              always-visible inline field. */}
-          <Pressable
-            onPress={() => setLocationOpen(true)}
-            style={{
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: locationTags.length > 0 ? colors.primary : colors.border,
-            }}
-          >
-            <FilterPillFill
-              active={locationTags.length > 0}
-              className="flex-row items-center rounded-full"
-              style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5 }}
-            >
-              <Ionicons name="location-outline" size={14} color={locationTags.length > 0 ? "white" : colors.muted} />
-              <Text
-                className="font-medium"
-                style={{ fontSize: 11.5, color: locationTags.length > 0 ? "white" : colors.muted }}
-                numberOfLines={1}
-              >
-                {locationTags.length > 0
-                  ? locationTags.length === 1
-                    ? locationTags[0]
-                    : `${locationTags.length} locations`
-                  : "Location"}
-              </Text>
-            </FilterPillFill>
-          </Pressable>
-          {/* "Time" — opens the same date-range calendar as the admin panel's
-              Bookings tab (BookingsDateRangeModal); results are limited to
-              games whose date falls inside the picked range. */}
-          <Pressable
-            onPress={() => {
-              setDistanceOpen(false);
-              setTimeModalOpen(true);
-            }}
-            style={{
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: timeRange ? colors.primary : colors.border,
-            }}
-          >
-            <FilterPillFill
-              active={!!timeRange}
-              className="flex-row items-center rounded-full"
-              style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5 }}
-            >
-              <Ionicons name="calendar-outline" size={12} color={timeRange ? "white" : colors.muted} />
-              <Text
-                className="font-medium"
-                style={{ fontSize: 11.5, color: timeRange ? "white" : colors.muted }}
-                numberOfLines={1}
-              >
-                {timeRange
-                  ? timeRange.start === timeRange.end
-                    ? formatShortDate(timeRange.start)
-                    : `${formatShortDate(timeRange.start)} - ${formatShortDate(timeRange.end)}`
-                  : "Date"}
-              </Text>
-              {timeRange ? (
-                // Separate tap target from the pill itself — clears the range
-                // without reopening the calendar.
-                <Pressable onPress={() => setTimeRange(null)} hitSlop={8}>
-                  <Ionicons name="close-circle" size={16} color="white" />
-                </Pressable>
-              ) : null}
-            </FilterPillFill>
-          </Pressable>
-          {/* "Distance" — plain pill like Sports, opening a bottom sheet
-              instead of the small inline dropdown it used to expand into. */}
-          <Pressable
+          />
+          <BrandHeaderPill
+            label={distanceKmFilter != null ? `${distanceKmFilter} km` : "Distance"}
+            trailingIcon="chevron-down"
+            active={distanceKmFilter != null}
             onPress={() => {
               // Ask for location the first time this is opened, same as the
               // Home screen's "near you" sections — a denied/pending permission
@@ -753,31 +559,33 @@ export default function GamesListScreen() {
               if (locationStatus !== "granted") requestLocation();
               setDistanceOpen(true);
             }}
-            style={{
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: distanceKmFilter != null ? colors.primary : colors.border,
+          />
+          <BrandHeaderPill
+            icon="calendar-outline"
+            active={!!timeRange}
+            onPress={() => {
+              setDistanceOpen(false);
+              setTimeModalOpen(true);
             }}
+            label={
+              timeRange
+                ? timeRange.start === timeRange.end
+                  ? formatShortDate(timeRange.start)
+                  : `${formatShortDate(timeRange.start)} - ${formatShortDate(timeRange.end)}`
+                : "Date"
+            }
           >
-            <FilterPillFill
-              active={distanceKmFilter != null}
-              className="flex-row items-center rounded-full"
-              style={{ paddingHorizontal: 9, paddingVertical: 5, gap: 5 }}
-            >
-              <Ionicons name="navigate-outline" size={14} color={distanceKmFilter != null ? "white" : colors.muted} />
-              <Text
-                className="font-medium"
-                style={{ fontSize: 11.5, color: distanceKmFilter != null ? "white" : colors.muted }}
-                numberOfLines={1}
-              >
-                {distanceKmFilter != null ? `${distanceKmFilter} km` : "Distance"}
-              </Text>
-            </FilterPillFill>
-          </Pressable>
+            {timeRange ? (
+              // Separate tap target from the pill itself — clears the range
+              // without reopening the calendar.
+              <Pressable onPress={() => setTimeRange(null)} hitSlop={8}>
+                <Ionicons name="close-circle" size={16} color="#0B0B14" />
+              </Pressable>
+            ) : null}
+          </BrandHeaderPill>
         </ScrollView>
-</View>
-      </View>
-      </View>
+      </BrandHeader>
+      <View style={{ height: 16 }} />
 
       <SelectDistanceModal
         visible={distanceOpen}
@@ -833,7 +641,7 @@ export default function GamesListScreen() {
         <FlatList
           data={games ?? []}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 20, paddingTop: 4, gap: 8 }}
+          contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 20, paddingTop: 4, gap: 10 }}
           refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
           ListEmptyComponent={
             debouncedSearch || locationTags.length > 0 || listFilter !== "all" || timeRange ? (
@@ -861,10 +669,7 @@ export default function GamesListScreen() {
                 <Text className="text-muted text-sm text-center px-8">
                   Be the first to create a {isTournamentList ? "tournament" : "game"} and invite players to join!
                 </Text>
-                <Pressable
-                  onPress={() => navigation.navigate("CreateGame", gameType ? { gameType } : undefined)}
-                  className="mt-2"
-                >
+                <Pressable onPress={handleCreatePress} className="mt-2">
                   <GradientFill className="rounded-xl px-6 py-3">
                     <Text className="text-jazba-white font-semibold">
                       Create a {isTournamentList ? "Tournament" : "Game"}
@@ -879,13 +684,40 @@ export default function GamesListScreen() {
               game={item}
               currentUserId={userId}
               index={index}
-              onPress={() => navigation.navigate("GameDetail", { gameId: item.id })}
+              onPress={() => {
+                // Any team-based game (a real tournament, or a regular game
+                // created with the team-join flow — every new one is) opens
+                // into the Hub, same tabs either way; only an old-style flat
+                // player-list game still has its own GameDetail page, since
+                // the Hub has no fallback UI for that legacy shape.
+                if (item.number_of_teams != null) {
+                  // Seed the Hub's own query with what this card already has
+                  // in memory so it renders instantly instead of a spinner,
+                  // then invalidate so the real fetch still runs right
+                  // behind it and fills in whatever this card didn't have.
+                  qc.setQueryData(["game", item.id], toPlaceholderGameDetail(item));
+                  qc.invalidateQueries({ queryKey: ["game", item.id] });
+                  navigation.navigate("TournamentMatches", { gameId: item.id });
+                } else {
+                  navigation.navigate("GameDetail", { gameId: item.id });
+                }
+              }}
               onJoinPress={() => setJoinTargetGame(item)}
               onTeamJoinPress={() => setTeamJoinTargetGame(item)}
             />
           )}
         />
       )}
+
+      <CreateTournamentModal
+        visible={createTournamentModalVisible}
+        onClose={() => setCreateTournamentModalVisible(false)}
+      />
+
+      <CreateGameModal
+        visible={createGameModalVisible}
+        onClose={() => setCreateGameModalVisible(false)}
+      />
 
       <JoinRequestModal
         visible={!!joinTargetGame}

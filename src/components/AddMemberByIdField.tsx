@@ -16,17 +16,34 @@ import { getFriendlyErrorMessage } from "../lib/friendlyError";
 export default function AddMemberByIdField({
   squadId,
   excludeUserIds,
+  blockedUserIds,
+  blockedMessage,
   disabledReason,
   onAdded,
+  groupNoun = "group",
 }: {
   squadId: string;
   // Already-in-the-group ids — blocks a redundant add client-side with a
   // friendly message instead of waiting on the unique-index error.
   excludeUserIds: string[];
+  // A separate set of ids to block for a different reason than "already in
+  // this squad" (e.g. AddTeamScreen's players already locked onto another
+  // team in this same match) — checked first, before excludeUserIds, and
+  // shown with blockedMessage instead of the generic squad-membership text.
+  // Without this, such a player would silently get added to this squad (the
+  // squad_members unique index is per-squad, so it wouldn't reject the
+  // insert) and only surface as "Already Added" on a *second* add attempt,
+  // once they'd actually become a squad member.
+  blockedUserIds?: string[];
+  blockedMessage?: string;
   // When set, replaces the input with this message instead (e.g. the group
   // is already full) — the lookup/add controls aren't shown at all.
   disabledReason?: string;
   onAdded?: (profile: UserCodeLookupResult) => void;
+  // The caller's own real kind ("team"/"club"/"training camp") for the
+  // "already in this ___" message — a caller that doesn't know/care (or
+  // whose squad list is genuinely mixed-kind) leaves this as "group".
+  groupNoun?: string;
 }) {
   const [code, setCode] = useState("");
   const [result, setResult] = useState<UserCodeLookupResult | null | "not_searched">("not_searched");
@@ -43,8 +60,12 @@ export default function AddMemberByIdField({
 
   const handleAdd = () => {
     if (result === "not_searched" || !result) return;
+    if (blockedUserIds?.includes(result.id)) {
+      Alert.alert("Can't Add Player", blockedMessage ?? `${result.full_name ?? "This player"} can't be added.`);
+      return;
+    }
     if (excludeUserIds.includes(result.id)) {
-      Alert.alert("Already Added", `${result.full_name ?? "This player"} is already in this squad.`);
+      Alert.alert("Already Added", `${result.full_name ?? "This player"} is already in this ${groupNoun}.`);
       return;
     }
     addDirect.mutate(result.id, {

@@ -17,21 +17,21 @@ function CompareBar({ label, leftValue, rightValue, leftLabel, rightDisplay, lef
     <View className="flex-row items-center py-2" style={{ gap: 8 }}>
       <View className="flex-row items-center flex-1" style={{ gap: 6 }}>
         <View className="flex-1 h-2.5 rounded-full overflow-hidden" style={{ backgroundColor: colors.surfaceOverlay, flexDirection: "row-reverse" }}>
-          <View style={{ width: `${leftFraction * 100}%`, height: "100%", backgroundColor: "#3B82F6", borderRadius: 999 }} />
+          <View style={{ width: `${leftFraction * 100}%`, height: "100%", backgroundColor: "#4F72FF", borderRadius: 999 }} />
         </View>
-        <View className="rounded-lg border px-2 py-1" style={{ borderColor: colors.border, minWidth: 36 }}>
-          <Text className="text-ink text-xs font-bold text-center">{leftDisplay}</Text>
+        <View className="rounded-[10px] border px-2 py-1" style={{ borderColor: colors.border, minWidth: 36 }}>
+          <Text className="text-ink text-center" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase" }}>{leftDisplay}</Text>
         </View>
       </View>
       <Text className="text-ink text-xs font-semibold text-center" style={{ width: 70 }} numberOfLines={1}>
         {label}
       </Text>
       <View className="flex-row items-center flex-1" style={{ gap: 6 }}>
-        <View className="rounded-lg border px-2 py-1" style={{ borderColor: colors.border, minWidth: 36 }}>
-          <Text className="text-ink text-xs font-bold text-center">{rightDisplay}</Text>
+        <View className="rounded-[10px] border px-2 py-1" style={{ borderColor: colors.border, minWidth: 36 }}>
+          <Text className="text-ink text-center" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase" }}>{rightDisplay}</Text>
         </View>
         <View className="flex-1 h-2.5 rounded-full overflow-hidden" style={{ backgroundColor: colors.surfaceOverlay }}>
-          <View style={{ width: `${rightFraction * 100}%`, height: "100%", backgroundColor: "#3B82F6", borderRadius: 999 }} />
+          <View style={{ width: `${rightFraction * 100}%`, height: "100%", backgroundColor: "#4F72FF", borderRadius: 999 }} />
         </View>
       </View>
     </View>

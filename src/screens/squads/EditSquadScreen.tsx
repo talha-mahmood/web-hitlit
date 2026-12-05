@@ -1,4 +1,6 @@
 import { useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandIconButton } from "../../components/BrandHeaderParts";
 import {
   View,
   Text,
@@ -25,7 +27,7 @@ import type { SquadDetail } from "../../lib/api/squads";
 import { SectionLabel, PillRow } from "../../components/GameFormControls";
 import LocationPickerField from "../../components/LocationPickerField";
 import FieldInput from "../../components/FieldInput";
-import { isValidName, NAME_REQUIREMENT_HINT } from "../../lib/nameValidation";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
 import { pickImages, uploadImage } from "../../lib/upload";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { saveGeneratedVisualAsset } from "../../services/assets/assetGenerator";
@@ -50,6 +52,9 @@ function EditSquadForm({ squad }: { squad: SquadDetail }) {
   const [gender, setGender] = useState<Gender>(squad.gender);
   const [iconUrl, setIconUrl] = useState<string | null>(squad.icon_url);
   const [uploadingIcon, setUploadingIcon] = useState(false);
+
+  // Same convention as CreateSquadScreen: "Squad" never appears to the user.
+  const noun = squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Team";
 
   // Same reasoning as CreateSquadScreen: the owner is always a member of
   // their own squad, and a Male/Female Only squad only accepts matching
@@ -98,7 +103,7 @@ function EditSquadForm({ squad }: { squad: SquadDetail }) {
 
   const handleSave = async () => {
     if (!isValidName(name)) {
-      Alert.alert("Invalid Name", `Squad name must be ${NAME_REQUIREMENT_HINT}.`);
+      Alert.alert("Invalid Name", `${noun} name must be ${NAME_REQUIREMENT_HINT}.`);
       return;
     }
     if (!skillLevel) {
@@ -113,7 +118,7 @@ function EditSquadForm({ squad }: { squad: SquadDetail }) {
       await updateSquad.mutateAsync({
         squadId: squad.id,
         iconUrl,
-        name: name.trim(),
+        name: capitalizeFirstLetter(name),
         skillLevel,
         location: location.trim(),
         description: description.trim(),
@@ -128,21 +133,11 @@ function EditSquadForm({ squad }: { squad: SquadDetail }) {
   return (
     <KeyboardAvoidingView className="flex-1 bg-app" behavior={Platform.OS === "ios" ? "padding" : "height"}>
       {/* Header */}
-      <View className="flex-row items-center px-4 pb-4 border-b border-border" style={{ paddingTop: insets.top + 16 }}>
-        <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="text-base font-bold text-ink flex-1">Edit Squad</Text>
-        <Pressable onPress={handleSave} disabled={updateSquad.isPending} style={primaryButtonShadow}>
-          <GradientFill className="rounded-xl px-4 py-2">
-            {updateSquad.isPending ? (
-              <ActivityIndicator size="small" color="white" />
-            ) : (
-              <Text className="text-jazba-white font-semibold text-sm">Save</Text>
-            )}
-          </GradientFill>
-        </Pressable>
-      </View>
+      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
+        <BrandIconButton onPress={() => navigation.goBack()} />
+        <Text className="text-ink flex-1 font-black" style={{ fontSize: 23 }}>Edit {noun}</Text>
+        <BrandHeaderPill active label="Save" onPress={(updateSquad.isPending) ? undefined : handleSave} />
+      </BrandHeader>
 
       <ScrollView
         className="flex-1"
@@ -169,11 +164,11 @@ function EditSquadForm({ squad }: { squad: SquadDetail }) {
           </Text>
         </Pressable>
         <Pressable onPress={handleUseGeneratedIcon} disabled={uploadingIcon} className="mb-4 self-start">
-          <Text className="text-primary font-semibold text-xs">Use generated {squad.group_type === "team" ? "team badge" : "squad icon"}</Text>
+          <Text className="text-primary font-semibold text-xs">Use generated {squad.group_type === "team" ? "team badge" : `${noun.toLowerCase()} icon`}</Text>
         </Pressable>
 
         {/* Name */}
-        <SectionLabel title="Squad Name" required />
+        <SectionLabel title={`${noun} Name`} required />
         <FieldInput
           value={name}
           onChangeText={setName}
@@ -206,7 +201,7 @@ function EditSquadForm({ squad }: { squad: SquadDetail }) {
         <FieldInput
           value={description}
           onChangeText={setDescription}
-          placeholder="Notes about your squad (how often you play, vibe, etc.)"
+          placeholder={`Notes about your ${noun.toLowerCase()} (how often you play, vibe, etc.)`}
           multiline
           numberOfLines={3}
           maxLength={300}
@@ -237,7 +232,7 @@ export default function EditSquadScreen() {
   if (error || !squad) {
     return (
       <View className="flex-1 bg-app items-center justify-center px-6">
-        <Text className="text-ink font-semibold text-base mb-2">Squad not found</Text>
+        <Text className="text-ink font-black mb-2" style={{ fontSize: 19 }}>Not found</Text>
         <Pressable onPress={() => navigation.goBack()}>
           <Text className="text-primary font-medium">Go back</Text>
         </Pressable>
@@ -250,17 +245,16 @@ export default function EditSquadScreen() {
   );
 
   if (squad.squad_owner_id !== userId && !isHost) {
+    const noun = squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Team";
     return (
       <View className="flex-1 bg-app">
-        <View className="flex-row items-center px-4 pb-4 border-b border-border" style={{ paddingTop: insets.top + 16 }}>
-          <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
-            <Ionicons name="arrow-back" size={22} color={colors.ink} />
-          </Pressable>
-          <Text className="text-base font-bold text-ink">Edit Squad</Text>
-        </View>
+        <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <Text className="text-ink font-black" style={{ fontSize: 23 }}>Edit {noun}</Text>
+        </BrandHeader>
         <View className="flex-1 items-center justify-center px-6">
           <Text className="text-ink font-semibold text-base mb-2 text-center">
-            Only the captain or a host can edit this squad
+            Only the captain or a host can edit this {noun.toLowerCase()}
           </Text>
           <Text className="text-muted text-sm text-center">It can't be edited by other members.</Text>
         </View>

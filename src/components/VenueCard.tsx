@@ -1,4 +1,5 @@
 import { View, Text, Pressable } from "react-native";
+import { SunsetBackdrop } from "./GradientFill";
 import Image from "./images/OptimizedImage";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
@@ -7,6 +8,7 @@ import type { VenueListItem } from "../lib/api/venues";
 import { getSportImage } from "../lib/sportImages";
 import { getVenuePhoto } from "../lib/venuePhotos";
 import Bouncy from "./Bouncy";
+import { BrandCourtArt } from "./BrandSportVisual";
 
 type VenueCardProps = {
   venue: VenueListItem;
@@ -64,6 +66,48 @@ export default function VenueCard({
   // bundled photos the admin dashboard uses) instead of a flat color block.
   const sportFallbackImage = getVenuePhoto(venue.id) ?? getSportImage(allSportNames[0] ?? "");
 
+  // Home ("Venues near you"): brandbook tile — a rounded photo with the
+  // rating and distance pinned on it, and the venue name underneath.
+  // Same single onPress as the full card.
+  if (minimal) {
+    const tile = (
+      <Bouncy onPress={onPress} className={className} scaleTo={0.98}>
+        <View style={{ ...cardShadow, borderRadius: 18, backgroundColor: colors.surface }}>
+          <View style={{ height: 112, borderRadius: 18, overflow: "hidden", backgroundColor: "#1A6B33" }}>
+            {coverImage ? (
+              <Image source={{ uri: coverImage }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+            ) : (
+              <BrandCourtArt sport={allSportNames[0]} />
+            )}
+            <View
+              className="absolute flex-row items-center"
+              style={{ left: 8, top: 8, height: 24, paddingHorizontal: 8, gap: 4, borderRadius: 8, backgroundColor: "rgba(11,11,20,0.72)" }}
+            >
+              <Ionicons name="star" size={11} color={colors.ember} />
+              <Text style={{ color: "#FFFFFF", fontSize: 12 }} className="font-extrabold">
+                {venue.rating > 0 ? venue.rating.toFixed(1) : "New"}
+              </Text>
+            </View>
+            {distanceLabel ? (
+              <View
+                className="absolute items-center justify-center"
+                style={{ right: 8, bottom: 8, height: 24, paddingHorizontal: 8, borderRadius: 8, backgroundColor: colors.blaze }}
+              >
+                <SunsetBackdrop radius={8} />
+                <Text style={{ color: colors.onPrimary, fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14.5, letterSpacing: 0.5 }}>{distanceLabel}</Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+        <Text className="text-ink font-bold" style={{ fontSize: 13.5, marginTop: 8 }} numberOfLines={1}>
+          {venue.name}
+        </Text>
+      </Bouncy>
+    );
+    if (index === undefined) return tile;
+    return <Animated.View entering={FadeInDown.duration(400).delay(Math.min(index, 8) * 60)}>{tile}</Animated.View>;
+  }
+
   const card = (
     // Shadow lives on this outer, non-clipping wrapper — a shadow doesn't
     // render on a view with overflow:hidden (needed below to clip the cover
@@ -101,10 +145,10 @@ export default function VenueCard({
           )}
           {minimal && (
             <View
-              className="absolute flex-row items-center bg-black/60 rounded-full"
-              style={{ left: 6, bottom: 6, paddingHorizontal: 7, paddingVertical: 3, gap: 3 }}
+              className="absolute flex-row items-center"
+              style={{ left: 8, top: 8, height: 24, paddingHorizontal: 8, gap: 4, borderRadius: 8, backgroundColor: "rgba(11,11,20,0.72)" }}
             >
-              <Ionicons name="star" size={11} color={colors.warning} />
+              <Ionicons name="star" size={11} color={colors.ember} />
               <Text className="text-jazba-white text-xs font-bold">
                 {venue.rating > 0 ? venue.rating.toFixed(1) : "New"}
               </Text>
@@ -112,21 +156,23 @@ export default function VenueCard({
           )}
           {minimal && distanceLabel ? (
             <View
-              className="absolute bg-black/60 rounded-full"
-              style={{ left: 6, top: 6, paddingHorizontal: 7, paddingVertical: 3 }}
+              className="absolute items-center justify-center"
+              style={{ right: 8, bottom: 8, height: 24, paddingHorizontal: 8, borderRadius: 8, backgroundColor: colors.blaze }}
             >
-              <Text className="text-jazba-white text-xs font-semibold">{distanceLabel}</Text>
+              <SunsetBackdrop radius={8} />
+              <Text style={{ color: colors.onPrimary, fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14, letterSpacing: 0.5 }}>{distanceLabel}</Text>
             </View>
           ) : null}
           {!minimal && distanceLabel ? (
-            <View className="absolute top-2 left-2 bg-black/60 rounded-full px-2.5 py-1">
-              <Text className="text-jazba-white text-xs font-semibold">{distanceLabel}</Text>
+            <View className="absolute bottom-2 right-2 rounded-lg px-2 py-1" style={{ backgroundColor: colors.blaze }}>
+              <SunsetBackdrop radius={8} />
+              <Text style={{ color: colors.onPrimary, fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14, letterSpacing: 0.5 }}>{distanceLabel}</Text>
             </View>
           ) : null}
         </View>
         <View className="p-2.5">
           <View className="flex-row items-center justify-between">
-            <Text className="text-ink font-semibold flex-1" style={{ fontSize: 14 }} numberOfLines={1}>
+            <Text className="text-ink font-bold flex-1" style={{ fontSize: 14 }} numberOfLines={1}>
               {venue.name}
             </Text>
             {!minimal && (

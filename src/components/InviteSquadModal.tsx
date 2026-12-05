@@ -5,9 +5,23 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors, heroShadow, primaryButtonShadow } from "../constants/theme";
 import GradientFill from "./GradientFill";
 import { useSquads } from "../hooks/useSquads";
+import type { SquadGroupType } from "../lib/api/squads";
 import SearchField from "./SearchField";
 
-// Host-only: search all squads and send an invite to one. Purely a
+const GROUP_TYPE_LABEL: Record<string, string> = {
+  team: "Team",
+  club: "Club",
+  training_camp: "Training Camp",
+  group: "Group",
+};
+
+// Narrows the search to just that kind when the title names one specifically
+// (e.g. tournament team registration genuinely only makes sense for Teams)
+// — the generic "Invite a Group" case (GameDetailScreen's non-team-based
+// game-slot fill) stays unfiltered, any kind is a valid invite there.
+const NOUN_TO_GROUP_TYPE: Record<string, SquadGroupType> = { Team: "team", Club: "club" };
+
+// Host-only: search squads and send an invite to one. Purely a
 // notification — the squad owner still completes the actual join/fill
 // themselves once they see it.
 export default function InviteSquadModal({
@@ -16,16 +30,20 @@ export default function InviteSquadModal({
   submitting,
   alreadyInvitedSquadIds,
   onInvite,
+  title = "Invite a Team",
 }: {
   visible: boolean;
   onClose: () => void;
   submitting: boolean;
   alreadyInvitedSquadIds: string[];
   onInvite: (squadId: string, squadName: string) => void;
+  title?: string;
 }) {
   const insets = useSafeAreaInsets();
   const [search, setSearch] = useState("");
-  const { data: squads, isLoading } = useSquads({ search: search || undefined });
+  const noun = title.replace(/^Invite an? /i, "");
+  const nounLower = noun.toLowerCase();
+  const { data: squads, isLoading } = useSquads({ search: search || undefined, groupType: NOUN_TO_GROUP_TYPE[noun] });
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -38,17 +56,17 @@ export default function InviteSquadModal({
           {/* Shadow points up (negative height) since this sheet rises
               from the bottom of the screen, same as CreateTeamModal. */}
           <View
-            className="bg-surface rounded-t-3xl px-5 pt-5"
+            className="bg-sheet rounded-t-[26px] px-5 pt-5"
             style={{ paddingBottom: 32 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
           >
             <View className="flex-row items-center justify-between mb-1">
-              <Text className="text-lg font-bold text-ink">Invite a Squad</Text>
-              <Pressable onPress={onClose} hitSlop={8}>
-                <Ionicons name="close" size={22} color={colors.muted} />
-              </Pressable>
+              <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 25, lineHeight: 27, textTransform: "uppercase", paddingTop: 2 }}>{title}</Text>
+              <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Close" style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceRaised, alignItems: "center", justifyContent: "center" }}>
+              <Ionicons name="close" size={16} color={colors.ink} />
+            </Pressable>
             </View>
             <Text className="text-muted text-sm mb-2">
-              Search for a squad and invite it to join — its owner completes the actual join once
+              Search for a {nounLower} and invite it to join — its owner completes the actual join once
               they see the invite.
             </Text>
 
@@ -56,7 +74,7 @@ export default function InviteSquadModal({
               value={search}
               onChangeText={setSearch}
               prefix="Search by "
-              variants={["squad name"]}
+              variants={[`${nounLower} name`]}
               autoFocus
             />
 
@@ -70,7 +88,7 @@ export default function InviteSquadModal({
                 contentContainerStyle={{ gap: 8 }}
                 keyboardShouldPersistTaps="handled"
                 ListEmptyComponent={
-                  <Text className="text-muted text-sm text-center mt-4">No squads found.</Text>
+                  <Text className="text-muted text-sm text-center mt-4">No {nounLower}s found.</Text>
                 }
                 renderItem={({ item }) => {
                   const alreadyInvited = alreadyInvitedSquadIds.includes(item.id);
@@ -81,7 +99,7 @@ export default function InviteSquadModal({
                           {item.name}
                         </Text>
                         <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>
-                          {item.squad_members.filter((m) => m.status === "ACTIVE").length} active members
+                          {GROUP_TYPE_LABEL[item.group_type] ?? "Group"} · {item.squad_members.filter((m) => m.status === "ACTIVE").length} active members
                         </Text>
                       </View>
                       <Pressable

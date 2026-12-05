@@ -282,7 +282,7 @@ function MvpSection({ roster }: { roster: RosterAggregateRow[] }) {
 
       <Modal visible={rulesOpen} animationType="slide" transparent onRequestClose={() => setRulesOpen(false)}>
         <View className="flex-1 bg-black/40 justify-end">
-          <View className="bg-surface rounded-t-3xl px-5 pt-5" style={{ paddingBottom: 32 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}>
+          <View className="bg-sheet rounded-t-[26px] px-5 pt-5" style={{ paddingBottom: 32 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}>
             <View className="flex-row items-center justify-between mb-3">
               <Text className="text-lg font-bold text-ink">MVP Rules</Text>
               <Pressable onPress={() => setRulesOpen(false)} hitSlop={8}>

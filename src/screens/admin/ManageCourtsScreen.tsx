@@ -1,10 +1,14 @@
 import { View, Text, Pressable, ScrollView, Alert } from "react-native";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandGameTile } from "../../components/BrandSportVisual";
+import { BrandPill } from "../../components/HomeWideCards";
+import { BrandHeaderPill, BrandIconButton } from "../../components/BrandHeaderParts";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { useAdminVenueDetail, useDeleteCourt } from "../../hooks/useVenuesAdmin";
-import { colors, primaryButtonShadow } from "../../constants/theme";
+import { colors, cardShadow, primaryButtonShadow } from "../../constants/theme";
 import SportIconBadge from "../../components/SportIconBadge";
 import type { VenueEditingParamList } from "../../navigation/adminTypes";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
@@ -39,23 +43,16 @@ export default function ManageCourtsScreen() {
 
   return (
     <View className="flex-1 bg-gray-100">
-      <View
-        className="flex-row items-center px-4 pb-4 border-b border-border"
+      <BrandHeader
+        className="flex-row items-center px-4 pb-4"
         style={{ paddingTop: insets.top + 16 }}
       >
-        <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="text-base font-bold text-ink flex-1">Courts</Text>
-        <Pressable onPress={() => navigation.navigate("EditCourt", { venueId: params.venueId })} style={primaryButtonShadow}>
-          <GradientFill className="flex-row items-center rounded-lg px-3 py-1.5" style={{ gap: 4 }}>
-            <Ionicons name="add" size={14} color="white" />
-            <Text className="text-jazba-white text-xs font-semibold">Add</Text>
-          </GradientFill>
-        </Pressable>
-      </View>
+        <BrandIconButton onPress={() => navigation.goBack()} />
+        <Text className="text-ink flex-1 font-black" style={{ fontSize: 23 }}>Courts</Text>
+        <BrandHeaderPill active icon="add" label="Add" onPress={() => navigation.navigate("EditCourt", { venueId: params.venueId })} />
+      </BrandHeader>
 
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 60 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 20, gap: 10, paddingBottom: 60 }}>
         {isLoading ? (
           <SkeletonCardRows />
         ) : courts.length === 0 ? (
@@ -67,47 +64,43 @@ export default function ManageCourtsScreen() {
           </View>
         ) : (
           courts.map((court) => (
+            // Brandbook court card: sport tile, condensed name, sport · price,
+            // Edit / Photos / Slots pills and a delete icon.
             <Pressable
               key={court.id}
               onPress={() => navigation.navigate("EditCourt", { venueId: params.venueId, courtId: court.id })}
-              className="border border-border rounded-2xl p-4 flex-row items-center justify-between"
+              className="bg-surface border border-border"
+              style={{ ...cardShadow, borderRadius: 18, padding: 12 }}
             >
-              <SportIconBadge sportName={court.sports?.name} size={36} />
-              <View className="flex-1 mx-3">
-                <View className="flex-row items-center" style={{ gap: 8 }}>
-                  <Text className="text-ink font-bold text-sm">{court.name}</Text>
+              <View className="flex-row items-center" style={{ gap: 12 }}>
+                <BrandGameTile id={court.id} sport={court.sports?.name} size={56} />
+                <View className="flex-1">
+                  <Text className="text-ink font-black" style={{ fontSize: 16 }} numberOfLines={1}>{court.name}</Text>
+                  <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 2 }}>
+                    {court.sports?.name ?? "Sport not set"} · Rs {court.price_per_hour.toLocaleString()}/hr
+                  </Text>
                   {!court.isactive && (
-                    <View className="bg-gray-100 px-2 py-0.5 rounded-full">
-                      <Text className="text-muted text-xs font-medium">Inactive</Text>
+                    <View className="flex-row" style={{ marginTop: 6 }}>
+                      <BrandPill label="Inactive" kind="mute" />
                     </View>
                   )}
                 </View>
-                <Text className="text-muted text-xs mt-0.5">
-                  {court.sports?.name ?? "Sport not set"} · Rs {court.price_per_hour.toLocaleString()}/hr
-                </Text>
               </View>
-              <Pressable
-                onPress={() =>
-                  navigation.navigate("ManageCourtImages", { venueId: params.venueId, courtId: court.id, courtName: court.name })
-                }
-                hitSlop={8}
-                className="mr-3"
-              >
-                <Ionicons name="images-outline" size={18} color={colors.primary} />
-              </Pressable>
-              <Pressable
-                onPress={() =>
-                  navigation.navigate("AdminSlots", { venueId: params.venueId, courtId: court.id, courtName: court.name })
-                }
-                hitSlop={8}
-                className="mr-3"
-              >
-                <Ionicons name="calendar-outline" size={18} color={colors.primary} />
-              </Pressable>
-              <Pressable onPress={() => handleDeactivate(court.id, court.name)} hitSlop={8} className="mr-1">
-                <Ionicons name="trash-outline" size={18} color={colors.danger} />
-              </Pressable>
-              <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+              <View className="flex-row items-center" style={{ gap: 6, marginTop: 12 }}>
+                <Pressable onPress={() => navigation.navigate("EditCourt", { venueId: params.venueId, courtId: court.id })} hitSlop={6}>
+                  <BrandPill label="Edit" kind="soft" />
+                </Pressable>
+                <Pressable onPress={() => navigation.navigate("ManageCourtImages", { venueId: params.venueId, courtId: court.id, courtName: court.name })} hitSlop={6}>
+                  <BrandPill label="Photos" kind="mute" />
+                </Pressable>
+                <Pressable onPress={() => navigation.navigate("AdminSlots", { venueId: params.venueId, courtId: court.id, courtName: court.name })} hitSlop={6}>
+                  <BrandPill label="Slots" kind="mute" />
+                </Pressable>
+                <View className="flex-1" />
+                <Pressable onPress={() => handleDeactivate(court.id, court.name)} hitSlop={8} accessibilityLabel="Deactivate court">
+                  <Ionicons name="trash-outline" size={17} color="#F43F5E" />
+                </Pressable>
+              </View>
             </Pressable>
           ))
         )}

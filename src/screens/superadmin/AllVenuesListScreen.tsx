@@ -1,4 +1,6 @@
 import { useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, FlatList, Alert, RefreshControl } from "react-native";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,7 +13,7 @@ import { useAuthStore } from "../../store/authStore";
 import { colors, primaryButtonShadow } from "../../constants/theme";
 import type { SuperAdminStackParamList } from "../../navigation/SuperAdminNavigator";
 import SearchField from "../../components/SearchField";
-import SuperAdminSectionSwitcher from "../../components/SuperAdminSectionSwitcher";
+import { SuperAdminSectionPills, SuperAdminSignOutPill } from "../../components/SuperAdminSectionSwitcher";
 import NotificationBell from "../../components/NotificationBell";
 import GradientFill from "../../components/GradientFill";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
@@ -46,31 +48,26 @@ export default function AllVenuesListScreen() {
   };
 
   return (
-    <View className="flex-1 bg-gray-100">
-      <View className="px-3.5" style={{ paddingTop: insets.top + 16, paddingBottom: 12 }}>
-        <View className="flex-row items-center justify-between mb-4">
-          <View className="flex-row items-center" style={{ gap: 10 }}>
-            <SuperAdminSectionSwitcher active="venues" />
-            <Text className="text-2xl font-bold text-ink">All Venues</Text>
+    <View className="flex-1 bg-app">
+      {/* Brandbook superadmin header: caption + title, bell, Sign Out,
+          section pills and search. */}
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 16, marginBottom: 20 }}>
+        <View className="flex-row items-center" style={{ gap: 8, minHeight: 40 }}>
+          <View className="flex-1">
+            <Text className="font-bold" style={{ fontSize: 10.5, letterSpacing: 1.5, color: colors.blaze }}>SUPERADMIN</Text>
+            <Text numberOfLines={1} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 24, color: "#FFFFFF", textTransform: "uppercase" }}>All Venues</Text>
           </View>
-          <View className="flex-row items-center" style={{ gap: 14 }}>
-            <NotificationBell
-              unreadCount={unreadCount}
-              onPress={() => navigation.navigate("AdminNotifications")}
-            />
-            <Pressable
-              onPress={() => navigation.navigate("CreateVenue")}
-              style={primaryButtonShadow}
-            >
-              <GradientFill className="flex-row items-center rounded-lg px-3 py-2" style={{ gap: 4 }}>
-                <Ionicons name="add" size={16} color="white" />
-                <Text className="text-jazba-white text-xs font-semibold">New Venue</Text>
-              </GradientFill>
-            </Pressable>
-          </View>
+          <BrandIconButton icon="notifications-outline" accessibilityLabel="Notifications" badge={unreadCount || null} onPress={() => navigation.navigate("AdminNotifications")} />
+          <SuperAdminSignOutPill />
         </View>
-        <SearchField value={search} onChangeText={setSearch} prefix="Search by " variants={["venue name"]} />
-      </View>
+        <SuperAdminSectionPills active="venues" />
+        <View className="flex-row" style={{ marginTop: 10 }}>
+          <BrandHeaderPill active icon="add" label="New Venue" onPress={() => navigation.navigate("CreateVenue")} />
+        </View>
+        <View style={{ marginTop: 12 }}>
+        <SearchField containerStyle={brandHeaderSearchStyle} value={search} onChangeText={setSearch} prefix="Search by " variants={["venue name"]} />
+        </View>
+      </BrandHeader>
 
       {isLoading ? (
         <View className="px-3.5"><SkeletonCardRows /></View>

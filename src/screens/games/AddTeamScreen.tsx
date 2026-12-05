@@ -1,4 +1,5 @@
 import { useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,6 +15,7 @@ import type { SquadListItem } from "../../lib/api/squads";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import { useAuthStore } from "../../store/authStore";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { supabase } from "../../lib/supabase";
 
 type Route = RouteProp<GamesStackParamList, "AddTeam">;
 type Nav = NativeStackNavigationProp<GamesStackParamList, "AddTeam">;
@@ -101,9 +103,14 @@ export default function AddTeamScreen() {
     squadFillTeam.mutate(
       { teamId: params.teamId, squadId: squad.id, memberUserIds, teamName: squad.name },
       {
-        onSuccess: () => {
+        onSuccess: async () => {
           Alert.alert("Team Added", `"${squad.name}" has been added to this match.`);
-          navigation.navigate("GameDetail", { gameId: params.gameId });
+          const { data: gameRow } = await supabase.from("games").select("game_type").eq("id", params.gameId).single();
+          if (gameRow?.game_type === "TOURNAMENT") {
+            navigation.navigate("TournamentMatches", { gameId: params.gameId });
+          } else {
+            navigation.navigate("GameDetail", { gameId: params.gameId });
+          }
         },
         onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not register this team.")),
       }
@@ -132,14 +139,14 @@ export default function AddTeamScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      <GradientFill className="px-4 pb-4" style={{ paddingTop: insets.top + 12 }}>
+      <BrandHeader className="px-4 pb-4" style={{ paddingTop: insets.top + 12 }}>
         <View className="flex-row items-center justify-center">
           <Pressable onPress={handleBack} hitSlop={10} style={{ position: "absolute", left: 0 }}>
             <Ionicons name={selectedSquadId && !params.squadId ? "arrow-back" : "close"} size={22} color="white" />
           </Pressable>
           <Text className="text-jazba-white text-base font-bold">Add Team</Text>
         </View>
-      </GradientFill>
+      </BrandHeader>
 
       <ScrollView className="flex-1" contentContainerStyle={{ padding: 20, paddingBottom: 32 + insets.bottom }}>
         {required <= 0 ? (
@@ -210,7 +217,7 @@ export default function AddTeamScreen() {
 
             {count < required ? (
               <>
-                <Text className="text-ink font-bold text-base mb-1">Add Players to Your Team</Text>
+                <Text className="text-ink font-black mb-1" style={{ fontSize: 19 }}>Add Players to Your Team</Text>
                 <Text className="text-muted text-sm mb-4">
                   {count}/{required} players added
                 </Text>
@@ -221,12 +228,15 @@ export default function AddTeamScreen() {
                   <AddMemberByIdField
                     squadId={squad.id}
                     excludeUserIds={[squad.squad_owner_id, ...squad.squad_members.map((m) => m.user_id)]}
+                    blockedUserIds={params.excludeUserIds}
+                    blockedMessage="This player is already playing for another team in this match."
+                    groupNoun="team"
                   />
                 </View>
               </>
             ) : count === required ? (
               <>
-                <Text className="text-ink font-bold text-base mb-1">Confirm Your Team</Text>
+                <Text className="text-ink font-black mb-1" style={{ fontSize: 19 }}>Confirm Your Team</Text>
                 <Text className="text-muted text-sm mb-4">
                   {squad.name} — {count}/{required} players
                 </Text>
@@ -250,7 +260,7 @@ export default function AddTeamScreen() {
               </>
             ) : (
               <>
-                <Text className="text-ink font-bold text-base mb-1">Select Your Lineup</Text>
+                <Text className="text-ink font-black mb-1" style={{ fontSize: 19 }}>Select Your Lineup</Text>
                 <Text className="text-muted text-sm mb-4">
                   Select exactly {required} player{required === 1 ? "" : "s"} ({pickedIds.size}/{required} selected)
                 </Text>
@@ -298,7 +308,7 @@ export default function AddTeamScreen() {
                     </GradientFill>
                   ) : (
                     <View className="rounded-xl py-4 items-center bg-gray-200">
-                      <Text className="text-muted font-bold text-base">Confirm Team</Text>
+                      <Text className="text-muted" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 18.5, letterSpacing: 0.8, textTransform: "uppercase" }}>Confirm Team</Text>
                     </View>
                   )}
                 </Pressable>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Modal, View, Text, Pressable, ScrollView } from "react-native";
+import { SunsetBackdrop } from "./GradientFill";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, heroShadow } from "../constants/theme";
@@ -28,7 +29,7 @@ export default function EmojiPickerSheet({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View className="flex-1 bg-black/40 justify-end">
         <View
-          className="bg-surface rounded-t-3xl"
+          className="bg-sheet rounded-t-[26px]"
           style={{ paddingBottom: 12 + insets.bottom, maxHeight: "60%", ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
         >
           <View className="items-center pt-2.5 pb-1">
@@ -56,10 +57,11 @@ export default function EmojiPickerSheet({
                 <Pressable
                   key={cat.label}
                   onPress={() => setCategory(i)}
-                  className="rounded-full px-3.5 py-1.5"
+                  className="rounded-[10px] px-3.5 py-1.5"
                   style={{ backgroundColor: active ? colors.primary : colors.surfaceOverlay }}
                 >
-                  <Text className="font-semibold text-xs" style={{ color: active ? "white" : colors.muted }}>
+                  {active ? <SunsetBackdrop radius={10} /> : null}
+                  <Text className="" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase", color: active ? "white" : colors.muted }}>
                     {cat.label}
                   </Text>
                 </Pressable>

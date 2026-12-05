@@ -6,6 +6,9 @@ import { useNavigation, useRoute, type RouteProp } from "@react-navigation/nativ
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandButton } from "../../components/BrandForm";
 import { useAuthStore } from "../../store/authStore";
 import { useProfileStore } from "../../store/profileStore";
 import { supabase } from "../../lib/supabase";
@@ -81,23 +84,19 @@ function StatCard({
   footer?: string;
   onPress?: () => void;
 }) {
+  void icon; void iconBg; void iconColor;
+  // Brandbook stat tile: caps label + big condensed value.
   return (
     <Pressable
       onPress={onPress}
       disabled={!onPress}
-      className="bg-surface rounded-2xl p-4"
-      style={{ width: "48%", ...CARD_BORDER }}
+      className="bg-surface border border-border"
+      style={{ width: "48.5%", borderRadius: 18, padding: 12, ...cardShadow }}
     >
-      <View
-        className="items-center justify-center rounded-full mb-3"
-        style={{ width: 40, height: 40, backgroundColor: iconBg }}
-      >
-        <Ionicons name={icon} size={20} color={iconColor} />
-      </View>
-      <Text className="text-muted text-xs">{label}</Text>
-      <Text className="text-ink font-extrabold text-xl mt-0.5">{value}</Text>
+      <Text className="text-muted font-bold" style={{ fontSize: 10, letterSpacing: 1.2, textTransform: "uppercase" }} numberOfLines={1}>{label}</Text>
+      <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 28, marginTop: 6 }} numberOfLines={1}>{value}</Text>
       {delta !== undefined && <DeltaLabel value={delta} suffix="%" />}
-      {footer && <Text className="text-primary text-xs font-semibold mt-1">{footer}</Text>}
+      {footer && <Text className="text-xs font-semibold mt-1" style={{ color: colors.primaryDark }}>{footer}</Text>}
     </Pressable>
   );
 }
@@ -114,17 +113,17 @@ function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <View className="bg-surface rounded-2xl p-4 mb-4" style={CARD_BORDER}>
-      <View className="flex-row items-center justify-between mb-3">
-        <Text className="text-ink font-bold text-base">{title}</Text>
+    <View className="mb-6">
+      <View className="flex-row items-center justify-between" style={{ marginBottom: 12 }}>
+        <Text className="text-ink font-black" style={{ fontSize: 18.5 }}>{title}</Text>
         {action && (
           <Pressable onPress={onAction} className="flex-row items-center" style={{ gap: 2 }}>
-            <Text className="text-primary text-xs font-semibold">{action}</Text>
-            <Ionicons name="arrow-forward" size={12} color={colors.primary} />
+            <Text className="font-bold" style={{ fontSize: 12.5, color: colors.primaryDark }}>{action}</Text>
+            <Ionicons name="chevron-forward" size={14} color={colors.primaryDark} />
           </Pressable>
         )}
       </View>
-      {children}
+      <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 14 }}>{children}</View>
     </View>
   );
 }
@@ -303,93 +302,63 @@ export default function AdminDashboardScreen() {
   ];
 
   return (
-    <View className="flex-1 bg-gray-100">
+    <View className="flex-1 bg-app">
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
-        <LinearGradient
-          colors={["#0B3B24", "#062A19"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{
-            paddingTop: insets.top + 12,
-            paddingBottom: 44,
-            paddingHorizontal: 14,
-            borderBottomLeftRadius: 28,
-            borderBottomRightRadius: 28,
-          }}
-        >
-          <View className="flex-row items-center justify-between mb-5">
-            <Pressable onPress={() => setMenuOpen(true)} hitSlop={10}>
-              <Ionicons name="menu" size={26} color="white" />
-            </Pressable>
+        {/* Brandbook header: menu, greeting + venue, account button. */}
+        <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18 }}>
+          <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+            <BrandIconButton icon="menu" accessibilityLabel="Open menu" onPress={() => setMenuOpen(true)} />
+            <BrandHeaderTitle title={timeGreeting} subtitle={`${firstName} · ${venue.name}`} />
             <Pressable onPress={() => setMenuOpen(true)} hitSlop={10}>
               {profile?.avatar ? (
-                <Image source={{ uri: profile.avatar }} className="w-10 h-10 rounded-full" />
+                <Image source={{ uri: profile.avatar }} style={{ width: 38, height: 38, borderRadius: 12 }} />
               ) : (
-                <View className="w-10 h-10 rounded-full items-center justify-center" style={{ backgroundColor: "rgba(255,255,255,0.15)" }}>
-                  <Text className="text-jazba-white font-bold">{firstName.charAt(0).toUpperCase()}</Text>
+                <View className="items-center justify-center" style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.1)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}>
+                  <Text style={{ color: "#FFFFFF", fontFamily: "BarlowCondensed-BlackItalic", fontSize: 18 }}>{firstName.charAt(0).toUpperCase()}</Text>
                 </View>
               )}
             </Pressable>
           </View>
-
-          <Text className="text-xs font-semibold" style={{ color: "rgba(255,255,255,0.65)", letterSpacing: 1 }}>
-            {timeGreeting.toUpperCase()}
-          </Text>
-          <Text className="text-jazba-white text-2xl font-bold mt-1">{firstName} 👋</Text>
-
           {(myVenues?.length ?? 0) > 1 && (
-            <Pressable
-              onPress={() => setSwitcherOpen(true)}
-              className="flex-row items-center self-start rounded-full px-3 py-2 mt-3"
-              style={{ backgroundColor: "rgba(255,255,255,0.15)" }}
-            >
-              <Ionicons name="business" size={14} color="white" />
-              <Text className="text-jazba-white text-sm font-semibold mx-2" numberOfLines={1}>
-                {venue.name}
-              </Text>
-              <Ionicons name="chevron-down" size={14} color="white" />
-            </Pressable>
+            <View className="flex-row" style={{ marginTop: 14 }}>
+              <BrandHeaderPill icon="business-outline" label={venue.name} trailingIcon="chevron-down" onPress={() => setSwitcherOpen(true)} />
+            </View>
           )}
-        </LinearGradient>
+        </BrandHeader>
 
-        <View className="px-3.5" style={{ marginTop: -30 }}>
-          <View className="bg-surface rounded-2xl p-5 flex-row items-center justify-between mb-6" style={cardShadow}>
+        <View className="px-3.5" style={{ marginTop: 20 }}>
+          <View className="bg-surface border border-border flex-row items-center justify-between mb-3" style={{ ...cardShadow, borderRadius: 18, padding: 14 }}>
             <View className="flex-1 mr-3">
-              <Text className="text-muted text-xs">Today's Revenue</Text>
-              <Text className="text-ink font-extrabold text-2xl mt-1" numberOfLines={1}>
+              <Text className="text-muted font-bold" style={{ fontSize: 10, letterSpacing: 1.2 }}>TODAY'S REVENUE</Text>
+              <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 28, marginTop: 4 }} numberOfLines={1}>
                 Rs {stats.todaysRevenue.toLocaleString()}
               </Text>
             </View>
-            <Pressable onPress={() => navigation.navigate("VenueBookings", { venueId: params.venueId })}>
-              <GradientFill className="flex-row items-center rounded-xl px-4 py-2.5" style={{ gap: 6 }}>
-                <Ionicons name="calendar" size={14} color="white" />
-                <Text className="text-jazba-white font-semibold text-sm">Bookings</Text>
-              </GradientFill>
-            </Pressable>
+            <BrandButton label="Bookings" icon="calendar-outline" small onPress={() => navigation.navigate("VenueBookings", { venueId: params.venueId })} />
           </View>
 
           <Pressable
             onPress={() => navigation.navigate("BoostVenue", { venueId: params.venueId, venueName: venue.name })}
-            className="flex-row items-center justify-between mb-3"
-            style={{ backgroundColor: colors.surfaceSelection, borderRadius: 16, padding: 16 }}
+            className="flex-row items-center justify-between mb-3 overflow-hidden"
+            style={{ backgroundColor: colors.primaryLight, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 14, borderWidth: 1, borderColor: colors.border }}
           >
             <View className="flex-row items-center flex-1" style={{ gap: 10 }}>
-              <Ionicons name="rocket" size={18} color="#F59E0B" />
-              <Text className="text-jazba-white text-sm font-semibold flex-1" numberOfLines={2}>
+              <Ionicons name="rocket-outline" size={18} color={colors.primaryDark} />
+              <Text className="text-ink font-bold flex-1" style={{ fontSize: 12.5 }} numberOfLines={2}>
                 Boost Your Venue — get more bookings in your area
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color="white" />
+            <Ionicons name="arrow-forward" size={16} color={colors.ink} />
           </Pressable>
 
           <Pressable
             onPress={() => navigation.navigate("ManageVenueImages", { venueId: params.venueId })}
-            className="flex-row items-center justify-between mb-6 bg-surface"
-            style={{ borderRadius: 16, padding: 16, ...cardShadow }}
+            className="flex-row items-center justify-between mb-6 bg-surface border border-border"
+            style={{ borderRadius: 18, paddingHorizontal: 14, paddingVertical: 14, ...cardShadow }}
           >
             <View className="flex-row items-center flex-1" style={{ gap: 10 }}>
-              <Ionicons name="images" size={18} color={colors.primary} />
-              <Text className="text-ink text-sm font-semibold flex-1" numberOfLines={2}>
+              <Ionicons name="image-outline" size={18} color={colors.ink} />
+              <Text className="text-ink font-bold flex-1" style={{ fontSize: 12.5 }} numberOfLines={2}>
                 Venue Photos — the first one shows on your listing card
               </Text>
             </View>
@@ -461,8 +430,8 @@ export default function AdminDashboardScreen() {
             />
             <StatCard
               icon="pie-chart"
-              iconBg="#DBEAFE"
-              iconColor="#2563EB"
+              iconBg="#E5EBFF"
+              iconColor="#2F5BFF"
               label="Occupancy Rate"
               value={`${stats.occupancyRate}%`}
               delta={stats.occupancyDelta}
@@ -613,7 +582,7 @@ export default function AdminDashboardScreen() {
 
       <Modal visible={switcherOpen} animationType="slide" transparent onRequestClose={() => setSwitcherOpen(false)}>
         <View className="flex-1 bg-black/40 justify-end">
-          <View className="bg-surface rounded-t-3xl px-5 pt-5" style={{ paddingBottom: insets.bottom + 24 }}>
+          <View className="bg-sheet rounded-t-[26px] px-5 pt-5" style={{ paddingBottom: insets.bottom + 24 }}>
             <View className="flex-row items-center justify-between mb-3">
               <Text className="text-lg font-bold text-ink">Switch Venue</Text>
               <Pressable onPress={() => setSwitcherOpen(false)} hitSlop={8}>
@@ -639,7 +608,7 @@ export default function AdminDashboardScreen() {
 
       <Modal visible={hourlyModalOpen} animationType="slide" transparent onRequestClose={() => setHourlyModalOpen(false)}>
         <View className="flex-1 bg-black/40 justify-end">
-          <View className="bg-surface rounded-t-3xl px-5 pt-5" style={{ maxHeight: "85%", paddingBottom: insets.bottom + 16 }}>
+          <View className="bg-sheet rounded-t-[26px] px-5 pt-5" style={{ maxHeight: "85%", paddingBottom: insets.bottom + 16 }}>
             <View className="flex-row items-center justify-between mb-3">
               <Text className="text-lg font-bold text-ink">Today, Hour by Hour</Text>
               <Pressable onPress={() => setHourlyModalOpen(false)} hitSlop={8}>

@@ -1,4 +1,5 @@
 import { View, Text } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { colors, cardShadow } from "../constants/theme";
 import { aggregateGeneric, SPORT_CONFIGS, type GenericSport } from "../lib/genericSportStats";
 import { usePlayerGenericFigures } from "./PlayerSportOverview";
@@ -12,7 +13,14 @@ export default function PlayerSportStatistics({ sport, fullName }: { sport: Gene
   const cfg = SPORT_CONFIGS[sport];
 
   if (isLoading) return <View className="mt-4"><SkeletonCardRows count={3} /></View>;
-  if (!figures || figures.length === 0) return null;
+  if (!figures || figures.length === 0) {
+    return (
+      <View className="items-center py-10">
+        <Ionicons name="stats-chart-outline" size={32} color={colors.muted} />
+        <Text className="text-muted text-sm mt-2">No data yet</Text>
+      </View>
+    );
+  }
 
   const t = aggregateGeneric(figures);
   const rows: { label: string; value: string | number }[] = [
@@ -21,7 +29,14 @@ export default function PlayerSportStatistics({ sport, fullName }: { sport: Gene
     { label: "Losses", value: t.losses },
     ...(cfg.hasDraw ? [{ label: "Draws", value: t.draws }] : []),
     { label: "Win %", value: `${t.winPercent.toFixed(1)}%` },
-    ...(cfg.headline === "goals" ? [{ label: "Goals", value: t.goals }, { label: "Goals per Match", value: (t.goals / t.matches).toFixed(2) }] : []),
+    ...(cfg.headline === "goals"
+      ? [
+          { label: "Goals", value: t.goals },
+          { label: "Goals per Match", value: (t.goals / t.matches).toFixed(2) },
+          { label: "Assists", value: t.assists },
+          { label: "Assists per Match", value: (t.assists / t.matches).toFixed(2) },
+        ]
+      : []),
   ];
 
   return (

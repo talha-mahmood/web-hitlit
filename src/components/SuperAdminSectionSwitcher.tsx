@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { View, Text, Pressable, Modal } from "react-native";
+import { View, Text, Pressable, Modal, ScrollView } from "react-native";
+import { BrandHeaderPill } from "./BrandHeaderParts";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -10,20 +11,21 @@ import { signOutGoogle } from "../lib/googleAuth";
 import { signOutWithPushCleanup } from "../lib/pushNotifications";
 
 type Nav = NativeStackNavigationProp<SuperAdminStackParamList>;
-type SectionKey = "venues" | "games" | "groups" | "events" | "moderation" | "users";
+type SectionKey = "venues" | "games" | "groups" | "events" | "moderation" | "users" | "import";
 
 const ITEMS: {
   key: SectionKey;
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
-  screen: "AllVenuesList" | "AllGamesList" | "AllGroupsList" | "AllEventsList" | "AdminModeration" | "AllUsersList";
+  screen: "AllVenuesList" | "AllGamesList" | "AllGroupsList" | "AllEventsList" | "AdminModeration" | "AllUsersList" | "ImportPlayerProfile";
 }[] = [
   { key: "venues", label: "Venues", icon: "business-outline", screen: "AllVenuesList" },
   { key: "games", label: "Games", icon: "trophy-outline", screen: "AllGamesList" },
-  { key: "groups", label: "Squads", icon: "people-outline", screen: "AllGroupsList" },
+  { key: "groups", label: "Groups", icon: "people-outline", screen: "AllGroupsList" },
   { key: "events", label: "Events", icon: "calendar-outline", screen: "AllEventsList" },
   { key: "moderation", label: "Reports", icon: "flag-outline", screen: "AdminModeration" },
   { key: "users", label: "Users", icon: "person-outline", screen: "AllUsersList" },
+  { key: "import", label: "Import Profile", icon: "cloud-upload-outline", screen: "ImportPlayerProfile" },
 ];
 
 // A hamburger icon that opens a left-side drawer listing every superadmin
@@ -108,5 +110,37 @@ export default function SuperAdminSectionSwitcher({ active }: { active: SectionK
         </Pressable>
       </Modal>
     </>
+  );
+}
+
+// Brandbook superadmin header pieces: the scrollable section pill row and
+// the "Sign Out" glass pill — same destinations / sign-out as the drawer.
+export function SuperAdminSectionPills({ active }: { active: SectionKey }) {
+  const navigation = useNavigation<Nav>();
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+      {ITEMS.map((item) => (
+        <BrandHeaderPill
+          key={item.key}
+          label={item.label}
+          active={item.key === active}
+          onPress={() => {
+            if (item.key !== active) navigation.navigate(item.screen);
+          }}
+        />
+      ))}
+    </ScrollView>
+  );
+}
+
+export function SuperAdminSignOutPill() {
+  return (
+    <BrandHeaderPill
+      label="Sign Out"
+      onPress={async () => {
+        await signOutGoogle();
+        signOutWithPushCleanup();
+      }}
+    />
   );
 }

@@ -1,10 +1,14 @@
 import { View, Text, Pressable, ActivityIndicator, Alert, ScrollView } from "react-native";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandButton, BrandNote } from "../../components/BrandForm";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useCreateBooking } from "../../hooks/useBookings";
 import { useLinkGameBooking } from "../../hooks/useGames";
+import { supabase } from "../../lib/supabase";
 import { useAuthStore } from "../../store/authStore";
 import { getSportIcon } from "../../lib/sportIcons";
 import { colors, cardShadow, primaryButtonShadow } from "../../constants/theme";
@@ -46,8 +50,8 @@ function SummaryRow({ icon, label, value, divider = true }: RowProps) {
       style={{ gap: 12, borderBottomWidth: divider ? 1 : 0, borderBottomColor: colors.border }}
     >
       <View
-        className="items-center justify-center rounded-full"
-        style={{ width: 36, height: 36, backgroundColor: colors.primaryLight }}
+        className="items-center justify-center"
+        style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.primaryLight }}
       >
         <Ionicons name={icon} size={17} color={colors.primaryDark} />
       </View>
@@ -83,14 +87,22 @@ export default function BookingCheckoutScreen() {
         gameId: forGameId,
       });
 
-      // Launched from a tournament's "Book Venue" button — link the booking
-      // back to that game and return straight to its detail screen (where
-      // the button now reads "Venue Booked") instead of the normal
-      // standalone confirmation screen.
+      // Launched from a team-based game/tournament's "Book Venue" button —
+      // link the booking back to that game and return straight to its
+      // details (tournaments go to the Tournament Hub, regular games to
+      // GameDetail) instead of the normal standalone confirmation screen.
       if (forGameId) {
         await linkGameBooking.mutateAsync({ gameId: forGameId, bookingId: bookings[0].id });
-        Alert.alert("Venue Booked", "Your venue has been booked for this tournament.", [
-          { text: "OK", onPress: () => navigation.navigate("GameDetail", { gameId: forGameId }) },
+        const { data: gameRow } = await supabase.from("games").select("game_type").eq("id", forGameId).single();
+        const isTournamentGame = gameRow?.game_type === "TOURNAMENT";
+        Alert.alert("Venue Booked", `Your venue has been booked for this ${isTournamentGame ? "tournament" : "game"}.`, [
+          {
+            text: "OK",
+            onPress: () =>
+              isTournamentGame
+                ? navigation.navigate("TournamentMatches", { gameId: forGameId })
+                : navigation.navigate("GameDetail", { gameId: forGameId }),
+          },
         ]);
         return;
       }
@@ -112,147 +124,59 @@ export default function BookingCheckoutScreen() {
     }
   };
 
+  const kv = (label: string, value: string, i: number) => (
+    <View key={label} className="flex-row items-center justify-between" style={{ paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}>
+      <Text className="text-muted font-medium" style={{ fontSize: 12.5 }}>{label}</Text>
+      <Text className="text-ink font-bold" style={{ fontSize: 12.5, textAlign: "right", flexShrink: 1, marginLeft: 12 }}>{value}</Text>
+    </View>
+  );
+
+  // Brandbook "Confirm booking": summary heading + note, key/value card,
+  // total card, Pay at Venue option and the Confirm button.
   return (
     <View className="flex-1 bg-app">
-      {/* Hero header — same tinted-panel + watermark language as the slot
-          picker screen this flow comes from. */}
-      <View
-        style={{ backgroundColor: colors.primaryLight, paddingTop: insets.top + 16, paddingBottom: 24, overflow: "hidden", position: "relative" }}
-      >
-        <MaterialCommunityIcons
-          name={sportIconInfo.icon}
-          size={150}
-          color={colors.primaryDark}
-          style={{ position: "absolute", right: -20, top: -10, opacity: 0.16, transform: [{ rotate: "-12deg" }] }}
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <BrandHeaderTitle title="Confirm Booking" subtitle="Review your booking details" />
+        </View>
+      </BrandHeader>
+
+      <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 20, paddingBottom: 40 }}>
+        <Text className="text-ink font-black" style={{ fontSize: 18.5, marginBottom: 12 }}>Booking Summary</Text>
+        <BrandNote tone="blue">Please review your booking details before confirming</BrandNote>
+
+        <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, overflow: "hidden" }}>
+          {kv("Venue", venueName, 0)}
+          {kv("Court", courtName, 1)}
+          {kv("Date", formatDateFull(date), 2)}
+          {sortedSlots.map((sl, i) => kv(i === 0 ? `Time${sortedSlots.length > 1 ? ` (${sortedSlots.length} slots)` : ""}` : " ", `${formatTime(sl.startTime)} – ${formatTime(sl.endTime)} · Rs ${sl.price.toLocaleString()}`, 3 + i))}
+        </View>
+
+        <View className="flex-row items-center justify-between bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 14, marginTop: 12 }}>
+          <Text className="text-muted font-bold" style={{ fontSize: 10.5, letterSpacing: 1.3 }}>TOTAL AMOUNT</Text>
+          <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 28 }}>Rs {totalAmount.toLocaleString()}</Text>
+        </View>
+
+        <View className="flex-row items-center bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12, marginTop: 12, gap: 12 }}>
+          <View className="items-center justify-center" style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.primaryLight }}>
+            <Ionicons name="card-outline" size={17} color={colors.primaryDark} />
+          </View>
+          <View className="flex-1">
+            <Text className="text-ink font-bold" style={{ fontSize: 13.5 }}>Pay at Venue</Text>
+            <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }}>Cash on arrival · Online payment coming soon</Text>
+          </View>
+          <Ionicons name="checkmark-circle" size={18} color={colors.muted} />
+        </View>
+
+        <BrandButton
+          label="Confirm Booking"
+          icon="checkmark"
+          onPress={handleConfirm}
+          loading={createBooking.isPending}
+          style={{ marginTop: 16 }}
         />
-        <View className="px-4 flex-row items-center">
-          <Pressable
-            onPress={() => navigation.goBack()}
-            className="items-center justify-center rounded-full bg-surface mr-3"
-            style={{ width: 40, height: 40, ...cardShadow }}
-          >
-            <Ionicons name="arrow-back" size={20} color={colors.ink} />
-          </Pressable>
-          <View className="flex-1">
-            <Text className="text-ink font-extrabold" style={{ fontSize: 22 }} numberOfLines={1}>
-              Confirm Booking
-            </Text>
-            <Text className="text-muted text-sm mt-0.5">Review your booking details</Text>
-          </View>
-        </View>
-      </View>
-
-      <ScrollView className="flex-1 px-4 pt-5" contentContainerStyle={{ paddingBottom: 120 }}>
-        {/* Booking Summary — shadow lives on this outer, non-clipping
-            wrapper since a shadow doesn't render on a view with
-            overflow:hidden (needed to clip the header band's corners). */}
-        <View className="rounded-2xl mb-5" style={{ ...cardShadow, backgroundColor: colors.surface }}>
-          <View className="rounded-2xl overflow-hidden">
-            <View className="flex-row items-center" style={{ backgroundColor: colors.primaryLight, gap: 12, padding: 16 }}>
-              <View
-                className="items-center justify-center rounded-full bg-surface"
-                style={{ width: 44, height: 44 }}
-              >
-                <Ionicons name="checkmark-done" size={20} color={colors.primaryDark} />
-              </View>
-              <View className="flex-1">
-                <Text className="text-ink font-bold text-base">Booking Summary</Text>
-                <Text className="text-xs mt-0.5" style={{ color: colors.primaryDark }}>
-                  Please review your booking details before confirming
-                </Text>
-              </View>
-            </View>
-            <View className="px-4">
-              <SummaryRow icon="business-outline" label="Venue" value={venueName} />
-              <SummaryRow icon="tennisball-outline" label="Court" value={courtName} />
-              <SummaryRow icon="calendar-outline" label="Date" value={formatDateFull(date)} divider={false} />
-              <View className="flex-row items-start py-3" style={{ gap: 12, borderTopWidth: 1, borderTopColor: colors.border }}>
-                <View
-                  className="items-center justify-center rounded-full"
-                  style={{ width: 36, height: 36, backgroundColor: colors.primaryLight }}
-                >
-                  <Ionicons name="time-outline" size={17} color={colors.primaryDark} />
-                </View>
-                <View className="flex-1">
-                  <Text className="text-muted text-xs mb-2">
-                    Time Slots ({sortedSlots.length})
-                  </Text>
-                  <View className="rounded-xl overflow-hidden" style={{ backgroundColor: colors.surfaceOverlay }}>
-                    {sortedSlots.map((s, i) => (
-                      <View
-                        key={s.startTime}
-                        className="flex-row items-center justify-between px-3 py-2.5"
-                        style={{
-                          borderTopWidth: i === 0 ? 0 : 1,
-                          borderTopColor: "white",
-                        }}
-                      >
-                        <Text className="text-ink text-sm font-bold">
-                          {formatTime(s.startTime)} – {formatTime(s.endTime)}
-                        </Text>
-                        <Text className="text-muted text-sm">Rs {s.price.toLocaleString()}</Text>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              </View>
-            </View>
-            <View
-              className="flex-row items-center justify-between mx-4 mb-4 rounded-xl px-4 py-3.5"
-              style={{ backgroundColor: colors.primaryLight, gap: 12 }}
-            >
-              <View className="flex-row items-center" style={{ gap: 12 }}>
-                <View className="items-center justify-center rounded-full bg-surface" style={{ width: 36, height: 36 }}>
-                  <Ionicons name="wallet-outline" size={17} color={colors.primaryDark} />
-                </View>
-                <Text className="text-ink font-medium">Total Amount</Text>
-              </View>
-              <Text className="font-extrabold text-xl" style={{ color: colors.primaryDark }}>
-                Rs {totalAmount.toLocaleString()}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Payment Method */}
-        <View
-          className="border border-border rounded-2xl bg-surface px-4 py-4 flex-row items-center"
-          style={{ gap: 12, ...cardShadow }}
-        >
-          <View className="w-11 h-11 rounded-full bg-primary-light items-center justify-center">
-            <Ionicons name="cash-outline" size={20} color={colors.primary} />
-          </View>
-          <View className="flex-1">
-            <Text className="text-ink font-bold text-base">Pay at Venue</Text>
-            <Text className="text-muted text-xs mt-0.5">
-              Cash on arrival · Online payment coming soon
-            </Text>
-          </View>
-          <GradientFill
-            className="items-center justify-center rounded-full"
-            style={{ width: 26, height: 26 }}
-          >
-            <Ionicons name="checkmark" size={16} color="white" />
-          </GradientFill>
-        </View>
       </ScrollView>
-
-      <View className="absolute bottom-0 left-0 right-0 bg-surface border-t border-border px-4 pb-8 pt-3">
-        <Pressable onPress={handleConfirm} disabled={createBooking.isPending} style={primaryButtonShadow}>
-          <GradientFill className="rounded-2xl py-4 flex-row items-center justify-center" style={{ gap: 8 }}>
-            {createBooking.isPending ? (
-              <ActivityIndicator color="#ffffff" />
-            ) : (
-              <>
-                <Text className="text-jazba-white font-bold text-base">
-                  Confirm Booking · Rs {totalAmount.toLocaleString()}
-                </Text>
-                <Ionicons name="arrow-forward" size={18} color="white" />
-              </>
-            )}
-          </GradientFill>
-        </Pressable>
-      </View>
     </View>
   );
 }

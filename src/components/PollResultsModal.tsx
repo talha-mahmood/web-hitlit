@@ -26,20 +26,20 @@ export default function PollResultsModal({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View className="flex-1 bg-black/40 justify-end">
         <View
-          className="bg-surface rounded-t-3xl px-5 pt-5"
+          className="bg-sheet rounded-t-[26px] px-5 pt-5"
           style={{ paddingBottom: 24 + insets.bottom, maxHeight: "80%", ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
         >
           <View className="flex-row items-start justify-between mb-1">
             <View className="flex-1 mr-3">
-              <Text className="text-lg font-bold text-ink" numberOfLines={2}>
+              <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 25, lineHeight: 27, textTransform: "uppercase", paddingTop: 2 }} numberOfLines={2}>
                 {poll?.question ?? "Poll results"}
               </Text>
               <Text className="text-muted text-xs mt-0.5">
                 {poll?.totalVotes ?? 0} vote{(poll?.totalVotes ?? 0) === 1 ? "" : "s"}
               </Text>
             </View>
-            <Pressable onPress={onClose} hitSlop={8}>
-              <Ionicons name="close" size={22} color={colors.muted} />
+            <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Close" style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceRaised, alignItems: "center", justifyContent: "center" }}>
+              <Ionicons name="close" size={16} color={colors.ink} />
             </Pressable>
           </View>
 

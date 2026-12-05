@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, ScrollView, Dimensions, BackHandler } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,6 +13,7 @@ import Bouncy from "../../components/Bouncy";
 import type { CommunityStackParamList } from "../../navigation/CommunityStackNavigator";
 import PlayersDashboardContent from "../players/PlayersDashboardContent";
 import CommunityChatContent from "./CommunityChatContent";
+import { ChatIcon, CrowdIcon, EventsIcon, FindPlayersIcon, WhistleIcon } from "../../components/CommunityIcons";
 
 type Nav = NativeStackNavigationProp<CommunityStackParamList, "CommunityHome">;
 type Segment = "community" | "players" | "chat";
@@ -183,6 +186,80 @@ function HeroVisual({
   );
 }
 
+const COMMUNITY_CARD_WIDTH = Math.floor((SCREEN_WIDTH - 14 * 2 - 12) / 2);
+// Picture and text halves are always exactly the same height (brandbook
+// 047). The half-height is computed from the space left above the tab bar
+// so the two card rows fill the screen with only a small gap beneath them;
+// 116 is the brandbook size and the minimum.
+const COMMUNITY_CARD_MIN_HALF = 116;
+
+// Brandbook community card: coloured picture panel (icon chip + tilted
+// sport cut-out) over a white caption with condensed title.
+function BrandCommunityCard({
+  title,
+  description,
+  icon,
+  art,
+  background,
+  dark,
+  onPress,
+  half = COMMUNITY_CARD_MIN_HALF,
+}: {
+  title: string;
+  description: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  art: (size: number) => React.ReactNode;
+  background: readonly [string, string, ...string[]];
+  dark?: boolean;
+  onPress: () => void;
+  half?: number;
+}) {
+  return (
+    // Exact, identical size for every card (brandbook 047): width from the
+    // screen (14px side padding, 12px gap) and a fixed height.
+    <Bouncy onPress={onPress} scaleTo={0.97} style={{ width: COMMUNITY_CARD_WIDTH, height: half * 2, ...cardShadow, backgroundColor: colors.surface, borderRadius: 18 }}>
+      <View className="bg-surface border border-border" style={{ width: COMMUNITY_CARD_WIDTH, height: half * 2, borderRadius: 18, overflow: "hidden" }}>
+        <LinearGradient
+          colors={background}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ height: half, alignItems: "center", justifyContent: "center", overflow: "hidden" }}
+        >
+          {dark ? (
+            <LinearGradient
+              colors={["rgba(255,90,31,0.6)", "rgba(255,90,31,0)"]}
+              start={{ x: 0.75, y: 0.2 }}
+              end={{ x: 0.1, y: 1 }}
+              style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+            />
+          ) : null}
+          <View style={{ transform: [{ rotate: "-8deg" }], shadowColor: "#000", shadowOpacity: 0.28, shadowRadius: 7, shadowOffset: { width: 0, height: 8 } }}>
+            {art(Math.round(half * 0.6))}
+          </View>
+          <View
+            className="items-center justify-center"
+            style={{ position: "absolute", left: 10, top: 10, width: 34, height: 34, borderRadius: 11, backgroundColor: "rgba(11,11,20,0.5)" }}
+          >
+            <Ionicons name={icon} size={18} color="#FFFFFF" />
+          </View>
+        </LinearGradient>
+        {/* Fixed caption height (room for a 2-line title + 2-line text) so
+            all four cards are exactly the same size, as in the brandbook. */}
+        <View style={{ height: half, paddingHorizontal: 12, justifyContent: "center" }}>
+          <Text numberOfLines={2} className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 21, lineHeight: 21, textTransform: "uppercase", paddingTop: 2 }}>
+            {/* Every title on two lines (first word, then the rest) so all four
+                cards line up with no gap under the text. */}
+            {title.replace(" ", "\n")}
+          </Text>
+          <Text numberOfLines={2} className="text-muted" style={{ fontSize: 11.5, lineHeight: 15.5, marginTop: 5 }}>
+            {description}
+          </Text>
+        </View>
+      </View>
+    </Bouncy>
+  );
+}
+
 function MyCommunityContent({
   navigation,
   onOpenPlayers,
@@ -192,70 +269,84 @@ function MyCommunityContent({
   onOpenPlayers: () => void;
   onOpenChat: () => void;
 }) {
-  const TOP_PAD = 18;
-  // Tall enough to clear cardShadow's vertical reach (offset 6 + radius
-  // 12 ≈ 18px) — otherwise the next row's card paints right over the
-  // previous row's shadow instead of leaving it visible underneath.
-  const ROW_GAP = 22;
-  // Every source illustration is a square image — sizing the picture area to
-  // exactly the card's own width (instead of a shorter, screen-fit height)
-  // keeps it filling the card edge to edge instead of shrinking narrower
-  // than the card and leaving empty space on either side.
-  const imageHeight = Math.round(CARD_WIDTH * 0.82);
+  // Fill the visible area: top padding 20 + banner 128 + 18 + two rows
+  // (gap 12) + a small 14px gap above the tab bar.
+  const [viewportH, setViewportH] = useState(0);
+  const half = Math.max(COMMUNITY_CARD_MIN_HALF, Math.floor((viewportH - 20 - 128 - 18 - 12 - 14) / 4));
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: GRID_SIDE_PADDING, paddingTop: TOP_PAD, paddingBottom: 30 }}>
-        <View style={{ marginBottom: 22, marginHorizontal: -GRID_SIDE_PADDING }}>
-          <Image
-            source={require("../../../assets/community-icons/community-banner.png")}
-            style={{
-              width: SCREEN_WIDTH,
-              height: Math.round(SCREEN_WIDTH * 769 / 2045),
-            }}
-            resizeMode="cover"
+      <ScrollView
+        onLayout={(e) => setViewportH(e.nativeEvent.layout.height)}
+        contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 20, paddingBottom: 14 }}
+      >
+        {/* Brandbook banner: Obsidian with a Blaze glow, faint stripes, the
+            tilted racket and "Play together, stay active". */}
+        <View style={{ height: 128, borderRadius: 20, overflow: "hidden", backgroundColor: "#0B0B14", padding: 16, justifyContent: "flex-end" }}>
+          <LinearGradient
+            colors={["rgba(255,90,31,0.7)", "rgba(255,90,31,0.18)", "rgba(255,90,31,0)"]}
+            locations={[0, 0.45, 0.8]}
+            start={{ x: 0.9, y: 0.3 }}
+            end={{ x: 0.2, y: 0.9 }}
+            style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
           />
-        </View>
-        <View style={{ marginBottom: ROW_GAP }}>
-          <View className="flex-row justify-between">
-            <ImageCard
-              width={CARD_WIDTH}
-              height={imageHeight}
-              source={require("../../../assets/community-icons/community-chat.jpeg")}
-              onPress={onOpenChat}
-              title="Community Chat"
-              description="Chat with the community"
+          {Array.from({ length: 14 }).map((_, i) => (
+            <View
+              key={i}
+              pointerEvents="none"
+              style={{ position: "absolute", left: -200, top: -40 + i * 32, width: 800, height: 2, backgroundColor: "rgba(255,255,255,0.04)", transform: [{ rotate: "18deg" }] }}
             />
-            <ImageCard
-              width={CARD_WIDTH}
-              height={imageHeight}
-              source={require("../../../assets/community-icons/Top-Players.jpeg")}
-              onPress={onOpenPlayers}
-              title="Find Players"
-              description="Discover players near you"
-            />
+          ))}
+          <View pointerEvents="none" style={{ position: "absolute", right: 12, top: 10, shadowColor: "#000", shadowOpacity: 0.5, shadowRadius: 10, shadowOffset: { width: 0, height: 12 } }}>
+            <CrowdIcon width={76} height={60} />
           </View>
+          <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 31, lineHeight: 28, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 4 }}>
+            Play Together,{"\n"}
+            <Text style={{ color: colors.blaze }}>Stay Active</Text>
+          </Text>
+          <Text style={{ fontSize: 11.5, color: "rgba(255,255,255,0.7)", marginTop: 6 }}>HitLit Community</Text>
         </View>
 
-        <View>
-          <View className="flex-row justify-between">
-            <ImageCard
-              width={CARD_WIDTH}
-              height={imageHeight}
-              source={require("../../../assets/community-icons/explore-events.jpeg")}
-              onPress={() => navigation.navigate("ExploreEvents")}
-              title="Explore Events"
-              description="Discover upcoming events"
-            />
-            <ImageCard
-              width={CARD_WIDTH}
-              height={imageHeight}
-              source={require("../../../assets/community-icons/Explore-TrainingCamps.jpeg")}
-              onPress={() => navigation.navigate("ExploreTrainingCamps")}
-              title="Explore Training Camps"
-              description="Find training camps near you"
-            />
-          </View>
+        <View className="flex-row" style={{ gap: 12, marginTop: 18, alignItems: "flex-start" }}>
+          <BrandCommunityCard
+            title="Community Chat"
+            description="Chat with the community"
+            icon="chatbox-outline"
+            art={(sz) => <ChatIcon size={sz} c="#0B0B14" k="#FF8A2A" />}
+            background={colors.sunset}
+            onPress={onOpenChat}
+            half={half}
+          />
+          <BrandCommunityCard
+            title="Find Players"
+            description="Discover players near you"
+            icon="people"
+            art={(sz) => <FindPlayersIcon size={sz} c="#FFFFFF" k="#2F5BFF" />}
+            background={["#2F5BFF", "#1A35A8"]}
+            onPress={onOpenPlayers}
+            half={half}
+          />
+        </View>
+        <View className="flex-row" style={{ gap: 12, marginTop: 12, alignItems: "flex-start" }}>
+          <BrandCommunityCard
+            title="Explore Events"
+            description="Discover upcoming events"
+            icon="calendar-outline"
+            art={(sz) => <EventsIcon size={sz} c="#0B0B14" k="#FFC21A" />}
+            background={["#FFC21A", "#F29A00"]}
+            onPress={() => navigation.navigate("ExploreEvents")}
+            half={half}
+          />
+          <BrandCommunityCard
+            title="Explore Training Camps"
+            description="Find training camps near you"
+            icon="trophy-outline"
+            art={(sz) => <WhistleIcon size={sz} c="#FF8A2A" k="#14141F" />}
+            background={["#14141F", "#14141F"]}
+            dark
+            onPress={() => navigation.navigate("ExploreTrainingCamps")}
+            half={half}
+          />
         </View>
       </ScrollView>
     </View>
@@ -300,17 +391,11 @@ export default function CommunityScreen() {
   return (
     <View className="flex-1 bg-app">
       {/* Fixed dark header — stays on screen while only the content below switches. */}
-      <View
-        style={{
-          paddingTop: insets.top + 8,
-          paddingBottom: 12,
-          paddingHorizontal: 16,
-          backgroundColor: colors.background,
-        }}
+      <BrandHeader
+        style={{ paddingTop: insets.top + 10, paddingBottom: 18, paddingHorizontal: 16 }}
       >
-        <View className="flex-row items-center" style={{ gap: 14, minHeight: 44 }}>
-          <Pressable
-            onPress={() => {
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => {
               if (segment !== "community") {
                 setSegment("community");
                 return;
@@ -319,27 +404,10 @@ export default function CommunityScreen() {
               // pop to — fall back to the Home tab in that case.
               if (navigation.canGoBack()) navigation.goBack();
               else navigation.getParent()?.navigate("Home");
-            }}
-            hitSlop={8}
-          >
-            <Ionicons name="arrow-back" size={22} color={colors.ink} />
-          </Pressable>
-          <View
-            className="items-center justify-center"
-            style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: colors.surfaceRaised }}
-          >
-            <MaterialCommunityIcons name="account-group" size={23} color={colors.primary} />
-          </View>
-          <View className="flex-1">
-            <Text className="text-ink font-extrabold" style={{ fontSize: 18 }}>
-              {segment === "players" ? "Top Players" : segment === "chat" ? "Community Chat" : "Community"}
-            </Text>
-            <Text style={{ fontSize: 11, marginTop: 1, color: colors.muted }} numberOfLines={1}>
-              Play Together, Stay Active
-            </Text>
-          </View>
+            }} />
+          <BrandHeaderTitle title={segment === "players" ? "Top Players" : segment === "chat" ? "Community Chat" : "Community"} />
         </View>
-      </View>
+      </BrandHeader>
 
       {segment === "community" && (
         <MyCommunityContent

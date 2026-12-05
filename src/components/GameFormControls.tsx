@@ -1,10 +1,11 @@
 import { View, Text } from "react-native";
+import { SunsetBackdrop } from "./GradientFill";
 import Animated from "react-native-reanimated";
 import { Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../constants/theme";
 import { useSelectPulse } from "../lib/useSelectPulse";
-import GradientFill from "./GradientFill";
+import { OnPrimaryContext } from "../lib/fontPolyfill";
 
 export function SectionLabel({
   title,
@@ -24,22 +25,19 @@ export function SectionLabel({
   // untouched.
   compact?: boolean;
 }) {
+  // Brandbook label: small uppercase tracked caps (icon kept only on the
+  // coloured "onGreen" variant).
+  const onGreen = variant === "onGreen";
   return (
-    <View className={`flex-row items-center mb-2 ${compact ? "mt-3" : "mt-5"}`}>
-      {icon && (
-        <Ionicons
-          name={icon}
-          size={15}
-          color={variant === "onGreen" ? "white" : colors.primary}
-          style={{ marginRight: 6 }}
-        />
-      )}
-      <Text className={`font-semibold text-sm ${variant === "onGreen" ? "text-jazba-white" : "text-ink"}`}>
+    <View className={`flex-row items-center ${compact ? "mt-3.5" : "mt-5"}`} style={{ marginBottom: 7 }}>
+      {icon && onGreen && <Ionicons name={icon} size={13} color="white" style={{ marginRight: 6 }} />}
+      <Text
+        className={`font-bold ${onGreen ? "text-jazba-white" : "text-muted"}`}
+        style={{ fontSize: 10.5, letterSpacing: 1.3, textTransform: "uppercase" }}
+      >
         {title}
       </Text>
-      {required && (
-        <Text className={variant === "onGreen" ? "text-red-200 ml-1" : "text-red-500 ml-1"}>*</Text>
-      )}
+      {required && <Text style={{ color: onGreen ? "#FECACA" : colors.primaryDark, marginLeft: 3, fontSize: 11 }}>*</Text>}
     </View>
   );
 }
@@ -58,52 +56,49 @@ function Pill<T extends string>({
   const pulseStyle = useSelectPulse(selected);
   const onGreen = variant === "onGreen";
 
+  // Brandbook segmented chip: 38px, 11px corners, Blaze fill when on.
+  if (!onGreen) {
+    return (
+      <Animated.View style={[pulseStyle, { flexGrow: 1 }]}>
+        <OnPrimaryContext.Provider value={selected}>
+          <Pressable
+            onPress={() => onChange(option.value)}
+            style={{
+              minHeight: 38,
+              paddingHorizontal: 12,
+              borderRadius: 11,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: selected ? colors.primary : colors.surface,
+              borderWidth: selected ? 0 : 1,
+              borderColor: colors.border,
+            }}
+          >
+            {selected ? <SunsetBackdrop radius={11} /> : null}
+            <Text className="font-bold" style={{ fontSize: 12, color: selected ? colors.onPrimary : colors.inkSecondary }} numberOfLines={1}>
+              {option.label}
+            </Text>
+          </Pressable>
+        </OnPrimaryContext.Provider>
+      </Animated.View>
+    );
+  }
+
   const pillStyle = {
     borderWidth: 1.5,
-    borderRadius: 16,
-    borderColor: onGreen
-      ? selected
-        ? "white"
-        : "rgba(255,255,255,0.45)"
-      : selected
-        ? colors.primary
-        : colors.border,
-    ...(selected
-      ? {
-          shadowColor: onGreen ? "#000" : colors.primary,
-          shadowOffset: { width: 0, height: 3 },
-          shadowOpacity: onGreen ? 0.18 : 0.2,
-          shadowRadius: 6,
-          elevation: 2,
-        }
-      : null),
+    borderRadius: 11,
+    borderColor: selected ? "white" : "rgba(255,255,255,0.45)",
   };
 
-  const label = (
-    <Text
-      className={`text-sm font-medium ${
-        onGreen ? (selected ? "text-primary" : "text-jazba-white") : selected ? "text-jazba-white" : "text-ink"
-      }`}
-    >
-      {option.label}
-    </Text>
-  );
-
-  // Selected default pills use the brand green; unselected pills stay on a
-  // dark raised surface. The onGreen variant keeps its tinted treatment.
   return (
     <Animated.View style={pulseStyle}>
       <Pressable onPress={() => onChange(option.value)} style={pillStyle}>
-        {!onGreen && selected ? (
-          <GradientFill className="px-4 py-2.5 rounded-2xl">{label}</GradientFill>
-        ) : (
-          <View
-            className="px-4 py-2.5 rounded-2xl"
-            style={{ backgroundColor: onGreen ? (selected ? colors.surface : "rgba(255,255,255,0.14)") : colors.surface }}
-          >
-            {label}
-          </View>
-        )}
+        <View
+          className="px-4 py-2.5"
+          style={{ borderRadius: 10, backgroundColor: selected ? colors.surface : "rgba(255,255,255,0.14)" }}
+        >
+          <Text className={`text-sm font-medium ${selected ? "text-primary" : "text-jazba-white"}`}>{option.label}</Text>
+        </View>
       </Pressable>
     </Animated.View>
   );
@@ -123,7 +118,7 @@ export function PillRow<T extends string>({
   variant?: "onGreen";
 }) {
   return (
-    <View className="flex-row flex-wrap" style={{ gap: 8 }}>
+    <View className="flex-row flex-wrap" style={{ gap: 6 }}>
       {options.map((o) => (
         <Pill key={o.value} option={o} selected={value === o.value} onChange={onChange} variant={variant} />
       ))}

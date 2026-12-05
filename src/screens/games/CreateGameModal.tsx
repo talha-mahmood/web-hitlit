@@ -1,0 +1,323 @@
+import { useState, type ReactNode } from "react";
+import { Modal, View, Text, Pressable, ScrollView, TextInput, Alert, ActivityIndicator, Keyboard } from "react-native";
+import Animated from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { colors, primaryButtonShadow } from "../../constants/theme";
+import { BrandButton, BrandInputBox, BrandLabel, BrandSeg, BrandSegRow, BrandSheet, BrandStepper } from "../../components/BrandForm";
+import GradientFill from "../../components/GradientFill";
+import { getSportIcon } from "../../lib/sportIcons";
+import { useSelectPulse } from "../../lib/useSelectPulse";
+import LocationChoiceModal, { type LocationChoiceResult } from "../../components/LocationChoiceModal";
+import CalendarPickerModal from "../../components/CalendarPickerModal";
+import { useSports } from "../../hooks/useSports";
+import { useCreateGame } from "../../hooks/useGames";
+import { useAuthStore } from "../../store/authStore";
+import { isCricketFamily } from "../../lib/api/sports";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
+import { PLAYERS_PER_TEAM_OPTIONS, addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
+import { createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
+import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
+
+type Nav = NativeStackNavigationProp<GamesStackParamList>;
+
+// Same compact, single-screen, no-vertical-scroll field style Create
+// Tournament uses — duplicated here rather than shared, to keep that
+// already-stable popup completely untouched.
+
+function FieldLabel({ label, required }: { label: string; required?: boolean }) {
+  return (
+    <Text className="font-semibold mb-2" style={{ color: colors.primary, fontSize: 13, letterSpacing: 0.2 }}>
+      {label}
+      {required && <Text style={{ color: "#EF4444" }}> *</Text>}
+    </Text>
+  );
+}
+
+function UnderlineRow({ children }: { children: ReactNode }) {
+  return (
+    <View style={{ borderBottomWidth: 1.5, borderBottomColor: colors.border, paddingBottom: 8 }}>{children}</View>
+  );
+}
+
+function TapField({ value, placeholder, onPress }: { value: string | null; placeholder: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress}>
+      <Text style={{ color: value ? colors.ink : colors.muted, fontSize: 16, fontWeight: value ? "600" : "400" }} numberOfLines={1}>
+        {value ?? placeholder}
+      </Text>
+    </Pressable>
+  );
+}
+
+function CompactChip({
+  icon,
+  iconSet,
+  label,
+  selected,
+  onPress,
+}: {
+  icon: string;
+  iconSet: "ion" | "mci";
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      className="flex-row items-center rounded-xl px-3.5 py-2.5"
+      style={{
+        gap: 6,
+        borderWidth: 1.5,
+        borderColor: selected ? colors.primary : colors.border,
+        backgroundColor: selected ? colors.primaryLight : colors.surface,
+      }}
+    >
+      {iconSet === "ion" ? (
+        <Ionicons name={icon as keyof typeof Ionicons.glyphMap} size={14} color={selected ? colors.primaryDark : colors.muted} />
+      ) : (
+        <MaterialCommunityIcons name={icon as keyof typeof MaterialCommunityIcons.glyphMap} size={14} color={selected ? colors.primaryDark : colors.muted} />
+      )}
+      <Text className="text-sm font-semibold" style={{ color: selected ? colors.primaryDark : colors.ink }} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function CountChip({ n, selected, onPress, suffix }: { n: number; selected: boolean; onPress: () => void; suffix?: string }) {
+  const pulseStyle = useSelectPulse(selected);
+  return (
+    <Animated.View style={pulseStyle}>
+      <Pressable
+        onPress={onPress}
+        style={{
+          borderWidth: 1.5,
+          borderRadius: 16,
+          borderColor: selected ? colors.primary : colors.border,
+        }}
+      >
+        {selected ? (
+          <GradientFill className="w-12 py-2.5 rounded-2xl items-center">
+            <Text className="text-sm font-medium text-jazba-white">{n}{suffix ?? ""}</Text>
+          </GradientFill>
+        ) : (
+          <View className="w-12 py-2.5 rounded-2xl items-center" style={{ backgroundColor: colors.surface }}>
+            <Text className="text-sm font-medium text-ink">{n}{suffix ?? ""}</Text>
+          </View>
+        )}
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+function todayIso(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+function formatDateDisplay(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+export default function CreateGameModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const navigation = useNavigation<Nav>();
+  const insets = useSafeAreaInsets();
+  const userId = useAuthStore((s) => s.session?.user.id);
+  const createGame = useCreateGame();
+  const { data: sports } = useSports();
+
+  const [title, setTitle] = useState("");
+  const [sportId, setSportId] = useState<string | null>(null);
+  const [location, setLocation] = useState<LocationChoiceResult | null>(null);
+  const [locationModalVisible, setLocationModalVisible] = useState(false);
+  const [date, setDate] = useState(todayIso());
+  const [datePickerVisible, setDatePickerVisible] = useState(false);
+  const [playersPerTeam, setPlayersPerTeam] = useState<number | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const selectedSportName = sports?.find((s) => s.id === sportId)?.name ?? null;
+  const isCricketSport = isCricketFamily(selectedSportName);
+  const isFootballSport = (selectedSportName ?? "").toLowerCase().includes("football");
+  const playersPerTeamOptions = isCricketSport
+    ? PLAYERS_PER_TEAM_OPTIONS.filter((n) => n !== 1)
+    : !isFootballSport && selectedSportName
+      ? PLAYERS_PER_TEAM_OPTIONS.slice(0, 2)
+      : PLAYERS_PER_TEAM_OPTIONS;
+
+  const handleClose = () => {
+    if (submitting) return;
+    onClose();
+  };
+
+  // Close the Game Name keyboard before the Location popup opens — opening
+  // it while the keyboard is still up makes the popup's keyboard-avoiding
+  // layout resize back and forth (visible blinking).
+  const openLocationModal = () => {
+    if (!Keyboard.isVisible()) {
+      setLocationModalVisible(true);
+      return;
+    }
+    let opened = false;
+    const open = () => {
+      if (opened) return;
+      opened = true;
+      sub.remove();
+      setLocationModalVisible(true);
+    };
+    const sub = Keyboard.addListener("keyboardDidHide", open);
+    setTimeout(open, 350);
+    Keyboard.dismiss();
+  };
+
+  const locationLabel = location?.kind === "venue" ? location.label : location?.kind === "manual" ? location.name : null;
+
+  const handleCreate = async () => {
+    if (!userId) return;
+    if (!isValidName(title)) {
+      Alert.alert("Invalid Name", `Game name must be ${NAME_REQUIREMENT_HINT}.`);
+      return;
+    }
+    if (!sportId) {
+      Alert.alert("Missing Info", "Please select a sport.");
+      return;
+    }
+    const perTeam = playersPerTeam ?? 0;
+    if (perTeam < 1) {
+      Alert.alert("Missing Info", "Please select a team size.");
+      return;
+    }
+    setSubmitting(true);
+
+    // Time-of-day isn't collected in this simplified form — default to a
+    // 1-hour window; the host can set the real start/end time later from
+    // the game's own "Select Time" on its detail page.
+    const defaultStartTime = "09:00";
+    const singleDayEnd = addMinutesWithOverflow(defaultStartTime, 60);
+    const endDateValue = singleDayEnd.daysOverflow > 0 ? addDays(date, singleDayEnd.daysOverflow) : null;
+    const endTimeValue = `${singleDayEnd.time}:00`;
+
+    let navigatedAway = false;
+
+    try {
+      const game = await createGame.mutateAsync({
+        creatorId: userId,
+        title: capitalizeFirstLetter(title),
+        sportId,
+        venueId: location?.kind === "venue" ? location.venueId : null,
+        customVenueName: location?.kind === "manual" ? location.name : null,
+        customVenueLat: location?.kind === "manual" ? location.lat : null,
+        customVenueLng: location?.kind === "manual" ? location.lng : null,
+        gameDate: date,
+        endDate: endDateValue,
+        startTime: `${defaultStartTime}:00`,
+        endTime: endTimeValue,
+        maxPlayers: perTeam * 2,
+        skillLevel: null,
+        visibility: "public",
+        gender: "mixed",
+        description: "",
+        entryFee: 0,
+        gameType: "REGULAR",
+        numberOfTeams: 2,
+        playersPerTeam: perTeam,
+        tournamentFormat: null,
+        dailyHours: null,
+        poolQualifiersPerGroup: null,
+      });
+
+      navigation.replace("TournamentMatches", { gameId: game.id });
+      navigatedAway = true;
+      onClose();
+
+      await createTournamentTeamPlaceholders(game.id, ["Team A", "Team B"]);
+    } catch (err) {
+      Alert.alert(
+        "Error",
+        navigatedAway
+          ? getFriendlyErrorMessage(err, "The game was created, but finishing setup (teams) failed. You can keep going from its page.")
+          : getFriendlyErrorMessage(err, "Could not create game. Please try again.")
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const sizeIdx = playersPerTeam == null ? -1 : playersPerTeamOptions.indexOf(playersPerTeam);
+
+  return (
+    <>
+      <BrandSheet
+        visible={visible}
+        onClose={handleClose}
+        title="Create Game"
+        footer={<BrandButton label="Create Game" onPress={handleCreate} loading={submitting} />}
+      >
+        <BrandLabel required>Game Name</BrandLabel>
+        <BrandInputBox>
+          <TextInput
+            value={title}
+            onChangeText={setTitle}
+            placeholder="e.g. Sunday Evening Football"
+            placeholderTextColor={colors.muted}
+            style={{ color: colors.ink, fontSize: 13.5, paddingVertical: 12 }}
+          />
+        </BrandInputBox>
+
+        <BrandLabel required style={{ marginTop: 14 }}>Sport Type</BrandLabel>
+        <BrandSegRow>
+          {(sports ?? []).map((s) => (
+            <BrandSeg key={s.id} label={s.name} selected={sportId === s.id} onPress={() => setSportId(s.id)} style={{ flexGrow: 1 }} />
+          ))}
+        </BrandSegRow>
+
+        <BrandLabel style={{ marginTop: 14 }}>Location</BrandLabel>
+        <BrandInputBox icon="location-outline" onPress={openLocationModal}>
+          <Text numberOfLines={1} style={{ fontSize: 13.5, color: locationLabel ? colors.ink : colors.muted }}>
+            {locationLabel ?? "Tap to set location"}
+          </Text>
+        </BrandInputBox>
+
+        <BrandLabel style={{ marginTop: 14 }}>Date</BrandLabel>
+        <BrandInputBox icon="calendar-outline" onPress={() => setDatePickerVisible(true)}>
+          <Text numberOfLines={1} className="text-ink" style={{ fontSize: 13.5 }}>
+            {formatDateDisplay(date)}
+          </Text>
+        </BrandInputBox>
+
+        <BrandStepper
+          label="Team Size"
+          style={{ marginTop: 10, paddingLeft: 0 }}
+          value={playersPerTeam ?? "–"}
+          minusDisabled={sizeIdx <= 0}
+          plusDisabled={sizeIdx >= playersPerTeamOptions.length - 1}
+          onMinus={() => {
+            if (sizeIdx > 0) setPlayersPerTeam(playersPerTeamOptions[sizeIdx - 1]);
+          }}
+          onPlus={() => {
+            if (sizeIdx < playersPerTeamOptions.length - 1) setPlayersPerTeam(playersPerTeamOptions[sizeIdx + 1]);
+          }}
+        />
+      </BrandSheet>
+
+      <LocationChoiceModal
+        visible={locationModalVisible}
+        onClose={() => setLocationModalVisible(false)}
+        sportId={sportId}
+        onConfirm={(result) => setLocation(result)}
+      />
+      <CalendarPickerModal
+        visible={datePickerVisible}
+        onClose={() => setDatePickerVisible(false)}
+        value={date}
+        title="Select Date"
+        onConfirm={(iso) => setDate(iso)}
+      />
+    </>
+  );
+}

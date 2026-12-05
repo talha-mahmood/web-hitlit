@@ -1,4 +1,6 @@
 import { useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, FlatList, Alert, RefreshControl } from "react-native";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,11 +13,18 @@ import { useAuthStore } from "../../store/authStore";
 import { colors } from "../../constants/theme";
 import type { SuperAdminStackParamList } from "../../navigation/SuperAdminNavigator";
 import SearchField from "../../components/SearchField";
-import SuperAdminSectionSwitcher from "../../components/SuperAdminSectionSwitcher";
+import { SuperAdminSectionPills, SuperAdminSignOutPill } from "../../components/SuperAdminSectionSwitcher";
 import NotificationBell from "../../components/NotificationBell";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 
 type Nav = NativeStackNavigationProp<SuperAdminStackParamList, "AllGroupsList">;
+
+const GROUP_TYPE_LABEL: Record<string, string> = {
+  team: "Team",
+  club: "Club",
+  training_camp: "Training Camp",
+  group: "Group",
+};
 
 // Mirrors AllVenuesListScreen's layout exactly — the only way a superadmin
 // can disband ANY group regardless of who owns it, via the
@@ -32,8 +41,8 @@ export default function AllGroupsListScreen() {
 
   const handleDelete = (squadId: string, name: string) => {
     Alert.alert(
-      "Delete Squad",
-      `Permanently delete "${name}"? This removes the squad and its members for everyone — this cannot be undone.`,
+      "Delete Group",
+      `Permanently delete "${name}"? This removes the group and its members for everyone — this cannot be undone.`,
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -41,7 +50,7 @@ export default function AllGroupsListScreen() {
           style: "destructive",
           onPress: () =>
             disbandSquad.mutate(squadId, {
-              onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not delete squad.")),
+              onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not delete group.")),
             }),
         },
       ]
@@ -49,20 +58,23 @@ export default function AllGroupsListScreen() {
   };
 
   return (
-    <View className="flex-1 bg-gray-100">
-      <View className="px-3.5" style={{ paddingTop: insets.top + 16, paddingBottom: 12 }}>
-        <View className="flex-row items-center justify-between mb-4">
-          <View className="flex-row items-center" style={{ gap: 10 }}>
-            <SuperAdminSectionSwitcher active="groups" />
-            <Text className="text-2xl font-bold text-ink">All Squads</Text>
+    <View className="flex-1 bg-app">
+      {/* Brandbook superadmin header: caption + title, bell, Sign Out,
+          section pills and search. */}
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 16, marginBottom: 20 }}>
+        <View className="flex-row items-center" style={{ gap: 8, minHeight: 40 }}>
+          <View className="flex-1">
+            <Text className="font-bold" style={{ fontSize: 10.5, letterSpacing: 1.5, color: colors.blaze }}>SUPERADMIN</Text>
+            <Text numberOfLines={1} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 24, color: "#FFFFFF", textTransform: "uppercase" }}>All Groups</Text>
           </View>
-          <NotificationBell
-            unreadCount={unreadCount}
-            onPress={() => navigation.navigate("AdminNotifications")}
-          />
+          <BrandIconButton icon="notifications-outline" accessibilityLabel="Notifications" badge={unreadCount || null} onPress={() => navigation.navigate("AdminNotifications")} />
+          <SuperAdminSignOutPill />
         </View>
-        <SearchField value={search} onChangeText={setSearch} prefix="Search by " variants={["squad name", "squad code"]} />
-      </View>
+        <SuperAdminSectionPills active="groups" />
+        <View style={{ marginTop: 12 }}>
+        <SearchField containerStyle={brandHeaderSearchStyle} value={search} onChangeText={setSearch} prefix="Search by " variants={["group name", "group code"]} />
+        </View>
+      </BrandHeader>
 
       {isLoading ? (
         <View className="px-3.5"><SkeletonCardRows /></View>
@@ -75,15 +87,22 @@ export default function AllGroupsListScreen() {
           ListEmptyComponent={
             <View className="border border-dashed border-border rounded-2xl p-8 items-center">
               <Ionicons name="people-outline" size={32} color={colors.border} />
-              <Text className="text-muted text-sm text-center mt-2">No squads found.</Text>
+              <Text className="text-muted text-sm text-center mt-2">No groups found.</Text>
             </View>
           }
           renderItem={({ item }) => (
             <View className="flex-row items-center bg-surface border border-border rounded-2xl p-4">
               <View className="flex-1 mr-3">
-                <Text className="text-ink font-semibold text-sm" numberOfLines={1}>
-                  {item.name}
-                </Text>
+                <View className="flex-row items-center" style={{ gap: 6 }}>
+                  <Text className="text-ink font-semibold text-sm flex-1" numberOfLines={1}>
+                    {item.name}
+                  </Text>
+                  <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: colors.primaryLight }}>
+                    <Text className="text-[10px] font-bold" style={{ color: colors.primaryDark }}>
+                      {GROUP_TYPE_LABEL[item.group_type] ?? "Group"}
+                    </Text>
+                  </View>
+                </View>
                 <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>
                   {item.sports?.name ?? "Sport not set"} · {item.location ?? "Location not set"}
                 </Text>

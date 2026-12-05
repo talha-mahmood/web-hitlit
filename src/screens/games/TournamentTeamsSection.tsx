@@ -42,30 +42,25 @@ import { disambiguateRoster } from "../../lib/matchNameValidation";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import GradientFill from "../../components/GradientFill";
+import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
 
 type Nav = NativeStackNavigationProp<GamesStackParamList>;
 
-const TEAM_STATUS_META: Record<
-  string,
-  { bg: string; text: string; label: string; iconBg: string; iconColor: string }
-> = {
-  FORMING: { bg: "bg-amber-50", text: "text-amber-700", label: "Recruiting", iconBg: colors.warningLight, iconColor: "#D97706" },
-  PENDING_HOST_APPROVAL: {
-    bg: "bg-amber-50",
-    text: "text-amber-700",
-    label: "Awaiting Approval",
-    iconBg: colors.warningLight,
-    iconColor: "#D97706",
-  },
-  APPROVED: { bg: "bg-green-50", text: "text-green-700", label: "Full", iconBg: colors.primaryLight, iconColor: colors.primaryDark },
-  REJECTED: { bg: "bg-red-50", text: "text-red-600", label: "Removed", iconBg: colors.dangerLight, iconColor: colors.danger },
+// Only `label` is read now — the team card's own icon is the auto-generated
+// visual (see GeneratedEntityVisual below), not a status-colored icon, so
+// the rest of this metadata (bg/text/iconBg/iconColor) is no longer needed.
+export const TEAM_STATUS_META: Record<string, { label: string }> = {
+  FORMING: { label: "Recruiting" },
+  PENDING_HOST_APPROVAL: { label: "Awaiting Approval" },
+  APPROVED: { label: "Full" },
+  REJECTED: { label: "Removed" },
 };
 
 // A rotating palette so a team's member circles aren't all the same flat
 // green — purely cosmetic (index-based, not tied to any real per-user color).
 const MEMBER_COLORS = ["#7C3AED", "#16A34A", "#D97706", "#DB2777", "#0891B2", "#4F46E5", "#65A30D", "#DC2626"];
 
-function MemberAvatar({
+export function MemberAvatar({
   name,
   avatar,
   colorIndex,
@@ -209,12 +204,6 @@ function TeamCard({
   const isPendingApproval = team.status === "PENDING_HOST_APPROVAL";
   const playersNeeded = Math.max(requiredSize - joinedMembers.length, 0);
   const badge = TEAM_STATUS_META[team.status];
-  const statusIcon: keyof typeof Ionicons.glyphMap =
-    team.status === "APPROVED"
-      ? "trophy"
-      : team.status === "REJECTED"
-        ? "close-circle"
-        : "hourglass"; // FORMING (still recruiting) and PENDING_HOST_APPROVAL both read as "not completed yet"
   // The "Create Team" squad-registration CTA only makes sense on a genuinely
   // empty team — the server only allows it there too.
   const isEmpty = joinedMembers.length === 0;
@@ -253,11 +242,14 @@ function TeamCard({
     !isJoinedMember &&
     !genderMismatch &&
     belongsToFillingSquad;
-  // Host can pull a member off the roster under the same pre-venue-booked
-  // window a member can leave under themselves (see enforce_team_roster_rules).
+  // Host can pull a member off the roster only before the team is settled —
+  // once it's APPROVED (host-filled, or explicitly approved — see
+  // handleApprove), the roster is locked and the remove ("x") icon on each
+  // member no longer shows, same as it already disappears once the venue
+  // is booked.
   const canHostRemoveMembers =
     isHost &&
-    (team.status === "FORMING" || team.status === "PENDING_HOST_APPROVAL" || team.status === "APPROVED") &&
+    (team.status === "FORMING" || team.status === "PENDING_HOST_APPROVAL") &&
     !isVenueBooked;
 
   const chatButton = isJoinedMember ? (
@@ -275,18 +267,31 @@ function TeamCard({
     <View className="border border-border rounded-2xl bg-surface" style={{ ...cardShadow, overflow: "hidden" }}>
       <View style={{ position: "relative" }}>
         <LinearGradient
-          colors={[colors.primaryDark, "#18C66A"]}
+          colors={colors.heroGradient}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={{ padding: 16, paddingBottom: 28 }}
         >
           <View className="flex-row items-center" style={{ gap: 10 }}>
-            <View
-              className="items-center justify-center rounded-xl bg-surface"
-              style={{ width: 40, height: 40 }}
-            >
-              <Ionicons name={statusIcon} size={19} color={badge?.iconColor ?? colors.primaryDark} />
-            </View>
+            {/* Same auto-generated visual shown on game/tournament/event
+                listing cards — tappable straight to the real squad's detail
+                page when this team was claimed by one (team.squad, set by
+                "Add Team"/squad_fill_tournament_team), showing that squad's
+                own name/sport/icon exactly as its own listing card does. */}
+            {team.squad ? (
+              <Pressable onPress={() => navigation.navigate("SquadDetail", { squadId: team.squad!.id })} hitSlop={6}>
+                <GeneratedEntityVisual
+                  id={team.squad.id}
+                  name={team.squad.name}
+                  sport={team.squad.sport}
+                  kind={team.squad.kind}
+                  imageUrl={team.squad.imageUrl}
+                  size={40}
+                />
+              </Pressable>
+            ) : (
+              <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={40} />
+            )}
             <View className="flex-1">
               <View className="flex-row items-center" style={{ gap: 6 }}>
                 <Text className="text-jazba-white font-bold text-base flex-shrink" numberOfLines={1}>{team.name}</Text>
@@ -720,8 +725,8 @@ function HeadToHeadMatchCard({
           </View>
           <View className="flex-row items-center justify-between mt-2">
             <Text className="text-muted text-xs">{match?.scheduled_at ? new Date(match.scheduled_at).toLocaleString("en-PK", { dateStyle: "medium", timeStyle: "short" }) : "Head-to-head"}</Text>
-            <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: match?.status === "COMPLETED" ? colors.primaryLight : isLive ? colors.dangerLight : colors.infoLight }}>
-              <Text className="text-xs font-bold" style={{ color: match?.status === "COMPLETED" ? colors.primaryDark : isLive ? "#DC2626" : "#2563EB" }}>
+            <View className="rounded-[10px] px-2.5 py-1" style={{ backgroundColor: match?.status === "COMPLETED" ? colors.primaryLight : isLive ? colors.dangerLight : colors.infoLight }}>
+              <Text className="" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase", color: match?.status === "COMPLETED" ? colors.primaryDark : isLive ? "#DC2626" : "#2F5BFF" }}>
                 {match?.status === "COMPLETED" ? "Completed" : isLive ? "LIVE" : "Upcoming"}
               </Text>
             </View>
@@ -784,7 +789,20 @@ function HeadToHeadMatchCard({
   );
 }
 
-export default function TournamentTeamsSection({ game, isGameHost }: { game: GameDetail; isGameHost?: boolean }) {
+export default function TournamentTeamsSection({
+  game,
+  isGameHost,
+  hideMatchesLink,
+}: {
+  game: GameDetail;
+  isGameHost?: boolean;
+  // The Tournament Hub's own "Join" tab reuses this whole section for its
+  // team cards (join/leave/create/invite, exactly as they work here on
+  // Game Details) but skips this "Matches List" card — tapping it is how
+  // you get to the Hub in the first place, so showing it again from inside
+  // the Hub would just push a second copy of the same screen.
+  hideMatchesLink?: boolean;
+}) {
   const navigation = useNavigation<Nav>();
   const userId = useAuthStore((s) => s.session?.user.id);
   const myGender = useProfileStore((s) => s.profile?.gender);
@@ -800,6 +818,10 @@ export default function TournamentTeamsSection({ game, isGameHost }: { game: Gam
   // player-facing copy needs to say "game" instead of "tournament" there.
   const isTournament = game.game_type === "TOURNAMENT";
   const noun: "tournament" | "game" = isTournament ? "tournament" : "game";
+  // Once a game/tournament has run its course (set automatically once its
+  // end time passes — see expire_games), the roster is frozen: no one, host
+  // included, can join, invite, fill, or manually add a player anymore.
+  const isCompleted = game.status === "COMPLETED";
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showJoinTeamModal, setShowJoinTeamModal] = useState(false);
   const [invitePlayerTeamId, setInvitePlayerTeamId] = useState<string | null>(null);
@@ -844,7 +866,7 @@ export default function TournamentTeamsSection({ game, isGameHost }: { game: Gam
           t.tournament_team_members.some((m) => m.user_id === userId && m.status === "JOINED")
       )
     : undefined;
-  const canCreateTeam = !myTeam && requiredTeams > 0 && activeTeams.length < requiredTeams && !genderMismatch;
+  const canCreateTeam = !myTeam && requiredTeams > 0 && activeTeams.length < requiredTeams && !genderMismatch && !isCompleted;
   // Only reason the top "Create Team" button would otherwise be showing —
   // used to surface an explanation instead of just silently hiding it.
   const hiddenByGenderOnly = !myTeam && requiredTeams > 0 && activeTeams.length < requiredTeams && genderMismatch;
@@ -906,9 +928,20 @@ export default function TournamentTeamsSection({ game, isGameHost }: { game: Gam
   };
 
   const handleApprove = (teamId: string) => {
-    approveTeam.mutate(teamId, {
-      onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not approve this team.")),
-    });
+    Alert.alert(
+      "Approve Team",
+      "Once approved, this team's roster will be locked — you won't be able to add or remove members anymore. Continue?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Approve",
+          onPress: () =>
+            approveTeam.mutate(teamId, {
+              onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not approve this team.")),
+            }),
+        },
+      ]
+    );
   };
 
   const handleReject = (teamId: string) => {
@@ -966,7 +999,7 @@ export default function TournamentTeamsSection({ game, isGameHost }: { game: Gam
 
   return (
     <View>
-      {isTournament ? (
+      {hideMatchesLink ? null : isTournament ? (
         // Groups/Fixtures/Matches/Standings all live on their own screen —
         // a real tournament can have multiple rounds/pools, so this just
         // links out to it rather than trying to fit all of that here.
@@ -1004,10 +1037,9 @@ export default function TournamentTeamsSection({ game, isGameHost }: { game: Gam
           {/* The host can add themselves straight onto any existing,
               not-yet-full team — hidden again once they're already on one
               (see myTeam); leaving that team brings this back. */}
-          {isHost && !myTeam && (
+          {isHost && !myTeam && !isCompleted && (
             <Pressable onPress={() => setShowJoinTeamModal(true)} style={primaryButtonShadow}>
-              <LinearGradient
-                colors={[colors.primaryDark, "#18C66A"]}
+              <GradientFill
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={{
@@ -1021,14 +1053,14 @@ export default function TournamentTeamsSection({ game, isGameHost }: { game: Gam
               >
                 <Ionicons name="person-add-outline" size={16} color="white" />
                 <Text className="text-jazba-white text-sm font-bold">Add Myself</Text>
-              </LinearGradient>
+              </GradientFill>
             </Pressable>
           )}
           {canCreateTeam && (
             <Pressable onPress={() => setShowCreateModal(true)}>
-              <GradientFill className="flex-row items-center rounded-full px-3 py-1.5" style={{ gap: 4 }}>
+              <GradientFill className="flex-row items-center rounded-[10px] px-3 py-1.5" style={{ gap: 4 }}>
                 <Ionicons name="add" size={14} color="white" />
-                <Text className="text-jazba-white text-xs font-semibold">Create Team</Text>
+                <Text className="text-jazba-white" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase" }}>Create Team</Text>
               </GradientFill>
             </Pressable>
           )}
@@ -1064,9 +1096,9 @@ export default function TournamentTeamsSection({ game, isGameHost }: { game: Gam
               onApprove={() => handleApprove(team.id)}
               onReject={() => handleReject(team.id)}
               onOpenChat={() => navigation.navigate("TeamChat", { teamId: team.id, teamName: team.name, sportName: game.sports?.name })}
-              onInvitePlayer={userId ? () => setInvitePlayerTeamId(team.id) : undefined}
+              onInvitePlayer={userId && !isCompleted ? () => setInvitePlayerTeamId(team.id) : undefined}
               onAddTeam={
-                userId
+                userId && !isCompleted
                   ? () =>
                       navigation.navigate("AddTeam", {
                         gameId: game.id,
@@ -1077,8 +1109,8 @@ export default function TournamentTeamsSection({ game, isGameHost }: { game: Gam
                       })
                   : undefined
               }
-              onAddManually={userId ? () => setAddManuallyTeamId(team.id) : undefined}
-              onJoinTeam={userId ? () => handleJoinTeam(team.id) : undefined}
+              onAddManually={userId && !isCompleted ? () => setAddManuallyTeamId(team.id) : undefined}
+              onJoinTeam={userId && !isCompleted ? () => handleJoinTeam(team.id) : undefined}
               onRemoveMember={handleRemoveMember}
               genderMismatch={genderMismatch}
               gameGenderLabel={gameGenderLabel}

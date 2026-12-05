@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View, Text, TextInput, Pressable, ActivityIndicator, Alert } from "react-native";
 import Image from "./images/OptimizedImage";
 import { Ionicons } from "@expo/vector-icons";
@@ -10,11 +10,11 @@ import {
   findActiveMentionTrigger,
   insertMention,
   computeMentions,
+  splitTextWithMentions,
   type Mention,
   type MentionCandidate,
-  type MentionEntityType,
 } from "../lib/mentionParser";
-import type { MentionSuggestion } from "../lib/api/mentions";
+import type { MentionSuggestion, MentionFilterType } from "../lib/api/mentions";
 import { containsObjectionableContent } from "../lib/contentFilter";
 
 function Avatar({ name, avatar, size = 32 }: { name: string | null; avatar: string | null; size?: number }) {
@@ -78,7 +78,26 @@ export default function MentionComposer({
   const [cursor, setCursor] = useState({ start: 0, end: 0 });
   const [forcedSelection, setForcedSelection] = useState<{ start: number; end: number } | undefined>(undefined);
   const [confirmedTokens, setConfirmedTokens] = useState<MentionCandidate[]>([]);
-  const [activeType, setActiveType] = useState<MentionEntityType | undefined>(undefined);
+  const [activeType, setActiveType] = useState<MentionFilterType | undefined>(undefined);
+  const inputRef = useRef<TextInput>(null);
+  // Tapping a filter pill in the @mention dropdown must keep the cursor in
+  // this composer — on Android the tap could pull focus off this input,
+  // and Android then hands it to the next text field on screen (Community
+  // Chat's "Search by name or keyword..." box right below).
+  const handleChangeType = (type: MentionFilterType | undefined) => {
+    setActiveType(type);
+    inputRef.current?.focus();
+  };
+  // Cursor position right after a mention we just inserted — suppresses the
+  // dropdown from immediately reopening for it. insertMention's own
+  // trailing space isn't enough on its own: findActiveMentionTrigger only
+  // treats a *double* space as "done" (so a real name with an internal
+  // space, like "John Smith", doesn't get cut off mid-query), so the single
+  // trailing space after a freshly-inserted "@John " still reads as an
+  // active, live "John " query and would reopen the dropdown on the exact
+  // name just picked. Cleared on the next real keystroke, so typing right
+  // after a mention behaves normally again.
+  const [justInsertedEnd, setJustInsertedEnd] = useState<number | null>(null);
 
   // Enter/refresh edit mode whenever a *different* message is targeted.
   useEffect(() => {
@@ -93,11 +112,17 @@ export default function MentionComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing?.messageId]);
 
-  const trigger = findActiveMentionTrigger(text, cursor.start);
+  const renderedMentions = computeMentions(text, confirmedTokens);
+  const rawTrigger = findActiveMentionTrigger(text, cursor.start);
+  const cursorIsInConfirmedMention = !!rawTrigger && renderedMentions.some(
+    (mention) => mention.startIndex === rawTrigger.atIndex
+  );
+  const trigger = rawTrigger && (cursor.start === justInsertedEnd || cursorIsInConfirmedMention) ? null : rawTrigger;
   const { data: suggestions, isLoading, isError } = useMentionSearch(trigger?.query ?? "", activeType);
 
   const handleChangeText = (next: string) => {
     setText(next);
+    setJustInsertedEnd(null);
   };
 
   const handleSelect = (item: MentionSuggestion) => {
@@ -106,6 +131,7 @@ export default function MentionComposer({
     setText(result.text);
     setCursor({ start: result.cursor, end: result.cursor });
     setForcedSelection({ start: result.cursor, end: result.cursor });
+    setJustInsertedEnd(result.cursor);
     setConfirmedTokens((prev) => [...prev, { entityType: item.entityType, entityId: item.entityId, displayName: item.displayName }]);
     setActiveType(undefined);
   };
@@ -116,6 +142,7 @@ export default function MentionComposer({
     setCursor({ start: 0, end: 0 });
     setForcedSelection({ start: 0, end: 0 });
     setActiveType(undefined);
+    setJustInsertedEnd(null);
   };
 
   const handleSubmit = () => {
@@ -138,6 +165,22 @@ export default function MentionComposer({
 
   const isBusy = editing ? !!saving : !!sending;
   const canSubmit = text.trim().length > 0 && !isBusy;
+  const mentionSegments = splitTextWithMentions(text, renderedMentions);
+  const hasConfirmedMentions = renderedMentions.length > 0;
+
+  const suggestionsList = (
+    <MentionSuggestionsList
+      visible={!!trigger}
+      position={dropdownPosition}
+      query={trigger?.query ?? ""}
+      activeType={activeType}
+      onChangeType={handleChangeType}
+      suggestions={suggestions ?? []}
+      isLoading={isLoading}
+      isError={isError}
+      onSelect={handleSelect}
+    />
+  );
 
   return (
     <View
@@ -149,6 +192,8 @@ export default function MentionComposer({
       // "above" instead, where default paint order already puts this on top.
       style={{ zIndex: 20, elevation: trigger ? 20 : 0 }}
     >
+      {/* Opening upward: same in-box layout, placed above the input row. */}
+      {dropdownPosition === "above" && suggestionsList}
       {editing && (
         <View className="flex-row items-center justify-between px-4 pt-2.5 pb-1.5" style={{ backgroundColor: colors.primaryLight }}>
           <View className="flex-row items-center" style={{ gap: 6 }}>
@@ -181,6 +226,7 @@ export default function MentionComposer({
         )}
         <View className="flex-1" style={{ position: "relative" }}>
           <TextInput
+            ref={inputRef}
             value={text}
             onChangeText={handleChangeText}
             onSelectionChange={(e) => {
@@ -189,6 +235,7 @@ export default function MentionComposer({
             }}
             selection={forcedSelection}
             placeholder={placeholder}
+            placeholderTextColor={colors.muted}
             // No `flex-1` here — the wrapping View (a column-flow container)
             // already stretches this to full width via its default
             // alignItems, and giving the TextInput itself a flex-grow
@@ -199,7 +246,7 @@ export default function MentionComposer({
             // rounded-2xl (not rounded-full) so a grown, multi-line box reads
             // as a squared-off WhatsApp-style bubble instead of stretching
             // into a tall capsule/pill shape.
-            className="border border-border rounded-2xl px-4 text-ink"
+            className={`border border-border rounded-2xl px-4 ${hasConfirmedMentions ? "" : "text-ink"}`}
             // Fixed line height keeps the placeholder (and a single line of
             // typed text) sitting still instead of drifting up/down; extra
             // lines grow the field, WhatsApp-style, up to maxHeight, past
@@ -210,23 +257,51 @@ export default function MentionComposer({
               paddingVertical: 11,
               fontSize: 14,
               lineHeight: 20,
+              // Keep the native text layout/caret active but paint its glyphs
+              // with the input surface while the rich overlay renders the
+              // visible, colored mention text. The text-ink utility is omitted
+              // in this state so it cannot override this native color.
+              // The `color` key itself is only present at all when there's a
+              // confirmed mention to hide — RN's style flattening copies a
+              // key verbatim even when its value is `undefined`, which would
+              // otherwise wipe out the text-ink className's color and fall
+              // back to the platform's own default text color (black on
+              // Android) instead of the active theme's ink color. Harmless
+              // in light theme (ink is already near-black) but made typed
+              // text invisible in dark theme (black-on-black).
+              ...(hasConfirmedMentions ? { color: colors.surface } : null),
               textAlignVertical: "top",
               includeFontPadding: false,
             }}
             maxLength={1000}
             multiline
           />
-          <MentionSuggestionsList
-            visible={!!trigger}
-            position={dropdownPosition}
-            query={trigger?.query ?? ""}
-            activeType={activeType}
-            onChangeType={setActiveType}
-            suggestions={suggestions ?? []}
-            isLoading={isLoading}
-            isError={isError}
-            onSelect={handleSelect}
-          />
+          {hasConfirmedMentions && (
+            <Text
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: 12,
+                left: 17,
+                right: 17,
+                fontSize: 14,
+                lineHeight: 20,
+                color: colors.ink,
+                includeFontPadding: false,
+                textAlignVertical: "top",
+              }}
+            >
+              {mentionSegments.map((segment, index) =>
+                segment.type === "mention" ? (
+                  <Text key={index} style={{ color: colors.primary }}>
+                    {segment.text}
+                  </Text>
+                ) : (
+                  <Text key={index}>{segment.text}</Text>
+                )
+              )}
+            </Text>
+          )}
         </View>
         <Pressable onPress={handleSubmit} disabled={!canSubmit}>
           {canSubmit ? (
@@ -248,6 +323,10 @@ export default function MentionComposer({
           )}
         </Pressable>
       </View>
+      {/* Opening downward: laid out inside this composer's own box (not
+          hanging outside it) so native touches — including the filter
+          row's horizontal drag — actually reach it on Android/iOS. */}
+      {dropdownPosition === "below" && suggestionsList}
     </View>
   );
 }

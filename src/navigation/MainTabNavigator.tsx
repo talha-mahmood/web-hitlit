@@ -1,7 +1,7 @@
-import { View } from "react-native";
-import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { View, Pressable, Text } from "react-native";
+import { SunsetBackdrop } from "../components/GradientFill";
+import { createBottomTabNavigator, type BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { StackActions, type NavigatorScreenParams } from "@react-navigation/native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import HomeStackNavigator, { type HomeStackParamList } from "./HomeStackNavigator";
 import VenuesStackNavigator, { type VenuesStackParamList } from "./VenuesStackNavigator";
@@ -9,6 +9,7 @@ import ProfileStackNavigator, { type ProfileStackParamList } from "./ProfileStac
 import CommunityStackNavigator, { type CommunityStackParamList } from "./CommunityStackNavigator";
 import ScorecardStackNavigator, { type ScorecardStackParamList } from "./ScorecardStackNavigator";
 import { colors } from "../constants/theme";
+import { useThemeStore, getResolvedTheme } from "../store/themeStore";
 import ScorecardTabIcon from "../components/ScorecardTabIcon";
 import ProfileTabIcon from "../components/ProfileTabIcon";
 
@@ -54,13 +55,103 @@ const ICONS: Partial<Record<keyof MainTabParamList, keyof typeof Ionicons.glyphM
 // see ScorecardTabIcon.)
 const COMMUNITY_ICON = "account-group" as const;
 
-export default function MainTabNavigator() {
-  // Setting an explicit tabBarStyle.height opts out of React Navigation's
-  // own safe-area-aware default height, so without adding the bottom inset
-  // back in here, the icon row sits too low and gets covered by the
-  // device's own gesture bar / 3-button nav bar.
-  const insets = useSafeAreaInsets();
+function TabIcon({ name, color, size }: { name: keyof MainTabParamList; color: string; size: number }) {
+  if (name === "Community") return <MaterialCommunityIcons name={COMMUNITY_ICON} color={color} size={size} />;
+  if (name === "Scorecard") return <ScorecardTabIcon color={color} size={size} />;
+  if (name === "Profile") return <ProfileTabIcon color={color} size={size} />;
+  return <Ionicons name={ICONS[name]!} color={color} size={size} />;
+}
 
+// HitLit 2.0 tab bar: a raised dark bar where the active tab is a Blaze pill
+// with its label and the others are icon-only. Visual only — presses use
+// React Navigation's standard tabPress/tabLongPress events, so every
+// listener (e.g. resetTabOnBlur) behaves exactly as with the stock bar.
+function BrandTabBar({ state, descriptors, navigation, insets }: BottomTabBarProps) {
+  const preference = useThemeStore((s) => s.preference);
+  const systemTheme = useThemeStore((s) => s.systemTheme);
+  const isLight = getResolvedTheme({ ...useThemeStore.getState(), preference, systemTheme }) === "light";
+  const barColor = isLight ? "#14141F" : "#28283C";
+  const idleColor = isLight ? "#8A8AA3" : "#B4B4CC";
+
+  return (
+    // Outer strip on the page colour + inset rounded bar = the brandbook's
+    // floating tab bar, while still taking its own layout space so no
+    // screen content is ever covered.
+    <View style={{ backgroundColor: colors.background, paddingHorizontal: 12, paddingTop: 6, paddingBottom: Math.max(insets.bottom, 12) }}>
+    <View
+      style={{
+        backgroundColor: barColor,
+        height: 66,
+        paddingHorizontal: 8,
+        borderRadius: 24,
+        borderWidth: isLight ? 0 : 1,
+        borderColor: "rgba(255,255,255,0.14)",
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-around",
+        shadowColor: "#000000",
+        shadowOffset: { width: 0, height: 14 },
+        shadowOpacity: isLight ? 0.35 : 0.7,
+        shadowRadius: 20,
+        elevation: 16,
+      }}
+    >
+      {state.routes.map((route, index) => {
+        const focused = state.index === index;
+        const { options } = descriptors[route.key];
+        const label = route.name;
+        const onPress = () => {
+          const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+          if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
+        };
+        const onLongPress = () => navigation.emit({ type: "tabLongPress", target: route.key });
+        return (
+          <Pressable
+            key={route.key}
+            onPress={onPress}
+            onLongPress={onLongPress}
+            accessibilityRole="button"
+            accessibilityState={focused ? { selected: true } : {}}
+            accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
+            testID={options.tabBarButtonTestID}
+            hitSlop={6}
+            style={{ flexGrow: focused ? 0 : 1, alignItems: "center", justifyContent: "center", height: 48 }}
+          >
+            {focused ? (
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  height: 44,
+                  paddingHorizontal: 14,
+                  borderRadius: 15,
+                  backgroundColor: colors.blaze,
+                  shadowColor: colors.blaze,
+                  shadowOffset: { width: 0, height: 4 },
+                  shadowOpacity: 0.35,
+                  shadowRadius: 10,
+                  elevation: 4,
+                }}
+              >
+                <SunsetBackdrop radius={15} />
+                <TabIcon name={route.name as keyof MainTabParamList} color={colors.onPrimary} size={20} />
+                <Text numberOfLines={1} style={{ color: colors.onPrimary, fontSize: 14, fontWeight: "800" }}>
+                  {label}
+                </Text>
+              </View>
+            ) : (
+              <TabIcon name={route.name as keyof MainTabParamList} color={idleColor} size={23} />
+            )}
+          </Pressable>
+        );
+      })}
+    </View>
+    </View>
+  );
+}
+
+export default function MainTabNavigator() {
   return (
     <Tab.Navigator
       // Default is "history": once you've switched tabs at least once,
@@ -72,56 +163,8 @@ export default function MainTabNavigator() {
       // canGoBack() only reflect the current tab's own stack, so a tab's
       // root screen never shows a back arrow that jumps to a different tab.
       backBehavior="none"
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.muted,
-        tabBarLabelStyle: { fontSize: 10, fontWeight: "600", marginTop: 1, marginBottom: 2, letterSpacing: -0.25 },
-        // Keep the bar flush with the screen edges so the underlying screen
-        // cannot show through as white wedges at its top corners.
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          height: 76 + insets.bottom,
-          paddingTop: 8,
-          paddingBottom: insets.bottom,
-          borderTopLeftRadius: 0,
-          borderTopRightRadius: 0,
-          borderTopWidth: 1,
-          borderTopColor: colors.border,
-          shadowColor: "#000000",
-          shadowOffset: { width: 0, height: -4 },
-          shadowOpacity: 0.28,
-          shadowRadius: 12,
-          elevation: 12,
-        },
-        tabBarIcon: ({ focused, color, size }) => (
-          <View
-            style={{
-              alignItems: "center",
-              justifyContent: "center",
-              width: 46,
-              height: 44,
-              borderRadius: 15,
-              marginBottom: 2,
-              backgroundColor: focused ? "rgba(24,198,106,0.16)" : "transparent",
-            }}
-          >
-            {route.name === "Community" ? (
-              <MaterialCommunityIcons name={COMMUNITY_ICON} color={color} size={size} />
-            ) : route.name === "Scorecard" ? (
-              <ScorecardTabIcon color={color} size={size} />
-            ) : route.name === "Profile" ? (
-              <ProfileTabIcon color={color} size={size} />
-            ) : (
-              <Ionicons
-                name={ICONS[route.name as keyof MainTabParamList]!}
-                color={color}
-                size={size}
-              />
-            )}
-          </View>
-        ),
-      })}
+      tabBar={(props) => <BrandTabBar {...props} />}
+      screenOptions={{ headerShown: false }}
     >
       <Tab.Screen name="Home" component={HomeStackNavigator} listeners={resetTabOnBlur} />
       <Tab.Screen name="Community" component={CommunityStackNavigator} listeners={resetTabOnBlur} />

@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { View, Text, Pressable, Alert, ActivityIndicator, ScrollView, RefreshControl, Modal } from "react-native";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
+import { View, Text, Pressable, Alert, ActivityIndicator, ScrollView, RefreshControl, Modal, TextInput, KeyboardAvoidingView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useGameDetail } from "../../hooks/useGames";
+import { useGameDetail, useCancelGame } from "../../hooks/useGames";
 import { useTournamentTeams } from "../../hooks/useTournamentTeams";
 import {
   useTournamentMatches,
@@ -19,15 +21,16 @@ import {
   useSetMatchScorer,
   useUpdateMatchSchedule,
 } from "../../hooks/useTournamentMatches";
-import { useTournamentPools, useAssignTeamToPool } from "../../hooks/useTournamentPools";
+import { useTournamentPools, useAssignTeamToPool, useRemoveTeamFromPool, useCreatePool } from "../../hooks/useTournamentPools";
 import { useSetTeamManualStatus } from "../../hooks/useTournamentTeams";
 import type { ManualTeamStatus } from "../../lib/api/tournamentTeams";
 import FieldInput from "../../components/FieldInput";
+import { SectionLabel } from "../../components/GameFormControls";
 import { useCricketMatch } from "../../hooks/useCricket";
 import { ballRowToEvent } from "../../lib/api/cricket";
 import { computeRunRate } from "../../lib/cricketScoring";
 import { useAuthStore } from "../../store/authStore";
-import { colors, cardShadow, heroShadow } from "../../constants/theme";
+import { colors, cardShadow, heroShadow, primaryButtonShadow } from "../../constants/theme";
 import { manualSportForName } from "../../lib/manualScore";
 import { isCricketFamily } from "../../lib/api/sports";
 import { LinkedMatchScoreDetails } from "../../components/MatchScoreDetails";
@@ -36,10 +39,11 @@ import SetMatchTimeModal from "../../components/SetMatchTimeModal";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import type { Database } from "../../types/database.types";
 import type { TournamentTeam } from "../../lib/api/tournamentTeams";
-import { soloAwareTeamName, type TournamentMatch, type ScorecardPrefill, type ScorecardPrefillPlayer } from "../../lib/api/tournamentMatches";
+import { soloAwareTeamName, type TournamentMatch, type SquadVisual, type ScorecardPrefill, type ScorecardPrefillPlayer } from "../../lib/api/tournamentMatches";
 import { disambiguateRoster } from "../../lib/matchNameValidation";
 import type { TournamentPool } from "../../lib/api/tournamentPools";
 import GradientFill from "../../components/GradientFill";
+import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import {
   computeFixtures,
@@ -92,6 +96,90 @@ function CardHeader({
   );
 }
 
+// Flat, Home-tab-style section heading — a top divider, an uppercase muted
+// label, and an optional subtitle/badge — used in place of CardHeader's
+// icon-circle+card-header look wherever this tab's panels no longer wrap
+// themselves in their own outer card (see the Dashboard tab's restyle: it
+// now matches the Tournament Hub's Home tab, which never puts a card around
+// a whole section, only around individual items like a match row).
+function FlatSectionHeader({
+  label,
+  subtitle,
+  badge,
+}: {
+  label: string;
+  subtitle?: string;
+  badge?: string;
+}) {
+  return (
+    <>
+      <View className="h-px mt-4" style={{ backgroundColor: colors.border }} />
+      <View className="flex-row items-center justify-between pt-4 mb-3">
+        <View className="flex-1 pr-3">
+          <Text style={{ fontSize: 12, fontWeight: "700", color: colors.muted, letterSpacing: 0.3 }}>
+            {label.toUpperCase()}
+          </Text>
+          {subtitle && <Text className="mt-1" style={{ color: colors.muted, fontSize: 12 }}>{subtitle}</Text>}
+        </View>
+        {badge && (
+          <View style={{ backgroundColor: colors.primaryLight, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+            <Text className="font-bold" style={{ color: colors.primaryDark, fontSize: 11 }}>{badge}</Text>
+          </View>
+        )}
+      </View>
+    </>
+  );
+}
+
+// Collapsible card chrome for the Dashboard (Manage) tab's own sections —
+// icon-in-a-circle, bold title, muted description, and a chevron that
+// toggles the content below. Same shape ManualGroupsPanel's own "Choose
+// Qualified Teams" card already used, now reused for the Setup/Groups/
+// Qualified Teams/Matches cards per the Manage-tab screenshot. Duplicated
+// into TournamentHubScreen.tsx too, same as this file's other small
+// presentational pieces.
+function ManageSection({
+  icon,
+  title,
+  description,
+  defaultExpanded = true,
+  badge,
+  children,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>["name"];
+  title: string;
+  description?: string;
+  defaultExpanded?: boolean;
+  badge?: string;
+  children: React.ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  return (
+    <View className="rounded-2xl bg-surface px-4" style={cardShadow}>
+      <Pressable onPress={() => setExpanded((v) => !v)} className="flex-row items-center py-4" style={{ gap: 12 }}>
+        <View className="items-center justify-center rounded-full" style={{ width: 40, height: 40, backgroundColor: colors.primaryLight }}>
+          <Ionicons name={icon} size={19} color={colors.primaryDark} />
+        </View>
+        <View className="flex-1">
+          <Text className="text-ink font-bold text-base">{title}</Text>
+          {description && <Text className="text-muted text-xs mt-0.5">{description}</Text>}
+        </View>
+        {badge && (
+          <View className="rounded-[10px] px-2.5 py-1 mr-2" style={{ backgroundColor: colors.primaryLight }}>
+            <Text className="" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase", color: colors.primaryDark }}>{badge}</Text>
+          </View>
+        )}
+        <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={20} color={colors.muted} />
+      </Pressable>
+      {expanded && (
+        <View className="pb-4" style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 14 }}>
+          {children}
+        </View>
+      )}
+    </View>
+  );
+}
+
 // A team's real approval status, shown as a small colored icon — blue
 // person for an approved team, orange hourglass for one still pending.
 function TeamStatusIcon({ status }: { status: Database["public"]["Enums"]["tournament_team_status_type"] | undefined }) {
@@ -99,10 +187,33 @@ function TeamStatusIcon({ status }: { status: Database["public"]["Enums"]["tourn
   return (
     <View
       className="items-center justify-center rounded-lg"
-      style={{ width: 28, height: 28, backgroundColor: pending ? "#FFEDD5" : "#DBEAFE" }}
+      style={{ width: 28, height: 28, backgroundColor: pending ? "#FFEDD5" : "#E5EBFF" }}
     >
-      <Ionicons name={pending ? "hourglass" : "person"} size={14} color={pending ? "#C2410C" : "#2563EB"} />
+      <Ionicons name={pending ? "hourglass" : "person"} size={14} color={pending ? "#C2410C" : "#2F5BFF"} />
     </View>
+  );
+}
+
+// Same auto-generated visual shown on game/tournament/event listing cards —
+// tappable straight through to the real squad's detail page when this team
+// was claimed by one (team.squad, set by "Add Team"/squad_fill_tournament_
+// team), since that team genuinely *is* that squad; shows that squad's own
+// name/sport/icon exactly as its own listing card does, not a reconstructed
+// lookalike. Otherwise it's just a decorative per-team icon with nothing to open.
+export function TeamIdentityIcon({ team, size = 28 }: { team: { id: string; name: string; squad: SquadVisual | null } | null; size?: number }) {
+  const navigation = useNavigation<Nav>();
+  if (!team) return <View style={{ width: size, height: size }} />;
+  const squad = team.squad;
+  const visual = squad ? (
+    <GeneratedEntityVisual id={squad.id} name={squad.name} sport={squad.sport} kind={squad.kind} imageUrl={squad.imageUrl} size={size} />
+  ) : (
+    <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={size} />
+  );
+  if (!squad) return visual;
+  return (
+    <Pressable onPress={() => navigation.navigate("SquadDetail", { squadId: squad.id })} hitSlop={6}>
+      {visual}
+    </Pressable>
   );
 }
 
@@ -118,13 +229,8 @@ function FixturesPanel({
   const statusByName = new Map(teams.map((t) => [t.name, t.status]));
 
   return (
-    <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-      <CardHeader
-        icon="calendar-outline"
-        title="Fixtures"
-        subtitle="Tournament matchups"
-        badge={TOURNAMENT_FORMAT_LABEL[format]}
-      />
+    <View className="px-4">
+      <FlatSectionHeader label="Fixtures" subtitle="Tournament matchups" badge={TOURNAMENT_FORMAT_LABEL[format]} />
       <View style={{ gap: 8 }}>
         {fixtures.map((f, i) => (
           <View
@@ -155,7 +261,7 @@ function FixturesPanel({
 // same ball-by-ball log Live Scoring does and sums it directly (just total
 // runs/legal balls, not the full batting/bowling breakdown) since that's
 // all a run rate needs.
-function MatchRunRates({ cricketMatchId }: { cricketMatchId: string }) {
+export function MatchRunRates({ cricketMatchId }: { cricketMatchId: string }) {
   const { data: cricketMatch } = useCricketMatch(cricketMatchId);
   if (!cricketMatch) return null;
 
@@ -191,7 +297,7 @@ function MatchRunRates({ cricketMatchId }: { cricketMatchId: string }) {
 // matters at that point is each team's NET run rate across the whole
 // tournament stage (the same figure already shown in Standings), reusing
 // the already-computed nrrByTeam map rather than deriving anything new.
-function MatchNetRunRates({
+export function MatchNetRunRates({
   teamAId,
   teamBId,
   teamAName,
@@ -211,11 +317,11 @@ function MatchNetRunRates({
   const formatNrr = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(3)}`;
 
   return (
-    <View className="flex-row items-center justify-between mt-1">
-      <Text className="text-muted text-xs" numberOfLines={1}>
+    <View className="flex-row items-center mt-1" style={{ gap: 8 }}>
+      <Text className="text-muted text-xs" style={{ flex: 1 }} numberOfLines={1}>
         {a !== undefined ? `${teamAName} NRR: ${formatNrr(a)}` : ""}
       </Text>
-      <Text className="text-muted text-xs" numberOfLines={1}>
+      <Text className="text-muted text-xs" style={{ flex: 1, textAlign: "right" }} numberOfLines={1}>
         {b !== undefined ? `${teamBName} NRR: ${formatNrr(b)}` : ""}
       </Text>
     </View>
@@ -224,7 +330,7 @@ function MatchNetRunRates({
 
 // "Oct 15 · 9:00 AM" — same short style used for chat timestamps elsewhere
 // in the app, just date+time together since a match card needs both.
-function formatMatchSchedule(iso: string): string {
+export function formatMatchSchedule(iso: string): string {
   const d = new Date(iso);
   const date = d.toLocaleDateString("en-PK", { month: "short", day: "numeric" });
   const time = d.toLocaleTimeString("en-PK", { hour: "numeric", minute: "2-digit", hour12: true });
@@ -236,9 +342,9 @@ function formatMatchSchedule(iso: string): string {
 // IN_PROGRESS — see liveCricketMatchIds), or Upcoming (muted) — independent
 // of the ready-to-score pill, which is about who can act on the match right
 // now, not its status.
-function StatusPill({ completed, live }: { completed: boolean; live?: boolean }) {
+export function StatusPill({ completed, live }: { completed: boolean; live?: boolean }) {
   const label = completed ? "Completed" : live ? "Live" : "Upcoming";
-  const color = completed ? colors.primaryDark : live ? "#DC2626" : "#2563EB";
+  const color = completed ? colors.primaryDark : live ? "#DC2626" : "#2F5BFF";
   const bg = completed ? colors.primaryLight : live ? colors.dangerLight : colors.infoLight;
   return (
     <View className="px-2.5 py-1 rounded-full" style={{ backgroundColor: bg }}>
@@ -258,24 +364,23 @@ function TbdMatchRow({ matchNumber }: { matchNumber: number }) {
   return (
     <View
       className="rounded-2xl px-3 py-2.5"
-      style={{ backgroundColor: colors.surface, ...cardShadow, opacity: 0.65 }}
+      style={{ backgroundColor: colors.background, ...cardShadow, opacity: 0.65 }}
     >
       <View className="flex-row items-center justify-between mb-1.5">
         <Text className="text-muted text-xs font-bold">Match {matchNumber}</Text>
         <StatusPill completed={false} />
       </View>
+      <View className="flex-row items-center mb-2" style={{ gap: 10 }}>
+        <View style={{ width: 30, height: 30 }} />
+        <Text className="flex-1 font-bold" style={{ color: colors.muted, fontSize: 14 }} numberOfLines={1}>
+          TBD
+        </Text>
+      </View>
       <View className="flex-row items-center" style={{ gap: 10 }}>
-        <View style={{ width: 28 }} />
-        <Text className="text-muted text-sm font-medium flex-1" numberOfLines={1}>
+        <View style={{ width: 30, height: 30 }} />
+        <Text className="flex-1 font-bold" style={{ color: colors.muted, fontSize: 14 }} numberOfLines={1}>
           TBD
         </Text>
-        <View className="items-center justify-center rounded-full bg-gray-200" style={{ width: 32, height: 32 }}>
-          <Text className="text-muted text-xs font-bold">VS</Text>
-        </View>
-        <Text className="text-muted text-sm font-medium flex-1 text-right" numberOfLines={1}>
-          TBD
-        </Text>
-        <View style={{ width: 28 }} />
       </View>
     </View>
   );
@@ -314,7 +419,7 @@ function BracketPreviewRounds({ rounds }: { rounds: { label: string; matchCount:
   );
 }
 
-function MatchRow({
+export function MatchRow({
   match,
   matchNumber,
   isEligible,
@@ -391,27 +496,23 @@ function MatchRow({
     return (
       <View
         className="rounded-2xl px-3 py-2.5"
-        style={{ backgroundColor: colors.surface, ...cardShadow }}
+        style={{ backgroundColor: colors.background, ...cardShadow }}
       >
         <View className="flex-row items-center justify-between mb-1.5">
           <Text className="text-muted text-xs font-bold">
             Match {matchNumber}
             {match.scheduled_at ? ` · ${formatMatchSchedule(match.scheduled_at)}` : ""}
+            {match.venue_name ? ` · ${match.venue_name}` : ""}
           </Text>
           <StatusPill completed />
         </View>
+        <View className="flex-row items-center mb-2" style={{ gap: 10 }}>
+          <TeamIdentityIcon team={match.team_a} size={30} />
+          <Text className="flex-1 font-bold" style={{ color: colors.ink, fontSize: 14 }} numberOfLines={1}>{teamAName}</Text>
+        </View>
         <View className="flex-row items-center" style={{ gap: 10 }}>
-          <TeamStatusIcon status={match.team_a?.id ? teamAStatus : undefined} />
-          <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>{teamAName}</Text>
-          <View className="items-center justify-center rounded-full bg-gray-200" style={{ width: 32, height: 32 }}>
-            <Text className="text-muted text-xs font-bold">VS</Text>
-          </View>
-          <Text className="text-ink text-sm font-medium flex-1 text-right" numberOfLines={1}>{teamBName}</Text>
-          {match.team_b ? (
-            <TeamStatusIcon status={match.team_b?.id ? teamBStatus : undefined} />
-          ) : (
-            <View style={{ width: 28 }} />
-          )}
+          <TeamIdentityIcon team={match.team_b} size={30} />
+          <Text className="flex-1 font-bold" style={{ color: colors.ink, fontSize: 14 }} numberOfLines={1}>{teamBName}</Text>
         </View>
         <Text className="text-primary text-xs font-semibold mt-1.5">{resultLabel}</Text>
         {match.cricket_match_id && !match.manual_score && (
@@ -440,7 +541,7 @@ function MatchRow({
   return (
     <View
       className="rounded-2xl px-3 py-2.5"
-      style={{ backgroundColor: colors.surface, ...cardShadow }}
+      style={{ backgroundColor: colors.background, ...cardShadow }}
     >
       <View className="flex-row items-center justify-between mb-1.5">
         <Text
@@ -452,26 +553,39 @@ function MatchRow({
         <StatusPill completed={false} live={isLive} />
       </View>
       {match.scheduled_at ? (
-        <Text className="text-muted text-xs mb-1.5">{formatMatchSchedule(match.scheduled_at)}</Text>
+        onSetTime ? (
+          // Already scheduled, but still tappable for the host — re-opens
+          // the same modal so the time and/or venue can be changed, not
+          // just set once.
+          <Pressable onPress={onSetTime} hitSlop={6} className="flex-row items-center mb-1.5" style={{ gap: 4 }}>
+            <Ionicons name="calendar-outline" size={12} color={colors.muted} />
+            <Text className="text-muted text-xs flex-shrink" numberOfLines={1}>
+              {formatMatchSchedule(match.scheduled_at)}
+              {match.venue_name ? ` · ${match.venue_name}` : ""}
+            </Text>
+            <Ionicons name="pencil" size={10} color={colors.muted} />
+          </Pressable>
+        ) : (
+          <Text className="text-muted text-xs mb-1.5" numberOfLines={1}>
+            {formatMatchSchedule(match.scheduled_at)}
+            {match.venue_name ? ` · ${match.venue_name}` : ""}
+          </Text>
+        )
       ) : onSetTime ? (
         <Pressable onPress={onSetTime} hitSlop={6} className="flex-row items-center mb-1.5" style={{ gap: 4 }}>
           <Ionicons name="calendar-outline" size={12} color={colors.primary} />
-          <Text className="text-primary text-xs font-semibold">Set time</Text>
+          <Text className="text-primary text-xs font-semibold">Set time & venue</Text>
         </Pressable>
       ) : (
         <Text className="text-muted text-xs mb-1.5">Not scheduled yet</Text>
       )}
+      <View className="flex-row items-center mb-2" style={{ gap: 10 }}>
+        <TeamIdentityIcon team={match.team_a} size={30} />
+        <Text className="flex-1 font-bold" style={{ color: colors.ink, fontSize: 14 }} numberOfLines={1}>{teamAName}</Text>
+      </View>
       <View className="flex-row items-center" style={{ gap: 10 }}>
-        <TeamStatusIcon status={match.team_a ? teamAStatus : undefined} />
-        <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>{teamAName}</Text>
-        <View
-          className="items-center justify-center rounded-full bg-gray-200"
-          style={{ width: 32, height: 32 }}
-        >
-          <Text className="text-muted text-xs font-bold">VS</Text>
-        </View>
-        <Text className="text-ink text-sm font-medium flex-1 text-right" numberOfLines={1}>{teamBName}</Text>
-        {match.team_b ? <TeamStatusIcon status={teamBStatus} /> : <View style={{ width: 28 }} />}
+        <TeamIdentityIcon team={match.team_b} size={30} />
+        <Text className="flex-1 font-bold" style={{ color: colors.ink, fontSize: 14 }} numberOfLines={1}>{teamBName}</Text>
       </View>
       {match.cricket_match_id && !match.manual_score && <MatchRunRates cricketMatchId={match.cricket_match_id} />}
       <LinkedMatchScoreDetails match={match} />
@@ -501,21 +615,31 @@ function MatchRow({
               </Pressable>
             </>
           )}
-          {showSelectScorer && (
-            <Pressable
-              onPress={onSelectScorer}
-              className="flex-row items-center justify-between bg-surface border border-primary rounded-2xl px-4"
-              style={{ paddingVertical: 14 }}
-            >
-              <View className="flex-row items-center" style={{ gap: 8 }}>
-                <Ionicons name="person-add-outline" size={17} color={colors.primary} />
-                <Text className="text-primary font-bold text-sm">
-                  {scorerName ? `Scorer: ${scorerName}` : "Select Scorer"}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color={colors.primary} />
-            </Pressable>
-          )}
+          {showSelectScorer && (() => {
+            // The scorer candidate list suffixes the host's own name with
+            // " (Host)" (see scorerCandidates below) — a long real name plus
+            // that suffix was overflowing past the card's edge, so the name
+            // alone gets truncated (numberOfLines) while "(Host)" always
+            // renders in full as its own non-shrinking Text.
+            const isHostScorer = !!scorerName?.endsWith(" (Host)");
+            const baseScorerName = isHostScorer ? scorerName!.slice(0, -" (Host)".length) : scorerName;
+            return (
+              <Pressable
+                onPress={onSelectScorer}
+                className="flex-row items-center justify-between bg-surface border border-primary rounded-2xl px-4"
+                style={{ paddingVertical: 14 }}
+              >
+                <View className="flex-row items-center flex-1" style={{ gap: 8 }}>
+                  <Ionicons name="person-add-outline" size={17} color={colors.primary} />
+                  <Text className="text-primary font-bold text-sm flex-shrink" numberOfLines={1}>
+                    {scorerName ? `Scorer: ${baseScorerName}` : "Select Scorer"}
+                  </Text>
+                  {isHostScorer && <Text className="text-primary font-bold text-sm">(Host)</Text>}
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={colors.primary} style={{ marginLeft: 8 }} />
+              </Pressable>
+            );
+          })()}
           {/* The host/scorer's own buttons above already open LiveScoring
               for them — this is for anyone else who's ready (e.g. the host
               when they're not the one scoring) to watch once scoring has
@@ -569,6 +693,104 @@ function roundLabel(format: Database["public"]["Enums"]["tournament_format_type"
     if (m.team_b_id) teamIds.add(m.team_b_id);
   }
   return knockoutRoundLabel(teamIds.size);
+}
+
+export type PointsSection = { key: string; label: string; teams: { id: string; name: string }[]; matches: TournamentMatch[] };
+
+// Shared by the Dashboard tab's own Points sub-tab and the Tournament Hub's
+// Points tab — turns "this tournament's pools + every match" into an
+// ordered list of standings sections: one per group (built only from that
+// group's own matches), then one per stage/round beyond the group stage
+// (semifinal, final, ...) in whatever order they were generated/added —
+// so a group-based tournament's points table keeps going stage by stage
+// once the group stage finishes, instead of stopping at the group tables.
+// A tournament with no pools at all (League, or a Manual tournament that
+// never set up groups) keeps today's single flat table — nothing changes
+// there, see the pools.length === 0 branch below.
+export function computePointsSections(
+  format: Database["public"]["Enums"]["tournament_format_type"],
+  pools: TournamentPool[],
+  teams: { id: string; name: string; pool_id: string | null }[],
+  matches: TournamentMatch[]
+): PointsSection[] {
+  if (pools.length === 0) {
+    // A Manual tournament that never set up groups keeps one flat combined
+    // table — the host is adding a small, informal set of matches by hand,
+    // with no group/stage structure to break it apart by.
+    if (format === "MANUAL") {
+      return [{ key: "all", label: "Standings", teams: teams.map((t) => ({ id: t.id, name: t.name })), matches }];
+    }
+    if (format !== "LEAGUE" && format !== "KNOCKOUT") return [];
+
+    // League's own round 1 is its round-robin "League Stage" (every team
+    // against every other, one combined table); Knockout has no such stage
+    // at all — round 1 is already its first single-elimination round. Either
+    // way, every round after that is single-elimination, so each gets its
+    // own stage section (Quarter-Final, Semi-Final, Final, ...), continuing
+    // automatically as the host generates each next round — same
+    // round-by-round bracket logic MatchesPanel itself already uses.
+    const rounds = Array.from(new Set(matches.map((m) => m.round))).sort((a, b) => a - b);
+    const sections: PointsSection[] = [];
+    for (const round of rounds) {
+      const roundMatches = matches.filter((m) => m.round === round);
+      const isLeagueStage = format === "LEAGUE" && round === 1;
+      const teamIds = new Set<string>();
+      roundMatches.forEach((m) => {
+        if (m.team_a_id) teamIds.add(m.team_a_id);
+        if (m.team_b_id) teamIds.add(m.team_b_id);
+      });
+      sections.push({
+        key: `round-${round}`,
+        label: roundLabel(format, round, roundMatches),
+        teams: isLeagueStage
+          ? teams.map((t) => ({ id: t.id, name: t.name }))
+          : teams.filter((t) => teamIds.has(t.id)).map((t) => ({ id: t.id, name: t.name })),
+        matches: roundMatches,
+      });
+    }
+    return sections;
+  }
+
+  const poolByTeamId = new Map(teams.map((t) => [t.id, t.pool_id]));
+  // POOL format tags a group-stage match with its own pool_id directly.
+  // Manual format never sets match.pool_id (every match is host-added by
+  // hand, see ManualMatchesPanel) — a group-stage match there is inferred
+  // instead, from both teams still belonging to, and playing within, the
+  // same group. Anything else (a cross-group pairing, or POOL format's own
+  // pool_id-less playoff rounds) belongs to a later stage.
+  const groupIdForMatch = (m: TournamentMatch): string | null => {
+    if (m.pool_id) return m.pool_id;
+    if (!m.team_a_id || !m.team_b_id) return null;
+    const a = poolByTeamId.get(m.team_a_id);
+    const b = poolByTeamId.get(m.team_b_id);
+    return a && a === b ? a : null;
+  };
+
+  const sections: PointsSection[] = pools.map((pool) => ({
+    key: pool.id,
+    label: `${pool.name} Standings`,
+    teams: teams.filter((t) => t.pool_id === pool.id).map((t) => ({ id: t.id, name: t.name })),
+    matches: matches.filter((m) => groupIdForMatch(m) === pool.id),
+  }));
+
+  const stageMatches = matches.filter((m) => !!m.team_a_id && !!m.team_b_id && groupIdForMatch(m) === null);
+  const rounds = Array.from(new Set(stageMatches.map((m) => m.round))).sort((a, b) => a - b);
+  for (const round of rounds) {
+    const roundMatches = stageMatches.filter((m) => m.round === round);
+    const teamIds = new Set<string>();
+    roundMatches.forEach((m) => {
+      if (m.team_a_id) teamIds.add(m.team_a_id);
+      if (m.team_b_id) teamIds.add(m.team_b_id);
+    });
+    sections.push({
+      key: `round-${round}`,
+      label: roundLabel(format === "MANUAL" ? "MANUAL" : "KNOCKOUT", round, roundMatches),
+      teams: teams.filter((t) => teamIds.has(t.id)).map((t) => ({ id: t.id, name: t.name })),
+      matches: roundMatches,
+    });
+  }
+
+  return sections;
 }
 
 // The All/Upcoming/Completed filter and the tournament-stage pills are
@@ -650,10 +872,9 @@ function MatchesPanel({
   if (!hasMatches) {
     if (!isHost) return null;
     return (
-      <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-        <CardHeader
-          icon="git-network-outline"
-          title="Matches"
+      <View className="px-4">
+        <FlatSectionHeader
+          label="Matches"
           subtitle={
             canGenerate
               ? "All teams are approved — generate the matchups"
@@ -720,8 +941,8 @@ function MatchesPanel({
       : [];
 
   return (
-    <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-      <CardHeader icon="git-network-outline" title="Matches" badge={TOURNAMENT_FORMAT_LABEL[format]} />
+    <View className="px-4">
+      <FlatSectionHeader label="Matches" badge={TOURNAMENT_FORMAT_LABEL[format]} />
 
       {rounds.map((round, idx) => {
         const roundMatches = allMatches.filter((m) => m.round === round);
@@ -731,7 +952,7 @@ function MatchesPanel({
         if (visibleMatches.length === 0) return null;
         return (
           <View key={round} className={idx > 0 ? "mt-4" : undefined}>
-            <Text className="text-ink text-xs font-semibold mb-2">{stageKey}</Text>
+            <Text className="text-ink text-sm font-bold mb-2">{stageKey}</Text>
             <View style={{ gap: 8 }}>
               {visibleMatches.map((m, mi) => (
                 <MatchRow
@@ -815,7 +1036,7 @@ function MatchesPanel({
 
       {isChampionDecided && bracketWinners && (
         <View className="bg-primary-light rounded-xl py-3 items-center mt-4">
-          <Text className="text-primary-dark text-xs font-semibold">🏆 Champion: {bracketWinners[0].name}</Text>
+          <Text className="text-primary-dark" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15.5, letterSpacing: 0.8, textTransform: "uppercase" }}>🏆 Champion: {bracketWinners[0].name}</Text>
         </View>
       )}
     </View>
@@ -862,20 +1083,20 @@ function SelectMatchTeamModal({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View className="flex-1 bg-black/40 justify-end">
         <View
-          className="bg-surface rounded-t-3xl"
+          className="bg-sheet rounded-t-[26px]"
           style={{ paddingBottom: 20 + insets.bottom, maxHeight: "75%", ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
         >
           <View className="items-center pt-2.5 pb-1">
-            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border }} />
+            <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border }} />
           </View>
           <View className="flex-row items-start justify-between px-5 pt-3 pb-4">
-            <Text className="text-ink font-extrabold" style={{ fontSize: 22 }}>
+            <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 25, lineHeight: 27, textTransform: "uppercase" }}>
               Select Team
             </Text>
             <Pressable
               onPress={onClose}
-              className="items-center justify-center rounded-full"
-              style={{ width: 34, height: 34, backgroundColor: colors.surfaceOverlay }}
+              className="items-center justify-center"
+              style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceRaised }}
               hitSlop={6}
             >
               <Ionicons name="close" size={18} color={colors.ink} />
@@ -987,7 +1208,7 @@ function ManualMatchEditorModal({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View className="flex-1 bg-black/40 justify-end">
         <View
-          className="bg-surface rounded-t-3xl px-5 pt-5"
+          className="bg-sheet rounded-t-[26px] px-5 pt-5"
           style={{ paddingBottom: 24 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
         >
           <View className="flex-row items-center justify-between mb-4">
@@ -1044,11 +1265,11 @@ function ManualTeamStatusModal({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View className="flex-1 bg-black/40 justify-end">
         <View
-          className="bg-surface rounded-t-3xl"
+          className="bg-sheet rounded-t-[26px]"
           style={{ paddingBottom: 20 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
         >
           <View className="items-center pt-2.5 pb-1">
-            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border }} />
+            <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border }} />
           </View>
           <View className="flex-row items-start justify-between px-5 pt-3 pb-4">
             <View className="flex-1">
@@ -1061,8 +1282,8 @@ function ManualTeamStatusModal({
             </View>
             <Pressable
               onPress={onClose}
-              className="items-center justify-center rounded-full"
-              style={{ width: 34, height: 34, backgroundColor: colors.surfaceOverlay }}
+              className="items-center justify-center"
+              style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceRaised }}
               hitSlop={6}
             >
               <Ionicons name="close" size={18} color={colors.ink} />
@@ -1103,27 +1324,122 @@ function ManualTeamStatusModal({
   );
 }
 
-// Manual format's "Teams" card — every active team's current tournament
-// status (Pending/Qualified/Knocked Out/Champion), with a host-only tap
-// target to change it. Entirely host-driven: nothing here is ever set by a
-// match result automatically (see the "Important Rules" this implements —
-// no auto-assigning winners/eliminating teams). Knocked Out and Champion
-// ask for confirmation first since they're the most consequential; Pending
-// and Qualified apply immediately, since both are easily reversible.
-function ManualTeamsPanel({
+// Manual format's "Groups" card — replaces the old flat "Teams" list (every
+// team in one ungrouped column) with host-created groups ("Group 1",
+// "Group 2", ...), each showing just its own assigned teams. Each team still
+// carries the same Pending/Qualified/Knocked Out/Champion status as before
+// (ManualTeamStatusModal, tournament_teams.manual_status) — marking a team
+// "Qualified" while it's shown under "Group 1" *is* "this team qualified
+// from Group 1"; there's no separate per-group qualifier flag to track.
+// Entirely host-driven: nothing here is ever set by a match result
+// automatically. Knocked Out and Champion ask for confirmation first since
+// they're the most consequential; Pending and Qualified apply immediately.
+// Same bottom-sheet shape as CreateTeamModal — creating a group is an
+// occasional setup action, so it lives behind its own small modal (opened
+// from the "+ Add Group" link below) rather than taking up permanent space
+// in the main "Choose Qualified Teams" card.
+function CreateGroupModal({
+  visible,
+  onClose,
+  onSubmit,
+  submitting,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onSubmit: (name: string) => void;
+  submitting: boolean;
+}) {
+  const insets = useSafeAreaInsets();
+  const [name, setName] = useState("");
+
+  const handleCreate = () => {
+    if (!name.trim()) return;
+    onSubmit(name.trim());
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <View className="flex-1 bg-black/40 justify-end">
+        <KeyboardAvoidingView behavior="padding">
+          <View
+            className="bg-sheet rounded-t-[26px] px-5 pt-5"
+            style={{ paddingBottom: 32 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
+          >
+            <View className="flex-row items-center justify-between mb-1">
+              <Text className="text-lg font-bold text-ink">Add Group</Text>
+              <Pressable onPress={onClose} hitSlop={8}>
+                <Ionicons name="close" size={22} color={colors.muted} />
+              </Pressable>
+            </View>
+            <Text className="text-muted text-sm mb-2">
+              Organize teams into groups so you can choose which ones qualify from each.
+            </Text>
+
+            <SectionLabel title="Group Name" required />
+            <FieldInput value={name} onChangeText={setName} placeholder="e.g. Group 3" maxLength={40} autoFocus />
+
+            <Pressable
+              onPress={handleCreate}
+              disabled={!name.trim() || submitting}
+              className="mt-6"
+              style={name.trim() ? primaryButtonShadow : undefined}
+            >
+              {name.trim() ? (
+                <GradientFill className="rounded-xl py-4 items-center">
+                  {submitting ? <ActivityIndicator color="white" /> : <Text className="font-semibold text-base text-jazba-white">Add Group</Text>}
+                </GradientFill>
+              ) : (
+                <View className="rounded-xl py-4 items-center bg-gray-200">
+                  {submitting ? <ActivityIndicator color="white" /> : <Text className="text-muted" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 18.5, letterSpacing: 0.8, textTransform: "uppercase" }}>Add Group</Text>}
+                </View>
+              )}
+            </Pressable>
+          </View>
+        </KeyboardAvoidingView>
+      </View>
+    </Modal>
+  );
+}
+
+// Manual format's "Choose Qualified Teams" card — host-created groups
+// ("Group 1", "Group 2", ...), each showing just its own assigned teams.
+// Each team still carries the same Pending/Qualified/Knocked Out/Champion
+// status as before (ManualTeamStatusModal, tournament_teams.manual_status)
+// — marking a team "Qualified" while it's shown under "Group 1" *is* "this
+// team qualified from Group 1"; there's no separate per-group qualifier
+// flag to track. Entirely host-driven: nothing here is ever set by a match
+// result automatically. Knocked Out and Champion ask for confirmation first
+// since they're the most consequential; Pending and Qualified apply
+// immediately. Collapsed behind a dropdown by default, same as the
+// Game/Tournament Details card on GameDetailScreen.
+function ManualGroupsPanel({
   gameId,
   teams,
+  pools,
   isHost,
+  startedTeamIds,
 }: {
   gameId: string;
-  teams: { id: string; name: string; manualStatus: ManualTeamStatus }[];
+  teams: { id: string; name: string; manualStatus: ManualTeamStatus; poolId: string | null }[];
+  pools: TournamentPool[];
   isHost: boolean;
+  // A team already paired into a match that's scoring/finished can no
+  // longer be removed from its group (or moved to a different one) —
+  // enforce_pool_assignment blocks it server-side regardless, this just
+  // keeps the control from being offered at all once that's the case.
+  startedTeamIds: Set<string>;
 }) {
   const setStatus = useSetTeamManualStatus(gameId);
+  const createPool = useCreatePool(gameId);
+  const assignTeam = useAssignTeamToPool(gameId);
+  const removeFromPool = useRemoveTeamFromPool(gameId);
   const [statusModalTeam, setStatusModalTeam] = useState<{ id: string; name: string; manualStatus: ManualTeamStatus } | null>(null);
+  const [createGroupOpen, setCreateGroupOpen] = useState(false);
+  const [openPoolId, setOpenPoolId] = useState<string | null>(null);
 
   if (teams.length === 0) return null;
   const champion = teams.find((t) => t.manualStatus === "CHAMPION");
+  const unassigned = teams.filter((t) => !t.poolId);
 
   const handleSelectStatus = (status: ManualTeamStatus) => {
     if (!statusModalTeam) return;
@@ -1148,36 +1464,180 @@ function ManualTeamsPanel({
     }
   };
 
-  return (
-    <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-      <CardHeader icon="people-outline" title="Teams" subtitle={isHost ? "Tap a team to set its status" : undefined} />
-      {champion && (
-        <View className="bg-primary-light rounded-xl py-3 items-center mb-3">
-          <Text className="text-primary-dark text-xs font-semibold">🏆 Tournament Champion: {champion.name}</Text>
-        </View>
-      )}
-      <View style={{ gap: 8 }}>
-        {teams.map((t) => {
-          const meta = MANUAL_STATUS_META[t.manualStatus];
-          return (
-            <Pressable
-              key={t.id}
-              onPress={() => isHost && setStatusModalTeam(t)}
-              disabled={!isHost}
-              className="flex-row items-center justify-between rounded-2xl px-3 py-2.5"
-              style={{ gap: 10, backgroundColor: colors.surface }}
+  const handleCreateGroup = (name: string) => {
+    createPool.mutate(name, {
+      onSuccess: () => setCreateGroupOpen(false),
+      onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not create the group.")),
+    });
+  };
+
+  const handleAssign = (teamId: string, teamName: string, poolId: string, poolName: string) => {
+    assignTeam.mutate(
+      { teamId, poolId },
+      { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, `Could not add "${teamName}" to ${poolName}.`)) }
+    );
+  };
+
+  const handleRemoveFromGroup = (teamId: string, teamName: string, poolName: string) => {
+    Alert.alert("Remove from Group", `Remove "${teamName}" from ${poolName}? You can add it to a group again afterward.`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: () =>
+          removeFromPool.mutate(teamId, {
+            onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, `Could not remove "${teamName}" from the group.`)),
+          }),
+      },
+    ]);
+  };
+
+  // showRemove is only ever true for a team already in a group (there's
+  // nothing to remove an unassigned team from) — see the two call sites below.
+  // variant "card" is a standalone rounded row (inside a group's expanded
+  // team list); "list" is a flat divider row (the Qualified Teams card,
+  // matching the Manage-tab screenshot's plain list look).
+  const renderTeamRow = (t: { id: string; name: string; manualStatus: ManualTeamStatus; poolId: string | null }, showRemove: boolean, variant: "card" | "list" = "card") => {
+    const meta = MANUAL_STATUS_META[t.manualStatus];
+    const pool = t.poolId ? pools.find((p) => p.id === t.poolId) : undefined;
+    const canRemove = showRemove && isHost && pool && !startedTeamIds.has(t.id);
+    return (
+      <View
+        key={t.id}
+        className={variant === "card" ? "flex-row items-center justify-between rounded-2xl px-3 py-2.5" : "flex-row items-center justify-between border-b border-border py-3"}
+        style={variant === "card" ? { gap: 8, backgroundColor: colors.background } : { gap: 8 }}
+      >
+        <Pressable
+          onPress={() => isHost && setStatusModalTeam(t)}
+          disabled={!isHost}
+          className="flex-row items-center justify-between flex-1"
+          style={{ gap: 10 }}
+        >
+          <Text className="text-ink text-base font-medium flex-1" numberOfLines={1}>
+            {t.name}
+          </Text>
+          {/* Still-Pending reads as an action to take ("Select Status"),
+              not a status worth displaying — Qualified/Knocked Out/Champion
+              are real outcomes worth their own pill once chosen. */}
+          {t.manualStatus === "PENDING" ? (
+            <View
+              className="flex-row items-center rounded-full px-3 py-1.5"
+              style={{ gap: 4, borderWidth: 1.5, borderColor: colors.primary }}
             >
-              <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>
-                {t.name}
-              </Text>
-              <View className={`flex-row items-center rounded-full px-2.5 py-1 ${meta.pillClassName}`} style={{ gap: 4 }}>
-                <Ionicons name={meta.icon} size={12} color={meta.iconColor} />
-                <Text className={`text-xs font-bold ${meta.textClassName}`}>{meta.label}</Text>
-              </View>
-            </Pressable>
-          );
-        })}
+              <Text className="text-sm font-bold text-primary">Select Status</Text>
+              <Ionicons name="chevron-down" size={14} color={colors.primary} />
+            </View>
+          ) : (
+            <View className={`flex-row items-center rounded-full px-3 py-1.5 ${meta.pillClassName}`} style={{ gap: 4 }}>
+              <Ionicons name={meta.icon} size={14} color={meta.iconColor} />
+              <Text className={`text-sm font-bold ${meta.textClassName}`}>{meta.label}</Text>
+            </View>
+          )}
+        </Pressable>
+        {canRemove && (
+          <Pressable
+            onPress={() => handleRemoveFromGroup(t.id, t.name, pool!.name)}
+            disabled={removeFromPool.isPending}
+            hitSlop={8}
+          >
+            <Ionicons name="close-circle" size={20} color={colors.muted} />
+          </Pressable>
+        )}
       </View>
+    );
+  };
+
+  return (
+    <>
+      <View className="mx-4 mt-4">
+        <ManageSection icon="layers-outline" title="Groups (Optional)" description="Create and manage groups for the tournament.">
+          {pools.length > 0 && (
+            <View className="flex-row flex-wrap mb-3" style={{ gap: 10 }}>
+              {pools.map((pool) => {
+                const teamsInPool = teams.filter((t) => t.poolId === pool.id);
+                const open = openPoolId === pool.id;
+                return (
+                  <View key={pool.id} style={{ flexBasis: "47%", flexGrow: 1 }}>
+                    <Pressable
+                      onPress={() => setOpenPoolId((id) => (id === pool.id ? null : pool.id))}
+                      className="flex-row items-center rounded-2xl px-3.5 py-3"
+                      style={{ gap: 10, backgroundColor: colors.background }}
+                    >
+                      <View className="items-center justify-center rounded-full" style={{ width: 32, height: 32, backgroundColor: colors.primaryLight }}>
+                        <Ionicons name="people-outline" size={15} color={colors.primaryDark} />
+                      </View>
+                      <View className="flex-1">
+                        <Text className="text-ink font-bold text-sm" numberOfLines={1}>{pool.name}</Text>
+                        <Text className="text-muted text-xs">{teamsInPool.length} {teamsInPool.length === 1 ? "Team" : "Teams"}</Text>
+                      </View>
+                      <Ionicons name={open ? "chevron-up" : "chevron-forward"} size={16} color={colors.muted} />
+                    </Pressable>
+                    {open && (
+                      <View className="mt-2" style={{ gap: 8 }}>
+                        {teamsInPool.length === 0 ? (
+                          <Text className="text-muted text-sm px-1">No teams assigned yet.</Text>
+                        ) : (
+                          teamsInPool.map((t) => renderTeamRow(t, true, "card"))
+                        )}
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          )}
+
+          {isHost && (
+            <Pressable
+              onPress={() => setCreateGroupOpen(true)}
+              className="flex-row items-center justify-center rounded-full py-3"
+              style={{ gap: 6, borderWidth: 1.5, borderColor: colors.primary }}
+            >
+              <Ionicons name="add-circle-outline" size={18} color={colors.primary} />
+              <Text className="font-bold text-sm" style={{ color: colors.primary }}>Add Group</Text>
+            </Pressable>
+          )}
+
+          {isHost && pools.length > 0 && unassigned.length > 0 && (
+            <View className="mt-3 pt-3 border-t border-border">
+              <Text className="text-ink text-sm font-bold mb-3">Add to a Group</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 16, paddingRight: 4 }}>
+                {unassigned.map((t) => (
+                  <View key={t.id} className="border border-border rounded-2xl bg-gray-50 p-4" style={{ width: 200 }}>
+                    <Text className="text-ink text-base font-bold mb-3" numberOfLines={1}>
+                      {t.name}
+                    </Text>
+                    <View className="flex-row flex-wrap" style={{ gap: 8 }}>
+                      {pools.map((pool) => (
+                        <Pressable
+                          key={pool.id}
+                          onPress={() => handleAssign(t.id, t.name, pool.id, pool.name)}
+                          disabled={assignTeam.isPending}
+                          className="rounded-lg px-3.5 py-2.5 border border-primary"
+                        >
+                          <Text className="text-sm font-bold text-primary">{pool.name}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                ))}
+              </ScrollView>
+            </View>
+          )}
+        </ManageSection>
+      </View>
+
+      <View className="mx-4 mt-4">
+        <ManageSection icon="people-outline" title="Qualified Teams" description="Choose and manage the teams that qualified for this tournament.">
+          {champion && (
+            <View className="bg-primary-light rounded-xl py-3 items-center mb-3">
+              <Text className="text-primary-dark" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15.5, letterSpacing: 0.8, textTransform: "uppercase" }}>🏆 Tournament Champion: {champion.name}</Text>
+            </View>
+          )}
+          <View>{teams.map((t) => renderTeamRow(t, false, "list"))}</View>
+        </ManageSection>
+      </View>
+
       {statusModalTeam && (
         <ManualTeamStatusModal
           visible
@@ -1188,7 +1648,14 @@ function ManualTeamsPanel({
           submitting={setStatus.isPending}
         />
       )}
-    </View>
+
+      <CreateGroupModal
+        visible={createGroupOpen}
+        onClose={() => setCreateGroupOpen(false)}
+        onSubmit={handleCreateGroup}
+        submitting={createPool.isPending}
+      />
+    </>
   );
 }
 
@@ -1211,6 +1678,7 @@ const MANUAL_STAGE_PRESETS = ["Round of 16", "Quarter-Final", "Semi-Final", "Fin
 function ManualMatchesPanel({
   gameId,
   teams,
+  pools,
   isHost,
   currentUserId,
   statusFilter,
@@ -1228,6 +1696,12 @@ function ManualMatchesPanel({
 }: {
   gameId: string;
   teams: { id: string; name: string; manualStatus: ManualTeamStatus }[];
+  // The host's own groups (ManualGroupsPanel) — when any exist, adding a
+  // match asks which one it counts toward, same way Pool format's matches
+  // already carry their own pool_id; see computePointsSections, which reads
+  // this directly instead of only ever inferring a match's group from both
+  // teams' own assignment.
+  pools: TournamentPool[];
   isHost: boolean;
   currentUserId?: string;
   statusFilter: MatchStatusFilter;
@@ -1243,6 +1717,7 @@ function ManualMatchesPanel({
   onViewDetails: (match: TournamentMatch) => void;
   onWatchScorecard: (match: TournamentMatch) => void;
 }) {
+  const insets = useSafeAreaInsets();
   const { data: matches, isLoading } = useTournamentMatches(gameId);
   const addManualMatch = useAddManualMatch(gameId);
   const updateManualMatchTeams = useUpdateManualMatchTeams(gameId);
@@ -1252,6 +1727,14 @@ function ManualMatchesPanel({
   const [targetRound, setTargetRound] = useState<number | null>(null);
   const [newStageName, setNewStageName] = useState("");
   const [editingMatch, setEditingMatch] = useState<TournamentMatch | null>(null);
+  // "unset" (not yet picked) only ever matters while pools exist — see
+  // groupPickRequired below. null is itself a real choice ("No Group",
+  // for a cross-group stage like Semi-Final/Final), not "not chosen yet".
+  const [draftPoolId, setDraftPoolId] = useState<string | null | "unset">("unset");
+  // Add-match form now lives behind a modal (the Manage-tab screenshot's
+  // own "+ Add a Match" button) instead of always inline — same fields/
+  // validation/mutation as before, just a different presentation.
+  const [addMatchOpen, setAddMatchOpen] = useState(false);
 
   if (isLoading) return null;
 
@@ -1282,9 +1765,14 @@ function ManualMatchesPanel({
   const finalStageHasMatch = allMatches.some((m) => (m.manual_stage_name ?? "").trim().toLowerCase() === "final");
   const targetStageName = (isNewStage ? newStageName : existingStageName ?? "").trim();
   const finalStageLimitReached = targetStageName.toLowerCase() === "final" && finalStageHasMatch;
+  // Once the host has set groups up at all, every new match must say which
+  // one it's for — including "No Group", for a cross-group stage like
+  // Semi-Final/Final — so it's never silently left unset.
+  const groupPickRequired = pools.length > 0;
+  const groupPicked = !groupPickRequired || draftPoolId !== "unset";
 
   const handleAddMatch = () => {
-    if (!draftTeamA || !draftTeamB) return;
+    if (!draftTeamA || !draftTeamB || !groupPicked) return;
     const stageName = isNewStage ? newStageName.trim() : existingStageName || `Round ${effectiveRound}`;
     if (isNewStage && !stageName) return;
     if (stageName.toLowerCase() === "final" && finalStageHasMatch) {
@@ -1293,11 +1781,20 @@ function ManualMatchesPanel({
     }
     const sortOrder = allMatches.filter((m) => m.round === effectiveRound).length;
     addManualMatch.mutate(
-      { round: effectiveRound, stageName, sortOrder, teamAId: draftTeamA.id, teamBId: draftTeamB.id },
+      {
+        round: effectiveRound,
+        stageName,
+        sortOrder,
+        teamAId: draftTeamA.id,
+        teamBId: draftTeamB.id,
+        poolId: draftPoolId === "unset" ? null : draftPoolId,
+      },
       {
         onSuccess: () => {
           setDraftTeamA(null);
           setDraftTeamB(null);
+          setDraftPoolId("unset");
+          setAddMatchOpen(false);
         },
         onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not add the match.")),
       }
@@ -1339,14 +1836,14 @@ function ManualMatchesPanel({
               <Pressable
                 key={r}
                 onPress={() => setTargetRound(r)}
-                className="rounded-full px-3.5 py-2"
+                className="rounded-full px-4 py-2.5"
                 style={{
                   borderWidth: 1.5,
                   borderColor: effectiveRound === r ? colors.primary : colors.border,
                   backgroundColor: effectiveRound === r ? colors.primaryLight : colors.surface,
                 }}
               >
-                <Text className="text-xs font-bold" style={{ color: effectiveRound === r ? colors.primaryDark : colors.muted }} numberOfLines={1}>
+                <Text className="text-sm font-bold" style={{ color: effectiveRound === r ? colors.primaryDark : colors.muted }} numberOfLines={1}>
                   {label}
                 </Text>
               </Pressable>
@@ -1354,16 +1851,16 @@ function ManualMatchesPanel({
           })}
           <Pressable
             onPress={() => setTargetRound(newRoundNumber)}
-            className="flex-row items-center rounded-full px-3.5 py-2"
+            className="flex-row items-center rounded-full px-4 py-2.5"
             style={{
-              gap: 4,
+              gap: 5,
               borderWidth: 1.5,
               borderColor: effectiveRound === newRoundNumber ? colors.primary : colors.border,
               backgroundColor: effectiveRound === newRoundNumber ? colors.primaryLight : colors.surface,
             }}
           >
-            <Ionicons name="add" size={14} color={effectiveRound === newRoundNumber ? colors.primaryDark : colors.muted} />
-            <Text className="text-xs font-bold" style={{ color: effectiveRound === newRoundNumber ? colors.primaryDark : colors.muted }}>
+            <Ionicons name="add" size={16} color={effectiveRound === newRoundNumber ? colors.primaryDark : colors.muted} />
+            <Text className="text-sm font-bold" style={{ color: effectiveRound === newRoundNumber ? colors.primaryDark : colors.muted }}>
               New Stage
             </Text>
           </Pressable>
@@ -1372,7 +1869,7 @@ function ManualMatchesPanel({
 
       {isNewStage && (
         <View className="mb-3">
-          <Text className="text-ink text-xs font-semibold mb-2">Name this stage</Text>
+          <Text className="text-ink text-sm font-bold mb-2">Name this stage</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 8 }}>
             {MANUAL_STAGE_PRESETS.map((preset) => {
               // The Final preset is greyed out (not hidden) once a Final
@@ -1384,7 +1881,7 @@ function ManualMatchesPanel({
                   key={preset}
                   onPress={() => setNewStageName(preset)}
                   disabled={presetBlocked}
-                  className="rounded-full px-3.5 py-2"
+                  className="rounded-full px-4 py-2.5"
                   style={{
                     borderWidth: 1.5,
                     borderColor: newStageName === preset ? colors.primary : colors.border,
@@ -1392,7 +1889,7 @@ function ManualMatchesPanel({
                     opacity: presetBlocked ? 0.4 : 1,
                   }}
                 >
-                  <Text className="text-xs font-bold" style={{ color: newStageName === preset ? colors.primaryDark : colors.muted }}>
+                  <Text className="text-sm font-bold" style={{ color: newStageName === preset ? colors.primaryDark : colors.muted }}>
                     {preset}
                   </Text>
                 </Pressable>
@@ -1410,29 +1907,66 @@ function ManualMatchesPanel({
 
       {finalStageLimitReached ? (
         <View className="rounded-xl px-3.5 py-3" style={{ backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.border }}>
-          <Text className="text-muted text-xs">
+          <Text className="text-muted text-sm">
             Only one match is allowed in the Final stage, and it's already been added. Pick a different stage to add more matches.
           </Text>
         </View>
       ) : (
         <>
+          {groupPickRequired && (
+            <View className="mb-3">
+              <Text className="text-ink text-sm font-bold mb-2">Which group is this match for?</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                {pools.map((pool) => (
+                  <Pressable
+                    key={pool.id}
+                    onPress={() => setDraftPoolId(pool.id)}
+                    className="rounded-full px-4 py-2.5"
+                    style={{
+                      borderWidth: 1.5,
+                      borderColor: draftPoolId === pool.id ? colors.primary : colors.border,
+                      backgroundColor: draftPoolId === pool.id ? colors.primaryLight : colors.surface,
+                    }}
+                  >
+                    <Text className="text-sm font-bold" style={{ color: draftPoolId === pool.id ? colors.primaryDark : colors.muted }} numberOfLines={1}>
+                      {pool.name}
+                    </Text>
+                  </Pressable>
+                ))}
+                <Pressable
+                  onPress={() => setDraftPoolId(null)}
+                  className="rounded-full px-4 py-2.5"
+                  style={{
+                    borderWidth: 1.5,
+                    borderColor: draftPoolId === null ? colors.primary : colors.border,
+                    backgroundColor: draftPoolId === null ? colors.primaryLight : colors.surface,
+                  }}
+                >
+                  <Text className="text-sm font-bold" style={{ color: draftPoolId === null ? colors.primaryDark : colors.muted }}>
+                    No Group
+                  </Text>
+                </Pressable>
+              </ScrollView>
+            </View>
+          )}
+
           <TeamVsTeamPicker teams={pickableTeams} teamA={draftTeamA} teamB={draftTeamB} onPickA={setDraftTeamA} onPickB={setDraftTeamB} />
 
           <Pressable
             onPress={handleAddMatch}
-            disabled={!draftTeamA || !draftTeamB || (isNewStage && !newStageName.trim()) || addManualMatch.isPending}
+            disabled={!draftTeamA || !draftTeamB || !groupPicked || (isNewStage && !newStageName.trim()) || addManualMatch.isPending}
             className="mt-3"
           >
             <GradientFill
-              className="flex-row items-center justify-center rounded-full py-3"
-              style={{ gap: 8, opacity: !draftTeamA || !draftTeamB || (isNewStage && !newStageName.trim()) ? 0.5 : 1 }}
+              className="flex-row items-center justify-center rounded-full py-3.5"
+              style={{ gap: 8, opacity: !draftTeamA || !draftTeamB || !groupPicked || (isNewStage && !newStageName.trim()) ? 0.5 : 1 }}
             >
               {addManualMatch.isPending ? (
                 <ActivityIndicator size="small" color="white" />
               ) : (
                 <>
-                  <Ionicons name="add-circle-outline" size={16} color="white" />
-                  <Text className="text-jazba-white text-sm font-bold">
+                  <Ionicons name="add-circle-outline" size={18} color="white" />
+                  <Text className="text-jazba-white text-base font-bold">
                     Add to {isNewStage ? newStageName.trim() || "New Stage" : existingStageName || `Round ${effectiveRound}`}
                   </Text>
                 </>
@@ -1444,87 +1978,121 @@ function ManualMatchesPanel({
     </View>
   ) : null;
 
+  const addMatchModal = (
+    <Modal visible={addMatchOpen} animationType="slide" transparent onRequestClose={() => setAddMatchOpen(false)}>
+      <View className="flex-1 bg-black/40 justify-end">
+        <KeyboardAvoidingView behavior="padding">
+          <ScrollView
+            className="bg-sheet rounded-t-[26px] px-5 pt-5"
+            style={{ maxHeight: "85%" }}
+            contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
+          >
+            <View className="flex-row items-center justify-between mb-3">
+              <Text className="text-lg font-bold text-ink">Add a Match</Text>
+              <Pressable onPress={() => setAddMatchOpen(false)} hitSlop={8}>
+                <Ionicons name="close" size={22} color={colors.muted} />
+              </Pressable>
+            </View>
+            {addMatchForm}
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </View>
+    </Modal>
+  );
+
   if (!hasMatches) {
     if (!isHost) return null;
     return (
-      <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-        <CardHeader icon="git-network-outline" title="Matches" subtitle="Add this tournament's first match by hand" />
-        {canAddMatches ? (
-          addMatchForm
-        ) : (
-          <Text className="text-muted text-xs">Add at least 2 eligible teams to this tournament before creating matches.</Text>
-        )}
+      <View className="mx-4 mt-4">
+        <ManageSection icon="calendar-outline" title="Matches" description="Add this tournament's first match by hand." badge={TOURNAMENT_FORMAT_LABEL.MANUAL}>
+          {canAddMatches ? (
+            addMatchForm
+          ) : (
+            <Text className="text-muted text-xs">Add at least 2 eligible teams to this tournament before creating matches.</Text>
+          )}
+        </ManageSection>
       </View>
     );
   }
 
   return (
-    <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-      <CardHeader icon="git-network-outline" title="Matches" badge={TOURNAMENT_FORMAT_LABEL.MANUAL} />
-
-      {rounds.map((round, idx) => {
-        const roundMatches = allMatches.filter((m) => m.round === round);
-        const stageKey = roundLabel("MANUAL", round, roundMatches);
-        if (stageFilter !== null && stageFilter !== stageKey) return null;
-        const visibleMatches = roundMatches.filter((m) => matchPassesStatusFilter(m, statusFilter));
-        if (visibleMatches.length === 0) return null;
-        return (
-          <View key={round} className={idx > 0 ? "mt-4" : undefined}>
-            <Text className="text-ink text-xs font-semibold mb-2">{stageKey}</Text>
-            <View style={{ gap: 8 }}>
-              {visibleMatches.map((m, mi) => (
-                <View key={m.id}>
-                  {isHost && m.status !== "COMPLETED" && (
-                    <View className="flex-row justify-end mb-1" style={{ gap: 14 }}>
-                      <Pressable onPress={() => setEditingMatch(m)} hitSlop={8} className="flex-row items-center" style={{ gap: 4 }}>
-                        <Ionicons name="pencil-outline" size={14} color={colors.muted} />
-                        <Text className="text-muted text-xs font-semibold">Edit</Text>
-                      </Pressable>
-                      <Pressable onPress={() => handleDeleteMatch(m)} hitSlop={8} className="flex-row items-center" style={{ gap: 4 }}>
-                        <Ionicons name="trash-outline" size={14} color="#DC2626" />
-                        <Text className="text-xs font-semibold" style={{ color: "#DC2626" }}>Remove</Text>
-                      </Pressable>
-                    </View>
-                  )}
-                  <MatchRow
-                    match={m}
-                    matchNumber={mi + 1}
-                    isEligible={!!m.team_a && !!m.team_b}
-                    isHost={isHost}
-                    isAssignedScorer={!!currentUserId && m.scorer_user_id === currentUserId}
-                    scorerName={getScorerName(m)}
-                    teamAStatus={m.team_a ? teamStatusById.get(m.team_a.id) : undefined}
-                    teamBStatus={m.team_b ? teamStatusById.get(m.team_b.id) : undefined}
-                    nrrByTeam={nrrByTeam}
-                    liveCricketMatchIds={liveCricketMatchIds}
-                    onGoToScorecard={() => onGoToScorecard(m)}
-                    onEnterScoreManually={() => onEnterScoreManually(m)}
-                    onSelectScorer={() => onSelectScorer(m)}
-                    onSetTime={isHost ? () => onSetTime(m) : undefined}
-                    onViewDetails={() => onViewDetails(m)}
-                    onWatchScorecard={() => onWatchScorecard(m)}
-                  />
-                </View>
-              ))}
+    <View className="mx-4 mt-4">
+      <ManageSection icon="calendar-outline" title="Matches" description="View and manage tournament matches." badge={TOURNAMENT_FORMAT_LABEL.MANUAL}>
+        {rounds.map((round, idx) => {
+          const roundMatches = allMatches.filter((m) => m.round === round);
+          const stageKey = roundLabel("MANUAL", round, roundMatches);
+          if (stageFilter !== null && stageFilter !== stageKey) return null;
+          const visibleMatches = roundMatches.filter((m) => matchPassesStatusFilter(m, statusFilter));
+          if (visibleMatches.length === 0) return null;
+          return (
+            <View key={round} className={idx > 0 ? "mt-4" : undefined}>
+              <View
+                className="self-start rounded-full px-4 py-2 mb-3"
+                style={{ backgroundColor: colors.primaryDark }}
+              >
+                <Text className="text-[#0B0B14]" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 16, letterSpacing: 0.8, textTransform: "uppercase" }}>{stageKey}</Text>
+              </View>
+              <View style={{ gap: 8 }}>
+                {visibleMatches.map((m, mi) => (
+                  <View key={m.id}>
+                    {isHost && m.status !== "COMPLETED" && (
+                      <View className="flex-row justify-end mb-1" style={{ gap: 14 }}>
+                        <Pressable onPress={() => setEditingMatch(m)} hitSlop={8} className="flex-row items-center" style={{ gap: 5 }}>
+                          <Ionicons name="pencil-outline" size={16} color={colors.muted} />
+                          <Text className="text-muted text-sm font-bold">Edit</Text>
+                        </Pressable>
+                        <Pressable onPress={() => handleDeleteMatch(m)} hitSlop={8} className="flex-row items-center" style={{ gap: 5 }}>
+                          <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                          <Text className="text-sm font-bold" style={{ color: "#DC2626" }}>Remove</Text>
+                        </Pressable>
+                      </View>
+                    )}
+                    <MatchRow
+                      match={m}
+                      matchNumber={mi + 1}
+                      isEligible={!!m.team_a && !!m.team_b}
+                      isHost={isHost}
+                      isAssignedScorer={!!currentUserId && m.scorer_user_id === currentUserId}
+                      scorerName={getScorerName(m)}
+                      teamAStatus={m.team_a ? teamStatusById.get(m.team_a.id) : undefined}
+                      teamBStatus={m.team_b ? teamStatusById.get(m.team_b.id) : undefined}
+                      nrrByTeam={nrrByTeam}
+                      liveCricketMatchIds={liveCricketMatchIds}
+                      onGoToScorecard={() => onGoToScorecard(m)}
+                      onEnterScoreManually={() => onEnterScoreManually(m)}
+                      onSelectScorer={() => onSelectScorer(m)}
+                      onSetTime={isHost ? () => onSetTime(m) : undefined}
+                      onViewDetails={() => onViewDetails(m)}
+                      onWatchScorecard={() => onWatchScorecard(m)}
+                    />
+                  </View>
+                ))}
+              </View>
             </View>
-          </View>
-        );
-      })}
+          );
+        })}
 
-      {champion ? (
-        <View className="bg-primary-light rounded-xl py-3 items-center mt-4">
-          <Text className="text-primary-dark text-xs font-semibold">
-            🏆 {champion.name} won the Final — tournament complete, no further matches can be added
-          </Text>
-        </View>
-      ) : (
-        canAddMatches && (
-          <View className="mt-4">
-            <Text className="text-ink text-xs font-semibold mb-2">Add a Match</Text>
-            {addMatchForm}
+        {champion ? (
+          <View className="bg-primary-light rounded-xl py-3 items-center mt-4">
+            <Text className="text-primary-dark text-xs font-semibold">
+              🏆 {champion.name} won the Final — tournament complete, no further matches can be added
+            </Text>
           </View>
-        )
-      )}
+        ) : (
+          canAddMatches && (
+            <Pressable
+              onPress={() => setAddMatchOpen(true)}
+              className="flex-row items-center justify-center rounded-full py-3 mt-4"
+              style={{ gap: 6, borderWidth: 1.5, borderColor: colors.primary }}
+            >
+              <Ionicons name="add-circle-outline" size={18} color={colors.primary} />
+              <Text className="font-bold text-sm" style={{ color: colors.primary }}>Add a Match</Text>
+            </Pressable>
+          )
+        )}
+      </ManageSection>
+
+      {addMatchModal}
 
       {editingMatch && (
         <ManualMatchEditorModal
@@ -1542,12 +2110,13 @@ function ManualMatchesPanel({
   );
 }
 
-function StandingsPanel({
+export function StandingsPanel({
   teams,
   matches,
   label = "Standings",
   nrrByTeam,
   showNRR,
+  onShare,
 }: {
   teams: { id: string; name: string }[];
   matches: TournamentMatch[];
@@ -1556,13 +2125,31 @@ function StandingsPanel({
   // NRR only exists for cricket (see useTournamentNRR) — other sports just
   // show Team/P/W/D/L/Pts, same as before.
   showNRR?: boolean;
+  // Optional — only the Tournament Hub's Points tab passes this (a small
+  // "Share" pill next to the group's title); the Dashboard tab's own
+  // Standings/Points usage never does, so this is purely additive and
+  // changes nothing about how it renders there.
+  onShare?: () => void;
 }) {
   const standings = rankStandings(teams, matches, nrrByTeam);
   if (standings.length === 0 || standings.every((s) => s.played === 0)) return null;
 
   return (
     <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-      <CardHeader icon="stats-chart-outline" title={label} />
+      <View className="flex-row items-center">
+        <View className="flex-1">
+          <CardHeader icon="stats-chart-outline" title={label} />
+        </View>
+        {onShare && (
+          <Pressable
+            onPress={onShare}
+            className="rounded-[10px] px-3 py-1.5 mb-3"
+            style={{ backgroundColor: colors.primaryLight }}
+          >
+            <Text className="" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase", color: colors.primaryDark }}>Share</Text>
+          </Pressable>
+        )}
+      </View>
       <View className="flex-row items-center pb-2 border-b border-border">
         <Text className="text-muted text-xs font-semibold flex-1">Team</Text>
         <Text className="text-muted text-xs font-semibold" style={{ width: 28, textAlign: "center" }}>P</Text>
@@ -1633,22 +2220,22 @@ function GroupsPanel({
   };
 
   return (
-    <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-      <CardHeader icon="people-outline" title="Groups" />
+    <View className="px-4">
+      <FlatSectionHeader label="Groups" />
       {pools.map((pool) => {
         const teamsInPool = approvedTeams.filter((t) => t.pool_id === pool.id);
         return (
           <View key={pool.id} className="mb-3">
             <View className="flex-row items-center justify-between mb-1.5">
-              <Text className="text-ink text-xs font-semibold">{pool.name}</Text>
+              <Text className="text-ink text-sm font-bold">{pool.name}</Text>
               {expectedPerGroup > 0 && (
-                <Text className="text-muted text-xs">
+                <Text className="text-muted text-sm">
                   {teamsInPool.length}/{expectedPerGroup}
                 </Text>
               )}
             </View>
             {teamsInPool.length === 0 ? (
-              <Text className="text-muted text-xs">No teams assigned yet.</Text>
+              <Text className="text-muted text-sm">No teams assigned yet.</Text>
             ) : (
               <View style={{ gap: 4 }}>
                 {teamsInPool.map((t) => (
@@ -1662,7 +2249,7 @@ function GroupsPanel({
 
       {isHost && unassigned.length > 0 && (
         <View className="mt-2 pt-3 border-t border-border">
-          <Text className="text-ink text-xs font-semibold mb-3">Assign Teams to a Group</Text>
+          <Text className="text-ink text-sm font-bold mb-3">Assign Teams to a Group</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -1682,11 +2269,11 @@ function GroupsPanel({
                         key={pool.id}
                         onPress={() => handleAssign(t.id, t.name, pool.id, pool.name)}
                         disabled={assignTeam.isPending || isFull}
-                        className={`rounded-lg px-3 py-2 ${
+                        className={`rounded-lg px-3.5 py-2.5 ${
                           isFull ? "border border-border bg-gray-100" : "border border-primary"
                         }`}
                       >
-                        <Text className={`text-xs font-semibold ${isFull ? "text-muted" : "text-primary"}`}>
+                        <Text className={`text-sm font-bold ${isFull ? "text-muted" : "text-primary"}`}>
                           {pool.name}
                           {isFull ? " · Full" : ""}
                         </Text>
@@ -1766,10 +2353,9 @@ function PoolMatchesPanel({
   if (!hasMatches) {
     if (!isHost) return null;
     return (
-      <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-        <CardHeader
-          icon="git-network-outline"
-          title="Matches"
+      <View className="px-4">
+        <FlatSectionHeader
+          label="Matches"
           subtitle={canGenerate ? "Every approved team has a group — generate the group-stage matchups" : undefined}
         />
         {canGenerate ? (
@@ -1813,8 +2399,8 @@ function PoolMatchesPanel({
 
 
   return (
-    <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-      <CardHeader icon="git-network-outline" title="Matches" badge="Pool" />
+    <View className="px-4">
+      <FlatSectionHeader label="Matches" badge="Pool" />
       {pools.map((pool, idx) => {
         if (stageFilter !== null && stageFilter !== pool.name) return null;
         const poolMatches = allMatches.filter((m) => m.pool_id === pool.id);
@@ -1822,7 +2408,7 @@ function PoolMatchesPanel({
         if (visibleMatches.length === 0) return null;
         return (
           <View key={pool.id} className={idx > 0 ? "mt-4" : undefined}>
-            <Text className="text-ink text-xs font-semibold mb-2">{pool.name}</Text>
+            <Text className="text-ink text-sm font-bold mb-2">{pool.name}</Text>
             <View style={{ gap: 8 }}>
               {visibleMatches.map((m, mi) => (
                 <MatchRow
@@ -1961,10 +2547,9 @@ function PoolPlayoffPanel({
     if (qualifiers.length < 2) return null;
 
     return (
-      <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-        <CardHeader
-          icon="trophy-outline"
-          title="Playoffs"
+      <View className="px-4">
+        <FlatSectionHeader
+          label="Playoffs"
           subtitle={`Every group is done — generate the ${knockoutRoundLabel(qualifiers.length).toLowerCase()}${qualifiers.length > 2 ? "s" : ""} from the group standings`}
         />
         {isHost && (
@@ -2007,8 +2592,8 @@ function PoolPlayoffPanel({
   const previewRounds = statusFilter !== "COMPLETED" ? computeBracketPreviewRounds(latestRoundMatches.length) : [];
 
   return (
-    <View className="mx-4 mt-4 rounded-2xl bg-surface p-4" style={cardShadow}>
-      <CardHeader icon="trophy-outline" title="Playoffs" />
+    <View className="px-4">
+      <FlatSectionHeader label="Playoffs" />
       {rounds.map((round, idx) => {
         const roundMatches = playoffMatches.filter((m) => m.round === round);
         const stageKey = roundLabel("KNOCKOUT", round, roundMatches);
@@ -2017,7 +2602,7 @@ function PoolPlayoffPanel({
         if (visibleMatches.length === 0) return null;
         return (
           <View key={round} className={idx > 0 ? "mt-4" : undefined}>
-            <Text className="text-ink text-xs font-semibold mb-2">{stageKey}</Text>
+            <Text className="text-ink text-sm font-bold mb-2">{stageKey}</Text>
             <View style={{ gap: 8 }}>
               {visibleMatches.map((m, mi) => (
                 <MatchRow
@@ -2075,25 +2660,240 @@ function PoolPlayoffPanel({
 
       {isChampionDecided && bracketWinners && (
         <View className="bg-primary-light rounded-xl py-3 items-center mt-4">
-          <Text className="text-primary-dark text-xs font-semibold">🏆 Champion: {bracketWinners[0].name}</Text>
+          <Text className="text-primary-dark" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15.5, letterSpacing: 0.8, textTransform: "uppercase" }}>🏆 Champion: {bracketWinners[0].name}</Text>
         </View>
       )}
     </View>
   );
 }
 
+// The Tournament Hub screen's "Scoring" tab — what every non-host member
+// sees in the tab slot that shows "Manage" for the host/co-hosts (that
+// still renders the full TournamentDashboardTab below). Unlike the
+// read-only Matches tab (HubMatchCard, TournamentHubScreen.tsx), this one
+// is scored off MatchRow — the same card the host's own Dashboard uses —
+// so a member who's been assigned as this match's scorer (useSetMatchScorer,
+// host-only) sees the exact same "Go To Scorecard"/"Enter Score Manually"
+// buttons the host would, while everyone else just gets a "Watch Live"/
+// "View Scorecard" button. Only matches that already have (or had) a
+// scorecard are listed — a match with no scorer/scorecard yet has nothing
+// for a non-host member to do here; that's still entirely the host's setup
+// job on the Manage tab.
+export function TournamentScoringTab({ gameId }: { gameId: string }) {
+  const navigation = useNavigation<Nav>();
+  const userId = useAuthStore((s) => s.session?.user.id);
+  const { data: game, isLoading: gameLoading } = useGameDetail(gameId);
+  const { data: teamsData, isLoading: teamsLoading } = useTournamentTeams(gameId);
+  const { data: matches, isLoading: matchesLoading } = useTournamentMatches(gameId);
+  const { data: nrrByTeam } = useTournamentNRR(gameId, matches);
+  const linkedCricketMatchIds = (matches ?? []).filter((m) => m.cricket_match_id).map((m) => m.cricket_match_id as string);
+  const { data: liveCricketMatchesRaw } = useLiveCricketMatches(linkedCricketMatchIds);
+  const completedCricketMatchIds = new Set(
+    (matches ?? []).filter((m) => m.status === "COMPLETED" && m.cricket_match_id).map((m) => m.cricket_match_id as string)
+  );
+  const liveCricketMatchIds = new Set(
+    (liveCricketMatchesRaw ?? []).filter((lm) => !completedCricketMatchIds.has(lm.id)).map((lm) => lm.id)
+  );
+
+  if (gameLoading || teamsLoading || matchesLoading || !game) {
+    return (
+      <View className="flex-1 items-center justify-center" style={{ backgroundColor: colors.surface }}>
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
+
+  const teams = (teamsData ?? []).map((t) => ({
+    ...t,
+    name: soloAwareTeamName(
+      t.name,
+      t.tournament_team_members.map((m) => ({ status: m.status, full_name: m.profiles?.full_name }))
+    ),
+  }));
+  const teamStatusById = new Map(teams.map((t) => [t.id, t.status]));
+
+  const sportName = (game.sports?.name ?? "").trim().toLowerCase();
+  const isCricketSport = isCricketFamily(sportName);
+
+  // Same "has a scorecard" definition the Home tab's own Recent Matches
+  // section already uses — completed (any sport), or a cricket match
+  // that's live right now.
+  const scoringMatches = (matches ?? [])
+    .filter((m) => m.status === "COMPLETED" || !!m.cricket_match_id)
+    .slice()
+    .sort((a, b) => a.round - b.round || a.sort_order - b.sort_order);
+
+  if (scoringMatches.length === 0) {
+    return (
+      <View className="items-center px-6" style={{ paddingTop: 48, backgroundColor: colors.surface, flex: 1 }}>
+        <Text className="text-center" style={{ color: colors.muted, fontSize: 13 }}>
+          Live and completed scorecards will show up here once matches get underway.
+        </Text>
+      </View>
+    );
+  }
+
+  const rosterByTeamId = new Map<string, ScorecardPrefillPlayer[]>();
+  for (const t of teams) {
+    rosterByTeamId.set(
+      t.id,
+      t.tournament_team_members
+        .filter((m) => m.status === "JOINED")
+        .map((m) => ({ name: m.profiles?.full_name ?? m.manual_name ?? "Player", userId: m.user_id }))
+    );
+  }
+
+  const buildPrefill = (match: TournamentMatch): ScorecardPrefill | null => {
+    if (!match.team_a || !match.team_b) return null;
+    const rawTeamAPlayers = rosterByTeamId.get(match.team_a.id) ?? [];
+    const rawTeamBPlayers = rosterByTeamId.get(match.team_b.id) ?? [];
+    const { teamANames, teamBNames } = disambiguateRoster(
+      rawTeamAPlayers.map((p) => ({ name: p.name, sourceId: p.userId })),
+      rawTeamBPlayers.map((p) => ({ name: p.name, sourceId: p.userId }))
+    );
+    return {
+      tournamentMatchId: match.id,
+      gameId: gameId,
+      teamAName: match.team_a.name,
+      teamBName: match.team_b.name,
+      teamAPlayers: rawTeamAPlayers.map((p, i) => ({ ...p, name: teamANames[i] })),
+      teamBPlayers: rawTeamBPlayers.map((p, i) => ({ ...p, name: teamBNames[i] })),
+      venue: game.venues?.name ?? game.custom_venue_name ?? undefined,
+      sportId: game.sports?.id,
+    };
+  };
+
+  const teamsReadyToScore = (match: TournamentMatch): boolean =>
+    !!match.team_a &&
+    !!match.team_b &&
+    teamStatusById.get(match.team_a.id) === "APPROVED" &&
+    teamStatusById.get(match.team_b.id) === "APPROVED";
+
+  const requireTeamsReady = (match: TournamentMatch): boolean => {
+    if (teamsReadyToScore(match)) return true;
+    Alert.alert(
+      "Complete the team members",
+      "Both teams in this match need their full roster filled and approved before scoring can continue."
+    );
+    return false;
+  };
+
+  const handleWatchScorecard = (match: TournamentMatch) => {
+    if (isCricketSport && match.cricket_match_id) {
+      navigation.navigate("LiveScoring", {
+        matchId: match.cricket_match_id,
+        teamAName: match.team_a?.name,
+        teamBName: match.team_b?.name,
+      });
+    }
+  };
+
+  const handleViewMatchDetails = (match: TournamentMatch) => {
+    const bothTeamsReady =
+      !!match.team_a &&
+      !!match.team_b &&
+      teamStatusById.get(match.team_a.id) === "APPROVED" &&
+      teamStatusById.get(match.team_b.id) === "APPROVED";
+    const reason = !match.team_a || !match.team_b
+      ? "Waiting for both teams to be decided."
+      : !bothTeamsReady
+        ? "Waiting for both teams' rosters to be filled and approved."
+        : "Waiting for a scorer to be assigned.";
+    Alert.alert(
+      `${match.team_a?.name ?? "TBD"} vs ${match.team_b?.name ?? "Bye"}`,
+      [match.scheduled_at ? formatMatchSchedule(match.scheduled_at) : "Not scheduled yet", reason].join("\n")
+    );
+  };
+
+  const handleEnterScoreManually = (match: TournamentMatch) => {
+    if (!requireTeamsReady(match)) return;
+    const prefill = buildPrefill(match);
+    const manualSport = manualSportForName(sportName);
+    if (!prefill || !manualSport) return;
+    const allowDraw = !!match.pool_id || (game.tournament_format === "LEAGUE" && match.round === 1);
+    navigation.navigate("ManualScore", { sport: manualSport, allowDraw, prefill });
+  };
+
+  const handleGoToScorecard = (match: TournamentMatch) => {
+    if (!requireTeamsReady(match)) return;
+    const prefill = buildPrefill(match);
+    if (!prefill) return;
+
+    if (isCricketSport) {
+      if (match.cricket_match_id) navigation.navigate("LiveScoring", { matchId: match.cricket_match_id, teamAName: match.team_a?.name, teamBName: match.team_b?.name });
+      else navigation.navigate("NewMatch", { prefill });
+      return;
+    }
+
+    switch (sportName) {
+      case "padel":
+        if (match.padel_match_id) navigation.navigate("PadelLiveScoring", { matchId: match.padel_match_id });
+        else navigation.navigate("PadelNewMatch", { prefill });
+        return;
+      case "tennis":
+        if (match.tennis_match_id) navigation.navigate("TennisLiveScoring", { matchId: match.tennis_match_id });
+        else navigation.navigate("TennisNewMatch", { prefill });
+        return;
+      case "badminton":
+        if (match.badminton_match_id) navigation.navigate("BadmintonLiveScoring", { matchId: match.badminton_match_id });
+        else navigation.navigate("BadmintonNewMatch", { prefill });
+        return;
+      case "pickleball":
+        if (match.pickleball_match_id) navigation.navigate("PickleballLiveScoring", { matchId: match.pickleball_match_id });
+        else navigation.navigate("PickleballNewMatch", { prefill });
+        return;
+      case "table tennis":
+        if (match.table_tennis_match_id) navigation.navigate("TableTennisLiveScoring", { matchId: match.table_tennis_match_id });
+        else navigation.navigate("TableTennisNewMatch", { prefill });
+        return;
+      case "football":
+        if (match.football_match_id) navigation.navigate("FootballLiveScoring", { matchId: match.football_match_id });
+        else navigation.navigate("FootballNewMatch", { prefill });
+        return;
+    }
+  };
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}>
+      {scoringMatches.map((m, idx) => (
+        <MatchRow
+          key={m.id}
+          match={m}
+          matchNumber={idx + 1}
+          isEligible={!!m.team_a && !!m.team_b}
+          isHost={false}
+          isAssignedScorer={!!userId && !!m.scorer_user_id && m.scorer_user_id === userId}
+          teamAStatus={m.team_a ? teamStatusById.get(m.team_a.id) : undefined}
+          teamBStatus={m.team_b ? teamStatusById.get(m.team_b.id) : undefined}
+          nrrByTeam={nrrByTeam}
+          liveCricketMatchIds={liveCricketMatchIds}
+          onGoToScorecard={() => handleGoToScorecard(m)}
+          onEnterScoreManually={() => handleEnterScoreManually(m)}
+          onViewDetails={() => handleViewMatchDetails(m)}
+          onWatchScorecard={() => handleWatchScorecard(m)}
+        />
+      ))}
+    </ScrollView>
+  );
+}
+
 // ── screen ────────────────────────────────────────────────────────────────────
 
-export default function TournamentMatchesScreen() {
-  const { params } = useRoute<Route>();
+// The Tournament Hub screen's "Dashboard" tab — this is the screen's full
+// original body (header, stat row, status/stage filters, Matches/Points
+// sub-tabs, every host control) extracted unchanged behind a `gameId` prop
+// instead of reading it off useRoute directly, so TournamentHubScreen.tsx
+// can render it as one of its tabs. See the thin TournamentMatchesScreen
+// default export below for the route-params entry point this used to be.
+export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; embedded?: boolean }) {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
 
-  const { data: game, isLoading: gameLoading, refetch: refetchGame, isRefetching: gameRefetching } = useGameDetail(params.gameId);
-  const { data: teamsData, isLoading: teamsLoading, refetch: refetchTeams, isRefetching: teamsRefetching } = useTournamentTeams(params.gameId);
-  const { data: matches, refetch: refetchMatches, isRefetching: matchesRefetching } = useTournamentMatches(params.gameId);
-  const { data: nrrByTeam } = useTournamentNRR(params.gameId, matches);
+  const { data: game, isLoading: gameLoading, refetch: refetchGame, isRefetching: gameRefetching } = useGameDetail(gameId);
+  const { data: teamsData, isLoading: teamsLoading, refetch: refetchTeams, isRefetching: teamsRefetching } = useTournamentTeams(gameId);
+  const { data: matches, refetch: refetchMatches, isRefetching: matchesRefetching } = useTournamentMatches(gameId);
+  const { data: nrrByTeam } = useTournamentNRR(gameId, matches);
   const linkedCricketMatchIds = (matches ?? []).filter((m) => m.cricket_match_id).map((m) => m.cricket_match_id as string);
   const { data: liveCricketMatchesRaw } = useLiveCricketMatches(linkedCricketMatchIds);
   // Safety net on top of useLiveCricketMatches' own cricket_matches realtime
@@ -2114,7 +2914,7 @@ export default function TournamentMatchesScreen() {
   // StatusPill show "Live" without every MatchRow needing the full
   // LiveCricketMatchSummary objects.
   const liveCricketMatchIds = new Set(liveCricketMatches.map((lm) => lm.id));
-  const { data: pools, refetch: refetchPools, isRefetching: poolsRefetching } = useTournamentPools(params.gameId);
+  const { data: pools, refetch: refetchPools, isRefetching: poolsRefetching } = useTournamentPools(gameId);
   // Every query here already has its own realtime subscription, so this is
   // a manual "just in case" fallback more than something load-bearing.
   const isRefreshing = gameRefetching || teamsRefetching || matchesRefetching || poolsRefetching;
@@ -2124,13 +2924,18 @@ export default function TournamentMatchesScreen() {
     refetchMatches();
     refetchPools();
   };
-  const setMatchScorer = useSetMatchScorer(params.gameId);
-  const updateMatchSchedule = useUpdateMatchSchedule(params.gameId);
+  const setMatchScorer = useSetMatchScorer(gameId);
+  const updateMatchSchedule = useUpdateMatchSchedule(gameId);
+  const cancelGame = useCancelGame();
   const [scorerModalMatchId, setScorerModalMatchId] = useState<string | null>(null);
   const [scheduleModalMatchId, setScheduleModalMatchId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"MATCHES" | "POINTS">("MATCHES");
-  const [statusFilter, setStatusFilter] = useState<MatchStatusFilter>("ALL");
-  const [stageFilter, setStageFilter] = useState<string | null>(null);
+  // Always "every status"/"every stage" now — the All/Upcoming/Completed and
+  // Tournament-stage filter pills were removed from this tab (the Hub's own
+  // Points tab already covers standings; this tab just lists every match).
+  // Still threaded through to the panels below exactly like a real filter
+  // would be, so none of their own filtering logic needed to change.
+  const statusFilter: MatchStatusFilter = "ALL";
+  const stageFilter: string | null = null;
 
   if (gameLoading || teamsLoading || !game) {
     return (
@@ -2164,7 +2969,7 @@ export default function TournamentMatchesScreen() {
   // Manual format only — every active team's progression status, read
   // straight off tournament_teams.manual_status (defaults to Pending for
   // every team, including in every other format, where it's just unused).
-  const manualTeams = activeTeams.map((t) => ({ id: t.id, name: t.name, manualStatus: t.manual_status }));
+  const manualTeams = activeTeams.map((t) => ({ id: t.id, name: t.name, manualStatus: t.manual_status, poolId: t.pool_id }));
   const teamStatusById = new Map(teams.map((t) => [t.id, t.status]));
   const requiredTeams = game.number_of_teams ?? 0;
   const hasMatches = (matches?.length ?? 0) > 0;
@@ -2180,29 +2985,43 @@ export default function TournamentMatchesScreen() {
   const isCricketSport = isCricketFamily(sportName);
   const isVenueBooked = game.venue_id ? !!game.booking_id || game.venue_contacted : !!game.custom_venue_name;
 
-  // Header stat row + stage pills — derived straight from `matches`/`pools`,
-  // the same source every panel below already reads, so they can never
-  // drift from what's actually rendered.
+  // Same Book Venue / Cancel logic GameDetailScreen's own details page used
+  // before the tabbed redesign — lives in this tab's "Tournament Setup"
+  // card instead of the Hub's Home tab, per the Manage-tab-redesign
+  // screenshot.
+  const hasEndedForSetup = new Date(`${game.end_date ?? game.game_date}T${game.end_time}+05:00`).getTime() < Date.now();
+  const isOpenForSetup = (game.status === "OPEN" || game.status === "FULL") && !hasEndedForSetup;
+  const showBookVenue = !!game.venue_id || !!game.custom_venue_name;
+  const showSetup = isHost && isOpenForSetup && (showBookVenue || !isVenueBooked);
+
+  const handleCancelTournament = () => {
+    Alert.alert("Cancel Tournament", "This will cancel the tournament for all players. This cannot be undone.", [
+      { text: "Keep", style: "cancel" },
+      {
+        text: "Cancel Tournament",
+        style: "destructive",
+        onPress: () => cancelGame.mutate(game.id, { onSuccess: () => navigation.goBack(), onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not cancel.")) }),
+      },
+    ]);
+  };
+
   const allMatchesFlat = matches ?? [];
-  const playedCount = allMatchesFlat.filter((m) => m.status === "COMPLETED").length;
+  // Manual format only — a team already paired into a match that's scoring/
+  // finished can no longer be moved between groups (or removed from one),
+  // see enforce_pool_assignment and ManualGroupsPanel.
+  const startedTeamIds = new Set(
+    allMatchesFlat
+      .filter((m) => m.status === "COMPLETED" || !!m.cricket_match_id || !!m.manual_score)
+      .flatMap((m) => [m.team_a_id, m.team_b_id])
+      .filter((id): id is string => !!id)
+  );
   const totalMatchesCount = allMatchesFlat.length;
-  const remainingCount = totalMatchesCount - playedCount;
-  const nonPoolRoundMatches = allMatchesFlat.filter((m) => !isPoolFormat || m.pool_id === null);
-  const nonPoolRounds = Array.from(new Set(nonPoolRoundMatches.map((m) => m.round))).sort((a, b) => a - b);
-  const stageOptions: string[] = isPoolFormat
-    ? [
-        ...(pools ?? []).map((p) => p.name),
-        ...nonPoolRounds.map((r) => roundLabel("KNOCKOUT", r, nonPoolRoundMatches.filter((m) => m.round === r))),
-      ]
-    : nonPoolRounds.map((r) =>
-        roundLabel(game.tournament_format ?? "KNOCKOUT", r, nonPoolRoundMatches.filter((m) => m.round === r))
-      );
 
   const scheduleModalMatch = allMatchesFlat.find((m) => m.id === scheduleModalMatchId) ?? null;
-  const handleConfirmSchedule = (iso: string) => {
+  const handleConfirmSchedule = (iso: string, venueName: string | null) => {
     if (!scheduleModalMatchId) return;
     updateMatchSchedule.mutate(
-      { matchId: scheduleModalMatchId, scheduledAt: iso },
+      { matchId: scheduleModalMatchId, scheduledAt: iso, venueName },
       {
         onSuccess: () => setScheduleModalMatchId(null),
         onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not set match time.")),
@@ -2219,7 +3038,11 @@ export default function TournamentMatchesScreen() {
   // is what actually makes this read-only for everyone but the scorer).
   const handleWatchScorecard = (match: TournamentMatch) => {
     if (isCricketSport && match.cricket_match_id) {
-      navigation.navigate("LiveScoring", { matchId: match.cricket_match_id });
+      navigation.navigate("LiveScoring", {
+        matchId: match.cricket_match_id,
+        teamAName: match.team_a?.name,
+        teamBName: match.team_b?.name,
+      });
     }
   };
 
@@ -2313,7 +3136,7 @@ export default function TournamentMatchesScreen() {
     );
     return {
       tournamentMatchId: match.id,
-      gameId: params.gameId,
+      gameId: gameId,
       teamAName: match.team_a.name,
       teamBName: match.team_b.name,
       teamAPlayers: rawTeamAPlayers.map((p, i) => ({ ...p, name: teamANames[i] })),
@@ -2363,7 +3186,7 @@ export default function TournamentMatchesScreen() {
     if (!prefill) return;
 
     if (isCricketSport) {
-      if (match.cricket_match_id) navigation.navigate("LiveScoring", { matchId: match.cricket_match_id });
+      if (match.cricket_match_id) navigation.navigate("LiveScoring", { matchId: match.cricket_match_id, teamAName: match.team_a?.name, teamBName: match.team_b?.name });
       else navigation.navigate("NewMatch", { prefill });
       return;
     }
@@ -2397,213 +3220,118 @@ export default function TournamentMatchesScreen() {
   };
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.background, position: "relative" }}>
-      {/* Compact tournament header with the existing back action and summary. */}
-      <View
-        style={{
-          paddingTop: insets.top + 8,
-          paddingBottom: 12,
-          paddingHorizontal: 16,
-          backgroundColor: colors.background,
-        }}
-      >
-        <View className="flex-row items-center" style={{ gap: 10 }}>
-          <Pressable onPress={() => navigation.goBack()} hitSlop={8}>
-            <Ionicons name="arrow-back" size={22} color={colors.ink} />
-          </Pressable>
-          <View className="flex-1">
-            <Text className="text-muted" style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.5 }}>
-              TOURNAMENT DASHBOARD
-            </Text>
-            <Text className="text-ink font-extrabold" style={{ fontSize: 22 }} numberOfLines={1}>
-              {game.title}
-            </Text>
-            <View className="flex-row items-center mt-1.5 flex-wrap" style={{ gap: 8 }}>
-              <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: colors.surfaceOverlay }}>
-                <Text className="text-ink text-xs font-semibold">
-                  {game.tournament_format ? TOURNAMENT_FORMAT_LABEL[game.tournament_format] : "—"}
+    <View className="flex-1" style={{ backgroundColor: colors.surface, position: "relative" }}>
+      {/* Compact tournament header with the existing back action and
+          summary — skipped when embedded as the Tournament Hub's Dashboard
+          tab, since the Hub's own persistent header already provides back
+          navigation and this would otherwise duplicate it. */}
+      {!embedded && (
+        <BrandHeader
+          style={{
+            paddingTop: insets.top + 8,
+            paddingBottom: 12,
+            paddingHorizontal: 16,
+            backgroundColor: colors.surface,
+          }}
+        >
+          <View className="flex-row items-center" style={{ gap: 10 }}>
+            <BrandIconButton onPress={() => navigation.goBack()} />
+            <View className="flex-1">
+              <Text className="text-muted" style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.5 }}>
+                TOURNAMENT DASHBOARD
+              </Text>
+              <Text className="text-ink font-black" style={{ fontSize: 23 }} numberOfLines={1}>
+                {game.title}
+              </Text>
+              <View className="flex-row items-center mt-1.5 flex-wrap" style={{ gap: 8 }}>
+                <View className="rounded-[10px] px-2.5 py-1" style={{ backgroundColor: "rgba(255,255,255,0.12)" }}>
+                  <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase" }}>
+                    {game.tournament_format ? TOURNAMENT_FORMAT_LABEL[game.tournament_format] : "—"}
+                  </Text>
+                </View>
+                <Text className="text-muted text-xs">
+                  {approvedTeamsFull.length} teams · {totalMatchesCount} matches
                 </Text>
               </View>
-              <Text className="text-muted text-xs">
-                {approvedTeamsFull.length} teams · {totalMatchesCount} matches
-              </Text>
             </View>
           </View>
-        </View>
-      </View>
+        </BrandHeader>
+      )}
 
-      {/* Stat row */}
-      <View className="flex-row items-center px-4 py-4" style={{ gap: 12 }}>
-        <View className="flex-1 items-center">
-          <Text className="text-ink font-extrabold" style={{ fontSize: 22 }}>{approvedTeamsFull.length}</Text>
-          <Text className="text-muted text-xs mt-0.5">Teams</Text>
-        </View>
-        <View className="flex-1 items-center">
-          <Text className="text-ink font-extrabold" style={{ fontSize: 22 }}>{playedCount}/{totalMatchesCount}</Text>
-          <Text className="text-muted text-xs mt-0.5">Played</Text>
-        </View>
-        <View className="flex-1 items-center">
-          <Text className="text-ink font-extrabold" style={{ fontSize: 22 }}>{remainingCount}</Text>
-          <Text className="text-muted text-xs mt-0.5">Remaining</Text>
-        </View>
-      </View>
-
-      {/* Matches / Points Table */}
-      <View className="flex-row px-4" style={{ gap: 24 }}>
-        {(
-          [
-            { key: "MATCHES", label: "Matches" },
-            { key: "POINTS", label: "Points Table" },
-          ] as const
-        ).map((t) => (
-          <Pressable key={t.key} onPress={() => setActiveTab(t.key)} className="pb-3">
-            <Text
-              className="font-semibold text-sm"
-              style={{ color: activeTab === t.key ? colors.primaryDark : colors.muted }}
-            >
-              {t.label}
-            </Text>
-            {activeTab === t.key && (
-              <View style={{ height: 2.5, width: "100%", backgroundColor: colors.primary, borderRadius: 2, marginTop: 6 }} />
-            )}
-          </Pressable>
-        ))}
-      </View>
-      <View className="h-px bg-border" />
-
-      {activeTab === "MATCHES" && (
-        <>
-          {/* Live Now — any match a scorer has actually started, surfaced
-              immediately to every tournament player via useLiveCricketMatches'
-              realtime subscription (no refresh needed the instant one
-              starts or finishes). */}
-          {!!liveCricketMatches && liveCricketMatches.length > 0 && (
-            <View className="mx-4 mt-3 rounded-2xl p-4" style={{ backgroundColor: colors.dangerLight, borderWidth: 1, borderColor: "#FCA5A5" }}>
-              <View className="flex-row items-center mb-3" style={{ gap: 6 }}>
-                <View className="flex-row items-center bg-red-500 rounded-full px-2 py-0.5" style={{ gap: 4 }}>
-                  <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.ink }} />
-                  <Text className="text-jazba-white text-[10px] font-bold">LIVE</Text>
-                </View>
-                <Text className="font-bold text-sm" style={{ color: "#991B1B" }}>Live Now</Text>
-              </View>
-              <View style={{ gap: 8 }}>
-                {liveCricketMatches.map((lm) => (
-                  <Pressable
-                    key={lm.id}
-                    onPress={() => navigation.navigate("LiveScoring", { matchId: lm.id })}
-                    className="flex-row items-center justify-between bg-surface rounded-xl px-3.5 py-3"
-                    style={cardShadow}
-                  >
-                    <Text className="text-ink text-sm font-semibold flex-1" numberOfLines={1}>
-                      {lm.team_a_name} vs {lm.team_b_name}
-                    </Text>
-                    <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-                  </Pressable>
-                ))}
-              </View>
+      {/* Live Now — any match a scorer has actually started, surfaced
+          immediately to every tournament player via useLiveCricketMatches'
+          realtime subscription (no refresh needed the instant one starts
+          or finishes). */}
+      {!!liveCricketMatches && liveCricketMatches.length > 0 && (
+        <View className="mx-4 mt-3 rounded-2xl p-4" style={{ backgroundColor: colors.dangerLight, borderWidth: 1, borderColor: "#FCA5A5" }}>
+          <View className="flex-row items-center mb-3" style={{ gap: 6 }}>
+            <View className="flex-row items-center bg-red-500 rounded-full px-2 py-0.5" style={{ gap: 4 }}>
+              <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.ink }} />
+              <Text className="text-jazba-white text-[10px] font-bold">LIVE</Text>
             </View>
-          )}
-          <View className="flex-row px-4 py-3" style={{ gap: 8 }}>
-            {(
-              [
-                { key: "ALL", label: "All" },
-                { key: "UPCOMING", label: "Upcoming" },
-                { key: "COMPLETED", label: "Completed" },
-              ] as const
-            ).map((f) => {
-              const selected = statusFilter === f.key;
-              return (
-                <Pressable
-                  key={f.key}
-                  onPress={() =>
-                    // Tapping the already-active pill again clears it back
-                    // to "All" instead of re-selecting itself.
-                    setStatusFilter(selected && f.key !== "ALL" ? "ALL" : f.key)
-                  }
-                >
-                  {selected ? (
-                    <GradientFill className="rounded-full px-4 py-2">
-                      <Text className="text-jazba-white text-xs font-bold">{f.label}</Text>
-                    </GradientFill>
-                  ) : (
-                    <View className="rounded-full px-4 py-2" style={{ backgroundColor: colors.surfaceOverlay }}>
-                      <Text className="text-muted text-xs font-bold">{f.label}</Text>
-                    </View>
-                  )}
-                </Pressable>
-              );
-            })}
+            <Text className="font-bold text-sm" style={{ color: "#991B1B" }}>Live Now</Text>
           </View>
-
-          {stageOptions.length > 0 && (
-            <>
-              <Text className="text-ink font-bold text-sm px-4 mb-2">Tournament stages</Text>
-              {/* A plain wrapping row instead of a horizontal ScrollView —
-                  there are only ever a handful of stages, so there's
-                  nothing to scroll, and a ScrollView here was prone to
-                  native measurement glitches (seen as missing/blank pills
-                  depending on the status filter selected above it). */}
-              <View className="flex-row flex-wrap px-4" style={{ gap: 8, paddingBottom: 8 }}>
-                {stageOptions.map((stage) => {
-                  const selected = stageFilter === stage;
-                  return (
-                    <Pressable key={stage} onPress={() => setStageFilter(selected ? null : stage)}>
-                      <View
-                        className="rounded-full px-4 py-2"
-                        style={{
-                          backgroundColor: selected ? colors.primaryLight : colors.surfaceOverlay,
-                          borderWidth: selected ? 1.5 : 0,
-                          borderColor: colors.primary,
-                        }}
-                      >
-                        <Text
-                          className="text-xs font-bold"
-                          style={{ color: selected ? colors.primaryDark : colors.muted }}
-                        >
-                          {stage}
-                        </Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </>
-          )}
-        </>
+          <View style={{ gap: 8 }}>
+            {liveCricketMatches.map((lm) => (
+              <Pressable
+                key={lm.id}
+                onPress={() => navigation.navigate("LiveScoring", { matchId: lm.id })}
+                className="flex-row items-center justify-between bg-surface rounded-xl px-3.5 py-3"
+                style={cardShadow}
+              >
+                <Text className="text-ink text-sm font-semibold flex-1" numberOfLines={1}>
+                  {lm.team_a_name} vs {lm.team_b_name}
+                </Text>
+                <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+              </Pressable>
+            ))}
+          </View>
+        </View>
       )}
 
       <ScrollView
         contentContainerStyle={{ paddingBottom: 40 }}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
       >
-        {activeTab === "POINTS" ? (
-          isPoolFormat ? (
-            (pools ?? []).map((pool) => {
-              const teamsInPool = approvedTeamsFull
-                .filter((t) => t.pool_id === pool.id)
-                .map((t) => ({ id: t.id, name: t.name }));
-              const poolMatches = allMatchesFlat.filter((m) => m.pool_id === pool.id);
-              return (
-                <StandingsPanel
-                  key={pool.id}
-                  teams={teamsInPool}
-                  matches={poolMatches}
-                  label={`${pool.name} Standings`}
-                  nrrByTeam={nrrByTeam}
-                  showNRR={isCricketSport}
-                />
-              );
-            })
-          ) : game.tournament_format === "LEAGUE" || game.tournament_format === "MANUAL" ? (
-            <StandingsPanel teams={approvedTeams} matches={allMatchesFlat} nrrByTeam={nrrByTeam} showNRR={isCricketSport} />
-          ) : (
-            <View className="items-center mt-16 px-6">
-              <Text className="text-muted text-sm text-center">
-                A points table only applies to a league or group stage — Knockout advances by result alone.
-              </Text>
-            </View>
-          )
-        ) : isPoolFormat ? (
+        {showSetup && (
+          <View className="mx-4 mt-4">
+            <ManageSection icon="settings-outline" title="Tournament Setup" description="Manage venue and tournament status.">
+              {cancelGame.isPending ? (
+                <ActivityIndicator color={colors.primary} />
+              ) : (
+                <View className="flex-row" style={{ gap: 12 }}>
+                  {showBookVenue && (
+                    <Pressable
+                      onPress={() => {
+                        if (isVenueBooked) return;
+                        navigation.navigate("VenueDetail", { venueId: game.venue_id!, forGameId: game.id });
+                      }}
+                      disabled={isVenueBooked}
+                      className="flex-1 flex-row items-center justify-center rounded-full py-3"
+                      style={{ gap: 6, borderWidth: 1.5, borderColor: isVenueBooked ? colors.border : colors.primary }}
+                    >
+                      <Ionicons name="location-outline" size={16} color={isVenueBooked ? colors.muted : colors.primary} />
+                      <Text className="font-bold text-sm" style={{ color: isVenueBooked ? colors.muted : colors.primary }}>
+                        {isVenueBooked ? "Venue Booked" : "Book Venue"}
+                      </Text>
+                    </Pressable>
+                  )}
+                  {!isVenueBooked && (
+                    <Pressable
+                      onPress={handleCancelTournament}
+                      className="flex-1 flex-row items-center justify-center rounded-full py-3"
+                      style={{ gap: 6, borderWidth: 1.5, borderColor: colors.danger }}
+                    >
+                      <Ionicons name="trash-outline" size={16} color={colors.danger} />
+                      <Text className="font-bold text-sm" style={{ color: colors.danger }}>Cancel Tournament</Text>
+                    </Pressable>
+                  )}
+                </View>
+              )}
+            </ManageSection>
+          </View>
+        )}
+        {isPoolFormat ? (
           <>
             <GroupsPanel
               gameId={game.id}
@@ -2668,10 +3396,17 @@ export default function TournamentMatchesScreen() {
             )}
             {game.tournament_format === "MANUAL" ? (
               <>
-                <ManualTeamsPanel gameId={game.id} teams={manualTeams} isHost={isHost} />
+                <ManualGroupsPanel
+                  gameId={game.id}
+                  teams={manualTeams}
+                  pools={pools ?? []}
+                  isHost={isHost}
+                  startedTeamIds={startedTeamIds}
+                />
                 <ManualMatchesPanel
                   gameId={game.id}
                   teams={manualTeams}
+                  pools={pools ?? []}
                   isHost={isHost}
                   currentUserId={userId}
                   statusFilter={statusFilter}
@@ -2728,9 +3463,20 @@ export default function TournamentMatchesScreen() {
         visible={!!scheduleModalMatchId}
         onClose={() => setScheduleModalMatchId(null)}
         initialIso={scheduleModalMatch?.scheduled_at ?? null}
+        initialVenueName={scheduleModalMatch?.venue_name ?? null}
         onConfirm={handleConfirmSchedule}
         submitting={updateMatchSchedule.isPending}
       />
     </View>
   );
+}
+
+// Kept as the route-level entry point in case anything still imports this
+// screen directly (nothing currently does — every navigator now points at
+// TournamentHubScreen instead, see that file) — a 1-line wrapper around the
+// extracted body above, reading gameId off the route the same way this
+// screen always has.
+export default function TournamentMatchesScreen() {
+  const { params } = useRoute<Route>();
+  return <TournamentDashboardTab gameId={params.gameId} />;
 }

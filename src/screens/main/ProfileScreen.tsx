@@ -1,4 +1,6 @@
 import { useCallback, useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal, Alert, BackHandler, RefreshControl } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -6,6 +8,7 @@ import { useFocusEffect, useIsFocused, useNavigation, type CompositeNavigationPr
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import * as Clipboard from "expo-clipboard";
 import type { MainTabParamList } from "../../navigation/MainTabNavigator";
 import { supabase } from "../../lib/supabase";
@@ -14,13 +17,14 @@ import { useAuthStore } from "../../store/authStore";
 import { useProfileStats } from "../../hooks/useProfileStats";
 import { usePlayerPublicProfile } from "../../hooks/usePlayers";
 import { useFollowState } from "../../hooks/usePlayerFollows";
+import { useFriendsList } from "../../hooks/useFriends";
 import { computeRating, computeRankingRating, getRatingTierInfo } from "../../lib/playerRating";
 import PlayerStatCards from "../../components/PlayerStatCards";
 import JerseyNumberCard from "../../components/JerseyNumberCard";
 import SelectSportModal from "../../components/SelectSportModal";
 import { useSports } from "../../hooks/useSports";
-import { getSportIcon } from "../../lib/sportIcons";
-import PlayerCricketOverview, { usePlayerCricketFigures } from "../../components/PlayerCricketOverview";
+import { sportChartColor } from "../../lib/sportIcons";
+import PlayerCricketOverview, { usePlayerCricketMatches } from "../../components/PlayerCricketOverview";
 import PlayerCricketStatistics from "../../components/PlayerCricketStatistics";
 import PlayerCricketMatches from "../../components/PlayerCricketMatches";
 import PlayerTeamSquadsList from "../../components/PlayerTeamSquadsList";
@@ -35,7 +39,13 @@ import PlayerSportTournaments from "../../components/PlayerSportTournaments";
 import PlayerSportClubs from "../../components/PlayerSportClubs";
 import PlayerSportInsights from "../../components/PlayerSportInsights";
 import PlayerSportCompare from "../../components/PlayerSportCompare";
-import { classifySportKind, type GenericSport } from "../../lib/genericSportStats";
+import { classifySportKind, aggregateGeneric, type GenericSport } from "../../lib/genericSportStats";
+import { computePlayerFigures } from "../../lib/playerCricketStats";
+import {
+  useImportedCricketTotalsBySport,
+  importedTotalsForFilter,
+  addImportedToBreakdown,
+} from "../../hooks/useImportedCricketStats";
 import type { ProfileTab } from "../../screens/players/PlayerProfileScreen";
 import GradientFill from "../../components/GradientFill";
 import { pickImages, uploadImage } from "../../lib/upload";
@@ -128,6 +138,52 @@ type ProfileScreenNavigationProp = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList>
 >;
 
+// Same underlined-text tab bar TournamentHubScreen's own HubTabBar (and
+// PlayerProfileScreen's own ProfileTabBar) use — duplicated here rather
+// than shared, to keep those already-stable screens completely untouched.
+function ProfileTabBar({
+  tabs,
+  active,
+  onChange,
+}: {
+  tabs: [ProfileTab, string][];
+  active: ProfileTab;
+  onChange: (t: ProfileTab) => void;
+}) {
+  // Brandbook: tabs inside the dark header.
+  return (
+    <View style={{ marginTop: 16, marginHorizontal: -16, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 18 }}>
+        {tabs.map(([key, label]) => {
+          const isActive = key === active;
+          return (
+            <Pressable key={key} onPress={() => onChange(key)} style={{ paddingTop: 13 }}>
+              <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15, color: isActive ? "#FFFFFF" : "rgba(255,255,255,0.5)", letterSpacing: 1.4, textTransform: "uppercase" }}>
+                {label.toUpperCase()}
+              </Text>
+              <View style={{ height: 3, marginTop: 10, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+// Shown on any non-"profile" tab while "All Sports" is selected (or the
+// selected sport has no scorecard module) — the tabs are always visible
+// now, so this tells the viewer what to do instead of a blank tab.
+function SelectSportPrompt() {
+  return (
+    <View className="items-center" style={{ paddingTop: 48, paddingHorizontal: 24 }}>
+      <Ionicons name="stats-chart-outline" size={32} color={colors.border} />
+      <Text className="text-center mt-3" style={{ color: colors.muted, fontSize: 13 }}>
+        Select a specific sport to show results
+      </Text>
+    </View>
+  );
+}
+
 export default function ProfileScreen() {
   const profile = useProfileStore((s) => s.profile);
   const updateProfile = useProfileStore((s) => s.updateProfile);
@@ -165,21 +221,22 @@ export default function ProfileScreen() {
   // The Sports Played list is the sport selector, so it always lists every
   // sport (the filtered profile above only returns the selected one).
   const { data: allSportsProfile } = usePlayerPublicProfile(userId);
-  const sportsPlayed = allSportsProfile?.sportBreakdown ?? [];
+  // Career stats a superadmin imported from Excel (Super Admin → Import
+  // Profile) — counted in Games Played / Sports Played and the cricket
+  // totals. Games Win stays match-based (the sheet has no win/loss data).
+  const importedBySport = useImportedCricketTotalsBySport(userId);
+  const importedForFilter = importedTotalsForFilter(importedBySport, filterSportId);
+  const sportsPlayed = addImportedToBreakdown(allSportsProfile?.sportBreakdown ?? [], importedBySport, allSports);
   const { data: followState } = useFollowState(userId, userId);
-  const { data: cricketFigures } = usePlayerCricketFigures(player?.fullName, filterSportId);
-  const hasCricketData = !!cricketFigures && cricketFigures.length > 0;
+  const { data: friends } = useFriendsList(userId);
   // Same tab-set resolution PlayerProfileScreen uses when viewing someone
-  // else's profile — the Overview/Statistics/etc. tabs only ever show once a
-  // specific sport is explicitly filtered to; "All Sports" shows no tabs,
-  // same as any other sport with no stats module.
+  // else's profile — the Overview/Statistics/etc. tabs show real content
+  // only once a specific sport is explicitly filtered to (the tabs
+  // themselves are always shown — see SelectSportPrompt below).
   const resolvedSportKind: "cricket" | GenericSport | null = filterSportName
     ? classifySportKind(filterSportName)
     : null;
   const genericSport: GenericSport | null = resolvedSportKind && resolvedSportKind !== "cricket" ? resolvedSportKind : null;
-  const { data: genericFigures } = usePlayerGenericFigures(genericSport, player?.fullName);
-  const hasGenericData = !!genericFigures && genericFigures.length > 0;
-  const hasActiveSportData = resolvedSportKind === "cricket" ? hasCricketData : resolvedSportKind ? hasGenericData : false;
   const [activeTab, setActiveTab] = useState<ProfileTab>("profile");
   const handleSelectSportCard = (sportId: string, sportName: string) => {
     if (filterSportId === sportId) {
@@ -190,13 +247,35 @@ export default function ProfileScreen() {
       setFilterSportName(sportName);
     }
   };
-  // match_results now covers every completed cricket match a player appears
-  // in — standalone "quick scorecard" matches (via the DB trigger that
-  // records them the moment they complete) and tournament bracket matches,
-  // including ones decided without an underlying cricket_matches scorecard
-  // at all — so these can come straight from it, same as every other sport.
-  const matchesWon = player?.matchesWonTotal ?? 0;
-  const matchesPlayed = player?.matchesPlayedTotal ?? 0;
+  // Once a specific sport is filtered, the "Player Profile" tab's own
+  // numbers are computed exactly the same way the Overview tab's are —
+  // querying that sport's match table directly by name (genericSportStats.ts/
+  // playerCricketStats.ts), not the match_results/get_player_public_stats
+  // pipeline — so the two tabs can never drift apart again (same query, same
+  // cache entry even, since the queryKey matches PlayerSportOverview's own).
+  // "All Sports" (no filter) has no single table to query this way, so it
+  // still falls back to the RPC-backed totals below.
+  const { data: genericFigures } = usePlayerGenericFigures(genericSport, player?.fullName);
+  const genericTotals = genericFigures ? aggregateGeneric(genericFigures) : null;
+  const { data: cricketMatchesForTotals } = usePlayerCricketMatches(
+    resolvedSportKind === "cricket" ? player?.fullName : undefined,
+    filterSportId
+  );
+  const cricketFiguresForTotals =
+    resolvedSportKind === "cricket" && cricketMatchesForTotals && player?.fullName
+      ? computePlayerFigures(cricketMatchesForTotals, player.fullName)
+      : null;
+
+  const matchesWon = genericTotals
+    ? genericTotals.wins
+    : cricketFiguresForTotals
+      ? cricketFiguresForTotals.filter((f) => f.won === true).length
+      : (player?.matchesWonTotal ?? 0);
+  const matchesPlayed = genericTotals
+    ? genericTotals.matches
+    : cricketFiguresForTotals
+      ? cricketFiguresForTotals.length
+      : (player?.matchesPlayedTotal ?? 0);
   const [skillPickerOpen, setSkillPickerOpen] = useState(false);
   const [savingSkill, setSavingSkill] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -230,10 +309,10 @@ export default function ProfileScreen() {
   const rating = computeRankingRating(stats);
   const ratingTier = getRatingTierInfo(rating);
 
-  const sportSegments = (stats?.sportBreakdown ?? []).map((s) => ({
+  const sportSegments = addImportedToBreakdown(stats?.sportBreakdown ?? [], importedBySport, allSports, filterSportId).map((s, i) => ({
     label: s.sportName,
     value: s.count,
-    color: getSportIcon(s.sportName).fg,
+    color: sportChartColor(i),
   }));
 
   const regularGamesPlayed = stats?.regularGamesPlayedTotal ?? 0;
@@ -250,158 +329,135 @@ export default function ProfileScreen() {
   }
 
   return (
-    <View className="flex-1 bg-app">
-      {/* Profile identity remains interactive in the compact dark top bar. */}
-      <View
-        style={{
-          paddingTop: insets.top + 8,
-          paddingBottom: 14,
-          paddingHorizontal: 14,
-          backgroundColor: colors.background,
-        }}
-      >
-        <View className="flex-row items-center">
-          <Pressable
-            onPress={() => {
+    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+      {/* Brandbook header: back, title, sport filter pill, settings, the
+          identity block (Player Profile tab) and the tabs. */}
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => {
               // Profile is a bottom-tab root, so there's usually nothing to
               // pop to — fall back to the Home tab in that case.
               if (navigation.canGoBack()) navigation.goBack();
               else navigation.getParent()?.navigate("Home");
-            }}
-            hitSlop={8}
-            className="mr-3"
-          >
-            <Ionicons name="arrow-back" size={22} color={colors.ink} />
-          </Pressable>
-          <Pressable onPress={handleChangeAvatar} disabled={uploadingAvatar} className="relative mr-4">
-            {profile?.avatar ? (
-              <Image
-                source={{ uri: profile.avatar }}
-                className="w-16 h-16 rounded-full bg-primary-light"
-              />
-            ) : (
-              <View className="w-16 h-16 rounded-full bg-primary-light items-center justify-center">
-                <Text className="text-xl font-bold text-primary">
-                  {profile?.full_name?.charAt(0).toUpperCase() ?? "?"}
-                </Text>
-              </View>
-            )}
-            {uploadingAvatar ? (
-              <View className="absolute inset-0 items-center justify-center bg-black/30 rounded-full">
-                <ActivityIndicator color="#fff" size="small" />
-              </View>
-            ) : (
-              <GradientFill
-                className="absolute bottom-0 right-0 items-center justify-center rounded-full"
-                style={{ width: 24, height: 24, borderWidth: 2, borderColor: "white" }}
-              >
-                <Ionicons name="camera" size={12} color="white" />
-              </GradientFill>
-            )}
-          </Pressable>
-          <View className="flex-1 mr-2">
-            <View className="flex-row items-center" style={{ gap: 6 }}>
-              {/* flexShrink on both the text and its row — without it, the
-                  name renders at its full natural width regardless of how
-                  little room is left, pushing the checkmark (and this whole
-                  row) out past the header into the settings button. */}
-              <Text
-                className="text-ink font-bold flex-shrink"
-                style={{ flexShrink: 1, fontSize: 19 }}
-                numberOfLines={1}
-              >
-                {profile?.full_name ?? "Profile"}
-              </Text>
-              <Ionicons name="checkmark-circle" size={14} color="#4ADE80" style={{ flexShrink: 0 }} />
-            </View>
-            <Pressable onPress={handleCopyUserId} className="flex-row items-center mt-1" style={{ gap: 4 }} hitSlop={6}>
-              <Ionicons name="pricetag-outline" size={10} color={colors.muted} />
-              <Text className="text-muted" style={{ fontSize: 12 }} numberOfLines={1}>
-                ID: {profile?.user_code ?? "—"}
-              </Text>
-              <Ionicons name={userIdCopied ? "checkmark" : "copy-outline"} size={10} color={colors.muted} />
-            </Pressable>
-            {profile?.created_at ? (
-              <View className="flex-row items-center mt-1" style={{ gap: 4 }}>
-                <Ionicons name="calendar-outline" size={10} color={colors.muted} />
-                <Text className="text-muted" style={{ fontSize: 10 }}>Member since {formatMonthYear(profile.created_at)}</Text>
-              </View>
-            ) : null}
-            {(followState?.followerCount ?? 0) > 0 && (
-              <View className="flex-row items-center mt-1" style={{ gap: 4 }}>
-                <Ionicons name="people-outline" size={10} color={colors.muted} />
-                <Text className="text-muted" style={{ fontSize: 10 }}>
-                  {followState!.followerCount} follower{followState!.followerCount === 1 ? "" : "s"}
-                </Text>
-              </View>
-            )}
-          </View>
-          <Pressable
-            onPress={() => navigation.navigate("AccountSettings")}
-            className="items-center justify-center bg-surface rounded-full"
-            style={{ width: 40, height: 40, ...CARD_SHADOW }}
-          >
-            <Ionicons name="settings-outline" size={20} color={colors.primaryDark} />
-          </Pressable>
+            }} />
+          <BrandHeaderTitle title="Profile" />
+          <BrandHeaderPill active label={filterSportName ?? "All Sports"} trailingIcon="chevron-down" onPress={() => setSportSheetOpen(true)} />
+          <BrandIconButton icon="settings-outline" accessibilityLabel="Account settings" onPress={() => navigation.navigate("AccountSettings")} />
         </View>
-      </View>
+        {activeTab === "profile" && (
+          <View style={{ marginTop: 18 }}>
+          <View className="flex-row items-center">
+              <Pressable onPress={handleChangeAvatar} disabled={uploadingAvatar} className="relative mr-4">
+                {profile?.avatar ? (
+                  <Image
+                    source={{ uri: profile.avatar }}
+                    style={{ width: 72, height: 72, borderRadius: 36, borderWidth: 3, borderColor: colors.blaze, shadowColor: colors.blaze, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.55, shadowRadius: 14 }}
+                  />
+                ) : (
+                  <GradientFill
+                    className="items-center justify-center"
+                    style={{ width: 72, height: 72, borderRadius: 36, borderWidth: 3, borderColor: colors.blaze, shadowColor: colors.blaze, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.55, shadowRadius: 14 }}
+                  >
+                    <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 28, color: "#0B0B14" }}>
+                      {profile?.full_name?.charAt(0).toUpperCase() ?? "?"}
+                    </Text>
+                  </GradientFill>
+                )}
+                <View
+                  className="absolute items-center justify-center bg-surface rounded-full"
+                  style={{ width: 22, height: 22, top: -4, left: -4, borderWidth: 2, borderColor: colors.ember, ...cardShadow }}
+                >
+                  <MaterialCommunityIcons name="crown" size={11} color={ratingTier.color} />
+                </View>
+                {uploadingAvatar ? (
+                  <View className="absolute inset-0 items-center justify-center bg-black/30 rounded-full">
+                    <ActivityIndicator color="#fff" size="small" />
+                  </View>
+                ) : (
+                  <GradientFill
+                    className="absolute bottom-0 right-0 items-center justify-center rounded-full"
+                    style={{ width: 26, height: 26, borderWidth: 2, borderColor: colors.obsidian }}
+                  >
+                    <Ionicons name="camera" size={13} color="white" />
+                  </GradientFill>
+                )}
+              </Pressable>
+              <View className="flex-1">
+                <View className="flex-row items-center" style={{ gap: 6 }}>
+                  <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 26, color: "#FFFFFF", textTransform: "uppercase", flexShrink: 1, paddingTop: 2 }} numberOfLines={1}>
+                    {profile?.full_name ?? "Profile"}
+                  </Text>
+                  <Ionicons name="checkmark-circle" size={14} color="#4ADE80" style={{ flexShrink: 0 }} />
+                </View>
+                <Pressable onPress={handleCopyUserId} className="flex-row items-center mt-1" style={{ gap: 4 }} hitSlop={6}>
+                  <Ionicons name="pricetag-outline" size={10} color="rgba(255,255,255,0.75)" />
+                  <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.75)" }} numberOfLines={1}>
+                    ID: {profile?.user_code ?? "—"}
+                  </Text>
+                  <Ionicons name={userIdCopied ? "checkmark" : "copy-outline"} size={10} color="rgba(255,255,255,0.75)" />
+                </Pressable>
+                {profile?.created_at ? (
+                  <View className="flex-row items-center mt-1" style={{ gap: 4 }}>
+                    <Ionicons name="calendar-outline" size={10} color="rgba(255,255,255,0.75)" />
+                    <Text style={{ fontSize: 10, color: "rgba(255,255,255,0.75)" }}>Member since {formatMonthYear(profile.created_at)}</Text>
+                  </View>
+                ) : null}
+                {(followState?.followerCount ?? 0) > 0 && (
+                  <View className="flex-row items-center mt-1" style={{ gap: 4 }}>
+                    <Ionicons name="people-outline" size={10} color="rgba(255,255,255,0.75)" />
+                    <Text style={{ fontSize: 10, color: "rgba(255,255,255,0.75)" }}>
+                      {followState!.followerCount} follower{followState!.followerCount === 1 ? "" : "s"}
+                    </Text>
+                  </View>
+                )}
+                <Pressable onPress={() => navigation.navigate("FriendsList")} className="flex-row items-center mt-1" style={{ gap: 4 }} hitSlop={6}>
+                  <Ionicons name="person-add-outline" size={10} color="rgba(255,255,255,0.75)" />
+                  <Text style={{ fontSize: 10, color: "rgba(255,255,255,0.75)" }}>
+                    {friends?.length ?? 0} friend{(friends?.length ?? 0) === 1 ? "" : "s"}
+                  </Text>
+                  <Ionicons name="chevron-forward" size={10} color="rgba(255,255,255,0.75)" />
+                </Pressable>
+              </View>
+            </View>
+            </View>
+        )}
+        <ProfileTabBar
+        tabs={[
+          ["profile", "Player Profile"],
+          ["overview", "Player Overview"],
+          ["statistics", "Statistics"],
+          ["matches", "Matches"],
+          ["teams", "Teams"],
+          ["tournaments", "Tournaments"],
+          ["clubs", "Clubs"],
+          ["insights", "Insights"],
+          ["compare", "Compare"],
+        ]}
+        active={activeTab}
+        onChange={setActiveTab}
+      />
+      </BrandHeader>
 
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingBottom: 16 }}
+        style={{ backgroundColor: colors.background }}
+        contentContainerStyle={{ paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
       >
-      {hasActiveSportData && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          className="flex-grow-0"
-          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, gap: 8 }}
-        >
-          {(
-            [
-              ["profile", "Player Profile"],
-              ["overview", "Player Overview"],
-              ["statistics", "Statistics"],
-              ["matches", "Matches"],
-              ["teams", "Teams"],
-              ["tournaments", "Tournaments"],
-              ["clubs", "Clubs"],
-              ["insights", "Insights"],
-              ["compare", "Compare"],
-            ] as [ProfileTab, string][]
-          ).map(([key, label]) =>
-            activeTab === key ? (
-              <Pressable key={key} onPress={() => setActiveTab(key)}>
-                <GradientFill className="rounded-full px-4 py-2">
-                  <Text className="text-xs font-bold text-jazba-white">{label}</Text>
-                </GradientFill>
-              </Pressable>
-            ) : (
-              <Pressable
-                key={key}
-                onPress={() => setActiveTab(key)}
-                className="rounded-full px-4 py-2"
-                style={{ backgroundColor: colors.border }}
-              >
-                <Text className="text-xs font-bold" style={{ color: colors.inkSecondary }}>
-                  {label}
-                </Text>
-              </Pressable>
-            )
-          )}
-        </ScrollView>
-      )}
+      {/* Gradient hero — same dark-green treatment Tournament's own Home
+          tab uses, shown only on the Player Profile tab (full player info);
+          every other tab below is plain, exactly like Tournament's
+          non-Home tabs. */}
 
-      <View className="px-6" style={{ paddingTop: hasActiveSportData ? 16 : 20 }}>
+      <View className="px-5" style={{ paddingTop: 20 }}>
         {activeTab !== "profile" && resolvedSportKind === "cricket" && player?.fullName ? (
           <>
-            {activeTab === "overview" && <PlayerCricketOverview fullName={player.fullName} sportId={filterSportId} />}
-            {activeTab === "statistics" && <PlayerCricketStatistics fullName={player.fullName} sportId={filterSportId} />}
+            {activeTab === "overview" && <PlayerCricketOverview fullName={player.fullName} sportId={filterSportId} userId={userId} />}
+            {activeTab === "statistics" && <PlayerCricketStatistics fullName={player.fullName} sportId={filterSportId} userId={userId} />}
             {activeTab === "matches" && <PlayerCricketMatches fullName={player.fullName} sportId={filterSportId} />}
             {activeTab === "teams" && userId && <PlayerTeamSquadsList userId={userId} sportId={filterSportId} />}
-            {activeTab === "tournaments" && <PlayerCricketTournaments fullName={player.fullName} sportId={filterSportId} />}
+            {activeTab === "tournaments" && <PlayerCricketTournaments fullName={player.fullName} sportId={filterSportId} userId={userId} />}
             {activeTab === "clubs" && userId && <PlayerCricketClubs userId={userId} />}
             {activeTab === "insights" && <PlayerCricketInsights fullName={player.fullName} sportId={filterSportId} />}
             {activeTab === "compare" && (
@@ -414,18 +470,23 @@ export default function ProfileScreen() {
             {activeTab === "statistics" && <PlayerSportStatistics sport={genericSport} fullName={player.fullName} />}
             {activeTab === "matches" && <PlayerSportMatches sport={genericSport} fullName={player.fullName} />}
             {activeTab === "teams" && userId && <PlayerTeamSquadsList userId={userId} sportId={filterSportId} />}
-            {activeTab === "tournaments" && <PlayerSportTournaments sport={genericSport} fullName={player.fullName} />}
+            {activeTab === "tournaments" && <PlayerSportTournaments sport={genericSport} fullName={player.fullName} userId={userId} sportId={filterSportId} />}
             {activeTab === "clubs" && userId && <PlayerSportClubs sport={genericSport} userId={userId} />}
             {activeTab === "insights" && <PlayerSportInsights sport={genericSport} fullName={player.fullName} />}
             {activeTab === "compare" && (
               <PlayerSportCompare sport={genericSport} fullName={player.fullName} displayName={player.fullName} />
             )}
           </>
+        ) : activeTab !== "profile" ? (
+          // "All Sports" (or a sport with no scorecard module) — the tabs
+          // are always shown now, so this tells the viewer what to do
+          // instead of rendering a blank tab.
+          <SelectSportPrompt />
         ) : (
           <PlayerStatCards
             data={{
               rating,
-              gamesPlayed: stats?.gamesPlayedTotal ?? 0,
+              gamesPlayed: matchesPlayed + importedForFilter.matches,
               tournamentsPlayed: stats?.tournamentsPlayedTotal ?? 0,
               gamesHosted: stats?.gamesHostedTotal ?? 0,
               activeSquads: stats?.activeSquads.length ?? 0,
@@ -436,7 +497,14 @@ export default function ProfileScreen() {
               matchesWon,
               matchesPlayed,
               sportSegments,
-              totals: player ? { runs: player.totalRuns, wickets: player.totalWickets, goals: player.totalGoals } : null,
+              totals: player
+                ? {
+                    runs: player.totalRuns + importedForFilter.runs,
+                    wickets: player.totalWickets + importedForFilter.wickets,
+                    goals: genericTotals?.goals ?? player.totalGoals,
+                    assists: genericTotals?.assists ?? player.totalAssists,
+                  }
+                : null,
             }}
             isLoading={isLoading}
             filterSportId={filterSportId}
@@ -444,7 +512,6 @@ export default function ProfileScreen() {
             sportsPlayed={sportsPlayed}
             onSelectSport={handleSelectSportCard}
             hideSportsFilter
-            onOpenSportFilter={() => setSportSheetOpen(true)}
           />
         )}
 
@@ -461,7 +528,7 @@ export default function ProfileScreen() {
           }}
         />
 
-        {profile?.jersey_number != null && (activeTab === "profile" || activeTab === "overview") && (
+        {profile?.jersey_number != null && activeTab === "profile" && (
           <JerseyNumberCard number={profile.jersey_number} />
         )}
       </View>
@@ -473,7 +540,7 @@ export default function ProfileScreen() {
           onPress={() => setSkillPickerOpen(false)}
         >
           <Pressable className="bg-surface rounded-2xl p-5 w-full" onPress={(e) => e.stopPropagation()}>
-            <Text className="text-ink font-bold text-lg mb-1">Your Skill Level</Text>
+            <Text className="text-ink font-black mb-1" style={{ fontSize: 21 }}>Your Skill Level</Text>
             <Text className="text-muted text-sm mb-4">Helps hosts match you to the right games.</Text>
             {SKILL_LEVELS.map((level) => {
               const selected = effectiveSkillLevel === level.value;

@@ -7,7 +7,8 @@ import GameDetailScreen from "../screens/games/GameDetailScreen";
 import GameChatScreen from "../screens/games/GameChatScreen";
 import TeamChatScreen from "../screens/games/TeamChatScreen";
 import EditGameScreen from "../screens/games/EditGameScreen";
-import TournamentMatchesScreen from "../screens/games/TournamentMatchesScreen";
+import TournamentHubScreen from "../screens/games/TournamentHubScreen";
+import TournamentTeamDetailScreen from "../screens/games/TournamentTeamDetailScreen";
 import SquadsListScreen from "../screens/squads/SquadsListScreen";
 import CreateSquadScreen from "../screens/squads/CreateSquadScreen";
 import SquadDetailScreen from "../screens/squads/SquadDetailScreen";
@@ -18,6 +19,7 @@ import ExploreEventsScreen from "../screens/events/ExploreEventsScreen";
 import EventDetailScreen from "../screens/events/EventDetailScreen";
 import EventChatScreen from "../screens/events/EventChatScreen";
 import PlayerProfileScreen from "../screens/players/PlayerProfileScreen";
+import DirectChatScreen from "../screens/players/DirectChatScreen";
 import VenueDetailScreen from "../screens/venues/VenueDetailScreen";
 import SlotPickerScreen from "../screens/venues/SlotPickerScreen";
 import BookingCheckoutScreen from "../screens/venues/BookingCheckoutScreen";
@@ -70,11 +72,12 @@ export type CommunityStackParamList = {
   TeamChat: { teamId: string; teamName?: string };
   EditGame: { gameId: string };
   TournamentMatches: { gameId: string };
+  TournamentTeamDetail: { gameId: string; teamId: string };
   AddTeam: AddTeamParams;
   SquadsList: undefined;
   ExploreTrainingCamps: undefined;
   CreateSquad: CreateSquadRouteParams;
-  SquadDetail: { squadId: string };
+  SquadDetail: { squadId: string; initialTab?: "manage"; showChallengeCta?: boolean };
   SquadChat: { squadId: string; squadName?: string };
   EditSquad: { squadId: string };
   HostEvent: undefined;
@@ -83,6 +86,7 @@ export type CommunityStackParamList = {
   EventChat: { eventId: string; eventName?: string };
   // sportId/sportName: set when opened from Top Players with a sport filter on.
   PlayerProfile: { userId: string; sportId?: string; sportName?: string };
+  DirectChat: { friendshipId: string; otherUserId?: string; otherUserName?: string };
   // Reachable from a tournament's "Book Venue" button (see GameDetailScreen)
   // and its "Go To Scorecard" button (see TournamentMatchesScreen) —
   // duplicated here like the Games/Squads screens above so neither jumps
@@ -93,7 +97,7 @@ export type CommunityStackParamList = {
   BookingConfirmation: BookingConfirmationParams;
   ManualScore: ManualScoreParams;
   NewMatch: { prefill?: ScorecardPrefill } | undefined;
-  LiveScoring: { matchId: string };
+  LiveScoring: { matchId: string; teamAName?: string; teamBName?: string };
   FullScorecard: { matchId: string };
   PadelNewMatch: { prefill?: ScorecardPrefill } | undefined;
   PadelLiveScoring: { matchId: string };
@@ -122,7 +126,8 @@ export default function CommunityStackNavigator() {
       <Stack.Screen name="GameChat" component={GameChatScreen} />
       <Stack.Screen name="TeamChat" component={TeamChatScreen} />
       <Stack.Screen name="EditGame" component={EditGameScreen} />
-      <Stack.Screen name="TournamentMatches" component={TournamentMatchesScreen} />
+      <Stack.Screen name="TournamentMatches" component={TournamentHubScreen} />
+      <Stack.Screen name="TournamentTeamDetail" component={TournamentTeamDetailScreen} />
       <Stack.Screen name="AddTeam" component={AddTeamScreen} />
       <Stack.Screen name="SquadsList" component={SquadsListScreen} />
       <Stack.Screen name="ExploreTrainingCamps">
@@ -137,6 +142,7 @@ export default function CommunityStackNavigator() {
       <Stack.Screen name="EventDetail" component={EventDetailScreen} />
       <Stack.Screen name="EventChat" component={EventChatScreen} />
       <Stack.Screen name="PlayerProfile" component={PlayerProfileScreen} />
+      <Stack.Screen name="DirectChat" component={DirectChatScreen} />
       <Stack.Screen name="VenueDetail" component={VenueDetailScreen} />
       <Stack.Screen name="SlotPicker" component={SlotPickerScreen} />
       <Stack.Screen name="BookingCheckout" component={BookingCheckoutScreen} />

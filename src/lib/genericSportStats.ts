@@ -202,6 +202,22 @@ async function fetchGoalsByMatch(fullName: string, matchIds: string[]): Promise<
   return map;
 }
 
+// Same idea as fetchGoalsByMatch, counting this player's assists instead.
+async function fetchAssistsByMatch(fullName: string, matchIds: string[]): Promise<Map<string, number>> {
+  const map = new Map<string, number>();
+  if (matchIds.length === 0) return map;
+  const { data, error } = await supabase
+    .from("football_goals")
+    .select("match_id")
+    .eq("assist_name", fullName)
+    .in("match_id", matchIds);
+  if (error) throw new Error(error.message);
+  for (const row of data ?? []) {
+    map.set(row.match_id, (map.get(row.match_id) ?? 0) + 1);
+  }
+  return map;
+}
+
 export type GenericFigures = {
   matchId: string;
   date: string;
@@ -211,13 +227,16 @@ export type GenericFigures = {
   venue: string | null;
   result: "WIN" | "LOSS" | "DRAW";
   goals: number;
+  assists: number;
 };
 
 export async function fetchPlayerGenericFigures(sport: GenericSport, fullName: string): Promise<GenericFigures[]> {
   const cfg = SPORT_CONFIGS[sport];
   const matches = await fetchGenericMatches(sport, fullName);
   const completed = matches.filter((m) => m.status === "COMPLETED");
-  const goalsByMatch = cfg.scorer ? await fetchGoalsByMatch(fullName, completed.map((m) => m.id)) : undefined;
+  const completedIds = completed.map((m) => m.id);
+  const goalsByMatch = cfg.scorer ? await fetchGoalsByMatch(fullName, completedIds) : undefined;
+  const assistsByMatch = cfg.scorer ? await fetchAssistsByMatch(fullName, completedIds) : undefined;
 
   const figures: GenericFigures[] = [];
   for (const m of completed) {
@@ -240,6 +259,7 @@ export async function fetchPlayerGenericFigures(sport: GenericSport, fullName: s
       venue: m.venue,
       result,
       goals: goalsByMatch?.get(m.id) ?? 0,
+      assists: assistsByMatch?.get(m.id) ?? 0,
     });
   }
   return figures.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
@@ -252,6 +272,7 @@ export type GenericTotals = {
   draws: number;
   winPercent: number;
   goals: number;
+  assists: number;
 };
 
 export function aggregateGeneric(figures: GenericFigures[]): GenericTotals {
@@ -265,6 +286,7 @@ export function aggregateGeneric(figures: GenericFigures[]): GenericTotals {
     draws,
     winPercent: figures.length > 0 ? (wins / figures.length) * 100 : 0,
     goals: figures.reduce((s, f) => s + f.goals, 0),
+    assists: figures.reduce((s, f) => s + f.assists, 0),
   };
 }
 
@@ -272,7 +294,7 @@ export function genericRecentForm(figures: GenericFigures[], limit = 5): { match
   return figures.slice(0, limit).map((f) => ({ matchId: f.matchId, letter: f.result[0] as "W" | "L" | "D" }));
 }
 
-export type GenericYearlyRow = { label: string; matches: number; wins: number; losses: number; draws: number; winPercent: number; goals: number };
+export type GenericYearlyRow = { label: string; matches: number; wins: number; losses: number; draws: number; winPercent: number; goals: number; assists: number };
 
 export function genericYearlyOverview(figures: GenericFigures[]): { thisYear: GenericYearlyRow; lastYear: GenericYearlyRow } {
   const now = new Date();
@@ -285,7 +307,7 @@ export function genericYearlyOverview(figures: GenericFigures[]): { thisYear: Ge
   return { thisYear: build(thisYearNum), lastYear: build(thisYearNum - 1) };
 }
 
-export type GenericOpponentRow = { opponentName: string; matches: number; wins: number; losses: number; draws: number; goals: number };
+export type GenericOpponentRow = { opponentName: string; matches: number; wins: number; losses: number; draws: number; goals: number; assists: number };
 
 export function genericBestAgainstOpponent(figures: GenericFigures[], limit = 3): GenericOpponentRow[] {
   const byOpponent = new Map<string, GenericFigures[]>();
@@ -296,7 +318,7 @@ export function genericBestAgainstOpponent(figures: GenericFigures[], limit = 3)
   }
   const rows = Array.from(byOpponent.entries()).map(([opponentName, list]) => {
     const t = aggregateGeneric(list);
-    return { opponentName, matches: t.matches, wins: t.wins, losses: t.losses, draws: t.draws, goals: t.goals };
+    return { opponentName, matches: t.matches, wins: t.wins, losses: t.losses, draws: t.draws, goals: t.goals, assists: t.assists };
   });
   return rows.sort((a, b) => b.matches - a.matches).slice(0, limit);
 }

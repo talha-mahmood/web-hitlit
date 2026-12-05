@@ -115,6 +115,11 @@ export default function LocationMapPicker({
   // has, without needing a fresh HTML load for those.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const html = useMemo(() => (picked ? buildMapHtml(picked.lat, picked.lng) : null), [fullscreen, hasCenter]);
+  // Kept as one stable object per `html` — Android's WebView reloads the
+  // whole page every time it receives a `source` prop, so a fresh
+  // `{ html }` object on each re-render made the map reload (blink) over
+  // and over while the popup re-rendered.
+  const webviewSource = useMemo(() => (html ? { html } : null), [html]);
   const webviewRef = useRef<WebView>(null);
 
   const [query, setQuery] = useState("");
@@ -304,14 +309,14 @@ export default function LocationMapPicker({
           ready. Once `html` exists, the WebView mounts and loads in the
           background (opacity 0) and only fades in once `webviewLoaded`, so
           it's never shown mid-load or centered on the wrong point. */}
-      {picked && html && (
+      {picked && webviewSource && (
         <View
           className="rounded-2xl overflow-hidden"
           style={fullscreen ? { flex: 1 } : { height: 260, ...cardShadow }}
         >
           <WebView
             ref={webviewRef}
-            source={{ html }}
+            source={webviewSource}
             onMessage={handleMessage}
             onLoadEnd={() => setWebviewLoaded(true)}
             style={{ flex: 1, opacity: webviewLoaded ? 1 : 0 }}
@@ -379,7 +384,7 @@ export default function LocationMapPicker({
             className="flex-row items-center justify-between px-4 py-3"
             style={{ borderBottomWidth: 1, borderBottomColor: colors.border }}
           >
-            <Text className="text-ink font-bold text-base">Pick a location</Text>
+            <Text className="text-ink font-black" style={{ fontSize: 19 }}>Pick a location</Text>
             <Pressable onPress={toggleFullscreen} hitSlop={8}>
               <Ionicons name="close" size={24} color={colors.ink} />
             </Pressable>

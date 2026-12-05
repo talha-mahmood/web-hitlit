@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactElement } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import BrandMark from "../../components/BrandMark";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, FlatList, Dimensions, RefreshControl, Alert } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -19,6 +21,8 @@ import { useDeviceLocation } from "../../hooks/useDeviceLocation";
 import { distanceKm, formatDistanceKm } from "../../lib/distance";
 import { isVenueBoosted, type VenueListItem } from "../../lib/api/venues";
 import type { GameListItem } from "../../lib/api/games";
+import { toPlaceholderGameDetail } from "../../lib/api/games";
+import { useQueryClient } from "@tanstack/react-query";
 import type { SquadListItem } from "../../lib/api/squads";
 import type { EventListItem } from "../../lib/api/events";
 import VenueCard from "../../components/VenueCard";
@@ -27,6 +31,7 @@ import { NearbyEmptyRow } from "../../components/NearbyCards";
 import PromoCarousel, { type PromoSlide } from "../../components/PromoCarousel";
 import NotificationBell from "../../components/NotificationBell";
 import { useAuthStore } from "../../store/authStore";
+import { LinearGradient } from "expo-linear-gradient";
 import { colors } from "../../constants/theme";
 import { SkeletonBlock, SkeletonCardRows } from "../../components/Skeleton";
 import { useThemeStore } from "../../store/themeStore";
@@ -37,8 +42,9 @@ import TeamManagerRequiredModal from "../../components/challenges/TeamManagerReq
 import TeamChallengeComposerModal from "../../components/challenges/TeamChallengeComposerModal";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const VENUE_CARD_WIDTH = Math.round((SCREEN_WIDTH - 20 * 2 - 10) * 0.48);
-const SPORT_TILE_WIDTH = 52;
+const VENUE_CARD_WIDTH = Math.min(176, Math.round((SCREEN_WIDTH - 14 - 10) * 0.44));
+const SQUAD_CARD_WIDTH = VENUE_CARD_WIDTH + 4;
+const SPORT_TILE_WIDTH = 56;
 
 type HomeScreenNavigationProp = CompositeNavigationProp<
   NativeStackNavigationProp<HomeStackParamList, "HomeFeed">,
@@ -99,22 +105,22 @@ function NearbySection<T>({
   previewCount?: number;
 }) {
   return (
-    <View className="mb-7">
-      <View className="flex-row items-center justify-between mb-3">
-        <View className="flex-row items-center" style={{ gap: 6 }}>
-          <Ionicons name={titleIcon} size={17} color={colors.primary} />
-          <Text className="text-lg font-semibold text-ink">{title}</Text>
+    <View style={{ marginBottom: 26 }}>
+      <View className="flex-row items-center justify-between" style={{ marginBottom: 12 }}>
+        <View className="flex-row items-center flex-1" style={{ gap: 7 }}>
+          <Ionicons name={titleIcon} size={17} color={colors.primaryDark} />
+          <Text className="text-ink font-black" style={{ fontSize: 18.5 }} numberOfLines={1}>{title}</Text>
         </View>
         <Pressable onPress={onSeeAll} className="flex-row items-center" hitSlop={8} style={{ gap: 2 }}>
-          <Text className="text-primary text-sm font-semibold">{seeAllLabel}</Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.primary} />
+          <Text className="font-bold" style={{ fontSize: 12.5, color: colors.primaryDark }}>{seeAllLabel}</Text>
+          <Ionicons name="chevron-forward" size={14} color={colors.primaryDark} />
         </Pressable>
       </View>
       {isLoading ? (
         horizontal ? (
           <View className="flex-row" style={{ gap: 10 }}>
-            <SkeletonBlock width={160} height={120} borderRadius={16} />
-            <SkeletonBlock width={160} height={120} borderRadius={16} />
+            <SkeletonBlock width={164} height={112} borderRadius={18} />
+            <SkeletonBlock width={164} height={112} borderRadius={18} />
           </View>
         ) : (
           <SkeletonCardRows count={2} />
@@ -127,6 +133,8 @@ function NearbySection<T>({
           keyExtractor={(entry) => keyExtractor(entry.item)}
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={{ marginRight: -14 }}
+          contentContainerStyle={{ paddingRight: 14, paddingBottom: 4 }}
           ItemSeparatorComponent={() => <View style={{ width: 10 }} />}
           renderItem={({ item }) => renderItem(item)}
         />
@@ -143,6 +151,7 @@ function NearbySection<T>({
 
 export default function HomeScreen() {
   const navigation = useNavigation<HomeScreenNavigationProp>();
+  const qc = useQueryClient();
   const profile = useProfileStore((s) => s.profile);
   const userId = useAuthStore((s) => s.session?.user.id);
   const isFocused = useIsFocused();
@@ -150,6 +159,13 @@ export default function HomeScreen() {
   const themePreference = useThemeStore((s) => s.preference);
   const setThemePreference = useThemeStore((s) => s.setPreference);
   const isLightTheme = themePreference === "light" || (themePreference === "system" && colors.background === "#F5F7FA");
+  const profileInitials = (profile?.full_name ?? "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
 
   const [selectedSportId, setSelectedSportId] = useState<string | null>(null);
   const [challengeOpponent, setChallengeOpponent] = useState<SquadListItem | null>(null);
@@ -232,8 +248,15 @@ export default function HomeScreen() {
     ),
     [nearbySquads, userId]
   );
-  const nearbyGroups = useMemo(
-    () => nearbySquads.filter(({ item }) => item.group_type !== "team" || challengeFormatsForSport(item.sports?.name).length === 0),
+  const nearbyClubs = useMemo(
+    () => nearbySquads.filter(({ item }) => item.group_type === "club"),
+    [nearbySquads]
+  );
+  // Plain browse-only listing — unlike nearbyChallengeTeams, this isn't
+  // scoped to teams you can challenge (same unfiltered shape nearbyClubs
+  // already uses for "Clubs near you").
+  const nearbyTeams = useMemo(
+    () => nearbySquads.filter(({ item }) => item.group_type === "team"),
     [nearbySquads]
   );
   const nearbyEvents = useMemo(
@@ -297,9 +320,11 @@ export default function HomeScreen() {
       subtitle: "Top-rated venues, instant booking, zero hassle.",
       cta: "Explore Venues",
       icon: "flash",
-      bgColor: "#0B3B24",
-      accentColor: "#4ADE80",
-      image: require("../../../assets/Slider-images/second_slider_image.png"),
+      bgColor: "#FF5A1F",
+      bgGradient: [...colors.sunset],
+      accentColor: "#0B0B14",
+      textColor: "#0B0B14",
+      art: require("../../../assets/sport-icons/box-cricket-transparent.png"),
     },
     {
       key: "squads",
@@ -307,9 +332,11 @@ export default function HomeScreen() {
       subtitle: "Find your regular crew and never play solo again.",
       cta: "Find Squads",
       icon: "people",
-      bgColor: "#1E3A5F",
-      accentColor: "#7DD3FC",
-      image: require("../../../assets/Slider-images/third_slider_image.png"),
+      bgColor: "#2F5BFF",
+      bgGradient: ["#2F5BFF", "#1A35A8"],
+      accentColor: "#F4F3F0",
+      textColor: "#F4F3F0",
+      art: require("../../../assets/sport-icons/football-transparent.png"),
     },
     {
       key: "challenge-team",
@@ -317,9 +344,11 @@ export default function HomeScreen() {
       subtitle: "Find and challenge teams to play your favourite sports",
       cta: "",
       icon: "people-outline",
-      bgColor: "#FFFFFF",
-      accentColor: colors.primary,
-      image: require("../../../assets/Slider-images/fourth_slider_image.png"),
+      bgColor: "#23233A",
+      bgGradient: ["#2C2C44", "#0B0B14"],
+      accentColor: "#FF5A1F",
+      textColor: "#F4F3F0",
+      art: require("../../../assets/sport-icons/outdoor-cricket-transparent.png"),
     },
     {
       key: "nearby-players",
@@ -327,24 +356,25 @@ export default function HomeScreen() {
       subtitle: "Connect with local players and be part of the community",
       cta: "",
       icon: "people-outline",
-      bgColor: "#FFFFFF",
-      accentColor: colors.primary,
-      image: require("../../../assets/Slider-images/fifth_slider_image.png"),
+      bgColor: "#FFC21A",
+      bgGradient: ["#FFC21A", "#E09A00"],
+      accentColor: "#0B0B14",
+      textColor: "#0B0B14",
+      art: require("../../../assets/sport-icons/tennis-transparent.png"),
     },
   ];
 
   return (
     <View className="flex-1 bg-app">
-      {/* Compact Jazba-style top bar. Existing profile and notification actions stay in place. */}
-      <View
-        style={{
-          paddingTop: insets.top + 12,
-          paddingBottom: 14,
-          paddingHorizontal: 20,
-          backgroundColor: colors.background,
-        }}
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ paddingBottom: 24 }}
+        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
       >
-        <View className="flex-row items-center justify-between" style={{ minHeight: 46 }}>
+      {/* Hero banner (brandbook): one dark rounded band from the top of the
+          screen holding the top bar, the promo carousel and its dots. */}
+      <BrandHeader stripes style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 16 }}>
+        <View className="flex-row items-center justify-between" style={{ minHeight: 40 }}>
           <Pressable
             onPress={() => setThemePreference(isLightTheme ? "dark" : "light")}
             accessibilityRole="switch"
@@ -352,12 +382,12 @@ export default function HomeScreen() {
             accessibilityState={{ checked: isLightTheme }}
             hitSlop={8}
             style={{
-              width: 68,
-              height: 36,
-              borderRadius: 18,
-              backgroundColor: isLightTheme ? "#E6E7E8" : "#34383D",
+              width: 62,
+              height: 34,
+              borderRadius: 17,
+              backgroundColor: isLightTheme ? "#ECEAE4" : "#0B0B14",
               borderWidth: 1,
-              borderColor: isLightTheme ? "#D4D7DA" : "#555B61",
+              borderColor: isLightTheme ? "#D4D2CC" : "#3A3A52",
               justifyContent: "center",
               paddingHorizontal: 3,
               shadowColor: "#000",
@@ -370,8 +400,8 @@ export default function HomeScreen() {
             <Ionicons
               name={isLightTheme ? "sunny" : "moon"}
               size={16}
-              color="#F5B93B"
-              style={{ position: "absolute", left: isLightTheme ? 10 : 41 }}
+              color="#FFC21A"
+              style={{ position: "absolute", left: isLightTheme ? 9 : 38 }}
             />
             <View
               style={{
@@ -391,11 +421,16 @@ export default function HomeScreen() {
             />
           </Pressable>
           <View className="absolute left-0 right-0 items-center" pointerEvents="none">
-            <Text className="text-ink font-extrabold" style={{ fontSize: 22, letterSpacing: -0.4 }}>HitLit</Text>
+            <View className="flex-row items-center" style={{ gap: 6 }}>
+              <BrandMark size={28} />
+              <Text className="text-ink font-black" style={{ fontSize: 22 }}>
+                Hit<Text style={{ color: colors.blaze }}>Lit</Text>
+              </Text>
+            </View>
           </View>
-          <View className="flex-row items-center" style={{ gap: 16 }}>
+          <View className="flex-row items-center" style={{ gap: 10 }}>
             <NotificationBell
-              size={25}
+              size={21}
               color={colors.ink}
               unreadCount={unreadCount}
               onPress={() => navigation.navigate("Notifications")}
@@ -404,41 +439,49 @@ export default function HomeScreen() {
               onPress={() => navigation.navigate("Profile", { screen: "ProfileHome" })}
               hitSlop={8}
               className="items-center justify-center"
-              style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: colors.surfaceRaised, overflow: "hidden" }}
+              style={{ width: 38, height: 38, borderRadius: 19, borderWidth: 2, borderColor: colors.blaze }}
             >
               {profile?.avatar ? (
                 <Image source={{ uri: profile.avatar }} style={{ width: 34, height: 34, borderRadius: 17 }} />
               ) : (
-                <Ionicons name="person" size={18} color={colors.ink} />
+                <LinearGradient
+                  colors={["#2F5BFF", "#6D28D9"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" }}
+                >
+                  {profileInitials ? (
+                    <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 16, color: "#FFFFFF" }}>{profileInitials}</Text>
+                  ) : (
+                    <Ionicons name="person" size={17} color="#FFFFFF" />
+                  )}
+                </LinearGradient>
               )}
             </Pressable>
           </View>
         </View>
-      </View>
-
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ paddingBottom: 24 }}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
-      >
+        <View style={{ marginTop: 14 }}>
+          <PromoCarousel slides={promoSlides} />
+        </View>
+      </BrandHeader>
       <View className="px-3.5" style={{ paddingTop: 20 }}>
-        <PromoCarousel slides={promoSlides} />
 
-        <View className="flex-row items-center mb-3" style={{ gap: 8 }}>
-          <Ionicons name="filter" size={16} color={colors.primary} />
-          <Text className="text-lg font-semibold text-ink">Filter by Sport</Text>
+        <View className="flex-row items-center" style={{ gap: 7, marginBottom: 12 }}>
+          <Ionicons name="filter" size={17} color={colors.primaryDark} />
+          <Text className="text-ink font-black" style={{ fontSize: 18.5 }}>Filter by Sport</Text>
         </View>
         <FlatList
           data={sports ?? []}
           keyExtractor={(s) => s.id}
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 14, paddingBottom: 4 }}
-          className="mb-6"
+          style={{ marginRight: -14, marginBottom: 26 }}
+          contentContainerStyle={{ gap: 8, paddingRight: 14, paddingBottom: 4 }}
           renderItem={({ item }) => (
             <HomeSportTile
               name={item.name}
               width={SPORT_TILE_WIDTH}
+              labelWidth={64}
               selected={selectedSportId === item.id}
               onPress={() => setSelectedSportId((prev) => (prev === item.id ? null : item.id))}
             />
@@ -469,14 +512,14 @@ export default function HomeScreen() {
 
         <NearbySection
           title="Challenge a Team"
-          titleIcon="football"
+          titleIcon="flash"
           data={nearbyChallengeTeams}
           isLoading={squadsLoading}
           emptyIcon="football-outline"
           emptyLabel="No teams for these sports near you yet"
           keyExtractor={(s: SquadListItem) => s.id}
           renderItem={({ item, km }) => (
-            <View style={{ width: VENUE_CARD_WIDTH }}>
+            <View style={{ width: SQUAD_CARD_WIDTH }}>
               <HomeSquadCard
                 squad={item}
                 currentUserId={userId}
@@ -484,7 +527,7 @@ export default function HomeScreen() {
                 distanceLabel={km !== null ? formatDistanceKm(km) : undefined}
                 onChallenge={managedTeams.some((team) => team.id === item.id) ? undefined : () => beginChallenge(item)}
                 challengePending={pendingChallengeReceiverIds.has(item.id)}
-                onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
+                onPress={() => navigation.navigate("SquadDetail", { squadId: item.id, showChallengeCta: true })}
               />
             </View>
           )}
@@ -493,15 +536,15 @@ export default function HomeScreen() {
         />
 
         <NearbySection
-          title="Squads near you"
+          title="Teams near you"
           titleIcon="people"
-          data={nearbyGroups}
+          data={nearbyTeams}
           isLoading={squadsLoading}
           emptyIcon="people-outline"
-          emptyLabel="No squads near you yet"
+          emptyLabel="No teams near you yet"
           keyExtractor={(s: SquadListItem) => s.id}
           renderItem={({ item }) => (
-            <View style={{ width: VENUE_CARD_WIDTH }}>
+            <View style={{ width: SQUAD_CARD_WIDTH }}>
               <HomeSquadCard
                 squad={item}
                 currentUserId={userId}
@@ -510,7 +553,28 @@ export default function HomeScreen() {
               />
             </View>
           )}
-          onSeeAll={() => navigation.navigate("SquadsList", undefined)}
+          onSeeAll={() => navigation.navigate("ExploreTeams", undefined)}
+        />
+
+        <NearbySection
+          title="Clubs near you"
+          titleIcon="people"
+          data={nearbyClubs}
+          isLoading={squadsLoading}
+          emptyIcon="people-outline"
+          emptyLabel="No clubs near you yet"
+          keyExtractor={(s: SquadListItem) => s.id}
+          renderItem={({ item }) => (
+            <View style={{ width: SQUAD_CARD_WIDTH }}>
+              <HomeSquadCard
+                squad={item}
+                currentUserId={userId}
+                myGender={profile?.gender}
+                onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
+              />
+            </View>
+          )}
+          onSeeAll={() => navigation.navigate("ExploreClubs", undefined)}
         />
 
         <NearbySection
@@ -526,7 +590,17 @@ export default function HomeScreen() {
             <HomeGameRowCard
               game={item}
               distanceKm={km}
-              onPress={() => navigation.navigate("GameDetail", { gameId: item.id })}
+              onPress={() => {
+                // Same team-based-or-not split GamesListScreen uses — every
+                // new regular game is team-based, so this is the common case.
+                if (item.number_of_teams != null) {
+                  qc.setQueryData(["game", item.id], toPlaceholderGameDetail(item));
+                  qc.invalidateQueries({ queryKey: ["game", item.id] });
+                  navigation.navigate("TournamentMatches", { gameId: item.id });
+                } else {
+                  navigation.navigate("GameDetail", { gameId: item.id });
+                }
+              }}
             />
           )}
           onSeeAll={() => navigation.navigate("GamesList", undefined)}
@@ -545,7 +619,14 @@ export default function HomeScreen() {
             <HomeGameRowCard
               game={item}
               distanceKm={km}
-              onPress={() => navigation.navigate("GameDetail", { gameId: item.id })}
+              onPress={() => {
+                // Seed the Hub's own query with what this card already has,
+                // so it renders instantly instead of a spinner; invalidate
+                // so the real fetch still runs right behind it.
+                qc.setQueryData(["game", item.id], toPlaceholderGameDetail(item));
+                qc.invalidateQueries({ queryKey: ["game", item.id] });
+                navigation.navigate("TournamentMatches", { gameId: item.id });
+              }}
             />
           )}
           onSeeAll={() => navigation.navigate("GamesList", { gameType: "TOURNAMENT" })}
@@ -560,7 +641,7 @@ export default function HomeScreen() {
           emptyLabel="No events near you yet"
           keyExtractor={(e: EventListItem) => e.id}
           renderItem={({ item }) => (
-            <View style={{ width: VENUE_CARD_WIDTH }}>
+            <View style={{ width: SQUAD_CARD_WIDTH }}>
               <HomeEventCard
                 event={item}
                 currentUserId={userId}
@@ -573,6 +654,8 @@ export default function HomeScreen() {
         />
       </View>
       </ScrollView>
+      {/* Keeps the status bar readable once the banner scrolls away. */}
+      <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top, backgroundColor: colors.header, zIndex: 10 }} />
       <TeamManagerRequiredModal
         visible={managerRequiredVisible}
         onClose={() => { setManagerRequiredVisible(false); setChallengeOpponent(null); }}

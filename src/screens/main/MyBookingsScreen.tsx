@@ -1,4 +1,6 @@
 import { useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
 import {
   View,
   Text,
@@ -6,6 +8,7 @@ import {
   Pressable,
   RefreshControl,
 } from "react-native";
+import { SunsetBackdrop } from "../../components/GradientFill";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -35,15 +38,15 @@ function formatBookingTime(startIso: string, endIso: string): string {
 
 function StatusBadge({ status }: { status: BookingWithCourt["status"] }) {
   const bg =
-    status === "CONFIRMED" ? colors.primaryLight :
+    status === "CONFIRMED" ? "rgba(21,128,61,0.15)" :
     status === "PENDING"   ? "#FEF9C3" :
     status === "CANCELLED" ? colors.dangerLight :
-    status === "COMPLETED" ? "#DBEAFE" : colors.surfaceOverlay;
+    status === "COMPLETED" ? "#E5EBFF" : colors.surfaceOverlay;
   const fg =
-    status === "CONFIRMED" ? colors.primaryDark :
+    status === "CONFIRMED" ? "#15803D" :
     status === "PENDING"   ? "#A16207" :
     status === "CANCELLED" ? colors.danger :
-    status === "COMPLETED" ? "#1D4ED8" : colors.muted;
+    status === "COMPLETED" ? "#2448D6" : colors.muted;
   const icon =
     status === "CONFIRMED" ? "checkmark-circle" :
     status === "PENDING"   ? "hourglass" :
@@ -56,91 +59,43 @@ function StatusBadge({ status }: { status: BookingWithCourt["status"] }) {
     status === "COMPLETED" ? "Completed" : "Expired";
 
   return (
-    <View className="flex-row items-center rounded-full px-2.5 py-1" style={{ backgroundColor: bg, gap: 4 }}>
-      <Ionicons name={icon as React.ComponentProps<typeof Ionicons>["name"]} size={12} color={fg} />
-      <Text className="text-xs font-bold" style={{ color: fg }}>{label}</Text>
+    <View className="flex-row items-center" style={{ backgroundColor: bg, gap: 4, height: 22, paddingHorizontal: 8, borderRadius: 7 }}>
+      <Text className="" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase", color: fg }}>{label}</Text>
     </View>
   );
 }
 
 function BookingCard({ booking }: { booking: BookingWithCourt }) {
-  const sportName = booking.court?.sports?.name ?? "";
-  const photo = getSportImage(sportName);
-  const { icon: watermarkIcon } = getSportIcon(sportName);
-
+  // Brandbook booking card: venue + status, court / date-time rows, then
+  // payment note and the condensed amount.
   return (
-    <View className="rounded-2xl bg-surface mb-3 overflow-hidden" style={{ ...cardShadow, position: "relative" }}>
-      <MaterialCommunityIcons
-        name={watermarkIcon}
-        size={90}
-        color={colors.primary}
-        style={{ position: "absolute", right: -14, bottom: -14, opacity: 0.08 }}
-      />
-      <View className="flex-row p-3">
-        {photo ? (
-          <Image source={photo} style={{ width: 84, height: 108, borderRadius: 14 }} resizeMode="cover" />
-        ) : (
-          <View
-            className="items-center justify-center rounded-2xl"
-            style={{ width: 84, height: 108, backgroundColor: colors.primaryLight }}
-          >
-            <MaterialCommunityIcons name={watermarkIcon} size={32} color={colors.primaryDark} />
-          </View>
-        )}
-
-        <View className="flex-1 ml-3">
-          <View className="flex-row items-start justify-between">
-            <Text className="text-ink font-bold text-base flex-1 mr-2" numberOfLines={1}>
-              {booking.court?.venues?.name ?? "—"}
-            </Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-          </View>
-          <Text className="font-extrabold text-base" style={{ color: colors.primaryDark }}>
-            Rs {booking.total_amount.toLocaleString()}
-          </Text>
-          <View className="flex-row items-center mt-0.5" style={{ gap: 4 }}>
-            <Ionicons name="location" size={12} color={colors.primaryDark} />
-            <Text className="text-muted text-xs" numberOfLines={1}>
-              {booking.court?.name}
-              {booking.court?.venues?.city ? ` · ${booking.court.venues.city}` : ""}
-            </Text>
-          </View>
-
-          <View
-            className="flex-row items-center rounded-lg px-2.5 py-2 mt-2"
-            style={{ backgroundColor: colors.primaryLight, gap: 10 }}
-          >
-            <View className="flex-row items-center" style={{ gap: 4 }}>
-              <Ionicons name="calendar-outline" size={13} color={colors.primaryDark} />
-              <Text className="text-xs font-semibold" style={{ color: colors.primaryDark }}>
-                {formatBookingDate(booking.start_time)}
-              </Text>
-            </View>
-            <View style={{ width: 1, height: 12, backgroundColor: "rgba(0,0,0,0.12)" }} />
-            <View className="flex-row items-center flex-1" style={{ gap: 4 }}>
-              <Ionicons name="time-outline" size={13} color={colors.primaryDark} />
-              <Text className="text-xs font-semibold" style={{ color: colors.primaryDark }} numberOfLines={1}>
-                {formatBookingTime(booking.start_time, booking.end_time)}
-              </Text>
-            </View>
-          </View>
-
-          <View className="flex-row items-center mt-2" style={{ gap: 6 }}>
-            <StatusBadge status={booking.status} />
-            {booking.payment_status === "unpaid" &&
-              (booking.status === "CONFIRMED" || booking.status === "PENDING") && (
-                <View
-                  className="flex-row items-center rounded-full px-2.5 py-1"
-                  style={{ backgroundColor: colors.warningLight, gap: 4 }}
-                >
-                  <Ionicons name="card-outline" size={12} color="#B45309" />
-                  <Text className="text-xs font-bold" style={{ color: "#B45309" }}>
-                    Pay at venue
-                  </Text>
-                </View>
-              )}
-          </View>
-        </View>
+    <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 14, marginBottom: 10 }}>
+      <View className="flex-row items-center" style={{ gap: 8 }}>
+        <Text className="text-ink font-bold flex-1" style={{ fontSize: 14 }} numberOfLines={1}>
+          {booking.court?.venues?.name ?? "—"}
+        </Text>
+        <StatusBadge status={booking.status} />
+      </View>
+      <View className="flex-row items-center" style={{ gap: 5, marginTop: 6 }}>
+        <Ionicons name="location-outline" size={12} color={colors.muted} />
+        <Text className="text-muted flex-1" style={{ fontSize: 11.5 }} numberOfLines={1}>
+          {booking.court?.name}
+          {booking.court?.sports?.name ? ` · ${booking.court.sports.name}` : ""}
+          {booking.court?.venues?.city ? ` · ${booking.court.venues.city}` : ""}
+        </Text>
+      </View>
+      <View className="flex-row items-center" style={{ gap: 5, marginTop: 3 }}>
+        <Ionicons name="calendar-outline" size={12} color={colors.muted} />
+        <Text className="text-muted" style={{ fontSize: 11.5 }}>{formatBookingDate(booking.start_time)} ·</Text>
+        <Ionicons name="time-outline" size={12} color={colors.muted} />
+        <Text className="text-muted flex-1" style={{ fontSize: 11.5 }} numberOfLines={1}>{formatBookingTime(booking.start_time, booking.end_time)}</Text>
+      </View>
+      <View className="flex-row items-center" style={{ marginTop: 10, gap: 5 }}>
+        <Ionicons name="card-outline" size={12} color={colors.muted} />
+        <Text className="text-muted flex-1" style={{ fontSize: 11.5 }}>
+          {booking.payment_status === "unpaid" && (booking.status === "CONFIRMED" || booking.status === "PENDING") ? "Pay at venue" : booking.payment_status === "unpaid" ? "Unpaid" : "Paid"}
+        </Text>
+        <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 19 }}>Rs {booking.total_amount.toLocaleString()}</Text>
       </View>
     </View>
   );
@@ -165,7 +120,7 @@ export default function MyBookingsScreen() {
   return (
     <View className="flex-1 bg-app">
       {/* Hero header */}
-      <View
+      <BrandHeader
         style={{ backgroundColor: colors.primaryLight, paddingTop: insets.top + 16, paddingBottom: 20, overflow: "hidden", position: "relative" }}
       >
         <MaterialCommunityIcons
@@ -175,21 +130,15 @@ export default function MyBookingsScreen() {
           style={{ position: "absolute", right: -20, top: -10, opacity: 0.16 }}
         />
         <View className="px-4 flex-row items-center">
-          <Pressable
-            onPress={() => navigation.goBack()}
-            className="items-center justify-center rounded-full bg-surface mr-3"
-            style={{ width: 40, height: 40, ...cardShadow }}
-          >
-            <Ionicons name="arrow-back" size={20} color={colors.ink} />
-          </Pressable>
+          <BrandIconButton onPress={() => navigation.goBack()} />
           <View className="flex-1">
-            <Text className="text-ink font-extrabold" style={{ fontSize: 22 }} numberOfLines={1}>
+            <Text className="text-ink font-black" style={{ fontSize: 23 }} numberOfLines={1}>
               My Bookings
             </Text>
             <Text className="text-muted text-sm mt-0.5">View and manage bookings</Text>
           </View>
         </View>
-      </View>
+      </BrandHeader>
 
       {/* Tabs */}
       <View className="mx-4 mt-4 mb-3 flex-row" style={{ gap: 10 }}>
@@ -208,6 +157,7 @@ export default function MyBookingsScreen() {
                 ...(active ? cardShadow : null),
               }}
             >
+              {active ? <SunsetBackdrop radius={999} /> : null}
               <Ionicons
                 name={t === "upcoming" ? "calendar-outline" : "time-outline"}
                 size={16}

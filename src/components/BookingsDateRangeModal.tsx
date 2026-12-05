@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
+import BrandHeader from "./BrandHeader";
 import { View, Text, Pressable, Modal, StatusBar } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { Calendar, type DateData } from "react-native-calendars";
 import { colors } from "../constants/theme";
-import GradientFill from "./GradientFill";
+import { BrandButton, BrandSheet } from "./BrandForm";
 import { toLocalDateStr } from "../lib/slots";
 
 export type DateSelection = { start: string; end: string };
@@ -29,7 +30,7 @@ function buildMarkedDates(start: string | null, end: string | null): Record<stri
   const [s, realEnd] = start <= e ? [start, e] : [e, start];
 
   if (s === realEnd) {
-    marks[s] = { startingDay: true, endingDay: true, color: colors.primary, textColor: "white" };
+    marks[s] = { startingDay: true, endingDay: true, color: colors.primary, textColor: colors.onPrimary };
     return marks;
   }
 
@@ -41,7 +42,7 @@ function buildMarkedDates(start: string | null, end: string | null): Record<stri
       startingDay: isStart,
       endingDay: isEnd,
       color: isStart || isEnd ? colors.primary : colors.primaryLight,
-      textColor: isStart || isEnd ? "white" : colors.ink,
+      textColor: isStart || isEnd ? colors.onPrimary : colors.primaryDark,
     };
     cursor = addDays(cursor, 1);
   }
@@ -112,53 +113,40 @@ export default function BookingsDateRangeModal({
   const rangeLabel = !start ? "No date selected" : start === (end ?? start) ? formatShort(start) : `${formatShort(start)} – ${formatShort(end ?? start)}`;
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <StatusBar barStyle="light-content" />
-      <View className="flex-1 bg-gray-100">
-        <GradientFill style={{ paddingTop: insets.top + 12, paddingBottom: 20, paddingHorizontal: 20 }}>
-          <View className="flex-row items-center justify-between mb-5">
-            <Pressable onPress={onClose} hitSlop={10}>
-              <Ionicons name="close" size={24} color="white" />
-            </Pressable>
-            <View className="flex-row items-center" style={{ gap: 18 }}>
-              {onClear && start && (
-                <Pressable onPress={onClear} hitSlop={10}>
-                  <Text className="text-jazba-white font-semibold text-sm" style={{ opacity: 0.85 }}>
-                    Clear
-                  </Text>
-                </Pressable>
-              )}
-              <Pressable onPress={handleSave} hitSlop={10}>
-                <Text className="text-jazba-white font-bold text-sm">SAVE</Text>
-              </Pressable>
-            </View>
-          </View>
-          <Text className="text-jazba-white/80 text-xs font-semibold" style={{ letterSpacing: 1 }}>
-            SELECTED {start && start !== (end ?? start) ? "RANGE" : "DAY"}
-          </Text>
-          <Text className="text-jazba-white font-bold text-3xl mt-1">{rangeLabel}</Text>
-        </GradientFill>
-
-        <Calendar
-          current={start ?? toLocalDateStr(new Date())}
-          markingType="period"
-          markedDates={markedDates}
-          onDayPress={handleDayPress}
-          theme={{
-            todayTextColor: colors.primary,
-            arrowColor: colors.primary,
-            monthTextColor: colors.ink,
-            textMonthFontWeight: "700",
-            textMonthFontSize: 15,
-            textDayFontSize: 14,
-            textDayHeaderFontSize: 12,
-            textSectionTitleColor: colors.muted,
-            dayTextColor: colors.ink,
-            textDisabledColor: colors.border,
-          }}
-          style={{ paddingBottom: 20 }}
-        />
-      </View>
-    </Modal>
+    <BrandSheet
+      visible={visible}
+      onClose={onClose}
+      title="Select Dates"
+      subtitle={`${start && start !== (end ?? start) ? "Range" : "Day"} · ${rangeLabel}`}
+      footer={
+        <View className="flex-row" style={{ gap: 8 }}>
+          {onClear ? <BrandButton label="Clear" kind="out" onPress={onClear} disabled={!start} style={{ flex: 1 }} /> : null}
+          <BrandButton label="Save" onPress={handleSave} style={{ flex: 1 }} />
+        </View>
+      }
+    >
+      <Calendar
+        current={start ?? toLocalDateStr(new Date())}
+        markingType="period"
+        markedDates={markedDates}
+        onDayPress={handleDayPress}
+        theme={{
+          calendarBackground: "transparent",
+          todayTextColor: colors.primaryDark,
+          arrowColor: colors.ink,
+          monthTextColor: colors.ink,
+          textMonthFontFamily: "BarlowCondensed-BlackItalic",
+          textMonthFontSize: 20,
+          textDayFontFamily: "Inter-Bold",
+          textDayFontSize: 12.5,
+          textDayHeaderFontFamily: "Inter-Bold",
+          textDayHeaderFontSize: 10,
+          textSectionTitleColor: colors.muted,
+          dayTextColor: colors.ink,
+          textDisabledColor: colors.border,
+        }}
+        style={{ paddingBottom: 8 }}
+      />
+    </BrandSheet>
   );
 }

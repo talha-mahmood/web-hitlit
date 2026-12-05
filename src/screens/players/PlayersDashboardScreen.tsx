@@ -1,4 +1,6 @@
 import { View, Text } from "react-native";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -16,15 +18,13 @@ export default function PlayersDashboardScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      <View
-        className="flex-row items-center px-4 pb-4 border-b border-border bg-surface"
+      <BrandHeader
+        className="flex-row items-center px-4 pb-4"
         style={{ paddingTop: insets.top + 16 }}
       >
-        <Bouncy onPress={() => navigation.goBack()} scaleTo={0.85} className="mr-3 p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Bouncy>
-        <Text className="text-base font-bold text-ink flex-1">Players Dashboard</Text>
-      </View>
+        <BrandIconButton onPress={() => navigation.goBack()} />
+        <Text className="text-ink flex-1 font-black" style={{ fontSize: 23 }}>Players Dashboard</Text>
+      </BrandHeader>
 
       <PlayersDashboardContent
         onPressPlayer={(userId) => navigation.navigate("PlayerProfile", { userId })}

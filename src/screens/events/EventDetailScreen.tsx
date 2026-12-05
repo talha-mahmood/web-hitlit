@@ -1,5 +1,14 @@
+// Event Hub — same tabbed-hub pattern as Game/Tournament's own details
+// screens (HOME everyone, MANAGE host-only, omitted entirely for non-hosts
+// rather than relabeled, since there's no non-host alternative content for
+// that slot). Route name/params are unchanged ("EventDetail", { eventId }).
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandGameTile } from "../../components/BrandSportVisual";
+import { BrandPill } from "../../components/HomeWideCards";
+import { BrandButton } from "../../components/BrandForm";
 import { useState } from "react";
-import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, RefreshControl } from "react-native";
+import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, RefreshControl, Modal, Switch } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -17,69 +26,82 @@ import {
   useRemoveMember,
   useSetEventJoinBlocked,
   useSetMemberHost,
+  useUpdateEvent,
 } from "../../hooks/useEvents";
+import {
+  useCreateEventInvite,
+  useMyPendingEventInvite,
+  useAcceptEventInvite,
+  useDeclineEventInvite,
+} from "../../hooks/useInvites";
 import { useEventChatUnreadCount } from "../../hooks/useEventMessages";
 import { useAuthStore } from "../../store/authStore";
 import { useProfileStore } from "../../store/profileStore";
 import { colors, primaryButtonShadow, cardShadow } from "../../constants/theme";
+import { GENDER_COLORS } from "../../lib/badgeColors";
 import GradientFill from "../../components/GradientFill";
+import { PillRow } from "../../components/GameFormControls";
 import type { CommunityStackParamList } from "../../navigation/CommunityStackNavigator";
 import EventJoinRequestModal from "../../components/EventJoinRequestModal";
+import InviteUsersModal from "../../components/InviteUsersModal";
+import LocationMapPicker from "../../components/LocationMapPicker";
+import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import ChatIcon from "../../components/ChatIcon";
-import BlinkingEyeIcon from "../../components/BlinkingEyeIcon";
-import WaveDivider from "../../components/WaveDivider";
 import { SkeletonDetailHeader } from "../../components/Skeleton";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { addMinutesWithOverflow, addDays, diffHours } from "../../lib/gameFormHelpers";
+import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
+import { hasEventEnded } from "../../lib/api/events";
+import { useDismissedInvites } from "../../lib/useDismissedInvites";
 
 type DetailRoute = RouteProp<CommunityStackParamList, "EventDetail">;
 type Nav = NativeStackNavigationProp<CommunityStackParamList, "EventDetail">;
 
-// ── sub-components ────────────────────────────────────────────────────────────
-// Same shell as SquadDetailScreen's InfoRow — icon in a light-green circle,
-// optional colored pill for the value.
+const HUB_TABS = ["HOME", "MANAGE"] as const;
+type HubTab = (typeof HUB_TABS)[number];
 
-function InfoRow({
-  icon,
-  label,
-  value,
-  action,
-  pillColor,
-  divider = true,
-}: {
-  icon: React.ComponentProps<typeof Ionicons>["name"];
-  label: string;
-  value: string;
-  action?: React.ReactNode;
-  pillColor?: string;
-  divider?: boolean;
-}) {
+// ── shared pieces ───────────────────────────────────────────────────────────
+
+function HubTabBar({ tabs, active, onChange }: { tabs: readonly HubTab[]; active: HubTab; onChange: (t: HubTab) => void }) {
+  // Brandbook: tabs inside the dark header.
   return (
-    <View
-      className="flex-row items-center py-3"
-      style={{ gap: 12, borderBottomWidth: divider ? 1 : 0, borderBottomColor: colors.border }}
-    >
-      <View className="items-center justify-center rounded-full" style={{ width: 36, height: 36, backgroundColor: colors.primaryLight }}>
-        <Ionicons name={icon} size={17} color={colors.primaryDark} />
-      </View>
-      <View className="flex-1">
-        <Text className="text-muted text-xs">{label}</Text>
-        {pillColor ? (
-          pillColor === colors.primary ? (
-            <GradientFill style={{ alignSelf: "flex-start", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, marginTop: 4 }}>
-              <Text style={{ color: "white", fontSize: 12, fontWeight: "700" }}>{value}</Text>
-            </GradientFill>
-          ) : (
-            <View style={{ backgroundColor: pillColor, alignSelf: "flex-start", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, marginTop: 4 }}>
-              <Text style={{ color: "white", fontSize: 12, fontWeight: "700" }}>{value}</Text>
-            </View>
-          )
-        ) : (
-          <Text className="text-ink text-sm font-medium mt-0.5">{value}</Text>
-        )}
-      </View>
-      {action}
+    <View className="flex-row" style={{ marginTop: 16, marginHorizontal: -16, paddingHorizontal: 16, gap: 18, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
+      {tabs.map((t) => {
+        const isActive = t === active;
+        return (
+          <Pressable key={t} onPress={() => onChange(t)} style={{ paddingTop: 13 }}>
+            <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15, color: isActive ? "#FFFFFF" : "rgba(255,255,255,0.5)", letterSpacing: 1.4, textTransform: "uppercase" }}>{t}</Text>
+            <View style={{ height: 3, marginTop: 10, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
+          </Pressable>
+        );
+      })}
     </View>
   );
+}
+
+function HubLoading() {
+  return (
+    <View className="flex-1 items-center justify-center" style={{ backgroundColor: colors.surface }}>
+      <ActivityIndicator color={colors.primary} />
+    </View>
+  );
+}
+
+// start_time/event_date are DATE/TIME columns, display-only — same
+// formatter TournamentHubScreen uses for its own date range.
+function formatDateOnly(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" });
+}
+
+// start_time is a TIME column ('HH:MM:SS'), combine with event_date for
+// display — same formatter TournamentHubScreen uses for its own game/
+// tournament time range.
+function formatTime(dateStr: string, timeStr: string): string {
+  return new Date(`${dateStr}T${timeStr}+05:00`).toLocaleTimeString("en-PK", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
 }
 
 function MemberAvatar({
@@ -175,12 +197,12 @@ function EventPendingRequestRow({
             {location ?? "Location not set"}
           </Text>
         </View>
-        <Pressable onPress={onReject} disabled={disabled} className="border border-border rounded-lg px-3 py-1.5">
-          <Text className="text-muted text-xs font-semibold">Reject</Text>
+        <Pressable onPress={onReject} disabled={disabled} className="border border-border rounded-[10px] px-3 py-1.5">
+          <Text className="text-muted" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase" }}>Reject</Text>
         </Pressable>
         <Pressable onPress={onApprove} disabled={disabled}>
-          <GradientFill className="rounded-lg px-3 py-1.5">
-            <Text className="text-jazba-white text-xs font-semibold">Approve</Text>
+          <GradientFill className="rounded-[10px] px-3 py-1.5">
+            <Text className="text-jazba-white" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase" }}>Approve</Text>
           </GradientFill>
         </Pressable>
       </View>
@@ -188,68 +210,178 @@ function EventPendingRequestRow({
   );
 }
 
-// ── screen ────────────────────────────────────────────────────────────────────
+// Shared by both tabs — each fetches it independently (same cached query
+// key), same pattern TournamentHubScreen/GameHubScreen's tabs already use.
+function InfoRowB({ icon, title, sub, subColor, onPress, right, first }: { icon: keyof typeof Ionicons.glyphMap; title: string; sub?: string | null; subColor?: string; onPress?: () => void; right?: React.ReactNode; first?: boolean }) {
+  return (
+    <Pressable
+      disabled={!onPress}
+      onPress={onPress}
+      className="flex-row items-center"
+      style={{ gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: colors.border }}
+    >
+      <View className="items-center justify-center" style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.primaryLight }}>
+        <Ionicons name={icon} size={17} color={colors.primaryDark} />
+      </View>
+      <View className="flex-1">
+        <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>{title}</Text>
+        {sub ? <Text style={{ fontSize: 11.5, marginTop: 1, color: subColor ?? colors.muted }} numberOfLines={1}>{sub}</Text> : null}
+      </View>
+      {right}
+    </Pressable>
+  );
+}
 
-export default function EventDetailScreen() {
-  const { params } = useRoute<DetailRoute>();
-  const navigation = useNavigation<Nav>();
-  const insets = useSafeAreaInsets();
+function useEventCore(eventId: string) {
   const userId = useAuthStore((s) => s.session?.user.id);
+  const { data: event, isLoading, error, refetch, isRefetching } = useEventDetail(eventId);
+  const isOwner = !!event && event.event_owner_id === userId;
+  const myMemberRecord = userId && event ? event.event_members.find((m) => m.user_id === userId && m.status === "ACTIVE") : null;
+  const isHost = myMemberRecord?.role === "host";
+  const canManage = isOwner || isHost;
+  const hasJoined = !!myMemberRecord;
+  return { userId, event, isLoading, error, refetch, isRefetching, isOwner, isHost, canManage, hasJoined };
+}
+
+// ── HOME ─────────────────────────────────────────────────────────────────────
+
+function EventHomeTab({ eventId }: { eventId: string }) {
+  const navigation = useNavigation<Nav>();
+  const core = useEventCore(eventId);
+  const { userId, isOwner, canManage, hasJoined } = core;
   const myGender = useProfileStore((s) => s.profile?.gender);
   const [codeCopied, setCodeCopied] = useState(false);
   const [showJoinModal, setShowJoinModal] = useState(false);
-  const [detailsExpanded, setDetailsExpanded] = useState(false);
-
-  const { data: event, isLoading, error, refetch, isRefetching } = useEventDetail(params.eventId);
-  const { data: chatUnreadCount } = useEventChatUnreadCount(event?.id, userId);
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [locationModalVisible, setLocationModalVisible] = useState(false);
+  const [confirmingLocation, setConfirmingLocation] = useState(false);
+  const [genderPickerVisible, setGenderPickerVisible] = useState(false);
+  const [timePickerVisible, setTimePickerVisible] = useState(false);
   const joinEvent = useJoinEvent();
   const leaveEvent = useLeaveEvent();
-  const disbandEvent = useDisbandEvent();
-  const approveMember = useApproveMember(params.eventId);
-  const rejectMember = useRejectMember(params.eventId);
-  const removeMember = useRemoveMember(params.eventId);
-  const setMemberHost = useSetMemberHost(params.eventId);
-  const setJoinBlocked = useSetEventJoinBlocked();
+  const updateEvent = useUpdateEvent();
+  const { data: myEventInvite } = useMyPendingEventInvite(eventId, userId);
+  const { isDismissed: isInviteDismissed, dismiss: dismissInvite } = useDismissedInvites();
+  const createInvite = useCreateEventInvite(eventId);
+  const acceptInvite = useAcceptEventInvite(eventId);
+  const declineInvite = useDeclineEventInvite(eventId);
 
-  if (isLoading) {
+  if (core.isLoading) {
     return (
       <View className="flex-1 bg-app px-4 pt-4">
         <SkeletonDetailHeader />
       </View>
     );
   }
+  const { event } = core;
+  if (core.error || !event) return null;
 
-  if (error || !event) {
-    return (
-      <View className="flex-1 bg-app items-center justify-center px-6">
-        <Text className="text-ink font-semibold text-base mb-2">Event not found</Text>
-        <Pressable onPress={() => navigation.goBack()}>
-          <Text className="text-primary font-medium">Go back</Text>
-        </Pressable>
-      </View>
-    );
-  }
-
-  const activeMembers = event.event_members.filter((m) => m.status === "ACTIVE");
-  // Owner-closed via "Block New Join Requests" — events have no capacity
-  // field, so this is the only way an event can be "closed".
-  const isClosedToJoins = event.join_requests_blocked;
-
-  const isOwner = event.event_owner_id === userId;
-  const myMemberRecord = userId ? event.event_members.find((m) => m.user_id === userId && m.status === "ACTIVE") : null;
-  // A promoted host — same authority as the owner everywhere below, enforced
-  // server-side by RLS policies that accept either event_owner_id or an
-  // ACTIVE event_members row with role='host'.
-  const isHost = myMemberRecord?.role === "host";
-  const canManage = isOwner || isHost;
   const myPendingRecord = userId ? event.event_members.find((m) => m.user_id === userId && m.status === "PENDING") : null;
-  const hasJoined = !!myMemberRecord;
   const hasRequested = !!myPendingRecord;
-  // A Male Only/Female Only event can't be joined by someone who doesn't
-  // match — enforced server-side too (event_members RLS), this just shows
-  // why up front instead of letting them tap Request to Join and hit an error.
-  const isGenderRestricted = event.gender !== "mixed" && (!myGender || myGender !== event.gender) && !hasJoined && !hasRequested;
-  const pendingRequests = event.event_members.filter((m) => m.status === "PENDING");
+  const isClosedToJoins = event.join_requests_blocked;
+  const myGenderRestricted = event.gender !== "mixed" && (!myGender || myGender !== event.gender) && !hasJoined && !hasRequested;
+  const dateRange =
+    event.end_date && event.end_date !== event.event_date
+      ? `${formatDateOnly(event.event_date)} – ${formatDateOnly(event.end_date)}`
+      : formatDateOnly(event.event_date);
+  const activeMembers = event.event_members.filter((m) => m.status === "ACTIVE");
+  const genderLabel = event.gender === "male" ? "Male Only" : event.gender === "female" ? "Female Only" : "Select Gender";
+  const genderPillColor = event.gender === "male" ? GENDER_COLORS.male : event.gender === "female" ? GENDER_COLORS.female : canManage ? colors.primary : colors.muted;
+  const isBusy = joinEvent.isPending || leaveEvent.isPending;
+
+  const buildUpdateBase = () => ({
+    eventId: event.id,
+    name: event.name,
+    eventType: event.event_type,
+    location: event.location ?? "",
+    description: event.description ?? "",
+    gender: event.gender,
+    eventDate: event.event_date,
+    startTime: event.start_time,
+    endDate: event.end_date,
+    endTime: event.end_time,
+    dailyHours: event.daily_hours,
+  });
+
+  const handleConfirmMapLocation = async (lat: number, lng: number) => {
+    setConfirmingLocation(true);
+    try {
+      const label = await reverseGeocodeViaNominatim(lat, lng);
+      updateEvent.mutate({ ...buildUpdateBase(), location: label });
+      setLocationModalVisible(false);
+    } catch (err) {
+      Alert.alert("Error", getFriendlyErrorMessage(err, "Could not look up an address for this location."));
+    } finally {
+      setConfirmingLocation(false);
+    }
+  };
+
+  const handleSaveGender = (gender: typeof event.gender) => {
+    updateEvent.mutate({ ...buildUpdateBase(), gender });
+    setGenderPickerVisible(false);
+  };
+
+  // daily_hours stays null until the host actually goes through "Select
+  // Time" — the simplified Host Event popup never collects a real daily
+  // time, just a silent default, so there's no real value to show here
+  // until the host deliberately sets one. Same convention as
+  // TournamentHubScreen's timeNotSet.
+  const timeNotSet = event.daily_hours == null;
+  const timeLine = `${formatTime(event.event_date, event.start_time)} – ${formatTime(event.event_date, event.end_time)}`;
+  // Same "ended" rule GameDetailScreen/TournamentHubScreen compute for
+  // games/tournaments — events have no separate status value either, so
+  // it's derived purely from event_date/end_date/end_time.
+  const hasEnded = hasEventEnded(event.event_date, event.end_date, event.end_time);
+
+  const handleSaveTime = (startTime: string, endTime: string) => {
+    // The wheel picker now collects a real End Time directly, so it's
+    // always saved as-is — no more forcing a multi-day event's end_time to
+    // 23:59:59 and discarding whatever the host actually picked. Only the
+    // overall end_date needs figuring out: an event already spanning
+    // several calendar days (end_date set at creation) keeps that last
+    // day; a single-day one only moves to the next day if the picked
+    // Start→End window itself crosses midnight.
+    const dailyHours = diffHours(startTime, endTime);
+    const dayEnd = addMinutesWithOverflow(startTime, dailyHours * 60);
+    const isMultiDay = !!event.end_date && event.end_date !== event.event_date;
+    const endDateValue = isMultiDay ? event.end_date : dayEnd.daysOverflow > 0 ? addDays(event.event_date, dayEnd.daysOverflow) : null;
+    updateEvent.mutate({
+      ...buildUpdateBase(),
+      startTime: `${startTime}:00`,
+      endTime: `${endTime}:00`,
+      endDate: endDateValue,
+      dailyHours,
+    });
+    setTimePickerVisible(false);
+  };
+
+  const handleCopyEventCode = async () => {
+    await Clipboard.setStringAsync(event.event_code);
+    setCodeCopied(true);
+    setTimeout(() => setCodeCopied(false), 1500);
+  };
+
+  const handleAcceptInvite = () => {
+    if (!myEventInvite) return;
+    acceptInvite.mutate(myEventInvite.id, {
+      onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not accept invite.")),
+    });
+  };
+
+  const handleDeclineInvite = () => {
+    if (!myEventInvite) return;
+    Alert.alert("Decline Invite", `Decline the invite to "${event.name}"?`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Decline",
+        style: "destructive",
+        onPress: () =>
+          declineInvite.mutate(myEventInvite.id, {
+            onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not decline invite.")),
+          }),
+      },
+    ]);
+  };
 
   const handleJoin = () => {
     if (!userId) return;
@@ -260,33 +392,7 @@ export default function EventDetailScreen() {
     if (!userId) return;
     joinEvent.mutate(
       { eventId: event.id, userId, location },
-      {
-        onSuccess: () => setShowJoinModal(false),
-        onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request. Try again.")),
-      }
-    );
-  };
-
-  const handleToggleJoinBlocked = () => {
-    const nextBlocked = !event.join_requests_blocked;
-    Alert.alert(
-      nextBlocked ? "Block New Join Requests?" : "Unblock New Join Requests?",
-      nextBlocked
-        ? "No one will be able to request to join this event until you unblock it."
-        : "Players will be able to request to join this event again.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: nextBlocked ? "Block" : "Unblock",
-          style: nextBlocked ? "destructive" : "default",
-          onPress: () => {
-            setJoinBlocked.mutate(
-              { eventId: event.id, blocked: nextBlocked },
-              { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not update this setting. Try again.")) }
-            );
-          },
-        },
-      ]
+      { onSuccess: () => setShowJoinModal(false), onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request. Try again.")) }
     );
   };
 
@@ -294,16 +400,7 @@ export default function EventDetailScreen() {
     if (!userId) return;
     Alert.alert("Leave Event", "Are you sure you want to leave?", [
       { text: "Stay", style: "cancel" },
-      {
-        text: "Leave",
-        style: "destructive",
-        onPress: () => {
-          leaveEvent.mutate(
-            { eventId: event.id, userId },
-            { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not leave. Try again.")) }
-          );
-        },
-      },
+      { text: "Leave", style: "destructive", onPress: () => leaveEvent.mutate({ eventId: event.id, userId }, { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not leave. Try again.")) }) },
     ]);
   };
 
@@ -311,77 +408,347 @@ export default function EventDetailScreen() {
     if (!userId) return;
     Alert.alert("Cancel Request", "Withdraw your request to join this event?", [
       { text: "Keep Request", style: "cancel" },
-      {
-        text: "Withdraw",
-        style: "destructive",
-        onPress: () => {
-          leaveEvent.mutate(
-            { eventId: event.id, userId },
-            { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not withdraw. Try again.")) }
-          );
-        },
-      },
+      { text: "Withdraw", style: "destructive", onPress: () => leaveEvent.mutate({ eventId: event.id, userId }, { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not withdraw. Try again.")) }) },
     ]);
   };
 
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.background }}
+      contentContainerStyle={{ paddingBottom: hasJoined ? 40 : 120 }}
+      refreshControl={<RefreshControl refreshing={core.isRefetching} onRefresh={core.refetch} />}
+    >
+
+      {myEventInvite && !isInviteDismissed(myEventInvite.id) && (
+        <View className="mx-5 mt-5 bg-blue-50 border border-blue-200 rounded-2xl p-4">
+          <View className="flex-row items-start">
+            <Text className="text-ink font-semibold text-sm mb-1 flex-1 pr-2">
+              {myEventInvite.profiles?.full_name ?? "The host"} invited you to this event
+            </Text>
+            <Pressable onPress={() => dismissInvite(myEventInvite.id)} hitSlop={8} className="-mt-1 -mr-1 p-1">
+              <Ionicons name="close" size={18} color={colors.muted} />
+            </Pressable>
+          </View>
+          <Text className="text-muted text-xs mb-3">Accept to join instantly — no approval needed.</Text>
+          <View className="flex-row" style={{ gap: 8 }}>
+            <Pressable
+              onPress={handleDeclineInvite}
+              disabled={declineInvite.isPending || acceptInvite.isPending}
+              className="flex-1 border border-danger rounded-lg py-2.5 items-center"
+            >
+              <Text className="text-danger font-semibold text-sm">Decline</Text>
+            </Pressable>
+            <Pressable
+              onPress={handleAcceptInvite}
+              disabled={declineInvite.isPending || acceptInvite.isPending}
+              className="flex-1"
+            >
+              <GradientFill className="rounded-lg py-2.5 items-center">
+                {acceptInvite.isPending ? (
+                  <ActivityIndicator size="small" color="white" />
+                ) : (
+                  <Text className="text-jazba-white font-semibold text-sm">Accept</Text>
+                )}
+              </GradientFill>
+            </Pressable>
+          </View>
+        </View>
+      )}
+
+      <View className="px-3.5" style={{ paddingTop: 20 }}>
+        <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, overflow: "hidden" }}>
+          <InfoRowB
+            first
+            icon="calendar-outline"
+            title={dateRange}
+            sub={timeNotSet ? (canManage ? "Select Time" : null) : timeLine}
+            subColor={timeNotSet ? colors.primaryDark : undefined}
+            onPress={canManage ? () => setTimePickerVisible(true) : undefined}
+          />
+          {(event.location || canManage) && (
+            <InfoRowB
+              icon="location-outline"
+              title={event.location || "Set Location"}
+              onPress={canManage ? () => setLocationModalVisible(true) : undefined}
+            />
+          )}
+          {(event.gender !== "mixed" || canManage) && (
+            <InfoRowB icon="people-outline" title="Open To" sub={genderLabel} onPress={canManage ? () => setGenderPickerVisible(true) : undefined} />
+          )}
+          {(isOwner || hasJoined) && (
+            <InfoRowB
+              icon="copy-outline"
+              title="Event ID"
+              sub={event.event_code}
+              right={
+                <Pressable onPress={handleCopyEventCode} hitSlop={8}>
+                  <BrandPill label={codeCopied ? "Copied" : "Copy"} kind="soft" />
+                </Pressable>
+              }
+            />
+          )}
+        </View>
+      </View>
+
+      {!!event.description && (
+        <View className="px-3.5 mt-6">
+          <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 14 }}>
+            <Text className="text-ink font-black" style={{ fontSize: 17 }}>About this event</Text>
+            <Text className="text-ink mt-1.5" style={{ fontSize: 13, lineHeight: 19 }}>{event.description}</Text>
+          </View>
+        </View>
+      )}
+
+      <View className="px-3.5 mt-6">
+        <View className="flex-row items-center mb-3" style={{ gap: 7 }}>
+          <Ionicons name="people" size={17} color={colors.primaryDark} />
+          <Text className="text-ink font-black flex-1" style={{ fontSize: 18.5 }}>Members · {activeMembers.length}</Text>
+        </View>
+        <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, overflow: "hidden" }}>
+          {activeMembers.map((m, i) => {
+            const nm = m.profiles?.full_name ?? "Member";
+            const ini = nm.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
+            const role = m.user_id === event.event_owner_id ? "Host" : m.role === "host" ? "Co-host" : null;
+            return (
+              <Pressable
+                key={m.id}
+                onPress={() => navigation.navigate("PlayerProfile", { userId: m.user_id })}
+                className="flex-row items-center"
+                style={{ gap: 11, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}
+              >
+                {m.profiles?.avatar ? (
+                  <Image source={{ uri: m.profiles.avatar }} style={{ width: 38, height: 38, borderRadius: 19 }} />
+                ) : (
+                  <View className="items-center justify-center" style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: ["#2F5BFF", "#C2370A", "#15803D", "#6D28D9", "#B45309", "#0369A1", "#BE185D"][nm.length % 7] }}>
+                    <Text style={{ color: "#FFFFFF", fontSize: 12 }} className="font-extrabold">{ini}</Text>
+                  </View>
+                )}
+                <View className="flex-1">
+                  <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>{nm}</Text>
+                  {role ? <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }}>{role}</Text> : null}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+        {(isOwner || hasJoined) && !hasEnded && (
+          <BrandButton label="Invite" kind="out" icon="person-add-outline" onPress={() => setShowInviteModal(true)} style={{ marginTop: 12 }} />
+        )}
+      </View>
+
+      {hasJoined && !isOwner && (
+        <View className="px-3.5 mt-4">
+          {leaveEvent.isPending ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : (
+            <BrandButton label="Leave Event" kind="dan" onPress={handleLeave} />
+          )}
+        </View>
+      )}
+
+      {!hasJoined && (
+        <View className="px-3.5 mt-6">
+          {isBusy ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : hasRequested ? (
+            <View style={{ gap: 8 }}>
+              <BrandButton label="Request Sent — Awaiting Host Approval" kind="soft" disabled />
+              <BrandButton label="Cancel Request" kind="dan" onPress={handleCancelRequest} />
+            </View>
+          ) : hasEnded ? (
+            <BrandButton label="This Event Has Ended" kind="mute" disabled />
+          ) : isClosedToJoins ? (
+            <BrandButton label="Event is Closed" kind="mute" disabled />
+          ) : myGenderRestricted ? (
+            <View className="rounded-xl py-4 items-center px-6" style={{ backgroundColor: colors.surfaceRaised }}>
+              <Text className="text-muted font-semibold text-center">
+                This event is open to {event.gender === "male" ? "male" : "female"} players only, so you can't request to join.
+              </Text>
+            </View>
+          ) : (
+            <BrandButton label="Request to Join" onPress={handleJoin} />
+          )}
+        </View>
+      )}
+
+      <EventJoinRequestModal
+        visible={showJoinModal}
+        onClose={() => setShowJoinModal(false)}
+        onSubmit={handleSubmitJoinRequest}
+        submitting={joinEvent.isPending}
+        title="Request to Join"
+        subtitle="The host must approve your request before you're added."
+      />
+
+      <InviteUsersModal
+        visible={showInviteModal}
+        onClose={() => setShowInviteModal(false)}
+        title={`Invite Players · ${event.name}`}
+        excludeIds={[event.event_owner_id, ...event.event_members.map((m) => m.user_id)]}
+        onInvite={async (user) => {
+          if (!userId) return;
+          await createInvite.mutateAsync({ invitedUserId: user.id, invitedBy: userId });
+        }}
+      />
+
+      <Modal visible={locationModalVisible} animationType="fade" transparent onRequestClose={() => setLocationModalVisible(false)}>
+        <View className="flex-1 items-center justify-center px-5" style={{ backgroundColor: "rgba(0,0,0,0.45)" }}>
+          <View className="w-full rounded-3xl p-5" style={{ backgroundColor: colors.surface, maxWidth: 420 }}>
+            <View className="flex-row items-center justify-between mb-3">
+              <Text className="font-extrabold" style={{ color: colors.ink, fontSize: 18 }}>Set Location</Text>
+              <Pressable onPress={() => setLocationModalVisible(false)} hitSlop={8}>
+                <Ionicons name="close" size={22} color={colors.ink} />
+              </Pressable>
+            </View>
+            <LocationMapPicker onConfirm={handleConfirmMapLocation} confirming={confirmingLocation} selectedLabel={event.location} />
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={genderPickerVisible} animationType="fade" transparent onRequestClose={() => setGenderPickerVisible(false)}>
+        <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: "rgba(0,0,0,0.45)" }}>
+          <View className="w-full rounded-3xl p-5" style={{ backgroundColor: colors.surface, maxWidth: 380 }}>
+            <Text className="font-extrabold mb-3" style={{ color: colors.ink, fontSize: 18 }}>Select Gender</Text>
+            <PillRow
+              options={[
+                { label: "Everyone", value: "mixed" },
+                { label: "Male Only", value: "male" },
+                { label: "Female Only", value: "female" },
+              ]}
+              value={event.gender}
+              onChange={handleSaveGender}
+            />
+            <Pressable onPress={() => setGenderPickerVisible(false)} hitSlop={8} className="self-end mt-4">
+              <Text className="font-bold text-sm" style={{ color: colors.muted }}>Cancel</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <SelectTimeRangeModal
+        visible={timePickerVisible}
+        onClose={() => setTimePickerVisible(false)}
+        initialStartTime={event.start_time}
+        initialEndTime={event.end_time}
+        description="Set your event's start time and end time."
+        submitting={updateEvent.isPending}
+        onConfirm={handleSaveTime}
+      />
+    </ScrollView>
+  );
+}
+
+// ── MANAGE ───────────────────────────────────────────────────────────────────
+
+// A danger-tinted action row — icon chip, title/subtitle, a trailing control
+// (switch or chevron) — used for both "Block New Join Requests" and "Delete
+// This Event" on the Manage tab, matching the same card style a Squad/Team's
+// own Manage tab uses.
+function ManageActionRow({
+  icon,
+  title,
+  subtitle,
+  right,
+  onPress,
+  disabled,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  subtitle: string;
+  right: React.ReactNode;
+  onPress?: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      className="flex-row items-center border border-border rounded-2xl px-4 py-3.5"
+      style={{ gap: 12, backgroundColor: colors.surface }}
+    >
+      <View
+        className="items-center justify-center rounded-xl"
+        style={{ width: 44, height: 44, backgroundColor: colors.dangerLight }}
+      >
+        <Ionicons name={icon} size={20} color={colors.danger} />
+      </View>
+      <View className="flex-1">
+        <Text className="text-ink font-bold text-base" numberOfLines={1}>
+          {title}
+        </Text>
+        <Text className="text-muted text-xs mt-0.5" numberOfLines={2}>
+          {subtitle}
+        </Text>
+      </View>
+      {right}
+    </Pressable>
+  );
+}
+
+function EventManageTab({ eventId }: { eventId: string }) {
+  const navigation = useNavigation<Nav>();
+  const core = useEventCore(eventId);
+  const { canManage } = core;
+  const approveMember = useApproveMember(eventId);
+  const rejectMember = useRejectMember(eventId);
+  const removeMember = useRemoveMember(eventId);
+  const setMemberHost = useSetMemberHost(eventId);
+  const setJoinBlocked = useSetEventJoinBlocked();
+  const disbandEvent = useDisbandEvent();
+
+  if (core.isLoading) return <HubLoading />;
+  const { event } = core;
+  if (core.error || !event || !canManage) return null;
+
+  const pendingRequests = event.event_members.filter((m) => m.status === "PENDING");
+  const activeMembers = event.event_members.filter((m) => m.status === "ACTIVE");
+  const isApprovingOrRejecting = approveMember.isPending || rejectMember.isPending || removeMember.isPending;
+
+  const handleToggleJoinBlocked = () => {
+    const nextBlocked = !event.join_requests_blocked;
+    Alert.alert(
+      nextBlocked ? "Block New Join Requests?" : "Unblock New Join Requests?",
+      nextBlocked ? "No one will be able to request to join this event until you unblock it." : "Players will be able to request to join this event again.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: nextBlocked ? "Block" : "Unblock",
+          style: nextBlocked ? "destructive" : "default",
+          onPress: () => setJoinBlocked.mutate({ eventId: event.id, blocked: nextBlocked }, { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not update this setting. Try again.")) }),
+        },
+      ]
+    );
+  };
+
   const handleApprove = (eventMemberId: string, name: string | null) => {
-    approveMember.mutate(eventMemberId, {
-      onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, `Could not approve ${name ?? "member"}.`)),
-    });
+    approveMember.mutate(eventMemberId, { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, `Could not approve ${name ?? "member"}.`)) });
   };
 
   const handleReject = (eventMemberId: string, name: string | null) => {
     Alert.alert("Reject Request", `Reject ${name ?? "this player"}'s request to join?`, [
       { text: "Cancel", style: "cancel" },
-      {
-        text: "Reject",
-        style: "destructive",
-        onPress: () => {
-          rejectMember.mutate(eventMemberId, {
-            onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not reject request.")),
-          });
-        },
-      },
+      { text: "Reject", style: "destructive", onPress: () => rejectMember.mutate(eventMemberId, { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not reject request.")) }) },
     ]);
   };
 
   const handleRemove = (eventMemberId: string, name: string | null) => {
-    Alert.alert(
-      "Remove Member",
-      `Remove ${name ?? "this member"} from the event? They won't be able to rejoin without sending a new request.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Remove",
-          style: "destructive",
-          onPress: () => {
-            removeMember.mutate(eventMemberId, {
-              onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not remove member.")),
-            });
-          },
-        },
-      ]
-    );
+    Alert.alert("Remove Member", `Remove ${name ?? "this member"} from the event? They won't be able to rejoin without sending a new request.`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Remove", style: "destructive", onPress: () => removeMember.mutate(eventMemberId, { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not remove member.")) }) },
+    ]);
   };
 
   const handleManageMember = (eventMemberId: string, name: string | null, currentlyHost: boolean) => {
     const label = name ?? "this member";
     Alert.alert(
       currentlyHost ? "Remove as Co-host?" : "Make Co-host?",
-      currentlyHost
-        ? `${label} will lose co-host privileges and go back to being a regular member.`
-        : `${label} will be able to manage members, edit the event, and everything else a co-host can do.`,
+      currentlyHost ? `${label} will lose co-host privileges and go back to being a regular member.` : `${label} will be able to manage members, edit the event, and everything else a co-host can do.`,
       [
         { text: "Cancel", style: "cancel" },
         {
           text: currentlyHost ? "Remove Co-host" : "Make Co-host",
           style: currentlyHost ? "destructive" : "default",
-          onPress: () => {
-            setMemberHost.mutate(
-              { eventMemberId, isHost: !currentlyHost },
-              { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not update co-host status.")) }
-            );
-          },
+          onPress: () => setMemberHost.mutate({ eventMemberId, isHost: !currentlyHost }, { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not update co-host status.")) }),
         },
       ]
     );
@@ -401,321 +768,156 @@ export default function EventDetailScreen() {
       {
         text: "Delete",
         style: "destructive",
-        onPress: () => {
-          disbandEvent.mutate(event.id, {
-            onSuccess: () => navigation.goBack(),
-            onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not delete event.")),
-          });
-        },
+        onPress: () => disbandEvent.mutate(event.id, { onSuccess: () => navigation.goBack(), onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not delete event.")) }),
       },
     ]);
   };
 
-  const handleCopyEventCode = async () => {
-    await Clipboard.setStringAsync(event.event_code);
-    setCodeCopied(true);
-    setTimeout(() => setCodeCopied(false), 1500);
-  };
-
-  const isBusy = joinEvent.isPending || leaveEvent.isPending || disbandEvent.isPending;
-  const isApprovingOrRejecting = approveMember.isPending || rejectMember.isPending || removeMember.isPending;
-
-  const genderLabel = event.gender === "male" ? "Male Only" : event.gender === "female" ? "Female Only" : "Everyone";
-  const genderPillColor = event.gender === "male" ? "#2563EB" : event.gender === "female" ? "#EC4899" : colors.primary;
-
   return (
-    <View className="flex-1 bg-app">
-      {/* Hero header — dark gradient with a decorative calendar watermark,
-          same treatment as SquadDetailScreen/GameDetailScreen, fading into
-          the page via a wave divider. */}
-      <View style={{ position: "relative" }}>
-        <LinearGradient
-          colors={["#07301D", colors.primaryDark, "#18C66A"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{ paddingTop: insets.top + 10, paddingBottom: 28, paddingHorizontal: 16, overflow: "hidden" }}
-        >
-          <MaterialCommunityIcons
-            name="calendar-star"
-            size={84}
-            color="white"
-            style={{ position: "absolute", right: -14, bottom: -10, opacity: 0.14, transform: [{ rotate: "-10deg" }] }}
-          />
+    <ScrollView style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 16 }}>
+      <ManageActionRow
+        icon="person-remove-outline"
+        title="Block New Join Requests"
+        subtitle="Prevent new users from requesting to join"
+        disabled={setJoinBlocked.isPending}
+        right={
+          setJoinBlocked.isPending ? (
+            <ActivityIndicator size="small" color={colors.danger} />
+          ) : (
+            <Switch
+              value={event.join_requests_blocked}
+              onValueChange={handleToggleJoinBlocked}
+              disabled={setJoinBlocked.isPending}
+              trackColor={{ false: colors.border, true: colors.primary }}
+              thumbColor="white"
+            />
+          )
+        }
+      />
 
-          <View className="flex-row items-center">
-            <Pressable
-              onPress={() => navigation.goBack()}
-              className="items-center justify-center rounded-full mr-3"
-              style={{ width: 38, height: 38, backgroundColor: "rgba(255,255,255,0.16)", borderWidth: 1, borderColor: "rgba(255,255,255,0.3)" }}
-            >
-              <Ionicons name="arrow-back" size={20} color="white" />
-            </Pressable>
-            <Text className="text-jazba-white font-extrabold flex-1" style={{ fontSize: 19 }} numberOfLines={1}>
-              {event.name}
-            </Text>
-            {(isOwner || hasJoined) && (
-              <Pressable
-                onPress={() => navigation.navigate("EventChat", { eventId: event.id, eventName: event.name })}
-                className="ml-3 items-center justify-center rounded-full"
-                style={{ width: 42, height: 42, backgroundColor: colors.surface, shadowColor: "#0F172A", shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 6, elevation: 2 }}
-              >
-                <ChatIcon size={23} unreadCount={chatUnreadCount} />
-              </Pressable>
-            )}
-          </View>
+      {disbandEvent.isPending ? (
+        <ActivityIndicator color={colors.primary} />
+      ) : (
+        <ManageActionRow
+          icon="trash-outline"
+          title="Delete This Event"
+          subtitle="Permanently delete this event"
+          onPress={handleDisband}
+          right={<Ionicons name="chevron-forward" size={18} color={colors.muted} />}
+        />
+      )}
 
-          <View className="flex-row items-center flex-wrap mt-2.5" style={{ gap: 8 }}>
-            <View className="flex-row items-center bg-surface" style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, gap: 5 }}>
-              <MaterialCommunityIcons name="calendar" size={13} color={colors.primary} />
-              <Text style={{ color: colors.primary, fontSize: 12, fontWeight: "700" }}>{event.event_type}</Text>
-            </View>
-            {canManage && (
-              <Pressable
-                onPress={handleToggleJoinBlocked}
-                disabled={setJoinBlocked.isPending}
-                className="flex-row items-center"
-                style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, gap: 5, backgroundColor: colors.surface }}
-              >
-                {setJoinBlocked.isPending ? (
-                  <ActivityIndicator size="small" color={event.join_requests_blocked ? colors.primary : colors.danger} />
-                ) : (
-                  <>
-                    <View style={{ width: 13, height: 13 }}>
-                      <Ionicons name="person" size={13} color={event.join_requests_blocked ? colors.primary : colors.danger} />
-                      {event.join_requests_blocked ? (
-                        <GradientFill
-                          className="items-center justify-center rounded-full"
-                          style={{ position: "absolute", right: -3, bottom: -3, width: 9, height: 9, borderWidth: 1, borderColor: "white" }}
-                        >
-                          <Ionicons name="ban" size={6} color="white" />
-                        </GradientFill>
-                      ) : (
-                        <View
-                          className="items-center justify-center rounded-full"
-                          style={{ position: "absolute", right: -3, bottom: -3, width: 9, height: 9, backgroundColor: colors.danger, borderWidth: 1, borderColor: "white" }}
-                        >
-                          <Ionicons name="ban" size={6} color="white" />
-                        </View>
-                      )}
-                    </View>
-                    <Text style={{ color: event.join_requests_blocked ? colors.primary : colors.danger, fontSize: 12, fontWeight: "700" }}>
-                      {event.join_requests_blocked ? "Unblock New Users" : "Block New Users"}
-                    </Text>
-                  </>
-                )}
-              </Pressable>
-            )}
-            {isClosedToJoins && (
-              <View className="bg-surface px-2 py-1 rounded-lg">
-                <Text className="text-orange-600 text-xs font-semibold">Closed</Text>
-              </View>
-            )}
-          </View>
-        </LinearGradient>
-        <WaveDivider color={colors.background} height={22} />
-      </View>
-
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ paddingBottom: hasJoined ? 40 : 120 }}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
-      >
-        {/* Event info — card, collapsed behind a dropdown by default;
-            tapping the header reveals it. */}
-        <View className="px-3.5 mt-5">
-          <View className="bg-surface rounded-2xl px-4" style={cardShadow}>
-            <Pressable onPress={() => setDetailsExpanded((v) => !v)} className="flex-row items-center py-4" style={{ gap: 12 }}>
-              <View className="items-center justify-center rounded-full" style={{ width: 40, height: 40, backgroundColor: colors.primaryLight }}>
-                <Ionicons name="document-text-outline" size={19} color={colors.primaryDark} />
-              </View>
-              <View className="flex-1">
-                <View className="flex-row items-center" style={{ gap: 6 }}>
-                  <Text className="text-ink font-bold text-base">Event Details</Text>
-                  <BlinkingEyeIcon size={16} />
-                </View>
-                <Text className="text-muted text-xs mt-0.5">View complete event information</Text>
-              </View>
-              <Ionicons name={detailsExpanded ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
-            </Pressable>
-            {detailsExpanded && (
-              <View className="pb-1" style={{ borderTopWidth: 1, borderTopColor: colors.border }}>
-                {/* The ID/code is only meaningful (and only shown) to people
-                    already in the event — a non-member has nothing to do with
-                    it and shouldn't see it at all. */}
-                {(isOwner || hasJoined) && (
-                  <InfoRow
-                    icon="pricetag-outline"
-                    label="Event ID"
-                    value={event.event_code}
-                    action={
-                      <Pressable
-                        onPress={handleCopyEventCode}
-                        hitSlop={8}
-                        className="flex-row items-center px-3 py-1.5 rounded-lg bg-surface"
-                        style={{ gap: 4, borderWidth: 1, borderColor: colors.border }}
-                      >
-                        <Ionicons name={codeCopied ? "checkmark" : "copy-outline"} size={14} color={codeCopied ? colors.primary : colors.muted} />
-                        <Text className={`text-xs font-medium ${codeCopied ? "text-primary" : "text-muted"}`}>
-                          {codeCopied ? "Copied" : "Copy"}
-                        </Text>
-                      </Pressable>
-                    }
-                  />
-                )}
-                <InfoRow icon="albums-outline" label="Event Type" value={event.event_type} />
-                <InfoRow icon="location-outline" label="Location" value={event.location ?? "Not set"} />
-                <InfoRow icon="people-outline" label="Open To" value={genderLabel} pillColor={genderPillColor} divider={false} />
-              </View>
-            )}
-          </View>
+      {pendingRequests.length > 0 && (
+        <View>
+          <Text className="text-ink font-semibold text-sm mb-1">Join Requests ({pendingRequests.length})</Text>
+          <Text className="text-muted text-xs mb-2">Approve members before they're added to the event.</Text>
+          {pendingRequests.map((m) => (
+            <EventPendingRequestRow
+              key={m.id}
+              name={m.profiles?.full_name ?? null}
+              avatar={m.profiles?.avatar ?? null}
+              location={m.location ?? m.profiles?.city ?? null}
+              disabled={isApprovingOrRejecting}
+              onApprove={() => handleApprove(m.id, m.profiles?.full_name ?? null)}
+              onReject={() => handleReject(m.id, m.profiles?.full_name ?? null)}
+              onPressAvatar={() => navigation.navigate("PlayerProfile", { userId: m.user_id })}
+            />
+          ))}
         </View>
+      )}
 
-        {/* Description */}
-        {!!event.description && (
-          <View className="px-3.5 mt-6">
-            <View className="flex-row items-center bg-surface rounded-2xl p-4" style={{ ...cardShadow, gap: 12 }}>
-              <View className="items-center justify-center rounded-full" style={{ width: 40, height: 40, backgroundColor: colors.primaryLight }}>
-                <Ionicons name="megaphone-outline" size={19} color={colors.primaryDark} />
-              </View>
-              <View className="flex-1">
-                <Text className="text-ink font-bold text-base mb-1">About this event</Text>
-                <Text className="text-muted text-sm leading-relaxed">{event.description}</Text>
-              </View>
-            </View>
-          </View>
-        )}
-
-        {/* Members */}
-        <View className="px-3.5 mt-6">
-          <Text className="text-ink font-semibold text-sm mb-3">Members ({activeMembers.length})</Text>
-          <View className="flex-row flex-wrap" style={{ gap: 12 }}>
-            {activeMembers.map((m) => {
-              const rowIsOwner = m.user_id === event.event_owner_id;
-              return (
-                <MemberAvatar
-                  key={m.id}
-                  name={m.profiles?.full_name ?? null}
-                  avatar={m.profiles?.avatar ?? null}
-                  isOwner={rowIsOwner}
-                  isHost={m.role === "host"}
-                  onOpenMenu={
-                    canManage && !rowIsOwner && !isApprovingOrRejecting
-                      ? () => handleOpenMemberMenu(m.id, m.profiles?.full_name ?? null, m.role === "host")
-                      : undefined
-                  }
-                  onPressAvatar={() => navigation.navigate("PlayerProfile", { userId: m.user_id })}
-                />
-              );
-            })}
-          </View>
-        </View>
-
-        {/* Pending join requests — owner/host only, shows requester's location */}
-        {canManage && pendingRequests.length > 0 && (
-          <View className="px-3.5 mt-6">
-            <Text className="text-ink font-semibold text-sm mb-1">Join Requests ({pendingRequests.length})</Text>
-            <Text className="text-muted text-xs mb-2">Approve members before they're added to the event.</Text>
-            {pendingRequests.map((m) => (
-              <EventPendingRequestRow
+      <View>
+        <Text className="text-ink font-semibold text-sm mb-3">Manage Members</Text>
+        <View className="flex-row flex-wrap" style={{ gap: 12 }}>
+          {activeMembers.map((m) => {
+            const rowIsOwner = m.user_id === event.event_owner_id;
+            return (
+              <MemberAvatar
                 key={m.id}
                 name={m.profiles?.full_name ?? null}
                 avatar={m.profiles?.avatar ?? null}
-                location={m.location ?? m.profiles?.city ?? null}
-                disabled={isApprovingOrRejecting}
-                onApprove={() => handleApprove(m.id, m.profiles?.full_name ?? null)}
-                onReject={() => handleReject(m.id, m.profiles?.full_name ?? null)}
+                isOwner={rowIsOwner}
+                isHost={m.role === "host"}
+                onOpenMenu={!rowIsOwner && !isApprovingOrRejecting ? () => handleOpenMemberMenu(m.id, m.profiles?.full_name ?? null, m.role === "host") : undefined}
                 onPressAvatar={() => navigation.navigate("PlayerProfile", { userId: m.user_id })}
               />
-            ))}
-          </View>
-        )}
-
-        {/* Owner */}
-        <View className="px-3.5 mt-6 flex-row items-center" style={{ gap: 12 }}>
-          <Pressable
-            onPress={() => event.profiles?.id && navigation.navigate("PlayerProfile", { userId: event.profiles.id })}
-            disabled={!event.profiles?.id}
-          >
-            {event.profiles?.avatar ? (
-              <Image source={{ uri: event.profiles.avatar }} className="w-10 h-10 rounded-full bg-primary-light" />
-            ) : (
-              <View className="w-10 h-10 rounded-full bg-primary-light items-center justify-center">
-                <Text className="text-primary font-bold">{(event.profiles?.full_name ?? "?").charAt(0).toUpperCase()}</Text>
-              </View>
-            )}
-          </Pressable>
-          <View>
-            <Text className="text-muted text-xs">Hosted by</Text>
-            <Text className="text-ink font-semibold text-sm">{event.profiles?.full_name ?? "Unknown"}</Text>
-          </View>
+            );
+          })}
         </View>
-
-        {/* Delete This Event / Leave Event */}
-        {(canManage || (hasJoined && !isOwner)) && (
-          <View className="px-3.5 mt-4" style={{ gap: 8 }}>
-            {canManage &&
-              (disbandEvent.isPending ? (
-                <ActivityIndicator color={colors.primary} />
-              ) : (
-                <Pressable onPress={handleDisband} className="border border-danger rounded-xl py-4 items-center">
-                  <Text className="text-danger font-semibold">Delete This Event</Text>
-                </Pressable>
-              ))}
-            {hasJoined && !isOwner && (
-              leaveEvent.isPending ? (
-                <ActivityIndicator color={colors.primary} />
-              ) : (
-                <Pressable onPress={handleLeave} className="border border-danger rounded-xl py-4 items-center">
-                  <Text className="text-danger font-semibold">Leave Event</Text>
-                </Pressable>
-              )
-            )}
-          </View>
-        )}
-      </ScrollView>
-
-      {/* CTA — only for people who aren't members yet. */}
-      {!hasJoined && (
-      <View className="absolute bottom-0 left-0 right-0 bg-surface border-t border-border px-3.5 pt-3 pb-3">
-        {isBusy ? (
-          <ActivityIndicator color={colors.primary} />
-        ) : hasRequested ? (
-          <View style={{ gap: 8 }}>
-            <View className="bg-orange-50 rounded-xl py-3 items-center">
-              <Text className="text-orange-600 font-semibold">Request Sent — Awaiting Host Approval</Text>
-            </View>
-            <Pressable onPress={handleCancelRequest} className="border border-danger rounded-xl py-3 items-center">
-              <Text className="text-danger font-semibold">Cancel Request</Text>
-            </Pressable>
-          </View>
-        ) : isClosedToJoins ? (
-          <View className="bg-gray-100 rounded-xl py-4 items-center">
-            <Text className="text-muted font-semibold">Event is Closed</Text>
-          </View>
-        ) : isGenderRestricted ? (
-          <View className="bg-gray-100 rounded-xl py-4 items-center px-6">
-            <Text className="text-muted font-semibold text-center">
-              This event is open to {event.gender === "male" ? "male" : "female"} players only, so you can't request to join.
-            </Text>
-          </View>
-        ) : (
-          <Pressable onPress={handleJoin} style={primaryButtonShadow}>
-            <GradientFill className="rounded-xl py-4 items-center">
-              <Text className="text-jazba-white font-semibold text-base">Request to Join</Text>
-            </GradientFill>
-          </Pressable>
-        )}
       </View>
-      )}
+    </ScrollView>
+  );
+}
 
-      <EventJoinRequestModal
-        visible={showJoinModal}
-        onClose={() => setShowJoinModal(false)}
-        onSubmit={handleSubmitJoinRequest}
-        submitting={joinEvent.isPending}
-        title="Request to Join"
-        subtitle="The host must approve your request before you're added."
-      />
+// ── screen ───────────────────────────────────────────────────────────────────
+
+export default function EventDetailScreen() {
+  const { params } = useRoute<DetailRoute>();
+  const navigation = useNavigation<Nav>();
+  const insets = useSafeAreaInsets();
+  const eventId = params.eventId;
+  const [activeTab, setActiveTab] = useState<HubTab>("HOME");
+
+  const userId = useAuthStore((s) => s.session?.user.id);
+  const { data: event } = useEventDetail(eventId);
+  const { data: chatUnreadCount } = useEventChatUnreadCount(eventId, userId);
+  const isOwner = !!event && event.event_owner_id === userId;
+  const myMemberRecord = userId && event ? event.event_members.find((m) => m.user_id === userId && m.status === "ACTIVE") : null;
+  const isHost = myMemberRecord?.role === "host";
+  const canManage = isOwner || isHost;
+  const hasJoined = !!myMemberRecord;
+  const canOpenChat = isOwner || hasJoined;
+  const tabs: readonly HubTab[] = canManage ? HUB_TABS : (["HOME"] as const);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <BrandHeaderTitle title="Event" />
+          {canOpenChat && (
+            <Pressable
+              onPress={() => navigation.navigate("EventChat", { eventId, eventName: event?.name })}
+              hitSlop={8}
+              accessibilityLabel="Open chat"
+              className="items-center justify-center"
+              style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.1)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}
+            >
+              <ChatIcon size={20} unreadCount={chatUnreadCount} />
+            </Pressable>
+          )}
+        </View>
+        {event ? (
+          <>
+            <View className="flex-row items-center" style={{ gap: 12, marginTop: 16 }}>
+              <BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={54} />
+              <View className="flex-1">
+                <Text numberOfLines={2} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 26, lineHeight: 26, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 3 }}>
+                  {event.name}
+                </Text>
+                <Text numberOfLines={1} style={{ fontSize: 11.5, color: "rgba(255,255,255,0.7)", marginTop: 3 }}>
+                  {[formatDateOnly(event.event_date), event.location].filter(Boolean).join(" · ")}
+                </Text>
+              </View>
+            </View>
+            <View className="flex-row flex-wrap" style={{ gap: 6, marginTop: 12 }}>
+              {[
+                event.join_requests_blocked ? { label: "Closed", bg: "#5E5E73" } : { label: "Open", bg: "#15803D" },
+                { label: event.gender === "male" ? "Male Only" : event.gender === "female" ? "Female Only" : "Everyone", bg: "rgba(255,255,255,0.12)" },
+              ].map((c) => (
+                <View key={c.label} style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, backgroundColor: c.bg, justifyContent: "center" }}>
+                  <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, letterSpacing: 1.1, textTransform: "uppercase", color: "#FFFFFF" }}>{c.label}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
+        <HubTabBar tabs={tabs} active={activeTab} onChange={setActiveTab} />
+      </BrandHeader>
+      <View style={{ flex: 1 }}>
+        {activeTab === "HOME" && <EventHomeTab eventId={eventId} />}
+        {activeTab === "MANAGE" && canManage && <EventManageTab eventId={eventId} />}
+      </View>
     </View>
   );
 }

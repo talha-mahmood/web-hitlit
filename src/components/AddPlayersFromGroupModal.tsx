@@ -87,15 +87,15 @@ export default function AddPlayersFromGroupModal({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View className="flex-1 bg-black/40 justify-end">
         <View
-          className="bg-surface rounded-t-3xl px-5 pt-5"
+          className="bg-sheet rounded-t-[26px] px-5 pt-5"
           style={{ paddingBottom: 32 + insets.bottom, maxHeight: "80%", ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
         >
           <View className="flex-row items-center justify-between mb-1">
-            <Text className="text-lg font-bold text-ink flex-1" numberOfLines={1}>
-              Add From a Squad
+            <Text className="text-ink flex-1" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 25, lineHeight: 27, textTransform: "uppercase", paddingTop: 2 }} numberOfLines={1}>
+              Add From a Team
             </Text>
-            <Pressable onPress={onClose} hitSlop={8}>
-              <Ionicons name="close" size={22} color={colors.muted} />
+            <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Close" style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceRaised, alignItems: "center", justifyContent: "center" }}>
+              <Ionicons name="close" size={16} color={colors.ink} />
             </Pressable>
           </View>
 
@@ -103,11 +103,11 @@ export default function AddPlayersFromGroupModal({
             <ActivityIndicator color={colors.primary} className="mt-6 mb-6" />
           ) : (squads ?? []).length === 0 ? (
             <Text className="text-muted text-sm mt-4 mb-2">
-              You're not in any squads yet — join or create one to add players from it here.
+              You're not in any teams yet — join or create one to add players from it here.
             </Text>
           ) : (
             <>
-              <Text className="text-muted text-xs font-semibold mt-2 mb-2">Choose a Squad</Text>
+              <Text className="text-muted text-xs font-semibold mt-2 mb-2">Choose a Team</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
                 {(squads ?? []).map((s) => {
                   const selected = selectedSquad?.id === s.id;
@@ -146,7 +146,7 @@ export default function AddPlayersFromGroupModal({
                       : `Select up to ${maxSelect} (${selectedIds.size}/${maxSelect} selected)`}
                   </Text>
                   {activeMembers.length === 0 ? (
-                    <Text className="text-muted text-sm mb-2">This squad has no active members.</Text>
+                    <Text className="text-muted text-sm mb-2">This team has no active members.</Text>
                   ) : (
                     <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: 8 }}>
                       {activeMembers.map((m) => {
@@ -203,7 +203,7 @@ export default function AddPlayersFromGroupModal({
                       </GradientFill>
                     ) : (
                       <View className="rounded-xl py-4 items-center mt-6 bg-gray-200">
-                        <Text className="font-semibold text-base text-muted">Add Players</Text>
+                        <Text className="text-muted" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 18.5, letterSpacing: 0.8, textTransform: "uppercase" }}>Add Players</Text>
                       </View>
                     )}
                   </Pressable>

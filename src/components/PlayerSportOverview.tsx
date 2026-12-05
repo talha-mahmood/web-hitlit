@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, cardShadow } from "../constants/theme";
 import { SkeletonCardRows } from "./Skeleton";
+import { useThemeStore, getResolvedTheme } from "../store/themeStore";
 import {
   fetchGenericMatches,
   fetchPlayerGenericFigures,
@@ -46,9 +47,20 @@ function ResultBadge({ letter }: { letter: "W" | "L" | "D" }) {
   );
 }
 
+// Dark theme only — these cards have no border, just a drop shadow, so on a
+// background that's nearly the same shade as the card itself (dark theme's
+// surface vs app colors) they read as invisible — same fix PlayerStatCards'
+// own cards already got, now applied here too so the Overview tab's cards
+// look exactly like the Player Profile tab's. Light theme is untouched.
+function useDarkCardBorder() {
+  const isDark = useThemeStore((s) => getResolvedTheme(s) === "dark");
+  return isDark ? { borderWidth: 1, borderColor: colors.border } : null;
+}
+
 function StatPanel({ value, label, color }: { value: string; label: string; color: string }) {
+  const darkCardBorder = useDarkCardBorder();
   return (
-    <View className="flex-1 items-center rounded-2xl py-4" style={{ ...cardShadow, backgroundColor: colors.surface }}>
+    <View className="flex-1 items-center rounded-2xl py-4" style={{ ...cardShadow, backgroundColor: colors.surface, ...darkCardBorder }}>
       <Text className="font-extrabold" style={{ fontSize: 22, color }}>
         {value}
       </Text>
@@ -58,8 +70,9 @@ function StatPanel({ value, label, color }: { value: string; label: string; colo
 }
 
 function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
+  const darkCardBorder = useDarkCardBorder();
   return (
-    <View className="bg-surface rounded-2xl p-4 mt-5" style={cardShadow}>
+    <View className="bg-surface rounded-2xl p-4 mt-5" style={{ ...cardShadow, ...darkCardBorder }}>
       <Text className="text-ink font-bold text-base mb-3">{title}</Text>
       {children}
     </View>
@@ -72,7 +85,14 @@ export default function PlayerSportOverview({ sport, fullName }: { sport: Generi
   const cfg = SPORT_CONFIGS[sport];
 
   if (isLoading) return <View className="mt-4"><SkeletonCardRows count={3} /></View>;
-  if (!figures || figures.length === 0) return null;
+  if (!figures || figures.length === 0) {
+    return (
+      <View className="items-center py-10">
+        <Ionicons name="stats-chart-outline" size={32} color={colors.muted} />
+        <Text className="text-muted text-sm mt-2">No data yet</Text>
+      </View>
+    );
+  }
 
   const totals = aggregateGeneric(figures);
   const yearly = genericYearlyOverview(figures);
@@ -95,7 +115,8 @@ export default function PlayerSportOverview({ sport, fullName }: { sport: Generi
 
       <View className="flex-row mt-3" style={{ gap: 10 }}>
         <StatPanel value={`${totals.winPercent.toFixed(0)}%`} label="Win Rate" color={colors.primary} />
-        {cfg.headline === "goals" ? <StatPanel value={String(totals.goals)} label="Goals" color="#2563EB" /> : null}
+        {cfg.headline === "goals" ? <StatPanel value={String(totals.goals)} label="Goals" color="#2F5BFF" /> : null}
+        {cfg.headline === "goals" ? <StatPanel value={String(totals.assists)} label="Assists" color="#7C3AED" /> : null}
       </View>
 
       <Text className="text-ink font-bold text-base mt-6 mb-3">Recent Form</Text>
@@ -126,7 +147,10 @@ export default function PlayerSportOverview({ sport, fullName }: { sport: Generi
           <Text className="text-muted text-xs font-bold text-center" style={{ width: 56 }}>W</Text>
           <Text className="text-muted text-xs font-bold text-center" style={{ width: 56 }}>L</Text>
           {cfg.headline === "goals" ? (
-            <Text className="text-muted text-xs font-bold text-center" style={{ width: 56 }}>Gls</Text>
+            <>
+              <Text className="text-muted text-xs font-bold text-center" style={{ width: 48 }}>Gls</Text>
+              <Text className="text-muted text-xs font-bold text-center" style={{ width: 48 }}>Ast</Text>
+            </>
           ) : null}
         </View>
         {[yearly.thisYear, yearly.lastYear].map((row) => (
@@ -136,7 +160,10 @@ export default function PlayerSportOverview({ sport, fullName }: { sport: Generi
             <Text className="text-ink text-sm text-center" style={{ width: 56 }}>{row.wins}</Text>
             <Text className="text-ink text-sm text-center" style={{ width: 56 }}>{row.losses}</Text>
             {cfg.headline === "goals" ? (
-              <Text className="text-ink text-sm text-center" style={{ width: 56 }}>{row.goals}</Text>
+              <>
+                <Text className="text-ink text-sm text-center" style={{ width: 48 }}>{row.goals}</Text>
+                <Text className="text-ink text-sm text-center" style={{ width: 48 }}>{row.assists}</Text>
+              </>
             ) : null}
           </View>
         ))}

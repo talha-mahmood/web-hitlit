@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { StatusBar } from "expo-status-bar";
 import { View, Text, Pressable, ActivityIndicator, Alert, KeyboardAvoidingView, ScrollView, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "../../lib/supabase";
@@ -76,7 +77,8 @@ export default function CompleteDetailsScreen() {
       className="flex-1"
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <GradientFill className="flex-1">
+      <View className="flex-1" style={{ backgroundColor: colors.obsidian }}>
+        <StatusBar style="light" />
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ flexGrow: 1, paddingBottom: 30 }}
@@ -192,7 +194,7 @@ export default function CompleteDetailsScreen() {
           </View>
         </View>
       </ScrollView>
-      </GradientFill>
+      </View>
     </KeyboardAvoidingView>
   );
 }

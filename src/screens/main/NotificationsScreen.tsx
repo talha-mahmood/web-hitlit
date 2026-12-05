@@ -1,4 +1,7 @@
 import { useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandPill } from "../../components/HomeWideCards";
 import { View, Text, FlatList, Pressable, ActivityIndicator, RefreshControl, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, type CompositeNavigationProp } from "@react-navigation/native";
@@ -23,12 +26,14 @@ import {
   useTeamInviteStatuses,
   useSquadInviteStatuses,
 } from "../../hooks/useInvites";
+import { useAcceptFriendRequest, useDeclineFriendRequest, useFriendRequestStatuses } from "../../hooks/useFriends";
 import type { NotificationRow } from "../../lib/api/notifications";
-import { colors } from "../../constants/theme";
+import { colors, cardShadow } from "../../constants/theme";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { resolveNotificationTarget } from "../../lib/notificationTarget";
 import GradientFill from "../../components/GradientFill";
 import { SkeletonCardRows } from "../../components/Skeleton";
+import { navigateIntoTab } from "../../navigation/RootNavigator";
 
 type Nav = CompositeNavigationProp<
   NativeStackNavigationProp<HomeStackParamList, "Notifications">,
@@ -52,22 +57,30 @@ const TYPE_META: Record<string, { icon: keyof typeof Ionicons.glyphMap; color: s
   team_removed: { icon: "exit-outline", color: "#DC2626", bg: "bg-red-50" },
   game_cancelled: { icon: "alert-circle", color: "#DC2626", bg: "bg-red-50" },
   team_pending_approval: { icon: "hourglass", color: "#D97706", bg: "bg-yellow-50" },
-  game_invite: { icon: "mail", color: "#3B82F6", bg: "bg-blue-50" },
-  squad_invite: { icon: "mail", color: "#3B82F6", bg: "bg-blue-50" },
-  team_invite: { icon: "mail", color: "#3B82F6", bg: "bg-blue-50" },
+  game_invite: { icon: "mail", color: "#4F72FF", bg: "bg-blue-50" },
+  squad_invite: { icon: "mail", color: "#4F72FF", bg: "bg-blue-50" },
+  team_invite: { icon: "mail", color: "#4F72FF", bg: "bg-blue-50" },
+  event_invite: { icon: "mail", color: "#4F72FF", bg: "bg-blue-50" },
   game_invite_accepted: { icon: "checkmark-circle", color: "#16A34A", bg: "bg-green-50" },
   squad_invite_accepted: { icon: "checkmark-circle", color: "#16A34A", bg: "bg-green-50" },
   team_invite_accepted: { icon: "checkmark-circle", color: "#16A34A", bg: "bg-green-50" },
+  event_invite_accepted: { icon: "checkmark-circle", color: "#16A34A", bg: "bg-green-50" },
   game_invite_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
   squad_invite_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
   team_invite_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
-  community_reply: { icon: "chatbubble-ellipses", color: "#3B82F6", bg: "bg-blue-50" },
+  event_invite_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
+  community_reply: { icon: "chatbubble-ellipses", color: "#4F72FF", bg: "bg-blue-50" },
   followed_post: { icon: "chatbubble-ellipses", get color() { return colors.primary; }, bg: "bg-primary-light" },
   team_challenge_received: { icon: "football", get color() { return colors.primary; }, bg: "bg-primary-light" },
   team_challenge_accepted: { icon: "checkmark-circle", get color() { return colors.primary; }, bg: "bg-primary-light" },
   team_challenge_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
   team_challenge_cancelled: { icon: "remove-circle", color: "#DC2626", bg: "bg-red-50" },
   team_fixture_confirmed: { icon: "calendar", get color() { return colors.primary; }, bg: "bg-primary-light" },
+  friend_request: { icon: "person-add", get color() { return colors.primary; }, bg: "bg-primary-light" },
+  friend_request_accepted: { icon: "checkmark-circle", color: "#16A34A", bg: "bg-green-50" },
+  friend_request_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
+  friend_removed: { icon: "person-remove", color: "#DC2626", bg: "bg-red-50" },
+  tournament_match_starting: { icon: "alarm", color: "#D97706", bg: "bg-yellow-50" },
 };
 function timeAgo(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -85,7 +98,7 @@ function timeAgo(iso: string): string {
 // gameId covers games, tournaments, and team events (all surfaced on the
 // game detail screen); squadId covers squad events; inviteId is only set on
 // a team_invite, for its inline Approve/Decline below.
-function resolveTarget(n: NotificationRow): { gameId?: string; squadId?: string; commentId?: string; inviteId?: string; challengeId?: string } {
+function resolveTarget(n: NotificationRow): { gameId?: string; squadId?: string; commentId?: string; inviteId?: string; challengeId?: string; friendRequestId?: string } {
   const data = (n.data ?? {}) as Record<string, unknown>;
   const value = (...keys: string[]) => {
     for (const key of keys) {
@@ -100,6 +113,7 @@ function resolveTarget(n: NotificationRow): { gameId?: string; squadId?: string;
     commentId: value("commentId", "comment_id"),
     inviteId: value("inviteId", "invite_id"),
     challengeId: value("challengeId", "challenge_id"),
+    friendRequestId: value("friendRequestId", "friend_request_id"),
   };
 }
 
@@ -125,71 +139,53 @@ function NotificationCard({
   const meta = TYPE_META[notification.type ?? ""] ?? { icon: "notifications" as const, color: colors.muted, bg: "bg-gray-50" };
   const unread = !notification.is_read;
 
+  // Brandbook notification row: icon circle, bold title, "body · time"
+  // line, inline Approve / Decline pills, and a small trash icon. Unread rows
+  // carry a soft Blaze tint.
   return (
     <Pressable
       onPress={onPress}
-      className="flex-row items-center mb-3.5 px-4 py-3.5"
+      className="flex-row items-start"
       style={{
         gap: 12,
-        minHeight: 112,
-        borderRadius: 24,
+        paddingHorizontal: 14,
+        paddingVertical: 13,
+        marginBottom: 8,
+        borderRadius: 18,
         backgroundColor: unread ? colors.primaryLight : colors.surface,
         borderWidth: 1,
-        borderColor: unread ? `${colors.primary}40` : colors.border,
+        borderColor: unread ? "transparent" : colors.border,
+        ...cardShadow,
       }}
     >
-      <View className="h-11 w-11 rounded-full items-center justify-center" style={{ backgroundColor: colors.infoLight }}>
-        <Ionicons name={meta.icon} size={21} color={meta.color} />
+      <View className="items-center justify-center" style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: colors.surfaceRaised }}>
+        <Ionicons name={meta.icon} size={17} color={colors.primaryDark} />
       </View>
-      <View className="flex-1" style={{ gap: 2 }}>
-        <View className="flex-row items-center" style={{ gap: 8 }}>
-          <Text className="text-ink font-bold flex-1" style={{ fontSize: 16, lineHeight: 22 }} numberOfLines={1}>
-            {notification.title}
-          </Text>
-          {unread && <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colors.primary }} />}
-        </View>
-        {notification.body && (
-          <Text className="text-muted" style={{ fontSize: 14, lineHeight: 19 }} numberOfLines={2}>
-            {notification.body}
-          </Text>
-        )}
-        <Text className="text-muted mt-1" style={{ fontSize: 13 }}>{timeAgo(notification.created_at)}</Text>
+      <View className="flex-1">
+        <Text className="text-ink font-bold" style={{ fontSize: 13.5, lineHeight: 18 }} numberOfLines={2}>
+          {notification.title}
+        </Text>
+        <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 2 }} numberOfLines={2}>
+          {notification.body ? `${notification.body} · ` : ""}{timeAgo(notification.created_at)}
+        </Text>
         {inviteActions && (
-          <View className="flex-row mt-3" style={{ gap: 8 }}>
-            <Pressable
-              onPress={inviteActions.onDecline}
-              disabled={inviteActions.isResponding}
-              className="flex-1 border border-danger rounded-lg py-2 items-center"
-            >
-              <Text className="text-danger text-xs font-semibold">Decline</Text>
+          <View className="flex-row" style={{ gap: 6, marginTop: 9 }}>
+            <Pressable onPress={inviteActions.onApprove} disabled={inviteActions.isResponding}>
+              {inviteActions.isResponding ? <ActivityIndicator size="small" color={colors.primary} /> : <BrandPill label="Approve" kind="pri" />}
             </Pressable>
-            <Pressable
-              onPress={inviteActions.onApprove}
-              disabled={inviteActions.isResponding}
-              className="flex-1"
-            >
-              <GradientFill className="rounded-lg py-2 items-center">
-                {inviteActions.isResponding ? (
-                  <ActivityIndicator size="small" color="white" />
-                ) : (
-                  <Text className="text-jazba-white text-xs font-semibold">Approve</Text>
-                )}
-              </GradientFill>
+            <Pressable onPress={inviteActions.onDecline} disabled={inviteActions.isResponding}>
+              <BrandPill label="Decline" kind="line" />
             </Pressable>
           </View>
         )}
         {resolvedInviteLabel && (
-          <View className="mt-3">
-            <Text
-              className={`text-xs font-semibold ${resolvedInviteLabel === "Approved" ? "text-primary" : "text-danger"}`}
-            >
-              {resolvedInviteLabel}
-            </Text>
+          <View className="flex-row" style={{ marginTop: 8 }}>
+            <BrandPill label={resolvedInviteLabel} kind={resolvedInviteLabel === "Approved" ? "soft" : "mute"} />
           </View>
         )}
       </View>
-      <Pressable onPress={onDelete} hitSlop={10} className="p-1">
-        <Ionicons name="trash-outline" size={22} color={colors.danger} />
+      <Pressable onPress={onDelete} hitSlop={10} accessibilityLabel="Delete notification">
+        <Ionicons name="trash-outline" size={15} color={colors.muted} />
       </Pressable>
     </Pressable>
   );
@@ -209,6 +205,8 @@ export default function NotificationsScreen() {
   const declineTeamInvite = useDeclineTeamInvite();
   const acceptSquadInvite = useAcceptSquadInviteFromNotification();
   const declineSquadInvite = useDeclineSquadInviteFromNotification();
+  const acceptFriendRequest = useAcceptFriendRequest();
+  const declineFriendRequest = useDeclineFriendRequest();
   // Instant local overlay for "I just acted on this" — shows the resolved
   // label right away, before the status queries below have refetched. The
   // real, persisted source of truth is each invite's own status row (see
@@ -228,18 +226,28 @@ export default function NotificationsScreen() {
     .filter((id): id is string => !!id);
   const { data: teamInviteStatuses } = useTeamInviteStatuses(teamInviteIds);
   const { data: squadInviteStatuses } = useSquadInviteStatuses(squadInviteIds);
+  const friendRequestIds = (notifications ?? [])
+    .filter((n) => n.type === "friend_request")
+    .map((n) => resolveTarget(n).friendRequestId)
+    .filter((id): id is string => !!id);
+  const { data: friendRequestStatuses } = useFriendRequestStatuses(friendRequestIds);
 
   const hasUnread = (notifications ?? []).some((n) => !n.is_read);
 
   // Shared by tapping the card itself and by approving an invite from it —
   // both land the user on whatever the notification is actually about.
   const navigateToTarget = (n: NotificationRow) => {
-    const target = resolveNotificationTarget(n.data);
+    // n.data (the jsonb column) never carries its own "type" — that's a
+    // separate column on the row — so it's merged in here the same way
+    // send_push_for_notification does for an OS push's payload, otherwise
+    // resolveNotificationTarget can't tell a join request apart from any
+    // other notification pointing at the same squad/game/event.
+    const target = resolveNotificationTarget({ ...(n.data as object ?? {}), type: n.type });
     if (!target) return;
 
     switch (target.screen) {
       case "CommentThread":
-        navigation.navigate("Community", { screen: "CommentThread", params: target.params });
+        navigateIntoTab("Community", "CommentThread", target.params);
         break;
       case "GameChat":
         navigation.navigate("GameChat", target.params);
@@ -253,8 +261,14 @@ export default function NotificationsScreen() {
       case "EventChat":
         navigation.navigate("EventChat", target.params);
         break;
+      case "DirectChat":
+        navigation.navigate("DirectChat", target.params);
+        break;
+      case "PlayerProfile":
+        navigation.navigate("PlayerProfile", target.params);
+        break;
       case "SquadDetail":
-        navigation.navigate("Community", { screen: "SquadDetail", params: target.params });
+        navigateIntoTab("Community", "SquadDetail", target.params);
         break;
       case "GameDetail":
         navigation.navigate("GameDetail", target.params);
@@ -335,38 +349,48 @@ export default function NotificationsScreen() {
     });
   };
 
-  return (
-    <View className="flex-1 bg-app" style={{ paddingTop: insets.top + 12 }}>
-      <View className="flex-row items-center justify-center px-6 mb-7" style={{ minHeight: 52 }}>
-        <Pressable
-          onPress={() => navigation.goBack()}
-          className="h-12 w-12 items-center justify-center rounded-full border border-border"
-          style={{ position: "absolute", left: 16, backgroundColor: colors.surfaceRaised }}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="text-2xl font-bold text-ink">Notifications</Text>
-      </View>
+  // Same "instant local overlay over the real persisted status" shape as
+  // the invite handlers above, reusing the same respondedInvites map keyed
+  // by the friend request's own id (ids never collide across notification
+  // types, so one map covers both).
+  const handleApproveFriendRequest = (n: NotificationRow, requestId: string) => {
+    acceptFriendRequest.mutate(requestId, {
+      onSuccess: () => {
+        setRespondedInvites((prev) => new Map(prev).set(requestId, "accepted"));
+        if (!n.is_read) markRead.mutate(n.id);
+      },
+      onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not accept this request.")),
+    });
+  };
 
-      <View className="flex-row items-center justify-between px-6 mb-4">
-        <Text className="text-muted" style={{ fontSize: 16 }}>
-          {notifications?.filter((item) => !item.is_read).length ?? 0} unread
-        </Text>
-        <View className="flex-row items-center" style={{ gap: 18 }}>
+  const handleDeclineFriendRequest = (n: NotificationRow, requestId: string) => {
+    declineFriendRequest.mutate(requestId, {
+      onSuccess: () => {
+        setRespondedInvites((prev) => new Map(prev).set(requestId, "declined"));
+        if (!n.is_read) markRead.mutate(n.id);
+      },
+      onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not decline this request.")),
+    });
+  };
+
+  return (
+    <View className="flex-1 bg-app">
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18 }}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <BrandHeaderTitle
+            title="Notifications"
+            subtitle={`${notifications?.filter((item) => !item.is_read).length ?? 0} unread`}
+          />
           {hasUnread && (
-            <Pressable onPress={() => markAllRead.mutate()} disabled={markAllRead.isPending}>
-              <Text className="text-primary font-semibold" style={{ fontSize: 16 }}>Mark all read</Text>
-            </Pressable>
+            <BrandHeaderPill label="Mark all read" onPress={() => markAllRead.mutate()} />
           )}
           {(notifications?.length ?? 0) > 0 && (
-            <Pressable onPress={handleDeleteAll} disabled={deleteAll.isPending} hitSlop={8} accessibilityLabel="Delete all notifications">
-              <Ionicons name="trash-outline" size={19} color={colors.danger} />
-            </Pressable>
+            <BrandIconButton icon="trash-outline" accessibilityLabel="Delete all notifications" onPress={deleteAll.isPending ? undefined : handleDeleteAll} />
           )}
         </View>
-      </View>
+      </BrandHeader>
+      <View style={{ height: 18 }} />
 
       {isLoading ? (
         <View className="px-5"><SkeletonCardRows /></View>
@@ -379,7 +403,7 @@ export default function NotificationsScreen() {
           ListEmptyComponent={
             <View className="items-center mt-16" style={{ gap: 12 }}>
               <Ionicons name="notifications-outline" size={48} color={colors.border} />
-              <Text className="text-ink font-semibold text-base">No notifications yet</Text>
+              <Text className="text-ink font-black" style={{ fontSize: 19 }}>No notifications yet</Text>
               <Text className="text-muted text-sm text-center px-8">
                 You'll see updates here when something happens with your games, squads, or
                 tournaments.
@@ -387,8 +411,9 @@ export default function NotificationsScreen() {
             </View>
           }
           renderItem={({ item }) => {
-            const { inviteId } = resolveTarget(item);
+            const { inviteId, friendRequestId } = resolveTarget(item);
             const isInviteType = item.type === "team_invite" || item.type === "squad_invite";
+            const isFriendRequestType = item.type === "friend_request";
             // Local "just acted on it" overlay wins instantly; otherwise fall
             // back to the invite's actual persisted status; default to
             // "pending" while that query hasn't loaded yet so the buttons
@@ -398,20 +423,31 @@ export default function NotificationsScreen() {
               : item.type === "squad_invite"
                 ? squadInviteStatuses?.[inviteId]
                 : teamInviteStatuses?.[inviteId];
+            const friendRequestDbStatus = friendRequestId ? friendRequestStatuses?.[friendRequestId] : undefined;
             const effectiveStatus = (inviteId ? respondedInvites.get(inviteId) : undefined) ?? dbStatus ?? "pending";
+            const effectiveFriendRequestStatus =
+              (friendRequestId ? respondedInvites.get(friendRequestId) : undefined) ?? friendRequestDbStatus ?? "pending";
             const isPendingInvite = isInviteType && !!inviteId && effectiveStatus === "pending";
+            const isPendingFriendRequest = isFriendRequestType && !!friendRequestId && effectiveFriendRequestStatus === "pending";
             const resolvedInviteLabel =
               isInviteType && !!inviteId && effectiveStatus !== "pending"
                 ? effectiveStatus === "accepted"
                   ? ("Approved" as const)
                   : ("Declined" as const)
-                : undefined;
+                : isFriendRequestType && !!friendRequestId && effectiveFriendRequestStatus !== "pending"
+                  ? effectiveFriendRequestStatus === "accepted"
+                    ? ("Approved" as const)
+                    : ("Declined" as const)
+                  : undefined;
             const isResponding =
-              !!inviteId &&
-              ((acceptTeamInvite.isPending && acceptTeamInvite.variables === inviteId) ||
-                (declineTeamInvite.isPending && declineTeamInvite.variables === inviteId) ||
-                (acceptSquadInvite.isPending && acceptSquadInvite.variables === inviteId) ||
-                (declineSquadInvite.isPending && declineSquadInvite.variables === inviteId));
+              (!!inviteId &&
+                ((acceptTeamInvite.isPending && acceptTeamInvite.variables === inviteId) ||
+                  (declineTeamInvite.isPending && declineTeamInvite.variables === inviteId) ||
+                  (acceptSquadInvite.isPending && acceptSquadInvite.variables === inviteId) ||
+                  (declineSquadInvite.isPending && declineSquadInvite.variables === inviteId))) ||
+              (!!friendRequestId &&
+                ((acceptFriendRequest.isPending && acceptFriendRequest.variables === friendRequestId) ||
+                  (declineFriendRequest.isPending && declineFriendRequest.variables === friendRequestId)));
             return (
               <NotificationCard
                 notification={item}
@@ -424,7 +460,13 @@ export default function NotificationsScreen() {
                         onDecline: () => handleDeclineInvite(item, inviteId!),
                         isResponding,
                       }
-                    : undefined
+                    : isPendingFriendRequest
+                      ? {
+                          onApprove: () => handleApproveFriendRequest(item, friendRequestId!),
+                          onDecline: () => handleDeclineFriendRequest(item, friendRequestId!),
+                          isResponding,
+                        }
+                      : undefined
                 }
                 resolvedInviteLabel={resolvedInviteLabel}
               />

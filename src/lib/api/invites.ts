@@ -8,6 +8,9 @@ export type GameInvite = Database["public"]["Tables"]["game_invites"]["Row"] & {
 export type SquadInvite = Database["public"]["Tables"]["squad_invites"]["Row"] & {
   profiles: { id: string; full_name: string | null; avatar: string | null } | null;
 };
+export type EventInvite = Database["public"]["Tables"]["event_invites"]["Row"] & {
+  profiles: { id: string; full_name: string | null; avatar: string | null } | null;
+};
 export type TeamInvite = Database["public"]["Tables"]["tournament_team_invites"]["Row"];
 export type TeamInviteWithDetails = TeamInvite & {
   tournament_teams: { id: string; name: string; game_id: string } | null;
@@ -16,6 +19,7 @@ export type TeamInviteWithDetails = TeamInvite & {
 
 const GAME_INVITE_SELECT = "*, profiles!game_invites_invited_by_fkey(id, full_name, avatar)";
 const SQUAD_INVITE_SELECT = "*, profiles!squad_invites_invited_by_fkey(id, full_name, avatar)";
+const EVENT_INVITE_SELECT = "*, profiles!event_invites_invited_by_fkey(id, full_name, avatar)";
 const TEAM_INVITE_SELECT =
   "*, tournament_teams!inner(id, name, game_id), profiles!tournament_team_invites_invited_by_fkey(id, full_name, avatar)";
 
@@ -38,6 +42,18 @@ export async function createSquadInvite(squadId: string, invitedUserId: string, 
   const { error } = await supabase
     .from("squad_invites")
     .insert({ squad_id: squadId, invited_user_id: invitedUserId, invited_by: invitedBy });
+  if (error) {
+    if (isUniqueViolation(error)) {
+      throw new Error("This player has already been invited.");
+    }
+    throw new Error(error.message);
+  }
+}
+
+export async function createEventInvite(eventId: string, invitedUserId: string, invitedBy: string): Promise<void> {
+  const { error } = await supabase
+    .from("event_invites")
+    .insert({ event_id: eventId, invited_user_id: invitedUserId, invited_by: invitedBy });
   if (error) {
     if (isUniqueViolation(error)) {
       throw new Error("This player has already been invited.");
@@ -124,6 +140,19 @@ export async function fetchMyPendingSquadInvite(squadId: string, userId: string)
   return data as SquadInvite | null;
 }
 
+export async function fetchMyPendingEventInvite(eventId: string, userId: string): Promise<EventInvite | null> {
+  const { data, error } = await supabase
+    .from("event_invites")
+    .select(EVENT_INVITE_SELECT)
+    .eq("event_id", eventId)
+    .eq("invited_user_id", userId)
+    .eq("status", "pending")
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data as EventInvite | null;
+}
+
 // Accept/decline go through SECURITY DEFINER RPCs (not a plain table update)
 // since accepting must atomically flip the invite AND create the
 // membership row — see the accept_game_invite/accept_squad_invite migration.
@@ -144,6 +173,16 @@ export async function acceptSquadInvite(inviteId: string): Promise<void> {
 
 export async function declineSquadInvite(inviteId: string): Promise<void> {
   const { error } = await supabase.rpc("decline_squad_invite", { p_invite_id: inviteId });
+  if (error) throw new Error(error.message);
+}
+
+export async function acceptEventInvite(inviteId: string): Promise<void> {
+  const { error } = await supabase.rpc("accept_event_invite", { p_invite_id: inviteId });
+  if (error) throw new Error(error.message);
+}
+
+export async function declineEventInvite(inviteId: string): Promise<void> {
+  const { error } = await supabase.rpc("decline_event_invite", { p_invite_id: inviteId });
   if (error) throw new Error(error.message);
 }
 

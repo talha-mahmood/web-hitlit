@@ -7,6 +7,7 @@ import AllGroupsListScreen from "../screens/superadmin/AllGroupsListScreen";
 import AllEventsListScreen from "../screens/superadmin/AllEventsListScreen";
 import AdminModerationScreen from "../screens/superadmin/AdminModerationScreen";
 import AllUsersListScreen from "../screens/superadmin/AllUsersListScreen";
+import ImportPlayerProfileScreen from "../screens/superadmin/ImportPlayerProfileScreen";
 import AdminDashboardScreen from "../screens/admin/AdminDashboardScreen";
 import EditVenueDetailsScreen from "../screens/admin/EditVenueDetailsScreen";
 import ManageVenueImagesScreen from "../screens/admin/ManageVenueImagesScreen";
@@ -30,6 +31,7 @@ export type SuperAdminStackParamList = VenueEditingParamList & {
   AllEventsList: undefined;
   AdminModeration: undefined;
   AllUsersList: undefined;
+  ImportPlayerProfile: undefined;
 };
 
 const Stack = createNativeStackNavigator<SuperAdminStackParamList>();
@@ -47,6 +49,7 @@ export default function SuperAdminNavigator() {
       <Stack.Screen name="AllEventsList" component={AllEventsListScreen} />
       <Stack.Screen name="AdminModeration" component={AdminModerationScreen} />
       <Stack.Screen name="AllUsersList" component={AllUsersListScreen} />
+      <Stack.Screen name="ImportPlayerProfile" component={ImportPlayerProfileScreen} />
       <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
       <Stack.Screen name="EditVenueDetails" component={EditVenueDetailsScreen} />
       <Stack.Screen name="ManageVenueImages" component={ManageVenueImagesScreen} />

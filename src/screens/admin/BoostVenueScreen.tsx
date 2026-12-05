@@ -1,4 +1,6 @@
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert } from "react-native";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -38,14 +40,12 @@ export default function BoostVenueScreen() {
 
   return (
     <View className="flex-1 bg-gray-100">
-      <View className="flex-row items-center px-4 pb-4 border-b border-border" style={{ paddingTop: insets.top + 16 }}>
-        <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="text-base font-bold text-ink flex-1" numberOfLines={1}>
+      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
+        <BrandIconButton onPress={() => navigation.goBack()} />
+        <Text className="text-ink flex-1 font-black" numberOfLines={1} style={{ fontSize: 23 }}>
           Boost · {params.venueName}
         </Text>
-      </View>
+      </BrandHeader>
 
       {isLoading ? (
         <View className="flex-1 items-center justify-center">
@@ -90,7 +90,7 @@ export default function BoostVenueScreen() {
             </View>
           )}
 
-          <Text className="text-ink font-bold text-base mb-3">Choose a plan</Text>
+          <Text className="text-ink font-black mb-3" style={{ fontSize: 19 }}>Choose a plan</Text>
 
           {TIERS.map((tier) => (
             <View

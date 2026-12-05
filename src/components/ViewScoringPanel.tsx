@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { View, Text, TextInput, Pressable, ActivityIndicator } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { colors, cardShadow, primaryButtonShadow } from "../constants/theme";
-import GradientFill from "./GradientFill";
+import { View, Text, TextInput } from "react-native";
+import { colors, cardShadow } from "../constants/theme";
+import { BrandButton } from "./BrandForm";
 
 // Shared by every sport's "View Scoring" tab (see e.g.
 // CricketScorecardHomeScreen) — looks up a match by the short scoring code
@@ -34,48 +33,36 @@ export default function ViewScoringPanel({
     }
   };
 
+  // Brandbook card: condensed title, help line, code field + View
+  // Scorecard button side by side.
   return (
-    <View className="px-5 mt-6" style={{ gap: 16 }}>
-      <View className="items-center" style={{ gap: 8 }}>
-        <View
-          className="items-center justify-center rounded-full"
-          style={{ width: 64, height: 64, backgroundColor: colors.primaryLight }}
-        >
-          <Ionicons name="eye-outline" size={28} color={colors.primaryDark} />
-        </View>
-        <Text className="text-ink font-bold text-base text-center">View a Match's Scoring</Text>
-        <Text className="text-muted text-sm text-center px-4">
-          Enter the scoring ID shared by the host to watch this match's scorecard — you don't need to be a
-          player.
+    <View className="px-3.5">
+      <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 14 }}>
+        <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 21, textTransform: "uppercase" }}>View a Match's Scoring</Text>
+        <Text className="text-muted" style={{ fontSize: 12, lineHeight: 17, marginTop: 4 }}>
+          Enter the scoring ID shared by the host to watch this match's scorecard — you don't need to be a player.
         </Text>
+        <View className="flex-row items-center" style={{ gap: 8, marginTop: 12 }}>
+          <View className="flex-1" style={{ height: 46, borderRadius: 13, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, justifyContent: "center", paddingHorizontal: 13 }}>
+            <TextInput
+              value={code}
+              onChangeText={(t) => {
+                setCode(t.toUpperCase());
+                setError(null);
+              }}
+              onSubmitEditing={handleSubmit}
+              placeholder="e.g. 7K2M9P"
+              placeholderTextColor={colors.muted}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={6}
+              style={{ color: colors.ink, fontSize: 14, letterSpacing: 1.5 }}
+            />
+          </View>
+          <BrandButton label="View Scorecard" small onPress={handleSubmit} disabled={!code.trim()} loading={loading} style={{ height: 46, borderRadius: 13 }} />
+        </View>
+        {error ? <Text className="text-danger text-sm" style={{ marginTop: 10 }}>{error}</Text> : null}
       </View>
-      <View className="bg-surface rounded-2xl border border-border px-4 py-2" style={cardShadow}>
-        <TextInput
-          value={code}
-          onChangeText={(t) => {
-            setCode(t.toUpperCase());
-            setError(null);
-          }}
-          onSubmitEditing={handleSubmit}
-          placeholder="e.g. 7K2M9P"
-          placeholderTextColor={colors.muted}
-          autoCapitalize="characters"
-          autoCorrect={false}
-          maxLength={6}
-          className="text-ink font-semibold text-center"
-          style={{ fontSize: 22, letterSpacing: 4, paddingVertical: 10 }}
-        />
-      </View>
-      {error ? <Text className="text-danger text-sm text-center px-2">{error}</Text> : null}
-      <Pressable
-        onPress={handleSubmit}
-        disabled={loading || !code.trim()}
-        style={{ ...primaryButtonShadow, opacity: loading || !code.trim() ? 0.6 : 1 }}
-      >
-        <GradientFill className="rounded-xl py-4 items-center">
-          {loading ? <ActivityIndicator color="white" /> : <Text className="text-jazba-white font-bold text-base">View Scorecard</Text>}
-        </GradientFill>
-      </Pressable>
     </View>
   );
 }

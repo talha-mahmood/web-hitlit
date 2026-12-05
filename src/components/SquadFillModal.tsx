@@ -8,6 +8,13 @@ import GradientFill from "./GradientFill";
 import { useMyOwnedSquads } from "../hooks/useSquadTeamFill";
 import type { SquadListItem } from "../lib/api/squads";
 
+const GROUP_TYPE_LABEL: Record<string, string> = {
+  team: "Team",
+  club: "Club",
+  training_camp: "Training Camp",
+  group: "Group",
+};
+
 // Shared by both "fill an empty tournament team" and "fill a regular game's
 // open slots with a squad" — same rule either way: the squad owner (or a
 // promoted host — see useMyOwnedSquads) must
@@ -19,7 +26,7 @@ export default function SquadFillModal({
   userId,
   requiredCount,
   submitting,
-  title = "Fill With Your Squad",
+  title = "Fill With Your Group",
   onSubmit,
 }: {
   visible: boolean;
@@ -76,15 +83,15 @@ export default function SquadFillModal({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View className="flex-1 bg-black/40 justify-end">
         <View
-          className="bg-surface rounded-t-3xl px-5 pt-5"
+          className="bg-sheet rounded-t-[26px] px-5 pt-5"
           style={{ paddingBottom: 32 + insets.bottom, maxHeight: "80%", ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
         >
           <View className="flex-row items-center justify-between mb-1">
-            <Text className="text-lg font-bold text-ink flex-1" numberOfLines={1}>
+            <Text className="text-ink flex-1" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 25, lineHeight: 27, textTransform: "uppercase", paddingTop: 2 }} numberOfLines={1}>
               {title}
             </Text>
-            <Pressable onPress={onClose} hitSlop={8}>
-              <Ionicons name="close" size={22} color={colors.muted} />
+            <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Close" style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceRaised, alignItems: "center", justifyContent: "center" }}>
+              <Ionicons name="close" size={16} color={colors.ink} />
             </Pressable>
           </View>
 
@@ -92,7 +99,7 @@ export default function SquadFillModal({
             <ActivityIndicator color={colors.primary} className="mt-6 mb-6" />
           ) : (
             <>
-              <Text className="text-muted text-xs font-semibold mt-2 mb-2">Choose a Squad</Text>
+              <Text className="text-muted text-xs font-semibold mt-2 mb-2">Choose a Group</Text>
               {eligibleSquads.length === 0 ? (
                 <Text className="text-muted text-sm mb-2">
                   You don't own a squad with at least {requiredCount} active member{requiredCount === 1 ? "" : "s"}.
@@ -121,10 +128,14 @@ export default function SquadFillModal({
                         {selected ? (
                           <GradientFill className="rounded-xl px-3 py-2">
                             <Text className="text-sm font-medium text-jazba-white">{s.name}</Text>
+                            <Text className="text-[10px] text-jazba-white" style={{ opacity: 0.85 }}>
+                              {GROUP_TYPE_LABEL[s.group_type] ?? "Group"}
+                            </Text>
                           </GradientFill>
                         ) : (
                           <View className="rounded-xl px-3 py-2" style={{ backgroundColor: colors.surface }}>
                             <Text className="text-sm font-medium text-ink">{s.name}</Text>
+                            <Text className="text-[10px] text-muted">{GROUP_TYPE_LABEL[s.group_type] ?? "Group"}</Text>
                           </View>
                         )}
                       </Pressable>

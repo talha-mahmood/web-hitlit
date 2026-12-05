@@ -8,10 +8,12 @@ module.exports = {
         app: "var(--jazba-app)",
         surface: "var(--jazba-surface)",
         "surface-raised": "var(--jazba-surface-raised)",
+        // Bottom sheets / pop-ups: white in light mode, raised slate in dark.
+        sheet: "var(--jazba-sheet)",
         // Keep legacy white card utility calls aligned with the shared
         // surface token while white foreground text uses jazba-white.
         white: "var(--jazba-white)",
-        "jazba-white": "#F5F7FA",
+        "jazba-white": "#F4F3F0",
         gray: {
           50: "var(--jazba-gray-50)",
           100: "var(--jazba-gray-100)",

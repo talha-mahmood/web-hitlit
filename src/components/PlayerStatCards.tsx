@@ -6,6 +6,17 @@ import { getSportIcon } from "../lib/sportIcons";
 import { colors, cardShadow } from "../constants/theme";
 import GradientFill from "./GradientFill";
 import { SkeletonBlock } from "./Skeleton";
+import { useThemeStore, getResolvedTheme } from "../store/themeStore";
+
+// Dark theme only — these cards have no border, just a drop shadow, so on a
+// background that's nearly the same shade as the card itself (dark theme's
+// surface vs app colors) they read as invisible. A thin border matches how
+// the "Challenge a Team" cards on Home stay visible in dark mode. Light
+// theme is untouched (white-on-white already works fine via the shadow).
+function useDarkCardBorder() {
+  const isDark = useThemeStore((s) => getResolvedTheme(s) === "dark");
+  return isDark ? { borderWidth: 1, borderColor: colors.border } : null;
+}
 
 // The white stat cards shown on both the Profile screen (your own numbers) and
 // a player's Top Players detail page (theirs): rating, Games Win, the stat
@@ -27,9 +38,10 @@ function StatCard({
   label: string;
   loading?: boolean;
 }) {
+  const darkCardBorder = useDarkCardBorder();
   return (
     <View
-      style={{ width: "31%", borderRadius: 16, padding: 12, backgroundColor: colors.surface, ...cardShadow }}
+      style={{ width: "31%", borderRadius: 16, padding: 12, backgroundColor: colors.surface, ...cardShadow, ...darkCardBorder }}
     >
       <View className="mb-2">
         <View
@@ -66,8 +78,8 @@ export type PlayerStatCardsData = {
   matchesWon: number;
   matchesPlayed: number;
   sportSegments: { label: string; value: number; color: string }[];
-  // Cricket runs/wickets and football goals; only shown once filtered to that sport.
-  totals: { runs: number; wickets: number; goals: number } | null;
+  // Cricket runs/wickets and football goals/assists; only shown once filtered to that sport.
+  totals: { runs: number; wickets: number; goals: number; assists: number } | null;
 };
 
 export type SportsPlayedEntry = { sportId: string; sportName: string; count: number };
@@ -112,6 +124,7 @@ export default function PlayerStatCards({
     sportSegments,
     totals,
   } = data;
+  const darkCardBorder = useDarkCardBorder();
   const ratingTier = getRatingTierInfo(rating);
   const winPercentage = matchesPlayed > 0 ? Math.min(100, Math.round((matchesWon / matchesPlayed) * 100)) : 0;
   let winTag: string | null = null;
@@ -127,11 +140,11 @@ export default function PlayerStatCards({
     <>
         {/* Rating card */}
         <View
-          style={{ backgroundColor: colors.surface, ...cardShadow, borderRadius: 16, padding: 16, marginBottom: 24, position: "relative" }}
+          style={{ backgroundColor: colors.surface, ...cardShadow, ...darkCardBorder, borderRadius: 16, padding: 16, marginBottom: 24, position: "relative" }}
         >
           <View style={{ position: "absolute", right: 14, top: 16, alignItems: "flex-end" }}>
-            <View className="rounded-full px-3 py-1.5" style={{ backgroundColor: ratingTier.bg }}>
-              <Text className="text-xs font-bold" style={{ color: ratingTier.color }}>
+            <View className="rounded-[10px] px-3 py-1.5" style={{ backgroundColor: ratingTier.bg }}>
+              <Text className="" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase", color: ratingTier.color }}>
                 {ratingTier.label}
               </Text>
             </View>
@@ -190,14 +203,14 @@ export default function PlayerStatCards({
                 section on this app; only the numbers swap for skeletons while loading. */}
             <View className="flex-row items-stretch mb-6" style={{ gap: 12 }}>
               <View
-                style={{ flex: 1, backgroundColor: colors.surface, ...cardShadow, borderRadius: 16, padding: 14 }}
+                style={{ flex: 1, backgroundColor: colors.surface, ...cardShadow, ...darkCardBorder, borderRadius: 16, padding: 14 }}
               >
                 <View className="flex-row items-center justify-between mb-2">
                   <View
                     className="items-center justify-center rounded-full"
                     style={{ width: 34, height: 34, backgroundColor: colors.primaryLight }}
                   >
-                    <Ionicons name="locate" size={17} color="#18C66A" />
+                    <Ionicons name="locate" size={17} color="#FF5A1F" />
                   </View>
                   <View className="items-end">
                     {isLoading ? (
@@ -228,14 +241,14 @@ export default function PlayerStatCards({
               </View>
 
               <View
-                style={{ flex: 1, backgroundColor: colors.surface, ...cardShadow, borderRadius: 16, padding: 14 }}
+                style={{ flex: 1, backgroundColor: colors.surface, ...cardShadow, ...darkCardBorder, borderRadius: 16, padding: 14 }}
               >
                 <View className="mb-2">
                   <View
                     className="items-center justify-center rounded-full"
                     style={{ width: 34, height: 34, backgroundColor: colors.infoLight }}
                   >
-                    <Ionicons name="people" size={17} color="#2563EB" />
+                    <Ionicons name="people" size={17} color="#2F5BFF" />
                   </View>
                 </View>
                 {isLoading ? (
@@ -251,11 +264,11 @@ export default function PlayerStatCards({
 
             {/* Stat grid */}
             <View className="flex-row flex-wrap justify-between mb-6" style={{ rowGap: 12 }}>
-              <StatCard icon="football-outline" bg={colors.infoLight} fg="#2563EB" value={gamesPlayed} label="Games Played" loading={isLoading} />
+              <StatCard icon="football-outline" bg={colors.infoLight} fg="#2F5BFF" value={gamesPlayed} label="Games Played" loading={isLoading} />
               <StatCard icon="trophy-outline" bg="#FFFBEB" fg="#D97706" value={tournamentsPlayed} label="Tournaments Played" loading={isLoading} />
               <StatCard icon="star-outline" bg="#FFF1F2" fg="#E11D48" value={gamesHosted} label="Games Hosted" loading={isLoading} />
-              <StatCard icon="people-outline" bg={colors.primaryLight} fg="#18C66A" value={activeSquads} label="Active Squads" loading={isLoading} />
-              <StatCard icon="time-outline" bg={colors.infoLight} fg="#2563EB" value={hoursPlayed} label="Hours Played" loading={isLoading} />
+              <StatCard icon="people-outline" bg={colors.primaryLight} fg="#FF5A1F" value={activeSquads} label="Active Groups" loading={isLoading} />
+              <StatCard icon="time-outline" bg={colors.infoLight} fg="#2F5BFF" value={hoursPlayed} label="Hours Played" loading={isLoading} />
               <StatCard icon="pulse-outline" bg="#F5F3FF" fg="#7C3AED" value={participationScore} label="Participation Score" loading={isLoading} />
             </View>
 
@@ -263,7 +276,7 @@ export default function PlayerStatCards({
                 after removing the "Your Activity" card beside it. */}
             <View
               className="mb-6"
-              style={{ backgroundColor: colors.surface, ...cardShadow, borderRadius: 16, padding: 14, position: "relative" }}
+              style={{ backgroundColor: colors.surface, ...cardShadow, ...darkCardBorder, borderRadius: 16, padding: 14, position: "relative" }}
             >
               <View className="flex-row items-center mb-3" style={{ gap: 6 }}>
                 <Ionicons name="pie-chart" size={15} color={colors.primary} />
@@ -322,26 +335,6 @@ export default function PlayerStatCards({
                 </View>
               )}
             </View>
-
-            {/* Sport-specific totals — only once filtered to that one sport.
-                Cricket has its own dedicated Statistics tab once selected, so
-                no redundant runs/wickets card here. */}
-            {!isLoading && totals && filterSportName?.toLowerCase() === "football" && (
-              <View
-                  style={{ backgroundColor: colors.surface, ...cardShadow, borderRadius: 16, padding: 14, flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 16 }}
-                >
-                  <View
-                    className="items-center justify-center rounded-full"
-                    style={{ width: 44, height: 44, backgroundColor: colors.primaryLight }}
-                  >
-                    <MaterialCommunityIcons name="soccer" size={22} color="#18C66A" />
-                  </View>
-                  <View className="flex-1">
-                    <Text className="text-ink font-extrabold text-xl">{totals.goals}</Text>
-                    <Text className="text-xs mt-0.5" style={{ color: colors.muted }}>Total Goals</Text>
-                  </View>
-                </View>
-            )}
 
             {/* Sports Played — tap one to filter Games Win and the sport totals above */}
             {!hideSportsFilter && sportsPlayed.length > 0 && (

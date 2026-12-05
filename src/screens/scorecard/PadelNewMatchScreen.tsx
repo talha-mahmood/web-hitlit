@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { View, Text, Pressable, ScrollView, Alert, ActivityIndicator, KeyboardAvoidingView, Platform } from "react-native";
+import { BrandButton } from "../../components/BrandForm";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
@@ -81,12 +82,11 @@ function CardSection({
   title: string;
   children: React.ReactNode;
 }) {
+  // Brandbook form section: small caps label above the control (no card).
+  void icon;
   return (
-    <View className="bg-surface rounded-2xl p-4 mb-4" style={cardShadow}>
-      <View className="flex-row items-center mb-3" style={{ gap: 10 }}>
-        <IconBadge icon={icon} />
-        <Text className="text-ink font-bold text-base">{title}</Text>
-      </View>
+    <View style={{ marginBottom: 14 }}>
+      <Text className="text-muted font-bold" style={{ fontSize: 10.5, letterSpacing: 1.3, textTransform: "uppercase", marginBottom: 7 }}>{title}</Text>
       {children}
     </View>
   );
@@ -94,9 +94,9 @@ function CardSection({
 
 function InfoBox({ text }: { text: string }) {
   return (
-    <View className="flex-row rounded-xl px-3 py-2.5 mt-3" style={{ backgroundColor: colors.primaryLight, gap: 8 }}>
-      <Ionicons name="information-circle" size={16} color={colors.primaryDark} style={{ marginTop: 1 }} />
-      <Text className="text-xs flex-1" style={{ color: colors.primaryDark }}>
+    <View className="flex-row" style={{ gap: 9, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 13, backgroundColor: colors.primaryLight, marginTop: 10 }}>
+      <Ionicons name="information-circle-outline" size={16} color={colors.primaryDark} />
+      <Text className="font-semibold flex-1" style={{ fontSize: 11.5, lineHeight: 16, color: colors.primaryDark }}>
         {text}
       </Text>
     </View>
@@ -179,7 +179,7 @@ function TeamCard({
           >
             <Ionicons name="people-outline" size={16} color={colors.primaryDark} />
             <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
-              Add From a Squad
+              Add From a Team
             </Text>
           </Pressable>
         )}
@@ -229,7 +229,7 @@ function TeamCard({
               >
                 <Ionicons name="people-outline" size={16} color={colors.primaryDark} />
                 <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
-                  Add From a Squad
+                  Add From a Team
                 </Text>
               </Pressable>
             )}
@@ -300,7 +300,7 @@ export default function PadelNewMatchScreen() {
       : null) ??
     (!doublesPlayersValid ? "Enter both players' names for each doubles team." : null) ??
     (isDoubles && hasBlockingDuplicateNames([...teamAPlayers, ...teamBPlayers])
-      ? "Two players share the same name — rename one, or add them from a squad so they're tracked as separate people."
+      ? "Two players share the same name — rename one, or add them from a team so they're tracked as separate people."
       : null) ??
     (!playMode ? "Pick Singles or Doubles." : null) ??
     (!format ? "Pick a match format." : null) ??
@@ -362,7 +362,7 @@ export default function PadelNewMatchScreen() {
         onBack={() => navigation.goBack()}
       />
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 4, paddingBottom: 260 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 20, paddingBottom: 260 }} keyboardShouldPersistTaps="handled">
         {prefill && (
           <InfoBox text="Team/player names and venue come from the tournament match and can't be changed here — everything else is up to you." />
         )}
@@ -459,29 +459,15 @@ export default function PadelNewMatchScreen() {
           )}
         </CardSection>
 
-        <Pressable
+        <BrandButton
+          label="Start Match"
+          icon="play"
+          kind={isValid ? "pri" : "mute"}
           onPress={handleCreate}
-          disabled={!isValid || createMatch.isPending}
-          style={isValid ? primaryButtonShadow : undefined}
-        >
-          {isValid ? (
-            <GradientFill className="flex-row items-center justify-center rounded-2xl py-4 mt-2" style={{ gap: 8 }}>
-              {createMatch.isPending ? (
-                <ActivityIndicator color="white" />
-              ) : (
-                <>
-                  <Ionicons name="play" size={16} color="white" />
-                  <Text className="font-bold text-base text-jazba-white">Start Match</Text>
-                </>
-              )}
-            </GradientFill>
-          ) : (
-            <View className="flex-row items-center justify-center rounded-2xl py-4 mt-2 bg-gray-200" style={{ gap: 8 }}>
-              <Ionicons name="play" size={16} color={colors.muted} />
-              <Text className="font-bold text-base text-muted">Start Match</Text>
-            </View>
-          )}
-        </Pressable>
+          disabled={!isValid}
+          loading={createMatch.isPending}
+          style={{ marginTop: 8 }}
+        />
         {validationReason && (
           <Text className="text-muted text-xs text-center mt-2">{validationReason}</Text>
         )}

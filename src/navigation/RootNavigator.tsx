@@ -3,7 +3,7 @@ import { Alert, AppState, Appearance, Platform, View } from "react-native";
 import { vars } from "nativewind";
 import * as SystemUI from "expo-system-ui";
 import * as NavigationBar from "expo-navigation-bar";
-import { NavigationContainer, DefaultTheme, createNavigationContainerRef, type ParamListBase } from "@react-navigation/native";
+import { NavigationContainer, DefaultTheme, createNavigationContainerRef, type ParamListBase, type NavigationAction } from "@react-navigation/native";
 import { useQueryClient } from "@tanstack/react-query";
 import * as Notifications from "expo-notifications";
 import * as Linking from "expo-linking";
@@ -24,9 +24,58 @@ import { setActiveThemePalette, themePalettes } from "../constants/theme";
 import { getResolvedTheme, hydrateThemePreference, useThemeStore } from "../store/themeStore";
 import InAppNotificationBanner from "../components/InAppNotificationBanner";
 import { fetchNotificationById } from "../lib/api/notifications";
+import { fetchGameDetail } from "../lib/api/games";
 import { resolveNotificationRecordId, resolveNotificationTarget } from "../lib/notificationTarget";
 
 const navigationRef = createNavigationContainerRef<ParamListBase>();
+
+// A notification can be the very first thing that ever navigates into a
+// given bottom tab (cold start, or the tab simply hasn't been opened yet
+// this session) — in that case the tab's own nested stack has no state at
+// all, and asking for a specific nested screen in the same `navigate` call
+// creates that stack containing *only* the requested screen, with nothing
+// beneath it. The back button (or Android's hardware back) then has
+// nothing left to pop, and React Navigation throws "The action 'GO_BACK'
+// was not handled by any navigator". Seeding the tab with its own default
+// screen first (a no-op if it already has state) guarantees there's
+// always a root underneath whatever the notification opens.
+// Exported so any screen that navigates straight into another bottom tab's
+// nested screen (e.g. NotificationsScreen jumping into Community >
+// SquadDetail) can reuse the same seeding guard — the same "GO_BACK not
+// handled" failure happens from in-app navigation, not just OS push taps,
+// whenever the target tab hasn't been visited yet this session.
+export function navigateIntoTab(tab: string, screen: string, params?: unknown) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const navigate: (name: string, params?: unknown) => void = (navigationRef as any).navigate;
+  if (navigationRef.isReady()) {
+    const tabRoute = navigationRef.getRootState()?.routes.find((r) => r.name === tab);
+    if (tabRoute && !tabRoute.state) {
+      navigate(tab, undefined);
+    }
+  }
+  navigate(tab, { screen, params });
+}
+
+// Final safety net, independent of every individual navigate call site
+// above: whatever screen the user is on, a GO_BACK (or hardware-back POP)
+// that no navigator could handle means that screen's tab stack has no
+// history beneath it — the tab navigator's own `backBehavior="none"`
+// (MainTabNavigator.tsx) deliberately never falls back to a previous tab
+// either, so without this the action is simply dropped (dev builds surface
+// that as the "GO_BACK was not handled by any navigator" warning; a
+// release build fails just as silently, the button just does nothing).
+// Landing on the Home tab's own feed is always a safe, known-good place.
+function handleUnhandledAction(action: NavigationAction) {
+  if (action.type !== "GO_BACK" && action.type !== "POP") return;
+  if (!navigationRef.isReady()) return;
+  // The root content tree switches entirely (regular user vs admin vs
+  // superadmin) rather than nesting those alongside each other, so "Home"
+  // only exists for a regular signed-in user — never attempt it from the
+  // admin/superadmin trees, which have their own separate screens.
+  const hasHomeTab = navigationRef.getRootState()?.routeNames.includes("Home");
+  if (!hasHomeTab) return;
+  navigateIntoTab("Home", "HomeFeed");
+}
 
 async function openNotificationDestination(payload: unknown, isAdminSide: boolean): Promise<boolean> {
   let target = resolveNotificationTarget(payload, { isAdmin: isAdminSide });
@@ -35,7 +84,9 @@ async function openNotificationDestination(payload: unknown, isAdminSide: boolea
     if (notificationId) {
       try {
         const row = await fetchNotificationById(notificationId);
-        target = resolveNotificationTarget(row?.data, { isAdmin: isAdminSide });
+        // row.data never carries its own "type" (separate DB column) —
+        // merge it in, same as NotificationsScreen's in-app tap handler.
+        target = row ? resolveNotificationTarget({ ...(row.data as object ?? {}), type: row.type }, { isAdmin: isAdminSide }) : undefined;
       } catch {
         // If the record cannot be fetched, the existing inbox fallback below
         // still gives the user access to their notification.
@@ -46,62 +97,69 @@ async function openNotificationDestination(payload: unknown, isAdminSide: boolea
 
   switch (target.screen) {
     case "CommentThread":
-      navigationRef.navigate("Community", { screen: "CommentThread", params: target.params });
+      navigateIntoTab("Community", "CommentThread", target.params);
       return true;
     case "GameChat":
-      navigationRef.navigate("Home", { screen: "GameChat", params: target.params });
+      navigateIntoTab("Home", "GameChat", target.params);
       return true;
     case "TeamChat":
-      navigationRef.navigate("Home", { screen: "TeamChat", params: target.params });
+      navigateIntoTab("Home", "TeamChat", target.params);
       return true;
     case "SquadChat":
-      navigationRef.navigate("Home", { screen: "SquadChat", params: target.params });
+      navigateIntoTab("Home", "SquadChat", target.params);
       return true;
     case "EventChat":
-      navigationRef.navigate("Home", { screen: "EventChat", params: target.params });
+      navigateIntoTab("Home", "EventChat", target.params);
+      return true;
+    case "DirectChat":
+      navigateIntoTab("Home", "DirectChat", target.params);
+      return true;
+    case "PlayerProfile":
+      navigateIntoTab("Home", "PlayerProfile", target.params);
       return true;
     case "VenueBookings":
       navigationRef.navigate("VenueBookings", target.params);
       return true;
     case "VenueDetail":
-      navigationRef.navigate("Home", { screen: "VenueDetail", params: target.params });
+      navigateIntoTab("Home", "VenueDetail", target.params);
       return true;
     case "GameDetail":
-      navigationRef.navigate("Home", { screen: "GameDetail", params: target.params });
+      navigateIntoTab("Home", "GameDetail", target.params);
       return true;
     case "TournamentMatches":
-      navigationRef.navigate("Home", { screen: "TournamentMatches", params: target.params });
+      navigateIntoTab("Home", "TournamentMatches", target.params);
       return true;
     case "SquadDetail":
-      navigationRef.navigate("Home", { screen: "SquadDetail", params: target.params });
+      navigateIntoTab("Home", "SquadDetail", target.params);
       return true;
     case "EventDetail":
-      navigationRef.navigate("Home", { screen: "EventDetail", params: target.params });
+      navigateIntoTab("Home", "EventDetail", target.params);
       return true;
     case "TeamChallengeDetails":
-      navigationRef.navigate("Home", { screen: "TeamChallengeDetails", params: target.params });
+      navigateIntoTab("Home", "TeamChallengeDetails", target.params);
       return true;
     case "TeamFixtureDetails":
-      navigationRef.navigate("Home", { screen: "TeamFixtureDetails", params: target.params });
+      navigateIntoTab("Home", "TeamFixtureDetails", target.params);
       return true;
   }
 }
 
 const utilityColorPalettes = {
+  // HitLit 2.0: green = win/success, blue = Court, amber = Ember, orange = Blaze.
   dark: {
-    green: ["#103A2A", "#164A34", "#1C5E3D", "#21834D", "#18C66A", "#18C66A", "#18C66A", "#18C66A", "#0F9F58", "#0B6C3C"],
-    red: ["#351419", "#4B1D25", "#7F2531", "#B23B47", "#EF4444", "#EF4444", "#DC2626", "#C81E2B", "#A61B27", "#7F1D1D"],
-    blue: ["#102638", "#17384F", "#205472", "#26749A", "#38BDF8", "#0EA5E9", "#0284C7", "#38BDF8", "#0369A1", "#0C4A6E"],
-    orange: ["#382516", "#4A301B", "#704522", "#A75F24", "#FB923C", "#F97316", "#FB923C", "#F97316", "#C2410C", "#7C2D12"],
-    amber: ["#352A13", "#493715", "#6C5018", "#A87818", "#FBBF24", "#F59E0B", "#FBBF24", "#F59E0B", "#B45309", "#78350F"],
-    purple: ["#271C3B", "#35264E", "#4F3675", "#7450A8", "#C084FC", "#A855F7", "#C084FC", "#A855F7", "#7E22CE", "#581C87"],
+    green: ["#0F2A1B", "#123521", "#174A2C", "#1C6B3B", "#22A355", "#22A355", "#22A355", "#22A355", "#15803D", "#0F5C2C"],
+    red: ["#3A1219", "#4B1D25", "#7F2531", "#B23B47", "#F43F5E", "#EF4444", "#F43F5E", "#E11D48", "#BE123C", "#881337"],
+    blue: ["#131C42", "#182452", "#20316E", "#2A43A0", "#6F8CFF", "#4F72FF", "#6F8CFF", "#4F72FF", "#2F5BFF", "#1A35A8"],
+    orange: ["#3A1609", "#4A1D0C", "#702A10", "#A63A14", "#FF7A45", "#FF5A1F", "#FF7A45", "#FF5A1F", "#C2370A", "#7A2206"],
+    amber: ["#3A2E0B", "#4A3A0E", "#6C5512", "#A88214", "#FFD24D", "#FFC21A", "#FFD24D", "#FFC21A", "#C99600", "#7A5A00"],
+    purple: ["#261C3B", "#35264E", "#4F3675", "#7450A8", "#C084FC", "#A855F7", "#C084FC", "#A855F7", "#7E22CE", "#581C87"],
   },
   light: {
-    green: ["#E8F7EE", "#D1F0DD", "#B4E6C7", "#83D5A4", "#35B96E", "#129B53", "#087A3D", "#066333", "#05512B", "#043F22"],
-    red: ["#FEF2F2", "#FEE2E2", "#FECACA", "#FCA5A5", "#F87171", "#EF4444", "#DC2626", "#B91C1C", "#991B1B", "#7F1D1D"],
-    blue: ["#EFF6FF", "#DBEAFE", "#BFDBFE", "#93C5FD", "#60A5FA", "#3B82F6", "#2563EB", "#1D4ED8", "#1E40AF", "#1E3A8A"],
-    orange: ["#FFF7ED", "#FFEDD5", "#FED7AA", "#FDBA74", "#FB923C", "#F97316", "#EA580C", "#C2410C", "#9A3412", "#7C2D12"],
-    amber: ["#FFFBEB", "#FEF3C7", "#FDE68A", "#FCD34D", "#FBBF24", "#F59E0B", "#D97706", "#B45309", "#92400E", "#78350F"],
+    green: ["#E8F6EC", "#D2EEDA", "#A8DDB8", "#6FC48A", "#2FA65A", "#15803D", "#15803D", "#116B33", "#0E5A2B", "#0A4320"],
+    red: ["#FDECEF", "#FCE0E5", "#FBC5CF", "#F7A0B0", "#F43F5E", "#E11D48", "#E11D48", "#BE123C", "#9F1239", "#881337"],
+    blue: ["#EEF2FF", "#E5EBFF", "#C7D3FF", "#9EB2FF", "#6F8CFF", "#2F5BFF", "#2448D6", "#1D3AB0", "#1A35A8", "#142A80"],
+    orange: ["#FFF3EC", "#FFE8DE", "#FFCDB6", "#FFA780", "#FF7A45", "#FF5A1F", "#E8481A", "#C2370A", "#9E2C07", "#7A2206"],
+    amber: ["#FFF9E6", "#FFF4D1", "#FFE7A3", "#FFD866", "#FFC21A", "#F2A900", "#C98A00", "#A06C00", "#7A5200", "#5C3D00"],
     purple: ["#FAF5FF", "#F3E8FF", "#E9D5FF", "#D8B4FE", "#C084FC", "#A855F7", "#9333EA", "#7E22CE", "#6B21A8", "#581C87"],
   },
 } as const;
@@ -185,7 +243,7 @@ export default function RootNavigator() {
     const data = notification.request.content.data;
     if (await openNotificationDestination(data, isAdminSide)) return;
     if (isAdminSide) navigationRef.navigate("AdminNotifications");
-    else navigationRef.navigate("Home", { screen: "Notifications" });
+    else navigateIntoTab("Home", "Notifications");
   }, [profile?.type]);
   useEffect(() => {
     if (!isOnline) return;
@@ -283,7 +341,7 @@ export default function RootNavigator() {
       void openNotificationDestination(data, isAdminSide).then((opened) => {
         if (opened) return;
         if (isAdminSide) navigationRef.navigate("AdminNotifications");
-        else navigationRef.navigate("Home", { screen: "Notifications" });
+        else navigateIntoTab("Home", "Notifications");
       });
     };
     open();
@@ -292,37 +350,77 @@ export default function RootNavigator() {
     };
   }, [lastResponse, pushReady, profile?.type]);
 
-  // A shared "comment/<rootId>" link (see CommentThreadScreen's Share
-  // button) opens that comment thread directly, scrolled to and flashing
-  // the specific reply if one was shared — same retry-until-ready pattern
-  // as the push-notification handler above, since the nav tree may not be
+  // A shared https://www.hitlit.pk/<kind>/<id> link (comment/game/event/
+  // squad — see src/lib/shareLinks.ts and commentShareLink.ts) opens that
+  // entity directly instead of a browser. Same retry-until-ready pattern as
+  // the push-notification handler above, since the nav tree may not be
   // mounted yet (cold start) when the link arrives.
   useEffect(() => {
-    const openCommentLink = (url: string) => {
-      const { path, queryParams } = Linking.parse(url);
-      const match = path?.match(/^comment\/([^/?]+)/);
-      if (!match) return;
-      const rootId = match[1];
-      const highlightId = typeof queryParams?.highlight === "string" ? queryParams.highlight : undefined;
-
+    const openWithRetry = (navigate: () => void) => {
       let retry: ReturnType<typeof setTimeout> | undefined;
-      const open = () => {
+      const attempt = () => {
         if (!navigationRef.isReady()) {
-          retry = setTimeout(open, 300);
+          retry = setTimeout(attempt, 300);
           return;
         }
-        navigationRef.navigate("Community", { screen: "CommentThread", params: { rootId, highlightId } });
+        navigate();
       };
-      open();
+      attempt();
       return () => {
         if (retry) clearTimeout(retry);
       };
     };
 
+    const openSharedLink = async (url: string) => {
+      const { path, queryParams } = Linking.parse(url);
+
+      const commentMatch = path?.match(/^comment\/([^/?]+)/);
+      if (commentMatch) {
+        const rootId = commentMatch[1];
+        const highlightId = typeof queryParams?.highlight === "string" ? queryParams.highlight : undefined;
+        openWithRetry(() => navigateIntoTab("Community", "CommentThread", { rootId, highlightId }));
+        return;
+      }
+
+      const eventMatch = path?.match(/^event\/([^/?]+)/);
+      if (eventMatch) {
+        openWithRetry(() => navigateIntoTab("Home", "EventDetail", { eventId: eventMatch[1] }));
+        return;
+      }
+
+      const squadMatch = path?.match(/^squad\/([^/?]+)/);
+      if (squadMatch) {
+        openWithRetry(() => navigateIntoTab("Home", "SquadDetail", { squadId: squadMatch[1] }));
+        return;
+      }
+
+      // A "game" link covers both plain games and tournaments (one shared
+      // `games` table) — which screen it opens depends on number_of_teams,
+      // same branching GamesListScreen's own card tap already uses: any
+      // team-based game (tournament or team-based regular game) opens the
+      // Hub ("TournamentMatches"), an old-style flat player-list game opens
+      // the simpler GameDetail screen.
+      const gameMatch = path?.match(/^game\/([^/?]+)/);
+      if (gameMatch) {
+        const gameId = gameMatch[1];
+        let isTeamBased = false;
+        try {
+          const game = await fetchGameDetail(gameId);
+          isTeamBased = game.number_of_teams != null;
+        } catch {
+          // If the lookup fails, fall through to the plain GameDetail
+          // screen — it has its own "not found"/error state to show.
+        }
+        openWithRetry(() =>
+          navigateIntoTab("Home", isTeamBased ? "TournamentMatches" : "GameDetail", { gameId })
+        );
+      }
+    };
+
     Linking.getInitialURL().then((url) => {
-      if (url) openCommentLink(url);
+      if (url) openSharedLink(url);
     });
-    const subscription = Linking.addEventListener("url", (event) => openCommentLink(event.url));
+    const subscription = Linking.addEventListener("url", (event) => openSharedLink(event.url));
     return () => subscription.remove();
   }, []);
 
@@ -380,28 +478,29 @@ export default function RootNavigator() {
           "--jazba-app": palette.app,
           "--jazba-surface": palette.surface,
           "--jazba-surface-raised": palette.surfaceRaised,
+          "--jazba-sheet": resolvedTheme === "light" ? "#FFFFFF" : "#1E1E30",
           "--jazba-border": palette.border,
           "--jazba-ink": palette.ink,
           "--jazba-muted": palette.muted,
           "--jazba-primary": palette.primary,
           "--jazba-primary-dark": palette.primaryDark,
           "--jazba-primary-light": palette.primaryLight,
-          "--jazba-white": resolvedTheme === "light" ? "#FFFFFF" : "#0A1723",
-          "--jazba-gray-50": resolvedTheme === "light" ? "#F8FAFC" : "#0D1C29",
-          "--jazba-gray-100": resolvedTheme === "light" ? "#F1F5F9" : "#142533",
-          "--jazba-gray-200": resolvedTheme === "light" ? "#E2E8F0" : "#1C2D3A",
-          "--jazba-gray-300": resolvedTheme === "light" ? "#CBD5E1" : "#516171",
-          "--jazba-gray-400": resolvedTheme === "light" ? "#94A3B8" : "#718092",
-          "--jazba-gray-500": resolvedTheme === "light" ? "#64748B" : "#9AA8B7",
-          "--jazba-gray-600": resolvedTheme === "light" ? "#475569" : "#AEB9C5",
-          "--jazba-gray-700": resolvedTheme === "light" ? "#334155" : "#CBD4DD",
-          "--jazba-gray-800": resolvedTheme === "light" ? "#1E293B" : "#E1E7ED",
-          "--jazba-gray-900": resolvedTheme === "light" ? "#0F172A" : "#F5F7FA",
+          "--jazba-white": resolvedTheme === "light" ? "#FFFFFF" : "#14141F",
+          "--jazba-gray-50": resolvedTheme === "light" ? "#F8F7F4" : "#1A1A27",
+          "--jazba-gray-100": resolvedTheme === "light" ? "#F0EEE9" : "#1E1E2C",
+          "--jazba-gray-200": resolvedTheme === "light" ? "#E4E2DC" : "#2A2A3B",
+          "--jazba-gray-300": resolvedTheme === "light" ? "#CFCCC4" : "#4A4A60",
+          "--jazba-gray-400": resolvedTheme === "light" ? "#9A98A6" : "#6E6E86",
+          "--jazba-gray-500": resolvedTheme === "light" ? "#6E6E80" : "#9A9AB2",
+          "--jazba-gray-600": resolvedTheme === "light" ? "#5E5E73" : "#A6A6BC",
+          "--jazba-gray-700": resolvedTheme === "light" ? "#34344A" : "#D4D4E0",
+          "--jazba-gray-800": resolvedTheme === "light" ? "#1E1E2C" : "#E8E8EF",
+          "--jazba-gray-900": resolvedTheme === "light" ? "#0B0B14" : "#F4F3F0",
           ...getUtilityColorVariables(resolvedTheme),
         }),
       ]}
     >
-      <NavigationContainer ref={navigationRef} theme={navigationTheme}>{content}</NavigationContainer>
+      <NavigationContainer ref={navigationRef} theme={navigationTheme} onUnhandledAction={handleUnhandledAction}>{content}</NavigationContainer>
       <InAppNotificationBanner
         notification={foregroundNotifications[0] ?? null}
         onDismiss={handleForegroundNotificationDismiss}

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import GeneratedEntityVisual from "../GeneratedEntityVisual";
+import { BrandButton, BrandInputBox, BrandLabel, BrandSeg, BrandSegRow, BrandSheet } from "../BrandForm";
+import { OnPrimaryContext } from "../../lib/fontPolyfill";
 import { colors } from "../../constants/theme";
 import { DAYS, TIME_SLOTS, isTimeSlotPast } from "../../lib/gameFormHelpers";
 import { useSendTeamChallenge } from "../../hooks/useSquads";
@@ -111,133 +113,128 @@ export default function TeamChallengeComposerModal({
     fontSize: 15,
   } as const;
 
+  const seg = (selected: boolean) => ({
+    minHeight: 38,
+    paddingHorizontal: 12,
+    borderRadius: 11,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+    backgroundColor: selected ? colors.primary : colors.surface,
+    borderWidth: selected ? 0 : 1,
+    borderColor: colors.border,
+  });
+  const segText = (selected: boolean) => ({ fontSize: 12, color: selected ? colors.onPrimary : colors.inkSecondary });
+
+  // Brandbook "Send Challenge" bottom sheet — same fields and submit logic.
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView className="flex-1 justify-center px-4" behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ backgroundColor: "rgba(0,0,0,0.76)" }}>
-        <View className="w-full overflow-hidden rounded-3xl border border-border bg-surface" style={{ maxHeight: "88%", maxWidth: 520, alignSelf: "center" }}>
-          <View className="flex-row items-center justify-between px-5 pt-5 pb-2">
-            <View>
-              <Text className="text-ink text-2xl font-extrabold">Send Challenge</Text>
-              <Text className="mt-1 text-muted" numberOfLines={1}>vs {opponent?.name ?? "Team"}</Text>
-            </View>
-            <Pressable onPress={onClose} accessibilityLabel="Close challenge form" hitSlop={10} className="h-10 w-10 items-center justify-center rounded-full bg-surfaceRaised">
-              <Ionicons name="close" size={22} color={colors.ink} />
-            </Pressable>
+    <BrandSheet
+      visible={visible}
+      onClose={onClose}
+      title="Send Challenge"
+      subtitle={`Challenge ${opponent?.name ?? "Team"}`}
+      footer={
+        <View>
+          {sendChallenge.error ? <Text className="mb-2 text-sm" style={{ color: colors.danger }}>{displayError(sendChallenge.error)}</Text> : null}
+          <View className="flex-row" style={{ gap: 8 }}>
+            <BrandButton label="Cancel" kind="out" onPress={onClose} disabled={sendChallenge.isPending} style={{ flex: 1 }} />
+            <BrandButton label={sendChallenge.isPending ? "Sending…" : "Send Challenge"} onPress={submit} disabled={!valid} loading={sendChallenge.isPending} style={{ flex: 1 }} />
           </View>
-
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}>
-            {senderTeams.length > 1 ? (
-              <>
-                <Text className="mb-2 mt-4 text-ink font-semibold">Challenge from</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                  {matchingSenderTeams.map((team) => {
-                    const selected = team.id === senderSquadId;
-                    return (
-                      <Pressable key={team.id} onPress={() => setSenderSquadId(team.id)} className="flex-row items-center rounded-2xl border px-3 py-2" style={{ borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primaryLight : colors.surfaceRaised, gap: 8 }}>
-                        <GeneratedEntityVisual id={team.id} name={team.name} sport={team.sports?.name} kind="team" imageUrl={team.icon_url} size={26} />
-                        <Text className="text-ink font-semibold" numberOfLines={1}>{team.name}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              </>
-            ) : matchingSenderTeams[0] ? (
-              <View className="mt-4 flex-row items-center" style={{ gap: 8 }}>
-                <Ionicons name="shield-checkmark" size={17} color={colors.primary} />
-                <Text className="text-muted">Sending as <Text className="text-ink font-semibold">{matchingSenderTeams[0].name}</Text></Text>
-              </View>
-            ) : null}
-
-            <Text className="mb-2 mt-5 text-ink font-semibold">Venue</Text>
-            <TextInput value={venue} onChangeText={setVenue} placeholder="Enter venue" placeholderTextColor={colors.muted} style={inputStyle} maxLength={160} returnKeyType="done" />
-
-            <Text className="mb-2 mt-5 text-ink font-semibold">Date</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              {DAYS.map((day) => {
-                const selected = date === day.iso;
-                return (
-                  <Pressable key={day.iso} onPress={() => { setDate(day.iso); setTime(""); }} className="items-center rounded-2xl border px-3 py-2" style={{ minWidth: 62, borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primaryLight : colors.surfaceRaised }}>
-                    <Text style={{ color: selected ? colors.primary : colors.muted, fontSize: 12 }}>{day.day}</Text>
-                    <Text className="mt-0.5 text-ink font-bold">{day.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-
-            <View className="mt-5 flex-row items-center justify-between">
-              <Text className="text-ink font-semibold">Time</Text>
-              <Ionicons name="time-outline" size={18} color={colors.primary} />
-            </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingTop: 9 }}>
-              {times.map((slot) => {
-                const selected = time === slot.value;
-                return (
-                  <Pressable key={slot.value} onPress={() => setTime(slot.value)} className="rounded-xl border px-3 py-2" style={{ borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primaryLight : colors.surfaceRaised }}>
-                    <Text style={{ color: selected ? colors.primary : colors.ink, fontWeight: "600" }}>{slot.label}</Text>
-                  </Pressable>
-                );
-              })}
-              {times.length === 0 ? <Text className="py-2 text-muted">No future times left today</Text> : null}
-            </ScrollView>
-
-            <View className="mt-5 flex-row items-center justify-between">
-              <Text className="text-ink font-semibold">{sportName} format</Text>
-              <Ionicons name="people-outline" size={18} color={colors.primary} />
-            </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-2" contentContainerStyle={{ gap: 9, paddingRight: 20 }}>
-              {formats.map(({ value, label }) => {
-                const selected = format === value;
-                return (
-                  <Pressable key={value} onPress={() => setFormat(value)} className="items-center rounded-xl border px-4 py-2.5" style={{ flexShrink: 0, borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primaryLight : colors.surfaceRaised }}>
-                    <Text style={{ color: selected ? colors.primary : colors.ink, fontWeight: "700" }}>{label}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-
-            <Text className="mb-2 mt-5 text-ink font-semibold">Total players</Text>
-            {isRacquetSport ? (
-              <View className="flex-row" style={{ gap: 10 }}>
-                {["1", "2"].map((value) => {
-                  const selected = totalPlayers === value;
-                  return (
-                    <Pressable key={value} onPress={() => setTotalPlayers(value)} className="flex-1 items-center justify-center rounded-2xl border" style={{ minHeight: 52, borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primaryLight : colors.surfaceRaised }}>
-                      <Text style={{ color: selected ? colors.primary : colors.ink, fontWeight: "700", fontSize: 16 }}>{value}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : (
-              <>
-                <TextInput
-                  value={totalPlayers}
-                  onChangeText={(value) => setTotalPlayers(value.replace(/[^0-9]/g, "").slice(0, 2))}
-                  placeholder="e.g. 11"
-                  placeholderTextColor={colors.muted}
-                  style={inputStyle}
-                  keyboardType="number-pad"
-                  maxLength={2}
-                  returnKeyType="done"
-                />
-                {totalPlayers.length > 0 && !totalPlayersValid ? (
-                  <Text className="mt-1.5 text-xs" style={{ color: colors.danger }}>Enter a number from 1 to 20</Text>
-                ) : null}
-              </>
-            )}
-
-            {sendChallenge.error ? <Text className="mt-4 text-sm" style={{ color: colors.danger }}>{displayError(sendChallenge.error)}</Text> : null}
-            <View className="mt-6 flex-row" style={{ gap: 10 }}>
-              <Pressable onPress={onClose} disabled={sendChallenge.isPending} className="flex-1 items-center justify-center rounded-2xl border border-border bg-surfaceRaised" style={{ minHeight: 56 }}>
-                <Text className="text-ink font-bold">Cancel</Text>
-              </Pressable>
-              <Pressable onPress={submit} disabled={!valid || sendChallenge.isPending} className="flex-1 flex-row items-center justify-center rounded-2xl" style={{ minHeight: 56, backgroundColor: valid ? colors.primary : colors.primaryDark, opacity: valid ? 1 : 0.62, gap: 8 }}>
-                {sendChallenge.isPending ? <ActivityIndicator size="small" color="#fff" /> : null}
-                <Text className="text-white font-bold">{sendChallenge.isPending ? "Sending…" : "Send Challenge"}</Text>
-              </Pressable>
-            </View>
-          </ScrollView>
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+      }
+    >
+      {senderTeams.length > 1 ? (
+        <>
+          <BrandLabel>Challenge from</BrandLabel>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+            {matchingSenderTeams.map((team) => {
+              const selected = team.id === senderSquadId;
+              return (
+                <OnPrimaryContext.Provider key={team.id} value={selected}>
+                  <Pressable onPress={() => setSenderSquadId(team.id)} style={seg(selected)}>
+                    <Text className="font-bold" style={segText(selected)} numberOfLines={1}>{team.name}</Text>
+                  </Pressable>
+                </OnPrimaryContext.Provider>
+              );
+            })}
+          </ScrollView>
+        </>
+      ) : matchingSenderTeams[0] ? (
+        <>
+          <BrandLabel>Sending as</BrandLabel>
+          <BrandInputBox>
+            <Text className="text-ink" style={{ fontSize: 13.5 }} numberOfLines={1}>{matchingSenderTeams[0].name}</Text>
+          </BrandInputBox>
+        </>
+      ) : null}
+
+      <BrandLabel style={{ marginTop: 14 }}>Venue</BrandLabel>
+      <BrandInputBox icon="location-outline">
+        <TextInput value={venue} onChangeText={setVenue} placeholder="Enter venue" placeholderTextColor={colors.muted} style={{ color: colors.ink, fontSize: 13.5, paddingVertical: 12 }} maxLength={160} returnKeyType="done" />
+      </BrandInputBox>
+
+      <BrandLabel style={{ marginTop: 14 }}>Date</BrandLabel>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        {DAYS.map((day) => {
+          const selected = date === day.iso;
+          return (
+            <OnPrimaryContext.Provider key={day.iso} value={selected}>
+              <Pressable onPress={() => { setDate(day.iso); setTime(""); }} style={[seg(selected), { minWidth: 58, paddingVertical: 6 }]}>
+                <Text style={{ fontSize: 10.5, color: selected ? colors.onPrimary : colors.muted }}>{day.day}</Text>
+                <Text className="font-bold" style={{ fontSize: 13, color: selected ? colors.onPrimary : colors.ink }}>{day.label}</Text>
+              </Pressable>
+            </OnPrimaryContext.Provider>
+          );
+        })}
+      </ScrollView>
+
+      <BrandLabel style={{ marginTop: 14 }}>Time</BrandLabel>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        {times.map((slot) => {
+          const selected = time === slot.value;
+          return (
+            <OnPrimaryContext.Provider key={slot.value} value={selected}>
+              <Pressable onPress={() => setTime(slot.value)} style={seg(selected)}>
+                <Text className="font-bold" style={segText(selected)}>{slot.label}</Text>
+              </Pressable>
+            </OnPrimaryContext.Provider>
+          );
+        })}
+        {times.length === 0 ? <Text className="py-2 text-muted">No future times left today</Text> : null}
+      </ScrollView>
+
+      <BrandLabel style={{ marginTop: 14 }}>{`${sportName} format`}</BrandLabel>
+      <BrandSegRow>
+        {formats.map(({ value, label }) => (
+          <BrandSeg key={value} label={label} selected={format === value} onPress={() => setFormat(value)} style={{ flexGrow: 1 }} />
+        ))}
+      </BrandSegRow>
+
+      <BrandLabel style={{ marginTop: 14 }}>Total players</BrandLabel>
+      {isRacquetSport ? (
+        <BrandSegRow>
+          {["1", "2"].map((value) => (
+            <BrandSeg key={value} label={value} selected={totalPlayers === value} onPress={() => setTotalPlayers(value)} style={{ flex: 1 }} />
+          ))}
+        </BrandSegRow>
+      ) : (
+        <>
+          <BrandInputBox active={totalPlayers.length > 0 && !totalPlayersValid}>
+            <TextInput
+              value={totalPlayers}
+              onChangeText={(value) => setTotalPlayers(value.replace(/[^0-9]/g, "").slice(0, 2))}
+              placeholder="e.g. 11"
+              placeholderTextColor={colors.muted}
+              style={{ color: colors.ink, fontSize: 13.5, paddingVertical: 12 }}
+              keyboardType="number-pad"
+              maxLength={2}
+              returnKeyType="done"
+            />
+          </BrandInputBox>
+          {totalPlayers.length > 0 && !totalPlayersValid ? (
+            <Text className="mt-1.5 text-xs" style={{ color: colors.danger }}>Enter a number from 1 to 20</Text>
+          ) : null}
+        </>
+      )}
+    </BrandSheet>
   );
 }

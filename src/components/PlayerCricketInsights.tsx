@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { View, Text, Pressable } from "react-native";
 import Svg, { Rect, Path, G } from "react-native-svg";
+import { Ionicons } from "@expo/vector-icons";
 import { colors, cardShadow } from "../constants/theme";
 import { battingPositionStats, bowlingConcededDistribution } from "../lib/playerCricketStats";
 import { usePlayerCricketFigures, usePlayerCricketMatches } from "./PlayerCricketOverview";
@@ -71,7 +72,7 @@ const PIE_COLORS: Record<string, string> = {
   "3": "#F59E0B",
   "4": "#F59E0B",
   "6": "#7C3AED",
-  Ex: "#3B82F6",
+  Ex: "#4F72FF",
 };
 
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
@@ -130,7 +131,14 @@ export default function PlayerCricketInsights({ fullName, sportId }: { fullName:
   const [batMetric, setBatMetric] = useState<BatMetric>("Run");
 
   if (figuresLoading || matchesLoading) return <View className="mt-4"><SkeletonCardRows count={2} /></View>;
-  if (!figures || figures.length === 0 || !matches) return null;
+  if (!figures || figures.length === 0 || !matches) {
+    return (
+      <View className="items-center py-10">
+        <Ionicons name="stats-chart-outline" size={32} color={colors.muted} />
+        <Text className="text-muted text-sm mt-2">No data yet</Text>
+      </View>
+    );
+  }
 
   const positionRows = battingPositionStats(figures);
   const distribution = bowlingConcededDistribution(matches, fullName);

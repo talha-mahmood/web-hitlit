@@ -230,11 +230,12 @@ export async function addFootballGoal(
   team: Team,
   phase: Phase,
   minuteLabel: string,
-  scorerName?: string | null
+  scorerName?: string | null,
+  assistName?: string | null
 ): Promise<{ id: string }> {
   const { data, error } = await supabase
     .from("football_goals")
-    .insert({ match_id: matchId, seq, team, phase, minute_label: minuteLabel, scorer_name: scorerName ?? null })
+    .insert({ match_id: matchId, seq, team, phase, minute_label: minuteLabel, scorer_name: scorerName ?? null, assist_name: assistName ?? null })
     .select("id")
     .single();
   if (error) throw new Error(error.message);
@@ -269,6 +270,7 @@ export function goalRowToEvent(row: FootballGoalRow): GoalEvent {
     phase: row.phase as Phase,
     minuteLabel: row.minute_label,
     scorerName: row.scorer_name,
+    assistName: row.assist_name,
   };
 }
 

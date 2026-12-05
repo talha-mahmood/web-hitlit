@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandHeaderPill, BrandIconButton } from "../../components/BrandHeaderParts";
 import {
   View,
   Text,
@@ -36,7 +38,7 @@ import {
   diffDays,
   isTimeSlotPast,
 } from "../../lib/gameFormHelpers";
-import { isValidName, NAME_REQUIREMENT_HINT } from "../../lib/nameValidation";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
 import { pickImages, uploadImage } from "../../lib/upload";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import GradientFill from "../../components/GradientFill";
@@ -231,7 +233,7 @@ function EditGameForm({ game, minPlayers }: { game: GameDetail; minPlayers: numb
       await updateGame.mutateAsync({
         gameId: game.id,
         iconUrl,
-        title: title.trim(),
+        title: capitalizeFirstLetter(title),
         venueId,
         customVenueName,
         gameDate: selectedDate,
@@ -256,33 +258,13 @@ function EditGameForm({ game, minPlayers }: { game: GameDetail; minPlayers: numb
   return (
     <KeyboardAvoidingView className="flex-1 bg-app" behavior={Platform.OS === "ios" ? "padding" : "height"}>
       {/* Header */}
-      <View className="flex-row items-center px-4 pb-4 border-b border-border" style={{ paddingTop: insets.top + 16 }}>
-        <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="text-base font-bold text-ink flex-1">
+      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
+        <BrandIconButton onPress={() => navigation.goBack()} />
+        <Text className="text-ink flex-1 font-black" style={{ fontSize: 23 }}>
           {isTournament ? "Edit Tournament" : "Edit Game"}
         </Text>
-        <Pressable
-          onPress={handleSave}
-          disabled={updateGame.isPending}
-          style={{
-            shadowColor: colors.primary,
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.25,
-            shadowRadius: 8,
-            elevation: 3,
-          }}
-        >
-          <GradientFill className="rounded-xl px-4 py-2">
-            {updateGame.isPending ? (
-              <ActivityIndicator size="small" color="white" />
-            ) : (
-              <Text className="text-jazba-white font-semibold text-sm">Save</Text>
-            )}
-          </GradientFill>
-        </Pressable>
-      </View>
+        <BrandHeaderPill active label="Save" onPress={(updateGame.isPending) ? undefined : handleSave} />
+      </BrandHeader>
 
       <ScrollView
         className="flex-1"
@@ -543,7 +525,7 @@ export default function EditGameScreen() {
   if (error || !game) {
     return (
       <View className="flex-1 bg-app items-center justify-center px-6">
-        <Text className="text-ink font-semibold text-base mb-2">Game not found</Text>
+        <Text className="text-ink font-black mb-2" style={{ fontSize: 19 }}>Game not found</Text>
         <Pressable onPress={() => navigation.goBack()}>
           <Text className="text-primary font-medium">Go back</Text>
         </Pressable>
@@ -559,14 +541,12 @@ export default function EditGameScreen() {
   if (!isGameHost || hasEnded || isCancelled) {
     return (
       <View className="flex-1 bg-app">
-        <View className="flex-row items-center px-4 pb-4 border-b border-border" style={{ paddingTop: insets.top + 16 }}>
-          <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
-            <Ionicons name="arrow-back" size={22} color={colors.ink} />
-          </Pressable>
-          <Text className="text-base font-bold text-ink">
+        <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
+          <BrandIconButton onPress={() => navigation.goBack()} />
+          <Text className="text-ink font-black" style={{ fontSize: 23 }}>
             {game.game_type === "TOURNAMENT" ? "Edit Tournament" : "Edit Game"}
           </Text>
-        </View>
+        </BrandHeader>
         <View className="flex-1 items-center justify-center px-6">
           <Text className="text-ink font-semibold text-base mb-2 text-center">
             {!isGameHost

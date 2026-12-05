@@ -5,6 +5,7 @@ import SquadDetailScreen from "../screens/squads/SquadDetailScreen";
 import SquadChatScreen from "../screens/squads/SquadChatScreen";
 import EditSquadScreen from "../screens/squads/EditSquadScreen";
 import PlayerProfileScreen from "../screens/players/PlayerProfileScreen";
+import DirectChatScreen from "../screens/players/DirectChatScreen";
 import GameDetailScreen from "../screens/games/GameDetailScreen";
 import LiveScoringScreen from "../screens/scorecard/LiveScoringScreen";
 import FullScorecardScreen from "../screens/scorecard/FullScorecardScreen";
@@ -19,16 +20,18 @@ import type { CreateSquadRouteParams } from "./addTeamTypes";
 export type SquadsStackParamList = {
   SquadsList: undefined;
   CreateSquad: CreateSquadRouteParams;
-  SquadDetail: { squadId: string };
+  SquadDetail: { squadId: string; initialTab?: "manage"; showChallengeCta?: boolean };
   SquadChat: { squadId: string; squadName?: string };
   EditSquad: { squadId: string };
   PlayerProfile: { userId: string; sportId?: string; sportName?: string };
+  DirectChat: { friendshipId: string; otherUserId?: string; otherUserName?: string };
   // Reachable from a team-type squad's Overview/Matches/Tournaments tabs
   // (SquadTeamOverview etc.) — duplicated here like every other stack that
   // already carries these, so opening one from the Squads tab never jumps
   // the bottom tab bar's highlight over to Games.
   GameDetail: { gameId: string };
-  LiveScoring: { matchId: string };
+  TournamentMatches: { gameId: string };
+  LiveScoring: { matchId: string; teamAName?: string; teamBName?: string };
   FullScorecard: { matchId: string };
   PadelLiveScoring: { matchId: string };
   TennisLiveScoring: { matchId: string };
@@ -49,6 +52,7 @@ export default function SquadsStackNavigator() {
       <Stack.Screen name="SquadChat" component={SquadChatScreen} />
       <Stack.Screen name="EditSquad" component={EditSquadScreen} />
       <Stack.Screen name="PlayerProfile" component={PlayerProfileScreen} />
+      <Stack.Screen name="DirectChat" component={DirectChatScreen} />
       <Stack.Screen name="GameDetail" component={GameDetailScreen} />
       <Stack.Screen name="LiveScoring" component={LiveScoringScreen} />
       <Stack.Screen name="FullScorecard" component={FullScorecardScreen} />

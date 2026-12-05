@@ -1,4 +1,6 @@
 import { useState } from "react";
+import BrandHeader from "../../components/BrandHeader";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, FlatList, ActivityIndicator, Alert, Modal, TextInput, KeyboardAvoidingView, Platform, RefreshControl } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -82,14 +84,12 @@ export default function AdminReviewsScreen() {
 
   return (
     <View className="flex-1 bg-gray-100">
-      <View className="flex-row items-center px-4 pb-4 border-b border-border" style={{ paddingTop: insets.top + 16 }}>
-        <Pressable onPress={() => navigation.goBack()} className="mr-3 p-1">
-          <Ionicons name="arrow-back" size={22} color={colors.ink} />
-        </Pressable>
-        <Text className="text-base font-bold text-ink flex-1" numberOfLines={1}>
+      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
+        <BrandIconButton onPress={() => navigation.goBack()} />
+        <Text className="text-ink flex-1 font-black" numberOfLines={1} style={{ fontSize: 23 }}>
           Reviews · {venue?.name ?? ""}
         </Text>
-      </View>
+      </BrandHeader>
 
       {isLoading ? (
         <View className="px-5"><SkeletonCardRows /></View>
@@ -133,7 +133,7 @@ export default function AdminReviewsScreen() {
           behavior={Platform.OS === "ios" ? "padding" : "height"}
           className="flex-1 bg-black/40 justify-end"
         >
-          <View className="bg-surface rounded-t-3xl px-5 pt-5" style={{ paddingBottom: insets.bottom + 24 }}>
+          <View className="bg-sheet rounded-t-[26px] px-5 pt-5" style={{ paddingBottom: insets.bottom + 24 }}>
             <View className="flex-row items-center justify-between mb-3">
               <Text className="text-lg font-bold text-ink">Respond to Review</Text>
               <Pressable onPress={() => setRespondingTo(null)} hitSlop={8}>
@@ -150,10 +150,11 @@ export default function AdminReviewsScreen() {
               value={responseText}
               onChangeText={setResponseText}
               placeholder="Write a public response..."
+              placeholderTextColor={colors.muted}
               multiline
               numberOfLines={4}
               maxLength={500}
-              style={{ height: 100, textAlignVertical: "top", borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12 }}
+              style={{ height: 100, textAlignVertical: "top", borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, color: colors.ink }}
             />
             <Pressable
               onPress={handleSubmitResponse}
@@ -173,7 +174,7 @@ export default function AdminReviewsScreen() {
                   {respond.isPending ? (
                     <ActivityIndicator color="white" />
                   ) : (
-                    <Text className="font-semibold text-base text-muted">Post Response</Text>
+                    <Text className="text-muted" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 18.5, letterSpacing: 0.8, textTransform: "uppercase" }}>Post Response</Text>
                   )}
                 </View>
               )}
