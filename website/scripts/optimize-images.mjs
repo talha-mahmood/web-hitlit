@@ -46,9 +46,9 @@ const JOBS = [
   [FIREBALL, "icon-192.png", 192, 90, PUBLIC, appIcon],
   [FIREBALL, "icon-512.png", 512, 90, PUBLIC, appIcon],
   [FIREBALL, "apple-touch-icon.png", 180, 90, PUBLIC, appIcon],
-  // Link-preview image (WhatsApp, Facebook, X…): 1200×630 JPEG, the most
-  // widely supported share-card format, from the "Join a Sports Community" slide.
-  ["Slider-images/third_slider_image.png", "og-image.jpg", 1200, 82, PUBLIC, (img, w, q) => img.resize(w, 630, { fit: "cover", position: "left" }).jpeg({ quality: q, mozjpeg: true })],
+  // Link-preview image (public/og-image.jpg, 1200×630) is no longer generated
+  // here: it's a hand-made brand card (fireball logo, HITLIT wordmark,
+  // "Find. Play. Compete.") committed as-is.
 ];
 
 const TRANSPARENT = { r: 0, g: 0, b: 0, alpha: 0 };
