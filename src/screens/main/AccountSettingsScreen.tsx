@@ -219,10 +219,19 @@ export default function AccountSettingsScreen() {
           <BrandIconButton onPress={() => navigation.goBack()} />
           <BrandHeaderTitle title="Profile" subtitle="Account settings" />
           <Pressable
-            onPress={async () => {
-              await signOutGoogle();
-              signOutWithPushCleanup();
-            }}
+            onPress={() =>
+              Alert.alert("Log Out", "Are you sure you want to log out?", [
+                { text: "Cancel", style: "cancel" },
+                {
+                  text: "Log Out",
+                  style: "destructive",
+                  onPress: async () => {
+                    await signOutGoogle();
+                    signOutWithPushCleanup();
+                  },
+                },
+              ])
+            }
             className="flex-row items-center"
             style={{ gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.1)", borderWidth: 1, borderColor: "rgba(255,255,255,0.14)" }}
           >

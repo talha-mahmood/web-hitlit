@@ -15,6 +15,7 @@ const ENTITY_LABEL: Record<Mention["entityType"], string> = {
   tournament: "tournament",
   squad: "squad",
   event: "event",
+  team: "team",
 };
 
 // Community Public Chat's message body renderer — plain text stays plain,
@@ -70,6 +71,9 @@ export default function MentionText({
           return;
         case "event":
           navigation.navigate("EventDetail", { eventId: mention.entityId });
+          return;
+        case "team":
+          // Game-chat-only tag; never produced by Community Chat search.
           return;
       }
     } finally {

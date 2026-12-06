@@ -29,7 +29,7 @@ import { useSports } from "../../hooks/useSports";
 import { isCricketFamily } from "../../lib/api/sports";
 import { useVenues } from "../../hooks/useVenues";
 import { useCreateGame } from "../../hooks/useGames";
-import { createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
+import { addHostToFirstTeam, createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
 import { createPools } from "../../lib/api/tournamentPools";
 import { generateMatches, generatePoolMatches } from "../../lib/api/tournamentMatches";
 import { useAuthStore } from "../../store/authStore";
@@ -39,6 +39,8 @@ import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import type { MainTabParamList } from "../../navigation/MainTabNavigator";
 import type { Database } from "../../types/database.types";
 import { SectionLabel, PillRow } from "../../components/GameFormControls";
+import PaymentDetailsField, { EntryFeeField } from "../../components/PaymentDetailsField";
+import { EMPTY_PAYMENT_DETAILS, savePaymentDetailsAfterCreate, type PaymentDetailsInput } from "../../lib/api/paymentReceipts";
 import VenueSearchField from "../../components/VenueSearchField";
 import LocationMapPicker from "../../components/LocationMapPicker";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
@@ -54,6 +56,7 @@ import {
   DURATIONS,
   NUMBER_OF_TEAMS_OPTIONS,
   PLAYERS_PER_TEAM_OPTIONS,
+  MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL,
   NUMBER_OF_GROUPS_OPTIONS,
   addMinutesWithOverflow,
   addDays,
@@ -457,6 +460,7 @@ export default function CreateGameScreen() {
   const visibility: Visibility = "public";
   const [gender, setGender] = useState<Gender>("mixed");
   const [description, setDescription] = useState("");
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsInput>(EMPTY_PAYMENT_DETAILS);
   const [entryFee, setEntryFee] = useState("0");
 
   // Scroll-linked progress tracker state — each section reports its own Y
@@ -598,10 +602,10 @@ export default function CreateGameScreen() {
   // only ever has a team of 1 or 2 — no point scrolling through the full
   // 1-20 grid for those.
   const playersPerTeamOptions = isCricketSport
-    ? PLAYERS_PER_TEAM_OPTIONS.filter((n) => n !== 1)
+    ? PLAYERS_PER_TEAM_OPTIONS.filter((n) => n !== 1 && n <= MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL)
     : !isFootballSport && selectedSportName
       ? PLAYERS_PER_TEAM_OPTIONS.slice(0, 2)
-      : PLAYERS_PER_TEAM_OPTIONS;
+      : PLAYERS_PER_TEAM_OPTIONS.filter((n) => n <= MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL);
 
   const handleCreate = async () => {
     if (!userId) return;
@@ -735,6 +739,7 @@ export default function CreateGameScreen() {
       // and filling in via its existing realtime subscriptions (team slots,
       // matches, icon) rather than keeping the host staring at this
       // screen's button spinner for every one of those extra steps.
+      await savePaymentDetailsAfterCreate("game", game.id, paymentDetails, isTournament ? "tournament" : "game");
       navigation.replace("GameDetail", { gameId: game.id });
       navigatedAway = true;
       if (isTournament) {
@@ -776,7 +781,9 @@ export default function CreateGameScreen() {
         // Regular games skip the "create a team" step entirely — both teams
         // already exist the moment the game is created, ready to be joined
         // (individually or filled with a squad) right away.
-        await createTournamentTeamPlaceholders(game.id, ["Team A", "Team B"]);
+        const gameTeams = await createTournamentTeamPlaceholders(game.id, ["Team A", "Team B"]);
+        // The host starts out on Team A.
+        await addHostToFirstTeam(gameTeams, userId);
       }
       // The icon bucket's RLS requires the game to already exist (it checks
       // creator_id via the game row), so the upload can only happen after
@@ -1279,6 +1286,10 @@ export default function CreateGameScreen() {
         <Text className="text-muted text-xs mt-1">
           Add any additional details (meeting point, rules, prizes, etc.).
         </Text>
+
+        {/* Payment Details (optional) */}
+        <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} />
+        <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
 
         {isTournament && (
           <View>

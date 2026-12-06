@@ -1,3 +1,5 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { cancelTeamFixture } from "../../lib/api/teamChallenges";
 import { useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
@@ -67,6 +69,33 @@ export default function TeamFixtureDetailsScreen() {
   const linkedTable = fixture?.scorecard_table ?? (fixture?.football_match_id ? "football_matches" : null);
   const linkedMatchId = fixture?.scorecard_match_id ?? fixture?.football_match_id ?? null;
   const [startingScorecard, setStartingScorecard] = useState(false);
+  const queryClient = useQueryClient();
+  const [cancellingFixture, setCancellingFixture] = useState(false);
+  const handleCancelFixture = () => {
+    if (!fixture) return;
+    Alert.alert("Cancel Fixture", "Call off this match? The other team will be told, and the match game will be cancelled.", [
+      { text: "Keep", style: "cancel" },
+      {
+        text: "Cancel Fixture",
+        style: "destructive",
+        onPress: async () => {
+          setCancellingFixture(true);
+          try {
+            await cancelTeamFixture(fixture.id);
+            await queryClient.invalidateQueries({ queryKey: ["teamFixture", fixture.id] });
+            queryClient.invalidateQueries({ queryKey: ["teamFixtures"] });
+            queryClient.invalidateQueries({ queryKey: ["teamChallenges"] });
+            queryClient.invalidateQueries({ queryKey: ["games"] });
+            navigation.goBack();
+          } catch (err) {
+            Alert.alert("Could not cancel fixture", getFriendlyErrorMessage(err, "Please try again."));
+          } finally {
+            setCancellingFixture(false);
+          }
+        },
+      },
+    ]);
+  };
 
   // A challenge's fixture is scored from this screen rather than the game's
   // own "Go To Scorecard" button (see TournamentTeamsSection.tsx), but it
@@ -203,6 +232,15 @@ export default function TeamFixtureDetailsScreen() {
               <BrandButton label={startingScorecard ? "Starting…" : `Start ${fixture.sportName} Scorecard`} disabled={startingScorecard} onPress={handleStartScorecard} style={{ marginTop: 12 }} />
             ) : isManager && fixture.status === "scheduled" ? (
               <Text className="mt-4 text-center text-muted text-xs">The match scorecard will be available at the scheduled time.</Text>
+            ) : null}
+            {isManager && fixture.status === "scheduled" && !linkedMatchId ? (
+              <BrandButton
+                label={cancellingFixture ? "Cancelling…" : "Cancel Fixture"}
+                kind="dan"
+                disabled={cancellingFixture}
+                onPress={handleCancelFixture}
+                style={{ marginTop: 12 }}
+              />
             ) : null}
           </View>
         )}

@@ -1,13 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { cancelScheduledFixturesForSquad } from "../../lib/api/teamChallenges";
+import PaymentSection from "../../components/PaymentSection";
+import PullToRefresh from "../../components/PullToRefresh";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandCourtArt } from "../../components/BrandSportVisual";
+import CoverImageBackdrop from "../../components/CoverImageBackdrop";
 import { BrandPill } from "../../components/HomeWideCards";
 import { BrandButton } from "../../components/BrandForm";
-import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, RefreshControl, Modal, Switch } from "react-native";
+import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, Modal, Switch } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useIsFocused, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
+import { useFocusEffect, useIsFocused, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -24,11 +28,14 @@ import {
   useSetMemberHost,
   useUpdateSquad,
   useTeamChallenges,
+  useConfirmCancelChallengeTo,
 } from "../../hooks/useSquads";
 import LocationMapPicker from "../../components/LocationMapPicker";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import { useSquadChatUnreadCount } from "../../hooks/useSquadMessages";
+import { useSquadFollowState, useToggleSquadFollow } from "../../hooks/useSquadFollows";
 import { usePendingSquadInvites, useRespondToSquadInvite, useMyOwnedSquads } from "../../hooks/useSquadTeamFill";
+import { fetchTeamInviteAddTeamParams, type GameSquadInviteWithGame } from "../../lib/api/squadTeamFill";
 import {
   useMyPendingSquadInvite,
   useCreateSquadInvite,
@@ -41,7 +48,6 @@ import { colors, primaryButtonShadow, cardShadow } from "../../constants/theme";
 import GradientFill from "../../components/GradientFill";
 import { PillRow } from "../../components/GameFormControls";
 import type { SquadsStackParamList } from "../../navigation/SquadsStackNavigator";
-import JoinRequestModal from "../../components/JoinRequestModal";
 import InviteUsersModal from "../../components/InviteUsersModal";
 import AddMemberByIdModal from "../../components/AddMemberByIdModal";
 import TeamManagerRequiredModal from "../../components/challenges/TeamManagerRequiredModal";
@@ -63,8 +69,9 @@ import { getSportIcon } from "../../lib/sportIcons";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { useDismissedInvites } from "../../lib/useDismissedInvites";
 import { hasSquadEnded } from "../../lib/api/squads";
-import { addMinutesWithOverflow, addDays, diffHours } from "../../lib/gameFormHelpers";
+import { addMinutesWithOverflow, addDays, diffMinutes, dailyHoursForWindow } from "../../lib/gameFormHelpers";
 import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
+import EditDescriptionModal from "../../components/EditDescriptionModal";
 
 type DetailRoute = RouteProp<SquadsStackParamList, "SquadDetail">;
 type Nav = NativeStackNavigationProp<SquadsStackParamList, "SquadDetail">;
@@ -294,7 +301,6 @@ export default function SquadDetailScreen() {
   const userId = useAuthStore((s) => s.session?.user.id);
   const myGender = useProfileStore((s) => s.profile?.gender);
   const [codeCopied, setCodeCopied] = useState(false);
-  const [showJoinModal, setShowJoinModal] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showAddByIdModal, setShowAddByIdModal] = useState(false);
   // Challenge flow — only reachable via showChallengeCta (opened from the
@@ -305,15 +311,24 @@ export default function SquadDetailScreen() {
   // A join-request notification sends the host straight to Manage instead
   // of defaulting to Home — see notificationTarget.ts.
   const [teamTab, setTeamTab] = useState<SquadTeamTab>(params.initialTab === "manage" ? "manage" : "detail");
+  // Opened again from a notification while this page is already in the
+  // stack: switch to Manage, where the invite is listed.
+  useEffect(() => {
+    if (params.initialTab === "manage") setTeamTab("manage");
+  }, [params.initialTab]);
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [confirmingLocation, setConfirmingLocation] = useState(false);
   const [levelPickerVisible, setLevelPickerVisible] = useState(false);
   const [genderPickerVisible, setGenderPickerVisible] = useState(false);
   const [timePickerVisible, setTimePickerVisible] = useState(false);
+  const [descriptionVisible, setDescriptionVisible] = useState(false);
   const updateSquad = useUpdateSquad();
 
   const { data: squad, isLoading, error, refetch, isRefetching } = useSquadDetail(params.squadId);
   const { data: chatUnreadCount } = useSquadChatUnreadCount(squad?.id, userId);
+  // Teams and clubs can be followed, same as a player.
+  const { data: followState } = useSquadFollowState(userId, squad?.id);
+  const toggleFollow = useToggleSquadFollow(squad?.id, userId);
   const joinSquad = useJoinSquad();
   const leaveSquad = useLeaveSquad();
   const disbandSquad = useDisbandSquad();
@@ -327,11 +342,22 @@ export default function SquadDetailScreen() {
   const createInvite = useCreateSquadInvite(params.squadId);
   const acceptInvite = useAcceptSquadInvite(params.squadId);
   const declineInvite = useDeclineSquadInvite(params.squadId);
-  const { data: gameInvites } = usePendingSquadInvites(params.squadId);
+  const { data: gameInvites, refetch: refetchGameInvites } = usePendingSquadInvites(params.squadId);
+  // Invites arrive from other people (a host invites this team), so the
+  // cached list can be out of date — reload it every time this page comes
+  // into view (e.g. opened from a "Team invite" notification).
+  useFocusEffect(
+    useCallback(() => {
+      refetchGameInvites();
+    }, [refetchGameInvites])
+  );
   const respondToGameInvite = useRespondToSquadInvite(params.squadId);
+  const [openingInvite, setOpeningInvite] = useState(false);
   const { data: myManagedTeams = [], refetch: refetchMyManagedTeams } = useMyOwnedSquads(params.showChallengeCta ? userId : undefined);
   const myManagedTeamIds = useMemo(() => myManagedTeams.map((t) => t.id).sort(), [myManagedTeams]);
   const { data: myChallenges = [] } = useTeamChallenges(params.showChallengeCta ? myManagedTeamIds : []);
+  // Withdraw a challenge my team already sent to this team (still waiting).
+  const confirmCancelChallenge = useConfirmCancelChallengeTo(myManagedTeamIds, myChallenges);
 
   // Resumes "Challenge" automatically once the user comes back here having
   // just created a matching team via TeamManagerRequiredModal's "Create
@@ -450,8 +476,8 @@ export default function SquadDetailScreen() {
     // existed has no start_date at all — give it today's date rather than
     // silently no-oping.
     const baseDate = squad.start_date ?? todayIso();
-    const dailyHours = diffHours(startTime, endTime);
-    const dayEnd = addMinutesWithOverflow(startTime, dailyHours * 60);
+    const dailyHours = dailyHoursForWindow(startTime, endTime);
+    const dayEnd = addMinutesWithOverflow(startTime, diffMinutes(startTime, endTime));
     const isMultiDay = !!squad.end_date && squad.end_date !== baseDate;
     const endDateValue = isMultiDay ? squad.end_date : dayEnd.daysOverflow > 0 ? addDays(baseDate, dayEnd.daysOverflow) : null;
     updateSquad.mutate(
@@ -479,20 +505,20 @@ export default function SquadDetailScreen() {
     squad.gender !== "mixed" && (!myGender || myGender !== squad.gender) && !hasJoined && !hasRequested;
   const pendingRequests = squad.squad_members.filter((m) => m.status === "PENDING");
 
+  // "Request to Join" sends the request straight away — no extra sheet.
   const handleJoin = () => {
-    if (!userId) return;
-    setShowJoinModal(true);
+    if (!userId || joinSquad.isPending) return;
+    handleSubmitJoinRequest(null, "");
   };
 
   const handleSubmitJoinRequest = (
-    skillLevel: Database["public"]["Enums"]["skill_level_type"],
+    skillLevel: Database["public"]["Enums"]["skill_level_type"] | null,
     location: string
   ) => {
     if (!userId) return;
     joinSquad.mutate(
       { squadId: squad.id, userId, skillLevel, location },
       {
-        onSuccess: () => setShowJoinModal(false),
         onError: (err) =>
           Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request. Try again.")),
       }
@@ -594,6 +620,30 @@ export default function SquadDetailScreen() {
     }
   };
 
+  // "Invite Team" (one team slot of a game/tournament): accepting opens the
+  // same "Add Team" steps the slot's own Add Team button does, with this
+  // team already picked; the invite is marked accepted once the team has
+  // been added (see AddTeamScreen).
+  const handleAcceptTeamSlotInvite = async (invite: GameSquadInviteWithGame) => {
+    if (openingInvite) return;
+    setOpeningInvite(true);
+    try {
+      const { gameType: _gameType, ...addTeamParams } = await fetchTeamInviteAddTeamParams(invite.id);
+      void _gameType;
+      // AddTeam lives in the Home stack — open it there so it works from
+      // whichever tab this team page was opened in.
+      (navigation as unknown as { navigate: (name: string, params: object) => void }).navigate("Home", {
+        screen: "AddTeam",
+        params: addTeamParams,
+        initial: false,
+      });
+    } catch (err) {
+      Alert.alert("Invite", getFriendlyErrorMessage(err, "Could not open this invite."));
+    } finally {
+      setOpeningInvite(false);
+    }
+  };
+
   const handleRespondGameInvite = (inviteId: string, accept: boolean) => {
     respondToGameInvite.mutate(
       { inviteId, accept },
@@ -688,16 +738,27 @@ export default function SquadDetailScreen() {
   };
 
   const handleDisband = () => {
-    Alert.alert(`Disband ${screenLabel}`, `This will permanently disband the ${nounLower} for everyone. This cannot be undone.`, [
+    // Same wording as the "Delete This …" row that opens it.
+    Alert.alert(`Delete ${screenLabel}`, `This will permanently delete the ${nounLower} for everyone. This cannot be undone.`, [
       { text: "Keep", style: "cancel" },
       {
-        text: "Disband",
+        text: "Delete",
         style: "destructive",
-        onPress: () => {
+        onPress: async () => {
+          // A team's confirmed challenge fixtures go with it — otherwise
+          // their auto-created match game stays live with nobody to cancel it.
+          if (squad.group_type === "team") {
+            try {
+              await cancelScheduledFixturesForSquad(squad.id);
+            } catch (err) {
+              Alert.alert("Error", getFriendlyErrorMessage(err, "Could not cancel this team's fixtures, so it wasn't deleted."));
+              return;
+            }
+          }
           disbandSquad.mutate(squad.id, {
             onSuccess: () => navigation.goBack(),
             onError: (err) =>
-              Alert.alert("Error", getFriendlyErrorMessage(err, "Could not disband.")),
+              Alert.alert("Error", getFriendlyErrorMessage(err, "Could not delete.")),
           });
         },
       },
@@ -739,9 +800,9 @@ export default function SquadDetailScreen() {
   // both stay at their silent defaults (null / "mixed") until a host
   // deliberately sets them here, same "Select Level"/"Select Gender"
   // pattern Create Tournament's own Hub uses.
-  const squadSkillLabel = squad.skill_level ? skillLabel(squad.skill_level) : "Select Level";
+  const squadSkillLabel = squad.skill_level ? skillLabel(squad.skill_level) : canManage ? "Select Level" : "Any Level";
   const squadSkillColor = squad.skill_level ? SQUAD_SKILL_COLORS[squad.skill_level] : canManage ? colors.primary : colors.muted;
-  const genderLabel = squad.gender === "male" ? "Male Only" : squad.gender === "female" ? "Female Only" : "Select Gender";
+  const genderLabel = squad.gender === "male" ? "Male Only" : squad.gender === "female" ? "Female Only" : canManage ? "Select Gender" : "Everyone";
   const genderPillColor = squad.gender === "male" ? GENDER_COLORS.male : squad.gender === "female" ? GENDER_COLORS.female : canManage ? colors.primary : colors.muted;
 
   const sportIconInfo = squad.sports?.name ? getSportIcon(squad.sports.name) : null;
@@ -754,13 +815,15 @@ export default function SquadDetailScreen() {
   const screenLabel =
     squad.group_type === "team" ? "Team" : squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Squad";
   const nounLower = screenLabel.toLowerCase();
+  // Followers exist for teams and clubs (not groups / training camps).
+  const isFollowable = squad.group_type === "team" || squad.group_type === "club";
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       {/* Brandbook hero: court illustration + sport cut-out, glass buttons,
           status chips, condensed name, location and the tabs. */}
       <View style={{ borderBottomLeftRadius: 26, borderBottomRightRadius: 26, overflow: "hidden", backgroundColor: "#0B0B14", zIndex: 5 }}>
-        <BrandCourtArt sport={squad.sports?.name} />
+        {squad.cover_url ? <CoverImageBackdrop uri={squad.cover_url} /> : <BrandCourtArt sport={squad.sports?.name} />}
         <LinearGradient
           colors={["rgba(11,11,20,0.3)", "rgba(11,11,20,0.45)", "rgba(11,11,20,0.94)"]}
           locations={[0, 0.4, 1]}
@@ -770,6 +833,46 @@ export default function SquadDetailScreen() {
           <View className="flex-row items-center" style={{ gap: 8 }}>
             <BrandIconButton onPress={() => navigation.goBack()} style={{ backgroundColor: "rgba(11,11,20,0.55)" }} />
             <View className="flex-1" />
+            {isFollowable && !isOwner && !!userId && (
+              <Pressable
+                onPress={() =>
+                  toggleFollow.mutate(!followState?.isFollowing, {
+                    onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not update follow.")),
+                  })
+                }
+                disabled={toggleFollow.isPending}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={followState?.isFollowing ? `Unfollow ${nounLower}` : `Follow ${nounLower}`}
+              >
+                {followState?.isFollowing ? (
+                  <View
+                    className="flex-row items-center justify-center"
+                    style={{ height: 38, paddingHorizontal: 12, gap: 5, borderRadius: 12, backgroundColor: "rgba(11,11,20,0.55)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}
+                  >
+                    {toggleFollow.isPending ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <Ionicons name="checkmark" size={15} color="#FFFFFF" />
+                        <Text className="text-xs font-bold" style={{ color: "#FFFFFF" }}>Following</Text>
+                      </>
+                    )}
+                  </View>
+                ) : (
+                  <GradientFill className="flex-row items-center justify-center" style={{ height: 38, paddingHorizontal: 12, gap: 5, borderRadius: 12 }}>
+                    {toggleFollow.isPending ? (
+                      <ActivityIndicator size="small" color="white" />
+                    ) : (
+                      <>
+                        <Ionicons name="add" size={15} color="white" />
+                        <Text className="text-xs font-bold text-jazba-white">Follow</Text>
+                      </>
+                    )}
+                  </GradientFill>
+                )}
+              </Pressable>
+            )}
             {(isOwner || hasJoined) && (
               <Pressable
                 onPress={() => navigation.navigate("SquadChat", { squadId: squad.id, squadName: squad.name })}
@@ -786,7 +889,7 @@ export default function SquadDetailScreen() {
             <View className="flex-row flex-wrap" style={{ gap: 6, marginBottom: 8 }}>
               {[
                 hasEnded ? { label: "Ended", bg: "#5E5E73" } : isClosedToJoins ? { label: "Full", bg: "#B45309" } : { label: "Open", bg: "#15803D" },
-                { label: [screenLabel, squad.sports?.name, squad.training_camp_type].filter(Boolean).join(" · "), bg: "rgba(11,11,20,0.7)" },
+                { label: [screenLabel, squad.sports?.name ?? squad.custom_sport_name, squad.training_camp_type].filter(Boolean).join(" · "), bg: "rgba(11,11,20,0.7)" },
               ].map((c) => (
                 <View key={c.label} style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, backgroundColor: c.bg, justifyContent: "center", borderWidth: c.bg.startsWith("rgba") ? 1 : 0, borderColor: "rgba(255,255,255,0.25)" }}>
                   <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, letterSpacing: 1.1, textTransform: "uppercase", color: "#FFFFFF" }}>{c.label}</Text>
@@ -821,7 +924,7 @@ export default function SquadDetailScreen() {
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingBottom: hasJoined ? 40 : 120 }}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+        refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
       >
 
         {mySquadInvite && !isInviteDismissed(mySquadInvite.id) && (
@@ -874,6 +977,14 @@ export default function SquadDetailScreen() {
               <View className="bg-surface border border-border flex-1" style={{ ...cardShadow, borderRadius: 18, padding: 12 }}>
                 <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 28, color: emptySlots > 0 ? colors.primaryDark : colors.muted }}>{emptySlots}</Text>
                 <Text className="text-muted font-bold" style={{ fontSize: 10, letterSpacing: 1.2, textTransform: "uppercase", marginTop: 4 }}>Spots Left</Text>
+              </View>
+            )}
+            {isFollowable && (
+              <View className="bg-surface border border-border flex-1" style={{ ...cardShadow, borderRadius: 18, padding: 12 }}>
+                <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 28 }}>{followState?.followerCount ?? 0}</Text>
+                <Text className="text-muted font-bold" style={{ fontSize: 10, letterSpacing: 1.2, textTransform: "uppercase", marginTop: 4 }}>
+                  {(followState?.followerCount ?? 0) === 1 ? "Follower" : "Followers"}
+                </Text>
               </View>
             )}
           </View>
@@ -939,12 +1050,29 @@ export default function SquadDetailScreen() {
         </View>
 
         {/* Description */}
-        {!!squad.description && (
+        {/* Payment details + receipts (only when the host added payment details). */}
+        {squad.group_type !== "team" && (
+          <PaymentSection entityType="squad" entityId={squad.id} viewerKey={`${hasJoined}-${hasRequested}`} />
+        )}
+
+        {(!!squad.description || canManage) && (
           <View className="px-3.5 mt-6">
-            <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 14 }}>
-              <Text className="text-ink font-black" style={{ fontSize: 17 }}>About this {nounLower}</Text>
-              <Text className="text-ink mt-1.5" style={{ fontSize: 13, lineHeight: 19 }}>{squad.description}</Text>
-            </View>
+            <Pressable
+              disabled={!canManage}
+              onPress={() => setDescriptionVisible(true)}
+              className="bg-surface border border-border"
+              style={{ ...cardShadow, borderRadius: 18, padding: 14 }}
+            >
+              <View className="flex-row items-center" style={{ gap: 8 }}>
+                <Text className="text-ink font-black flex-1" style={{ fontSize: 17 }}>About this {nounLower}</Text>
+                {canManage && !!squad.description ? <Ionicons name="create-outline" size={17} color={colors.primaryDark} /> : null}
+              </View>
+              {squad.description ? (
+                <Text className="text-ink mt-1.5" style={{ fontSize: 13, lineHeight: 19 }}>{squad.description}</Text>
+              ) : (
+                <Text className="font-bold mt-1.5" style={{ fontSize: 13, color: colors.primaryDark }}>Add Description</Text>
+              )}
+            </Pressable>
           </View>
         )}
 
@@ -1008,7 +1136,10 @@ export default function SquadDetailScreen() {
       <View className="absolute bottom-0 left-0 right-0 bg-app px-3.5 pt-3 pb-3">
         {params.showChallengeCta ? (
           challengePending ? (
-            <BrandButton label="Challenge Pending" kind="mute" disabled />
+            <View style={{ gap: 8 }}>
+              <BrandButton label="Challenge Pending" kind="mute" disabled />
+              <BrandButton label="Cancel Challenge" kind="dan" onPress={() => confirmCancelChallenge(squad.id, squad.name)} />
+            </View>
           ) : (
             <BrandButton label="Challenge" icon="flash" onPress={handleChallenge} />
           )
@@ -1031,7 +1162,7 @@ export default function SquadDetailScreen() {
             </Text>
           </View>
         ) : (
-          <BrandButton label="Request to Join" kind="soft" onPress={handleJoin} />
+          <BrandButton label="Request to Join" kind="pri" onPress={handleJoin} />
         )}
       </View>
       )}
@@ -1083,12 +1214,19 @@ export default function SquadDetailScreen() {
                 <View key={invite.id} className="flex-row items-center border border-border rounded-xl px-3 py-2.5 mb-2" style={{ gap: 10 }}>
                   <View className="flex-1">
                     <Text className="text-ink text-sm font-medium" numberOfLines={1}>{invite.games?.title ?? "Game"}</Text>
-                    <Text className="text-muted text-xs mt-0.5">{invite.games?.game_type === "TOURNAMENT" ? "Tournament" : "Game"}</Text>
+                    <Text className="text-muted text-xs mt-0.5">
+                      {invite.games?.game_type === "TOURNAMENT" ? "Tournament" : "Game"}
+                      {invite.team_id && invite.games?.players_per_team ? ` · ${invite.games.players_per_team} players needed` : ""}
+                    </Text>
                   </View>
-                  <Pressable onPress={() => handleRespondGameInvite(invite.id, false)} disabled={respondToGameInvite.isPending} className="rounded-lg px-3 py-2 bg-gray-100">
+                  <Pressable onPress={() => handleRespondGameInvite(invite.id, false)} disabled={respondToGameInvite.isPending || openingInvite} className="rounded-lg px-3 py-2 bg-gray-100">
                     <Text className="text-muted text-xs font-semibold">Decline</Text>
                   </Pressable>
-                  <Pressable onPress={() => handleRespondGameInvite(invite.id, true)} disabled={respondToGameInvite.isPending} style={primaryButtonShadow}>
+                  <Pressable
+                    onPress={() => (invite.team_id ? handleAcceptTeamSlotInvite(invite) : handleRespondGameInvite(invite.id, true))}
+                    disabled={respondToGameInvite.isPending || openingInvite}
+                    style={primaryButtonShadow}
+                  >
                     <GradientFill className="rounded-lg px-3 py-2">
                       <Text className="text-jazba-white text-xs font-semibold">Accept</Text>
                     </GradientFill>
@@ -1168,20 +1306,13 @@ export default function SquadDetailScreen() {
         </ScrollView>
       )}
 
-      <JoinRequestModal
-        visible={showJoinModal}
-        onClose={() => setShowJoinModal(false)}
-        onSubmit={handleSubmitJoinRequest}
-        submitting={joinSquad.isPending}
-        title="Request to Join"
-        subtitle="The captain must approve your request before you're added."
-      />
 
       <InviteUsersModal
         visible={showInviteModal}
         onClose={() => setShowInviteModal(false)}
         title={`Invite Players · ${squad.name}`}
-        excludeIds={[squad.squad_owner_id, ...squad.squad_members.map((m) => m.user_id)]}
+        sentInvite={{ kind: "squad", targetId: squad.id }}
+        excludeIds={[squad.squad_owner_id, ...squad.squad_members.filter((m) => m.status === "ACTIVE" || m.status === "PENDING").map((m) => m.user_id)]}
         onInvite={async (user) => {
           if (!userId) return;
           await createInvite.mutateAsync({ invitedUserId: user.id, invitedBy: userId });
@@ -1206,6 +1337,7 @@ export default function SquadDetailScreen() {
           navigation.navigate("CreateSquad", { presetType: "team", lockType: true, presetSportId: squad.sport_id ?? undefined, lockSport: true });
         }}
       />
+
 
       <TeamChallengeComposerModal
         visible={challengeComposerVisible}
@@ -1284,6 +1416,23 @@ export default function SquadDetailScreen() {
         description="Set your training start time and end time."
         submitting={updateSquad.isPending}
         onConfirm={handleSaveTime}
+      />
+
+      <EditDescriptionModal
+        visible={descriptionVisible}
+        onClose={() => setDescriptionVisible(false)}
+        initialDescription={squad.description ?? ""}
+        description={`Tell players what this ${nounLower} is about.`}
+        submitting={updateSquad.isPending}
+        onConfirm={(description) =>
+          updateSquad.mutate(
+            { ...buildUpdateBase(), description },
+            {
+              onSuccess: () => setDescriptionVisible(false),
+              onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not save the description.")),
+            },
+          )
+        }
       />
     </View>
   );

@@ -6,6 +6,7 @@ import { StatusBar } from "expo-status-bar";
 import { NavigationContext } from "@react-navigation/native";
 import { colors } from "../constants/theme";
 import { OnDarkBannerContext } from "../lib/fontPolyfill";
+import CoverImageBackdrop from "./CoverImageBackdrop";
 
 // HitLit 2.0 header banner — the dark, rounded-bottom band every screen
 // opens with. Obsidian in light mode; a lighter raised slate with a Blaze
@@ -22,6 +23,7 @@ export default function BrandHeader({
   rounded = true,
   flat = false,
   stripes = false,
+  coverImageUrl,
 }: {
   style?: StyleProp<ViewStyle>;
   className?: string;
@@ -32,6 +34,8 @@ export default function BrandHeader({
   flat?: boolean;
   // Faint diagonal jersey stripes over the banner (Home hero).
   stripes?: boolean;
+  // A detail page's uploaded cover photo, shown behind the banner content.
+  coverImageUrl?: string | null;
 }) {
   // Optional navigation: some screens (onboarding, suspended) render outside
   // a navigator, so read the context directly instead of useIsFocused().
@@ -93,6 +97,16 @@ export default function BrandHeader({
         },
       ]}
     >
+      {coverImageUrl ? (
+        <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, overflow: "hidden", borderBottomLeftRadius: radius, borderBottomRightRadius: radius }}>
+          <CoverImageBackdrop uri={coverImageUrl} />
+          <LinearGradient
+            colors={["rgba(11,11,20,0.35)", "rgba(11,11,20,0.55)", "rgba(11,11,20,0.94)"]}
+            locations={[0, 0.45, 1]}
+            style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+          />
+        </View>
+      ) : null}
       {/* Blaze floodlight glow in the top-right corner. */}
       <LinearGradient
         pointerEvents="none"

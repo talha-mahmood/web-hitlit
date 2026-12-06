@@ -9,6 +9,7 @@ import {
   Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -312,7 +313,9 @@ export default function CommentThreadScreen() {
     <KeyboardAvoidingView
       className="flex-1 bg-app"
       behavior="padding"
-      keyboardVerticalOffset={insets.top}
+      // Android draws this screen under the status bar already, so an
+      // extra status-bar offset there left a gap above the keyboard.
+      keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
     >
       <BrandHeader
         className="flex-row items-center px-4 pb-4"

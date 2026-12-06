@@ -28,6 +28,7 @@
 // in) rather than literal hex, purely so the screen stays readable in dark
 // mode too; nothing about the visual result in light mode changes.
 import BrandHeader from "../../components/BrandHeader";
+import PaymentSection from "../../components/PaymentSection";
 import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandGameTile } from "../../components/BrandSportVisual";
 import { useEffect, useState } from "react";
@@ -58,9 +59,11 @@ import InviteSquadModal from "../../components/InviteSquadModal";
 import { PillRow } from "../../components/GameFormControls";
 import { SkeletonDetailHeader } from "../../components/Skeleton";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { canHostDeleteGame } from "../../lib/gameDeletion";
 import { useGameChatUnreadCount } from "../../hooks/useGameMessages";
 import { useTournamentTeams } from "../../hooks/useTournamentTeams";
-import { useTournamentMatches, useTournamentNRR, useLiveCricketMatches } from "../../hooks/useTournamentMatches";
+import { useTournamentMatches, useTournamentNRR, useTournamentMatchNRREntries, useLiveCricketMatches } from "../../hooks/useTournamentMatches";
+import { aggregateNRRForMatches } from "../../lib/api/tournamentMatches";
 import { useTournamentPools } from "../../hooks/useTournamentPools";
 import { useTournamentCricketStats } from "../../hooks/useTournamentCricketStats";
 import type { TournamentPlayerRow } from "../../lib/tournamentCricketStats";
@@ -69,15 +72,18 @@ import { colors, cardShadow } from "../../constants/theme";
 import GradientFill from "../../components/GradientFill";
 import { getSportIcon } from "../../lib/sportIcons";
 import { GAME_SKILL_COLORS, GENDER_COLORS } from "../../lib/badgeColors";
-import { addMinutesWithOverflow, addDays, diffHours } from "../../lib/gameFormHelpers";
+import { addMinutesWithOverflow, addDays, diffMinutes, dailyHoursForWindow } from "../../lib/gameFormHelpers";
 import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
+import CalendarPickerModal from "../../components/CalendarPickerModal";
+import { toLocalDateStr } from "../../lib/gameFormHelpers";
+import EditDescriptionModal from "../../components/EditDescriptionModal";
 import type { Database } from "../../types/database.types";
 import { isCricketFamily } from "../../lib/api/sports";
 import { soloAwareTeamName, type TournamentMatch, type SquadVisual } from "../../lib/api/tournamentMatches";
 import { LinkedMatchScoreDetails } from "../../components/MatchScoreDetails";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
 import ChatIcon from "../../components/ChatIcon";
-import TournamentTeamsSection from "./TournamentTeamsSection";
+import TournamentTeamsSection, { HeadToHeadMatchCard } from "./TournamentTeamsSection";
 import {
   TournamentDashboardTab,
   TournamentScoringTab,
@@ -311,6 +317,11 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   const updateGame = useUpdateGame();
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [timePickerVisible, setTimePickerVisible] = useState(false);
+  // Editing the date: a game picks one date; a tournament picks its Start
+  // Date, then its End Date.
+  const [dateStep, setDateStep] = useState<"start" | "end" | null>(null);
+  const [draftStartDate, setDraftStartDate] = useState<string | null>(null);
+  const [descriptionVisible, setDescriptionVisible] = useState(false);
   const [levelPickerVisible, setLevelPickerVisible] = useState(false);
   const [genderPickerVisible, setGenderPickerVisible] = useState(false);
 
@@ -332,7 +343,21 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   // Same host/co-host check the top-level screen uses to gate the
   // Manage/Scoring tab split — only a host can fill in "Set Location"/"Set
   // Season" (everyone else just sees the same placeholder text, inert).
-  const isHost = !!userId && (game.creator_id === userId || (game.co_host_ids ?? []).includes(userId));
+  //
+  // Once every match of this game/tournament has been scored the details
+  // are locked — the host sees them read-only, exactly like a member does.
+  const allMatchesScored = core.matches.length > 0 && core.matches.every((m) => m.status === "COMPLETED");
+  const isHost = !!userId && (game.creator_id === userId || (game.co_host_ids ?? []).includes(userId)) && !allMatchesScored;
+  // The time is locked as soon as scoring has started on any match — a
+  // scorecard was opened for it, or a result was entered (a bye, which is
+  // auto-completed with no opponent, doesn't count).
+  const scoringStarted = core.matches.some(
+    (m) =>
+      !!(m.cricket_match_id || m.padel_match_id || m.tennis_match_id || m.badminton_match_id || m.pickleball_match_id || m.table_tennis_match_id || m.football_match_id) ||
+      !!m.manual_score ||
+      (m.status === "COMPLETED" && !!m.team_b_id)
+  );
+  const canEditTime = isHost && !scoringStarted;
 
   const buildUpdateBase = () => ({
     gameId: game.id,
@@ -371,8 +396,8 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
     // several calendar days (end_date set at creation) keeps that last
     // day; a single-day one only moves to the next day if the picked
     // Start→End window itself crosses midnight.
-    const dailyHours = diffHours(startTime, endTime);
-    const dayEnd = addMinutesWithOverflow(startTime, dailyHours * 60);
+    const dailyHours = dailyHoursForWindow(startTime, endTime);
+    const dayEnd = addMinutesWithOverflow(startTime, diffMinutes(startTime, endTime));
     const isMultiDay = !!game.end_date && game.end_date !== game.game_date;
     const endDateValue = isMultiDay ? game.end_date : dayEnd.daysOverflow > 0 ? addDays(game.game_date, dayEnd.daysOverflow) : null;
     updateGame.mutate({
@@ -383,6 +408,21 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
       dailyHours,
     });
     setTimePickerVisible(false);
+  };
+
+  // Same end-date rule as handleSaveTime above: a multi-day tournament keeps
+  // its own End Date; a single day only runs into the next day if the
+  // Start→End time window crosses midnight.
+  const saveDates = (startDate: string, pickedEndDate: string | null) => {
+    const startHm = (game.start_time ?? "09:00").slice(0, 5);
+    const endHm = (game.end_time ?? "10:00").slice(0, 5);
+    const dayEnd = addMinutesWithOverflow(startHm, diffMinutes(startHm, endHm));
+    const isMultiDay = !!pickedEndDate && pickedEndDate !== startDate;
+    const endDateValue = isMultiDay ? pickedEndDate : dayEnd.daysOverflow > 0 ? addDays(startDate, dayEnd.daysOverflow) : null;
+    updateGame.mutate(
+      { ...buildUpdateBase(), gameDate: startDate, endDate: endDateValue },
+      { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not save the date.")) }
+    );
   };
 
   const handleSaveLevel = (level: Database["public"]["Enums"]["game_skill_level_type"]) => {
@@ -409,11 +449,11 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   // here until the host deliberately sets one.
   const timeNotSet = game.daily_hours == null;
   const timeLine = `${formatTime(game.game_date, game.start_time)} – ${formatTime(game.game_date, game.end_time)}`;
-  const skillLabel = !game.skill_level ? "Select Level" : game.skill_level === "BEGINNER" ? "Beginner" : game.skill_level === "INTERMEDIATE" ? "Intermediate" : game.skill_level === "ADVANCED" ? "Advanced" : "Pro";
+  const skillLabel = !game.skill_level ? (isHost ? "Select Level" : "Any Level") : game.skill_level === "BEGINNER" ? "Beginner" : game.skill_level === "INTERMEDIATE" ? "Intermediate" : game.skill_level === "ADVANCED" ? "Advanced" : "Pro";
   const skillPillColor = game.skill_level ? GAME_SKILL_COLORS[game.skill_level] : isHost ? colors.primary : colors.muted;
   // "mixed" is the create popup's own silent default (it never offers a
   // gender choice) — same "never actually chosen yet" reasoning as above.
-  const genderLabel = game.gender === "male" ? "Male Only" : game.gender === "female" ? "Female Only" : "Select Gender";
+  const genderLabel = game.gender === "male" ? "Male Only" : game.gender === "female" ? "Female Only" : isHost ? "Select Gender" : "Everyone";
   const genderPillColor = game.gender === "male" ? GENDER_COLORS.male : game.gender === "female" ? GENDER_COLORS.female : isHost ? colors.primary : colors.muted;
   // Same status GameDetailScreen's own hero banner shows for this tournament
   // — kept in sync here too, not just on its detail page.
@@ -436,6 +476,15 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   const handleShare = () => {
     shareWithLink(buildGameShareUrl(game.id), `${game.title}${locationLine ? ` at ${locationLine}` : ""} — ${dateRange}`);
   };
+
+  // The viewer's own team/game membership — re-checks their payment
+  // receipt access the moment they join, leave or get approved.
+  const paymentViewerKey = [
+    ...(core.teamsData ?? []).flatMap((t) =>
+      t.tournament_team_members.filter((m) => m.user_id === userId).map((m) => `${t.id}:${m.status}`)
+    ),
+    ...(game.game_players ?? []).filter((p) => p.user_id === userId).map((p) => p.status),
+  ].join("|");
 
   const handleCopyCode = async () => {
     if (!game.game_code) return;
@@ -461,10 +510,14 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
                 </Text>
               </Pressable>
             )}
-            <Text className="mt-0.5" style={{ color: colors.muted, fontSize: 13 }}>{dateRange}</Text>
+            {/* Editable exactly as long as the time is (host, until scoring
+                starts) — orange while it can still be changed. */}
+            <Pressable disabled={!canEditTime} onPress={() => setDateStep("start")} className="self-start">
+              <Text className="mt-0.5" style={{ color: canEditTime ? colors.primary : colors.muted, fontSize: 13 }}>{dateRange}</Text>
+            </Pressable>
             {!!game.game_code && (
               <View className="flex-row items-center mt-0.5" style={{ gap: 6 }}>
-                <Text style={{ color: colors.muted, fontSize: 12 }}>Tour ID: {game.game_code}</Text>
+                <Text style={{ color: colors.muted, fontSize: 12 }}>{game.game_type === "TOURNAMENT" ? "Tour ID" : "Game ID"}: {game.game_code}</Text>
                 <Pressable
                   onPress={handleCopyCode}
                   hitSlop={8}
@@ -476,13 +529,14 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
                 </Pressable>
               </View>
             )}
-            {(!timeNotSet || isHost) && (
+            {(!timeNotSet || canEditTime) && (
               <Pressable
-                disabled={!isHost}
+                disabled={!canEditTime}
                 onPress={() => setTimePickerVisible(true)}
                 className="self-start"
               >
-                <Text className="mt-0.5" style={{ color: timeNotSet ? colors.primary : colors.muted, fontSize: 13 }}>
+                {/* Orange while the host can still change it (tap to edit). */}
+                <Text className="mt-0.5" style={{ color: timeNotSet || canEditTime ? colors.primary : colors.muted, fontSize: 13 }}>
                   {timeNotSet ? "Select Time" : timeLine}
                 </Text>
               </Pressable>
@@ -533,6 +587,28 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
           </View>
         </View>
       </View>
+
+      {/* Payment details + receipts (only when the host added payment details). */}
+      <PaymentSection entityType="game" entityId={game.id} viewerKey={paymentViewerKey} style={{ marginTop: 16 }} />
+
+      {/* Host-only placeholder, same as "Select Time" above — a member
+          sees nothing until the host has actually written one. */}
+      {(!!game.description || isHost) && (
+        <>
+          <View className="h-px mt-4" style={{ backgroundColor: colors.border }} />
+          <Pressable disabled={!isHost} onPress={() => setDescriptionVisible(true)} className="px-4 pt-4">
+            <View className="flex-row items-center" style={{ gap: 6 }}>
+              <Text className="flex-1" style={{ fontSize: 12, fontWeight: "700", color: colors.muted, letterSpacing: 0.3 }}>ABOUT</Text>
+              {isHost && !!game.description ? <Ionicons name="create-outline" size={15} color={colors.primary} /> : null}
+            </View>
+            {game.description ? (
+              <Text className="mt-1.5" style={{ color: colors.ink, fontSize: 13, lineHeight: 19 }}>{game.description}</Text>
+            ) : (
+              <Text className="mt-1.5" style={{ color: colors.primary, fontSize: 13 }}>Add Description</Text>
+            )}
+          </Pressable>
+        </>
+      )}
 
       {approvedTeams.length > 0 && (
         <>
@@ -618,6 +694,37 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
       onConfirm={handleConfirmLocation}
     />
 
+    <CalendarPickerModal
+      visible={dateStep === "start"}
+      onClose={() => setDateStep(null)}
+      value={game.game_date}
+      title={game.game_type === "TOURNAMENT" ? "Select Start Date" : "Select Date"}
+      minDateIso={toLocalDateStr(new Date())}
+      onConfirm={(iso) => {
+        if (game.game_type === "TOURNAMENT") {
+          setDraftStartDate(iso);
+          // Let the Start Date sheet finish closing first — iOS won't open
+          // a second modal while one is still dismissing.
+          setDateStep(null);
+          setTimeout(() => setDateStep("end"), 400);
+        } else {
+          setDateStep(null);
+          saveDates(iso, null);
+        }
+      }}
+    />
+    <CalendarPickerModal
+      visible={dateStep === "end"}
+      onClose={() => setDateStep(null)}
+      value={game.end_date && draftStartDate && game.end_date >= draftStartDate ? game.end_date : draftStartDate}
+      title="Select End Date"
+      minDateIso={draftStartDate}
+      onConfirm={(iso) => {
+        setDateStep(null);
+        if (draftStartDate) saveDates(draftStartDate, iso);
+      }}
+    />
+
     <SelectTimeRangeModal
       visible={timePickerVisible}
       onClose={() => setTimePickerVisible(false)}
@@ -626,6 +733,23 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
       description={`Set your ${game.game_type === "TOURNAMENT" ? "tournament's" : "game's"} start time and end time.`}
       submitting={updateGame.isPending}
       onConfirm={handleSaveTime}
+    />
+
+    <EditDescriptionModal
+      visible={descriptionVisible}
+      onClose={() => setDescriptionVisible(false)}
+      initialDescription={game.description ?? ""}
+      description={`Tell players what this ${game.game_type === "TOURNAMENT" ? "tournament" : "game"} is about — meeting point, rules, prizes, etc.`}
+      submitting={updateGame.isPending}
+      onConfirm={(description) =>
+        updateGame.mutate(
+          { ...buildUpdateBase(), description },
+          {
+            onSuccess: () => setDescriptionVisible(false),
+            onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not save the description.")),
+          },
+        )
+      }
     />
 
     <Modal visible={levelPickerVisible} animationType="fade" transparent onRequestClose={() => setLevelPickerVisible(false)}>
@@ -830,6 +954,7 @@ function TournamentMatchesTab({ gameId }: { gameId: string }) {
 
 function TournamentPointsTab({ gameId }: { gameId: string }) {
   const core = useHubCore(gameId);
+  const { data: nrrEntriesByMatch } = useTournamentMatchNRREntries(gameId, core.matches);
   if (core.isLoading) return <HubLoading />;
   const { game } = core;
   if (!game) return null;
@@ -870,7 +995,8 @@ function TournamentPointsTab({ gameId }: { gameId: string }) {
           label={s.label}
           teams={s.teams}
           matches={s.matches}
-          nrrByTeam={core.nrrByTeam}
+          // Each table's NRR counts only that table's own matches.
+          nrrByTeam={aggregateNRRForMatches(nrrEntriesByMatch, s.matches.map((m) => m.id))}
           showNRR={showNRR}
           onShare={() => shareStandings(s.label, s.teams.map((t) => t.id))}
         />
@@ -1094,6 +1220,7 @@ function GameManageTab({ gameId }: { gameId: string }) {
   const navigation = useNavigation<Nav>();
   const userId = useAuthStore((s) => s.session?.user.id);
   const { data: game, isLoading } = useGameDetail(gameId);
+  const { data: teamsData } = useTournamentTeams(gameId);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showAddManualPlayer, setShowAddManualPlayer] = useState(false);
   const [addingManualPlayer, setAddingManualPlayer] = useState(false);
@@ -1105,6 +1232,7 @@ function GameManageTab({ gameId }: { gameId: string }) {
   const { data: squadInvites } = useGameSquadInvitesForGame(gameId);
   const createInvite = useCreateGameInvite(gameId);
   const cancelGame = useCancelGame();
+  const { data: gameMatches } = useTournamentMatches(gameId);
 
   if (isLoading || !game) return <HubLoading />;
 
@@ -1127,13 +1255,16 @@ function GameManageTab({ gameId }: { gameId: string }) {
   const hasCustomVenue = !!game.custom_venue_name;
   const isVenueBooked = hasLinkedVenue ? !!game.booking_id || game.venue_contacted : hasCustomVenue;
   const showBookVenue = isTeamBased && (hasLinkedVenue || hasCustomVenue);
-  const showSetup = isOpen && (showBookVenue || !isVenueBooked);
+  // Delete stays available until scoring starts on any match — not tied to
+  // whether the venue was booked.
+  const canDelete = gameMatches !== undefined && canHostDeleteGame(game.status, gameMatches);
+  const showSetup = (isOpen && showBookVenue) || canDelete;
 
   const handleCancel = () => {
-    Alert.alert("Cancel Game", "This will cancel the game for all players. This cannot be undone.", [
+    Alert.alert("Delete Game", "This will delete the game for all players. This cannot be undone.", [
       { text: "Keep", style: "cancel" },
       {
-        text: "Cancel Game",
+        text: "Delete Game",
         style: "destructive",
         onPress: () => cancelGame.mutate(game.id, { onSuccess: () => navigation.goBack(), onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not cancel.")) }),
       },
@@ -1159,7 +1290,7 @@ function GameManageTab({ gameId }: { gameId: string }) {
             <ActivityIndicator color={colors.primary} />
           ) : (
             <View className="flex-row" style={{ gap: 12 }}>
-              {showBookVenue && (
+              {isOpen && showBookVenue && (
                 <Pressable
                   onPress={() => {
                     if (isVenueBooked) return;
@@ -1175,14 +1306,14 @@ function GameManageTab({ gameId }: { gameId: string }) {
                   </Text>
                 </Pressable>
               )}
-              {!isVenueBooked && (
+              {canDelete && (
                 <Pressable
                   onPress={handleCancel}
                   className="flex-1 flex-row items-center justify-center rounded-full py-3"
                   style={{ gap: 6, borderWidth: 1.5, borderColor: colors.danger }}
                 >
                   <Ionicons name="trash-outline" size={16} color={colors.danger} />
-                  <Text className="font-bold text-sm" style={{ color: colors.danger }}>Cancel Game</Text>
+                  <Text className="font-bold text-sm" style={{ color: colors.danger }}>Delete Game</Text>
                 </Pressable>
               )}
             </View>
@@ -1238,6 +1369,17 @@ function GameManageTab({ gameId }: { gameId: string }) {
             </View>
           )}
         </ManageSection>
+      )}
+
+      {/* The game's one match — same match card as a tournament's Manage tab:
+          Select Scorer, Go To Scorecard, Enter Score Manually, set time. */}
+      {isTeamBased && !isCancelled && (
+        <HeadToHeadMatchCard
+          game={game}
+          isHost={!!userId && hostIds.includes(userId)}
+          teams={(teamsData ?? []).filter((t) => t.status !== "REJECTED")}
+          inManageTab
+        />
       )}
 
       {isTeamBased && (
@@ -1306,7 +1448,9 @@ export default function TournamentHubScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const gameId = params.gameId;
-  const [activeTab, setActiveTab] = useState<HubTab>("HOME");
+  // Home's "Join" on a Games near you card opens straight on the JOIN tab
+  // (falls back to HOME below if that tab isn't shown for this game).
+  const [activeTab, setActiveTab] = useState<HubTab>(params.initialTab ?? "HOME");
 
   const userId = useAuthStore((s) => s.session?.user.id);
   const { data: game } = useGameDetail(gameId);
@@ -1331,10 +1475,14 @@ export default function TournamentHubScreen() {
   // A completed tournament has nothing left to manage/score and no more
   // teams to join — drop both tabs for host and non-host alike once it's
   // done, same as a regular completed game's own "nothing left to do" state.
+  //
+  // A regular game is a single Team A vs Team B match, so the tournament-only
+  // tabs (TEAMS list, POINTS table, STATISTICS) aren't shown there.
+  const GAME_ONLY_HIDDEN: readonly HubTab[] = ["TEAMS", "POINTS", "STATISTICS"];
   const visibleTabs: readonly HubTab[] = isCompletedTournament
     ? HUB_TABS.filter((t) => t !== "MANAGE" && t !== "JOIN")
-    : !isTournament && !isHost
-      ? HUB_TABS.filter((t) => t !== "MANAGE")
+    : !isTournament
+      ? HUB_TABS.filter((t) => !GAME_ONLY_HIDDEN.includes(t) && (isHost || t !== "MANAGE"))
       : HUB_TABS;
 
   // If the tournament completes while this screen is already open on a tab
@@ -1346,7 +1494,7 @@ export default function TournamentHubScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }} coverImageUrl={game?.cover_url}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
           <BrandHeaderTitle

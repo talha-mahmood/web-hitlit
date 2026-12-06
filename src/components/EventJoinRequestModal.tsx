@@ -28,10 +28,10 @@ export default function EventJoinRequestModal({
   const insets = useSafeAreaInsets();
   const [location, setLocation] = useState("");
 
-  const canSend = !!location.trim();
-
+  // Location is optional — the request goes out as soon as Send Request
+  // is tapped.
   const handleSend = () => {
-    if (!canSend) return;
+    if (submitting) return;
     onSubmit(location.trim());
   };
 
@@ -42,9 +42,9 @@ export default function EventJoinRequestModal({
       onClose={onClose}
       title={title}
       subtitle={subtitle}
-      footer={<BrandButton label="Send Request" kind={canSend ? "pri" : "mute"} onPress={handleSend} disabled={!canSend} loading={submitting} />}
+      footer={<BrandButton label="Send Request" kind="pri" onPress={handleSend} loading={submitting} />}
     >
-      <BrandLabel required>Your Location</BrandLabel>
+      <BrandLabel>Your Location</BrandLabel>
       <LocationPickerField value={location} onChange={setLocation} showPinIcon />
     </BrandSheet>
   );

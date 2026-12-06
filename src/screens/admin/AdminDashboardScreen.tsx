@@ -51,9 +51,17 @@ function formatTimeRange(startIso: string, endIso: string): string {
   return `${fmt(startIso)} - ${fmt(endIso)}`;
 }
 
-function DeltaLabel({ value, suffix = "" }: { value: number | null; suffix?: string }) {
+function DeltaLabel({ value, suffix = "", zeroLabel = "No change vs yesterday" }: { value: number | null; suffix?: string; zeroLabel?: string }) {
   if (value === null) return null;
-  const up = value >= 0;
+  if (value === 0) {
+    // No movement — a green up-arrow here read as growth.
+    return (
+      <Text className="text-[11px] mt-1" style={{ color: colors.muted }}>
+        {zeroLabel}
+      </Text>
+    );
+  }
+  const up = value > 0;
   return (
     <View className="flex-row items-center mt-1" style={{ gap: 2 }}>
       <Ionicons name={up ? "arrow-up" : "arrow-down"} size={11} color={up ? colors.primary : colors.danger} />
@@ -74,6 +82,7 @@ function StatCard({
   delta,
   footer,
   onPress,
+  wide = false,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   iconBg: string;
@@ -83,6 +92,7 @@ function StatCard({
   delta?: number | null;
   footer?: string;
   onPress?: () => void;
+  wide?: boolean;
 }) {
   void icon; void iconBg; void iconColor;
   // Brandbook stat tile: caps label + big condensed value.
@@ -91,7 +101,7 @@ function StatCard({
       onPress={onPress}
       disabled={!onPress}
       className="bg-surface border border-border"
-      style={{ width: "48.5%", borderRadius: 18, padding: 12, ...cardShadow }}
+      style={{ width: wide ? "100%" : "48.5%", borderRadius: 18, padding: 12, ...cardShadow }}
     >
       <Text className="text-muted font-bold" style={{ fontSize: 10, letterSpacing: 1.2, textTransform: "uppercase" }} numberOfLines={1}>{label}</Text>
       <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 28, marginTop: 6 }} numberOfLines={1}>{value}</Text>
@@ -333,6 +343,9 @@ export default function AdminDashboardScreen() {
               <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 28, marginTop: 4 }} numberOfLines={1}>
                 Rs {stats.todaysRevenue.toLocaleString()}
               </Text>
+              {/* Revenue's day-over-day change lives here now — the grid
+                  below used to repeat "Today's Revenue" as a second tile. */}
+              <DeltaLabel value={stats.revenueDelta} suffix="%" />
             </View>
             <BrandButton label="Bookings" icon="calendar-outline" small onPress={() => navigation.navigate("VenueBookings", { venueId: params.venueId })} />
           </View>
@@ -421,14 +434,6 @@ export default function AdminDashboardScreen() {
               delta={stats.bookingsDelta}
             />
             <StatCard
-              icon="wallet"
-              iconBg="#EDE9FE"
-              iconColor="#7C3AED"
-              label="Today's Revenue"
-              value={`Rs ${stats.todaysRevenue.toLocaleString()}`}
-              delta={stats.revenueDelta}
-            />
-            <StatCard
               icon="pie-chart"
               iconBg="#E5EBFF"
               iconColor="#2F5BFF"
@@ -442,6 +447,7 @@ export default function AdminDashboardScreen() {
               iconColor="#EA580C"
               label="Pending Bookings"
               value={String(stats.pendingCount)}
+              wide
             />
           </View>
 
@@ -487,7 +493,7 @@ export default function AdminDashboardScreen() {
                   <Text className="text-muted text-xs">Total Revenue ({weekly.periodLabel})</Text>
                   <Text className="text-ink font-extrabold text-2xl mt-0.5">Rs {weekly.total.toLocaleString()}</Text>
                 </View>
-                <DeltaLabel value={weekly.deltaPct} suffix={`% vs previous ${weekly.periodLabel.replace("last ", "")}`} />
+                <DeltaLabel value={weekly.deltaPct} suffix={`% vs previous ${weekly.periodLabel.replace("last ", "")}`} zeroLabel={`No change vs previous ${weekly.periodLabel.replace("last ", "")}`} />
               </View>
 
               <View className="flex-row bg-gray-100 rounded-xl p-1 mb-4" style={{ gap: 4 }}>

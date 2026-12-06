@@ -3,7 +3,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import BrandMark from "../../components/BrandMark";
 import { View, Text, Pressable, Alert, Platform, Modal, ScrollView } from "react-native";
-import Image from "../../components/images/OptimizedImage";
 import * as AppleAuthentication from "expo-apple-authentication";
 import type { Session } from "@supabase/supabase-js";
 import { Ionicons } from "@expo/vector-icons";
@@ -16,6 +15,7 @@ import TermsContent from "../../components/TermsContent";
 import { colors, heroShadow } from "../../constants/theme";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import SplashScreen from "../SplashScreen";
+import LitText from "../../components/LitText";
 
 // The terms/EULA are reachable here (for App Store guideline 1.2's "EULA
 // available during the registration process") but NOT gated on a checkbox —
@@ -98,9 +98,10 @@ export default function LoginScreen() {
       <View className="flex-1 items-center justify-center px-6">
         <View className="items-center" style={{ marginBottom: 28 }}>
           <BrandMark size={92} />
-          <Text style={{ color: colors.chalk, fontSize: 60, fontWeight: "900", marginTop: 10 }}>
-            Hit<Text style={{ color: colors.blaze }}>Lit</Text>
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "baseline", marginTop: 10 }}>
+            <Text style={{ color: colors.chalk, fontSize: 60, fontWeight: "900" }}>Hit</Text>
+            <LitText size={60} />
+          </View>
           <Text style={{ color: "#A6A6BC", fontSize: 16, fontWeight: "800", marginTop: 2 }}>Play hard. Light it up.</Text>
         </View>
         <View
@@ -119,11 +120,7 @@ export default function LoginScreen() {
             elevation: 14,
           }}
         >
-          <Image
-            source={require("../../../assets/icon.png")}
-            style={{ width: 68, height: 68, borderRadius: 34 }}
-          />
-          <Text className="text-xl font-extrabold text-ink mt-4 text-center">
+          <Text className="text-xl font-extrabold text-ink text-center">
             Welcome to HitLit
           </Text>
           <Text className="text-muted text-center mt-1.5 text-sm px-2">
@@ -140,7 +137,7 @@ export default function LoginScreen() {
               <View className="bg-surface rounded-full items-center justify-center" style={{ width: 26, height: 26 }}>
                 <GoogleIcon size={16} />
               </View>
-              <Text className="text-jazba-white font-semibold text-base">Sign In with Google</Text>
+              <Text className="text-jazba-white font-semibold text-base">Continue with Google</Text>
             </GradientFill>
           </Pressable>
 
@@ -150,7 +147,7 @@ export default function LoginScreen() {
               style={{ width: "100%", opacity: anySigningIn ? 0.5 : 1 }}
             >
               <AppleAuthentication.AppleAuthenticationButton
-                buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+                buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
                 buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
                 cornerRadius={16}
                 style={{ width: "100%", height: 50, marginTop: 12 }}

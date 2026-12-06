@@ -48,7 +48,7 @@ export function getFriendlyErrorMessage(err: unknown, fallback: string): string 
     return "You don't have permission to do that.";
   }
   if (
-    /violates|constraint|relation .* does not exist|column .* does not exist|syntax error|JWT|PGRST\d/i.test(
+    /violates|constraint|relation .* does not exist|column .* does not exist|schema cache|syntax error|JWT|PGRST\d/i.test(
       message
     )
   ) {

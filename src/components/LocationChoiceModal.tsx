@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Modal, View, Text, Pressable, ScrollView, Alert, KeyboardAvoidingView, Platform } from "react-native";
+import { Modal, View, Text, Pressable, ScrollView, Alert } from "react-native";
+import SheetKeyboardAvoidingView from "./SheetKeyboardAvoidingView";
 import { SunsetBackdrop } from "./GradientFill";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -66,10 +67,13 @@ export default function LocationChoiceModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-      >
+      {/* "padding" on both platforms: the wrapper keeps its full-screen
+          frame and only pads its bottom, so its keyboard math is stable.
+          Android's "height" mode resized the wrapper itself, which changed
+          the very frame it measures against — when the sheet's content
+          height changed (collapsing the map on "Use This Location") it kept
+          re-measuring and the sheet jumped up and down continuously. */}
+      <SheetKeyboardAvoidingView style={{ flex: 1 }}>
       <View className="flex-1 bg-black/40 justify-end">
         <View
           className="rounded-t-3xl"
@@ -202,7 +206,7 @@ export default function LocationChoiceModal({
           </ScrollView>
         </View>
       </View>
-      </KeyboardAvoidingView>
+      </SheetKeyboardAvoidingView>
     </Modal>
   );
 }

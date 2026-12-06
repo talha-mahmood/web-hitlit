@@ -1,7 +1,8 @@
+import PullToRefresh from "../../components/PullToRefresh";
 import { useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
-import { View, Text, Pressable, FlatList, Alert, RefreshControl } from "react-native";
+import { View, Text, Pressable, FlatList, Alert } from "react-native";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -17,6 +18,8 @@ import { SuperAdminSectionPills, SuperAdminSignOutPill } from "../../components/
 import NotificationBell from "../../components/NotificationBell";
 import GradientFill from "../../components/GradientFill";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { useIncrementalList } from "../../hooks/useIncrementalList";
+import ListLoadingFooter from "../../components/ListLoadingFooter";
 
 type Nav = NativeStackNavigationProp<SuperAdminStackParamList, "AllVenuesList">;
 
@@ -47,6 +50,8 @@ export default function AllVenuesListScreen() {
     );
   };
 
+  const listPage = useIncrementalList(venues ?? []);
+
   return (
     <View className="flex-1 bg-app">
       {/* Brandbook superadmin header: caption + title, bell, Sign Out,
@@ -73,10 +78,14 @@ export default function AllVenuesListScreen() {
         <View className="px-3.5"><SkeletonCardRows /></View>
       ) : (
         <FlatList
-          data={venues ?? []}
+          data={listPage.visible}
+          // Cards appear 10 at a time as the list is scrolled.
+          onEndReached={listPage.loadMore}
+          onEndReachedThreshold={0.6}
+          ListFooterComponent={<ListLoadingFooter visible={listPage.hasMore} />}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 40, gap: 10 }}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+          refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
           ListEmptyComponent={
             <View className="border border-dashed border-border rounded-2xl p-8 items-center">
               <Ionicons name="business-outline" size={32} color={colors.border} />

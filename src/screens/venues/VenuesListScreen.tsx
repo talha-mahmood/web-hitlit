@@ -1,8 +1,9 @@
+import PullToRefresh from "../../components/PullToRefresh";
 import { useCallback, useEffect, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
 import { BrandCourtArt } from "../../components/BrandSportVisual";
-import { View, Text, Pressable, FlatList, ScrollView, ActivityIndicator, RefreshControl, BackHandler, useWindowDimensions } from "react-native";
+import { View, Text, Pressable, FlatList, ScrollView, ActivityIndicator, BackHandler, useWindowDimensions } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -26,6 +27,8 @@ import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import { colors, cardShadow, primaryButtonShadow } from "../../constants/theme";
 import type { VenuesStackParamList } from "../../navigation/VenuesStackNavigator";
+import { useIncrementalList } from "../../hooks/useIncrementalList";
+import ListLoadingFooter from "../../components/ListLoadingFooter";
 
 type VenuesListRouteProp = RouteProp<VenuesStackParamList, "VenuesList">;
 type VenuesListNavigationProp = NativeStackNavigationProp<VenuesStackParamList, "VenuesList">;
@@ -59,23 +62,23 @@ function VenueListCard({
   // visual proportion everywhere; the text block below it just sizes to
   // its own content instead of needing a matching fixed total.
   const { width: screenWidth } = useWindowDimensions();
-  const imageHeight = Math.round(screenWidth * 0.455);
-  const prices = venue.court.map((c) => c.price_per_hour).filter((n): n is number => typeof n === "number" && n > 0);
-  const minPrice = prices.length ? Math.min(...prices) : null;
+  const imageHeight = Math.round(screenWidth * 0.36);
 
   return (
     <Animated.View entering={FadeInDown.duration(400).delay(Math.min(index, 8) * 60)}>
       <Bouncy
         onPress={onPress}
-        style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 18 }}
+        style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 20 }}
         scaleTo={0.98}
       >
-        <View className="border border-border overflow-hidden bg-surface" style={{ borderRadius: 18 }}>
+        <View className="border border-border overflow-hidden bg-surface" style={{ borderRadius: 20 }}>
           <View style={{ position: "relative", height: imageHeight }}>
             {coverImage ? (
               <Image source={{ uri: coverImage }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%" }} resizeMode="cover" />
+            ) : fallbackImage ? (
+              <Image source={fallbackImage} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%" }} resizeMode="cover" />
             ) : (
-              <BrandCourtArt sport={sportNames[0]} />
+              <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.primaryLight }} />
             )}
             <View
               className="absolute flex-row items-center"
@@ -91,50 +94,45 @@ function VenueListCard({
                 className="absolute items-center justify-center"
                 style={{ right: 8, bottom: 8, height: 24, paddingHorizontal: 8, borderRadius: 8, backgroundColor: colors.blaze }}
               >
-                <SunsetBackdrop radius={8} />
                 <Text style={{ color: colors.onPrimary, fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14, letterSpacing: 0.5 }}>{distanceLabel}</Text>
               </View>
             ) : null}
           </View>
 
-          <View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12 }}>
-            <View className="flex-row items-center" style={{ gap: 8 }}>
-              <Text className="text-ink font-bold flex-1" style={{ fontSize: 15 }} numberOfLines={1}>
-                {venue.name}
-              </Text>
-              {minPrice != null ? (
-                <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 18 }}>
-                  Rs {minPrice.toLocaleString()}
-                  <Text className="text-muted" style={{ fontFamily: undefined, fontSize: 10 }}> /hr</Text>
-                </Text>
-              ) : null}
-            </View>
+          <View className="px-3.5 pt-3 pb-3.5">
+            <Text className="text-ink font-extrabold mb-1" style={{ fontSize: 15 }} numberOfLines={1}>
+              {venue.name}
+            </Text>
 
-            <View className="flex-row items-center" style={{ gap: 4, marginTop: 3 }}>
+            <View className="flex-row items-center mb-1" style={{ gap: 4 }}>
               <Ionicons name="location-outline" size={12} color={colors.muted} />
               <Text className="text-muted flex-1" style={{ fontSize: 11.5 }} numberOfLines={1}>
                 {[venue.address, venue.city].filter(Boolean).join(" · ") || "Location not set"}
               </Text>
             </View>
 
-            <View className="flex-row items-center flex-wrap" style={{ gap: 6, marginTop: 9 }}>
-              {sportNames.slice(0, MAX_SPORT_CHIPS).map((name) => (
-                <View key={name} style={{ backgroundColor: colors.surfaceRaised, paddingHorizontal: 8, height: 22, justifyContent: "center", borderRadius: 6 }}>
-                  <Text className="text-ink font-bold" style={{ fontSize: 10.5 }} numberOfLines={1}>{name}</Text>
-                </View>
-              ))}
-              {sportNames.length > MAX_SPORT_CHIPS && (
-                <View style={{ backgroundColor: colors.surfaceRaised, paddingHorizontal: 8, height: 22, justifyContent: "center", borderRadius: 6 }}>
-                  <Text className="text-ink font-bold" style={{ fontSize: 10.5 }}>+{sportNames.length - MAX_SPORT_CHIPS}</Text>
-                </View>
-              )}
-            </View>
-
-            <View className="flex-row justify-end" style={{ marginTop: 8 }}>
-              <View className="flex-row items-center" style={{ height: 30, paddingHorizontal: 11, borderRadius: 10, gap: 5, backgroundColor: colors.primaryLight }}>
-                <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14.5, letterSpacing: 0.8, textTransform: "uppercase", color: colors.primaryDark }}>View</Text>
-                <Ionicons name="arrow-forward" size={13} color={colors.primaryDark} />
+            <View className="flex-row items-center justify-between">
+              <View className="flex-row items-center flex-1" style={{ gap: 5, marginRight: 8 }}>
+                {sportNames.slice(0, MAX_SPORT_CHIPS).map((name) => (
+                  <View key={name} className="bg-surface-raised px-2 py-0.5 rounded-md" style={{ flexShrink: 1 }}>
+                    <Text className="text-ink font-bold" style={{ fontSize: 10.5 }} numberOfLines={1}>
+                      {name}
+                    </Text>
+                  </View>
+                ))}
+                {sportNames.length > MAX_SPORT_CHIPS && (
+                  <View className="bg-surface-raised px-2 py-0.5 rounded-md">
+                    <Text className="text-ink font-bold" style={{ fontSize: 10.5 }}>+{sportNames.length - MAX_SPORT_CHIPS}</Text>
+                  </View>
+                )}
               </View>
+              <GradientFill
+                className="flex-row items-center justify-center rounded-2xl px-2 py-1"
+                style={{ gap: 3, ...primaryButtonShadow }}
+              >
+                <Text className="text-jazba-white font-bold" style={{ fontSize: 11.5 }}>View</Text>
+                <Ionicons name="arrow-forward" size={11} color="white" />
+              </GradientFill>
             </View>
           </View>
         </View>
@@ -216,7 +214,7 @@ export default function VenuesListScreen() {
           return distanceKm(myCoords.latitude, myCoords.longitude, lat, lng) <= distanceKmFilter;
         })
       : venuesData;
-  const venues =
+  const filteredVenues =
     priceRangeFilter != null
       ? (byDistance ?? []).filter((v) => {
           const prices = v.court.map((c) => c.price_per_hour).filter((p): p is number => p != null);
@@ -227,6 +225,23 @@ export default function VenuesListScreen() {
           return startingPrice >= priceRangeFilter.min && (priceRangeFilter.max == null || startingPrice < priceRangeFilter.max);
         })
       : byDistance;
+  // With no filter/search applied, list venues nearest → farthest from the
+  // user (once their location is known); venues without coordinates go
+  // last. Any active filter keeps the list in its normal order.
+  const noFilterApplied =
+    !search.trim() && !selectedSportId && locationTags.length === 0 && distanceKmFilter == null && priceRangeFilter == null;
+  const venues =
+    noFilterApplied && myCoords && filteredVenues
+      ? [...filteredVenues]
+          .map((v) => ({
+            v,
+            d: v.latitude != null && v.longitude != null ? distanceKm(myCoords.latitude, myCoords.longitude, v.latitude, v.longitude) : Infinity,
+          }))
+          .sort((a, b) => a.d - b.d)
+          .map(({ v }) => v)
+      : filteredVenues;
+
+  const listPage = useIncrementalList(venues ?? []);
 
   return (
     <View className="flex-1 bg-app">
@@ -335,11 +350,15 @@ export default function VenuesListScreen() {
         </View>
       ) : (
         <FlatList
-          data={venues ?? []}
+          data={listPage.visible}
+          // Cards appear 10 at a time as the list is scrolled.
+          onEndReached={listPage.loadMore}
+          onEndReachedThreshold={0.6}
+          ListFooterComponent={<ListLoadingFooter visible={listPage.hasMore} />}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 20, paddingTop: 4, gap: 8 }}
           refreshControl={
-            <RefreshControl refreshing={isRefetching} onRefresh={refetch} />
+            <PullToRefresh refreshing={isRefetching} onRefresh={refetch} />
           }
           ListEmptyComponent={
             <Text className="text-muted text-center mt-10">

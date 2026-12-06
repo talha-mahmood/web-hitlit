@@ -1,3 +1,4 @@
+import { BrandLabel, BrandInputBox } from "../../components/BrandForm";
 import { useState, type ReactNode } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
@@ -12,15 +13,22 @@ import { useAuthStore } from "../../store/authStore";
 import { colors, primaryButtonShadow } from "../../constants/theme";
 import type { SquadsStackParamList } from "../../navigation/SquadsStackNavigator";
 import { getSportIcon } from "../../lib/sportIcons";
+import type { ImagePickerAsset } from "expo-image-picker";
+import CreateImagePickerCard, { uploadCreatedImage } from "../../components/CreateImagePickerCard";
+import { BrandSquadTile } from "../../components/BrandSportVisual";
+import { supabase } from "../../lib/supabase";
+import { useQueryClient } from "@tanstack/react-query";
 import LocationMapPicker from "../../components/LocationMapPicker";
 import CalendarPickerModal from "../../components/CalendarPickerModal";
 import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
-import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter, NAME_MAX_LENGTH, TITLE_MAX_LENGTH } from "../../lib/nameValidation";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import { addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
 import type { SquadGroupType } from "../../lib/api/squads";
 import type { AddTeamParams } from "../../navigation/addTeamTypes";
+import PaymentDetailsField, { EntryFeeField } from "../../components/PaymentDetailsField";
+import { EMPTY_PAYMENT_DETAILS, savePaymentDetailsAfterCreate, type PaymentDetailsInput } from "../../lib/api/paymentReceipts";
 
 // This screen is registered identically in the Squads/Community/Home/Games
 // stacks (same pattern as PlayerProfile etc.) — typed against
@@ -35,18 +43,13 @@ type Nav = NativeStackNavigationProp<SquadsStackParamList & { AddTeam: AddTeamPa
 // already-stable popups completely untouched.
 
 function FieldLabel({ label, required }: { label: string; required?: boolean }) {
-  return (
-    <Text className="font-semibold mb-2" style={{ color: colors.primary, fontSize: 13, letterSpacing: 0.2 }}>
-      {label}
-      {required && <Text style={{ color: "#EF4444" }}> *</Text>}
-    </Text>
-  );
+  // Same boxed-form label as Create Game / Create Tournament (BrandForm kit).
+  return <BrandLabel required={required}>{label}</BrandLabel>;
 }
 
 function UnderlineRow({ children }: { children: ReactNode }) {
-  return (
-    <View style={{ borderBottomWidth: 1.5, borderBottomColor: colors.border, paddingBottom: 8 }}>{children}</View>
-  );
+  // Rounded input box, matching the rest of the app's forms.
+  return <BrandInputBox>{children}</BrandInputBox>;
 }
 
 function TapField({ value, placeholder, onPress }: { value: string | null; placeholder: string; onPress: () => void }) {
@@ -111,6 +114,7 @@ export default function CreateSquadScreen() {
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
   const createSquad = useCreateSquad();
+  const queryClient = useQueryClient();
   const { data: sports } = useSports();
 
   const [groupType, setGroupType] = useState<SquadGroupType>(params?.presetType ?? "team");
@@ -126,6 +130,11 @@ export default function CreateSquadScreen() {
   const noun = isTrainingCampLocked ? "Training Camp" : groupType === "club" ? "Club" : "Team";
   const [sportId, setSportId] = useState<string | null>(params?.presetSportId ?? null);
   const lockSport = !!params?.lockSport;
+  // Clubs can be for a sport the app doesn't list (MMA, boxing, kabaddi…) —
+  // "Other" lets the creator type it in instead of picking a sport chip.
+  const [useCustomSport, setUseCustomSport] = useState(false);
+  const [customSport, setCustomSport] = useState("");
+  const customSportActive = groupType === "club" && !lockSport && useCustomSport;
   const [name, setName] = useState("");
   const [trainingCampType, setTrainingCampType] = useState("");
   const [location, setLocation] = useState<string | null>(null);
@@ -136,6 +145,8 @@ export default function CreateSquadScreen() {
   const [startDatePickerVisible, setStartDatePickerVisible] = useState(false);
   const [endDatePickerVisible, setEndDatePickerVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsInput>(EMPTY_PAYMENT_DETAILS);
+  const [imageAsset, setImageAsset] = useState<ImagePickerAsset | null>(null);
 
   const selectedSportName = sports?.find((s) => s.id === sportId)?.name ?? null;
 
@@ -157,7 +168,11 @@ export default function CreateSquadScreen() {
       Alert.alert("Invalid Name", `${noun} name must be ${NAME_REQUIREMENT_HINT}.`);
       return;
     }
-    if (!isTrainingCampLocked && !sportId) {
+    if (customSportActive && !customSport.trim()) {
+      Alert.alert("Missing Info", "Please enter the sport.");
+      return;
+    }
+    if (!isTrainingCampLocked && !customSportActive && !sportId) {
       Alert.alert("Missing Info", "Please select a sport.");
       return;
     }
@@ -167,6 +182,10 @@ export default function CreateSquadScreen() {
     }
     if (isTrainingCampLocked && !endDate) {
       Alert.alert("Missing Info", "Please select an end date.");
+      return;
+    }
+    if (groupType === "team" && !imageAsset) {
+      Alert.alert("Missing Info", "Please upload a cover image for your team.");
       return;
     }
 
@@ -196,7 +215,8 @@ export default function CreateSquadScreen() {
       const squad = await createSquad.mutateAsync({
         ownerId: userId,
         name: capitalizeFirstLetter(name),
-        sportId,
+        sportId: customSportActive ? null : sportId,
+        customSportName: customSportActive ? capitalizeFirstLetter(customSport.trim()) : null,
         // Dropped from this simplified form — "Select Level"/"Select
         // Gender" become tappable placeholders on the squad's own page
         // instead, same pattern Create Tournament's "Select Level"/"Select
@@ -213,9 +233,26 @@ export default function CreateSquadScreen() {
         dailyHours: null,
         trainingCampType: isTrainingCampLocked ? trainingCampType.trim() : null,
       });
-      // Navigate the instant the group exists — no icon is auto-generated;
-      // it's left null (a plain placeholder shows instead) until the owner
-      // picks or generates one from Edit.
+      // A custom image (optional) uploads once the group exists — the
+      // squad-icons bucket checks ownership via this row. Without one,
+      // icon_url stays null and the generated visual shows everywhere.
+      // A failed upload doesn't undo the create; the owner can add the
+      // image later from Edit.
+      if (imageAsset) {
+        try {
+          const iconUrl = await uploadCreatedImage(imageAsset, "squad-icons", squad.id);
+          const { error: iconError } = await supabase.from("squads").update({ cover_url: iconUrl }).eq("id", squad.id);
+          if (iconError) throw new Error(iconError.message);
+          queryClient.invalidateQueries({ queryKey: ["squads"] });
+          queryClient.invalidateQueries({ queryKey: ["myOwnedSquads"] });
+          queryClient.invalidateQueries({ queryKey: ["squad", squad.id] });
+        } catch (iconErr) {
+          Alert.alert("Image not uploaded", getFriendlyErrorMessage(iconErr, `Your ${noun.toLowerCase()} was created, but the cover image couldn't be uploaded.`));
+        }
+      }
+      if (groupType !== "team") {
+        await savePaymentDetailsAfterCreate("squad", squad.id, paymentDetails, noun.toLowerCase());
+      }
       if (params?.returnTo) {
         navigation.replace("AddTeam", { ...params.returnTo, squadId: squad.id });
       } else {
@@ -246,9 +283,18 @@ export default function CreateSquadScreen() {
       </BrandHeader>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View style={{ marginBottom: 18 }}>
+          <CreateImagePickerCard
+            asset={imageAsset}
+            onChange={setImageAsset}
+            title={name.trim() || `Your ${noun}`}
+            preview={<BrandSquadTile id={name.trim() || "new-squad"} sport={customSportActive ? customSport : selectedSportName} size={64} />}
+            required={groupType === "team"}
+          />
+        </View>
         <FieldLabel label={`${noun} Name`} required />
         <UnderlineRow>
-          <TextInput
+          <TextInput maxLength={TITLE_MAX_LENGTH}
             value={name}
             onChangeText={setName}
             placeholder="e.g. Weekend Warriors"
@@ -271,7 +317,7 @@ export default function CreateSquadScreen() {
           <View style={{ marginTop: 18 }}>
             <FieldLabel label="Training Camp Type" required />
             <UnderlineRow>
-              <TextInput
+              <TextInput maxLength={NAME_MAX_LENGTH}
                 value={trainingCampType}
                 onChangeText={setTrainingCampType}
                 placeholder="e.g. Football Academy, Fitness Bootcamp"
@@ -301,12 +347,38 @@ export default function CreateSquadScreen() {
                       icon={ic.icon}
                       iconSet="mci"
                       label={s.name}
-                      selected={sportId === s.id}
-                      onPress={() => setSportId(s.id)}
+                      selected={!customSportActive && sportId === s.id}
+                      onPress={() => {
+                        setSportId(s.id);
+                        setUseCustomSport(false);
+                      }}
                     />
                   );
                 })}
+                {groupType === "club" && (
+                  <CompactChip
+                    icon="plus-circle-outline"
+                    iconSet="mci"
+                    label="Other"
+                    selected={customSportActive}
+                    onPress={() => setUseCustomSport(true)}
+                  />
+                )}
               </ScrollView>
+            )}
+            {customSportActive && (
+              <View style={{ marginTop: 12 }}>
+                <UnderlineRow>
+                  <TextInput
+                    value={customSport}
+                    onChangeText={setCustomSport}
+                    placeholder="Enter sport, e.g. MMA, Boxing"
+                    placeholderTextColor={colors.muted}
+                    maxLength={40}
+                    style={{ color: colors.ink, fontSize: 16, fontWeight: "600", padding: 0 }}
+                  />
+                </UnderlineRow>
+              </View>
             )}
           </View>
         )}
@@ -332,6 +404,14 @@ export default function CreateSquadScreen() {
                 <TapField value={endDate ? formatDateDisplay(endDate) : null} placeholder="Select" onPress={() => setEndDatePickerVisible(true)} />
               </UnderlineRow>
             </View>
+          </View>
+        )}
+
+        {/* Entry fee + payment details: clubs and training camps only, not teams. */}
+        {groupType !== "team" && (
+          <View style={{ marginTop: 6 }}>
+            <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} compact />
+            <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} compact />
           </View>
         )}
 

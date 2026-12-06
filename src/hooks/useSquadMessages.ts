@@ -51,9 +51,17 @@ export function useSquadMessages(squadId: string) {
 }
 
 export function useSendSquadMessage(squadId: string) {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ senderId, message, parentId, pollId }: { senderId: string; message: string; parentId?: string; pollId?: string }) =>
       sendSquadMessage(squadId, senderId, message, parentId, pollId),
+    // Don't rely only on the realtime INSERT to show the sender's own
+    // message — when that event doesn't arrive the message was saved but
+    // stayed invisible until the chat was reopened. Refetching is harmless
+    // when realtime did deliver it (the list is de-duplicated by id).
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["squadMessages", squadId] });
+    },
   });
 }
 

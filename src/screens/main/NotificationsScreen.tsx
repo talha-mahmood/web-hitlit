@@ -1,8 +1,12 @@
-import { useState } from "react";
+import PullToRefresh from "../../components/PullToRefresh";
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchChallengeTeamNames } from "../../lib/api/teamChallenges";
+import { collapseNotifications } from "../../lib/collapseNotifications";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandPill } from "../../components/HomeWideCards";
-import { View, Text, FlatList, Pressable, ActivityIndicator, RefreshControl, Alert } from "react-native";
+import { View, Text, FlatList, Pressable, ActivityIndicator, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, type CompositeNavigationProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -81,6 +85,13 @@ const TYPE_META: Record<string, { icon: keyof typeof Ionicons.glyphMap; color: s
   friend_request_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
   friend_removed: { icon: "person-remove", color: "#DC2626", bg: "bg-red-50" },
   tournament_match_starting: { icon: "alarm", color: "#D97706", bg: "bg-yellow-50" },
+  new_follower: { icon: "person-add", get color() { return colors.primary; }, bg: "bg-primary-light" },
+  squad_new_follower: { icon: "person-add", get color() { return colors.primary; }, bg: "bg-primary-light" },
+  squad_team_invite: { icon: "mail", color: "#4F72FF", bg: "bg-blue-50" },
+  squad_team_invite_accepted: { icon: "checkmark-circle", color: "#16A34A", bg: "bg-green-50" },
+  squad_team_invite_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
+  game_mention: { icon: "at", get color() { return colors.primary; }, bg: "bg-primary-light" },
+  followed_activity: { icon: "pulse", get color() { return colors.primary; }, bg: "bg-primary-light" },
 };
 function timeAgo(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -193,6 +204,7 @@ function NotificationCard({
 
 export default function NotificationsScreen() {
   const navigation = useNavigation<Nav>();
+  const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
 
@@ -268,8 +280,17 @@ export default function NotificationsScreen() {
         navigation.navigate("PlayerProfile", target.params);
         break;
       case "SquadDetail":
-        navigateIntoTab("Community", "SquadDetail", target.params);
+        navigation.navigate("SquadDetail", target.params);
         break;
+      case "SquadTeamInvite": {
+        // The team's page (Manage tab) lists the invite with Accept /
+        // Decline — Accept opens the same steps as "Add Team". The invite
+        // list is refreshed first so a just-sent invite is never hidden
+        // behind a cached copy.
+        queryClient.invalidateQueries({ queryKey: ["pendingSquadInvites", target.params.squadId] });
+        navigation.navigate("SquadDetail", { squadId: target.params.squadId, initialTab: "manage" });
+        break;
+      }
       case "GameDetail":
         navigation.navigate("GameDetail", target.params);
         break;
@@ -294,8 +315,49 @@ export default function NotificationsScreen() {
     }
   };
 
+  const { visible: visibleNotifications, group } = useMemo(() => collapseNotifications(notifications), [notifications]);
+  const withDuplicates = group;
+  const isGroupUnread = (n: NotificationRow) => withDuplicates(n).some((d) => !d.is_read);
+  // Team names for challenge notifications — the stored text is generic.
+  const challengeIds = useMemo(
+    () =>
+      visibleNotifications
+        .filter((n) => (n.type ?? "").startsWith("team_challenge"))
+        .map((n) => resolveTarget(n).challengeId)
+        .filter((id): id is string => !!id)
+        .sort(),
+    [visibleNotifications]
+  );
+  const { data: challengeNames } = useQuery({
+    queryKey: ["challengeTeamNames", challengeIds],
+    queryFn: () => fetchChallengeTeamNames(challengeIds),
+    enabled: challengeIds.length > 0,
+    staleTime: 60_000,
+  });
+  const withChallengeNames = (n: NotificationRow): NotificationRow => {
+    const id = resolveTarget(n).challengeId;
+    const names = id ? challengeNames?.[id] : undefined;
+    if (!names) return n;
+    // A cancelled confirmed fixture (cancel_team_fixture) can be called off
+    // by either team, and its server text already names the team that did
+    // it — don't overwrite it with the sender-cancelled wording below.
+    const data = n.data as { fixtureId?: unknown } | null | undefined;
+    if (n.type === "team_challenge_cancelled" && data && typeof data === "object" && data.fixtureId) return n;
+    const body =
+      n.type === "team_challenge_received"
+        ? `${names.sender} challenged your team ${names.receiver} to a match.`
+        : n.type === "team_challenge_accepted"
+          ? `${names.receiver} accepted the challenge from ${names.sender}.`
+          : n.type === "team_challenge_declined"
+            ? `${names.receiver} declined the challenge from ${names.sender}.`
+            : n.type === "team_challenge_cancelled"
+              ? `${names.sender} cancelled its challenge to ${names.receiver}.`
+              : n.body;
+    return { ...n, body };
+  };
+
   const handlePress = (n: NotificationRow) => {
-    if (!n.is_read) markRead.mutate(n.id);
+    for (const d of withDuplicates(n)) if (!d.is_read) markRead.mutate(d.id);
     navigateToTarget(n);
   };
 
@@ -319,7 +381,9 @@ export default function NotificationsScreen() {
       {
         text: "Delete",
         style: "destructive",
-        onPress: () => deleteNotif.mutate(n.id),
+        onPress: () => {
+          for (const d of withDuplicates(n)) deleteNotif.mutate(d.id);
+        },
       },
     ]);
   };
@@ -396,10 +460,10 @@ export default function NotificationsScreen() {
         <View className="px-5"><SkeletonCardRows /></View>
       ) : (
         <FlatList
-          data={notifications ?? []}
+          data={visibleNotifications}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 0, paddingBottom: 24 }}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={colors.primary} />}
+          refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} tintColor={colors.primary} />}
           ListEmptyComponent={
             <View className="items-center mt-16" style={{ gap: 12 }}>
               <Ionicons name="notifications-outline" size={48} color={colors.border} />
@@ -450,7 +514,7 @@ export default function NotificationsScreen() {
                   (declineFriendRequest.isPending && declineFriendRequest.variables === friendRequestId)));
             return (
               <NotificationCard
-                notification={item}
+                notification={withChallengeNames(isGroupUnread(item) ? { ...item, is_read: false } : item)}
                 onPress={() => handlePress(item)}
                 onDelete={() => handleDelete(item)}
                 inviteActions={

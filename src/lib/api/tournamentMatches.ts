@@ -420,24 +420,31 @@ export async function syncScorecardMatchResult(
 // (computeStandings/StandingsPanel treat a missing entry as "NRR
 // unavailable", never a fabricated 0).
 export async function computeTournamentTeamNRR(
-  matches: Pick<TournamentMatch, "status" | "team_a_id" | "team_b_id" | "cricket_match_id">[]
+  matches: Pick<TournamentMatch, "id" | "status" | "team_a_id" | "team_b_id" | "cricket_match_id">[]
 ): Promise<Map<string, number>> {
+  const entriesByMatch = await computeTournamentMatchNRREntries(matches);
+  return aggregateNRRForMatches(entriesByMatch, [...entriesByMatch.keys()]);
+}
+
+// Per-match NRR inputs (runs/balls for and against, for each of the two
+// teams), keyed by tournament match id — lets a points table that only
+// covers some of the matches (one group, one stage) total just those,
+// instead of reusing one tournament-wide figure for every table.
+export type MatchNRREntries = Map<string, [string, NRRMatchEntry][]>;
+
+export async function computeTournamentMatchNRREntries(
+  matches: Pick<TournamentMatch, "id" | "status" | "team_a_id" | "team_b_id" | "cricket_match_id">[]
+): Promise<MatchNRREntries> {
   const eligible = matches.filter(
     (m): m is typeof m & { cricket_match_id: string; team_a_id: string; team_b_id: string } =>
       m.status === "COMPLETED" && !!m.cricket_match_id && !!m.team_a_id && !!m.team_b_id
   );
-  if (eligible.length === 0) return new Map();
+  const byMatch: MatchNRREntries = new Map();
+  if (eligible.length === 0) return byMatch;
 
   const cricketMatchIds = eligible.map((m) => m.cricket_match_id);
   const cricketMatches = await fetchCricketMatchesForNRR(cricketMatchIds);
   const cricketById = new Map(cricketMatches.map((cm) => [cm.id, cm]));
-
-  const entriesByTeam = new Map<string, NRRMatchEntry[]>();
-  const addEntry = (teamId: string, entry: NRRMatchEntry) => {
-    const list = entriesByTeam.get(teamId) ?? [];
-    list.push(entry);
-    entriesByTeam.set(teamId, list);
-  };
 
   for (const m of eligible) {
     const cm = cricketById.get(m.cricket_match_id);
@@ -459,10 +466,24 @@ export async function computeTournamentTeamNRR(
       cm.last_man_stand
     );
 
-    addEntry(m.team_a_id, { runsFor: resultA.runs, ballsFor: resultA.legalBalls, runsAgainst: resultB.runs, ballsAgainst: resultB.legalBalls });
-    addEntry(m.team_b_id, { runsFor: resultB.runs, ballsFor: resultB.legalBalls, runsAgainst: resultA.runs, ballsAgainst: resultA.legalBalls });
+    byMatch.set(m.id, [
+      [m.team_a_id, { runsFor: resultA.runs, ballsFor: resultA.legalBalls, runsAgainst: resultB.runs, ballsAgainst: resultB.legalBalls }],
+      [m.team_b_id, { runsFor: resultB.runs, ballsFor: resultB.legalBalls, runsAgainst: resultA.runs, ballsAgainst: resultA.legalBalls }],
+    ]);
   }
+  return byMatch;
+}
 
+// NRR per team, counting only the given matches.
+export function aggregateNRRForMatches(entriesByMatch: MatchNRREntries | undefined, matchIds: string[]): Map<string, number> {
+  const entriesByTeam = new Map<string, NRRMatchEntry[]>();
+  for (const id of matchIds) {
+    for (const [teamId, entry] of entriesByMatch?.get(id) ?? []) {
+      const list = entriesByTeam.get(teamId) ?? [];
+      list.push(entry);
+      entriesByTeam.set(teamId, list);
+    }
+  }
   const nrrByTeam = new Map<string, number>();
   for (const [teamId, entries] of entriesByTeam) {
     const nrr = aggregateNRR(entries);

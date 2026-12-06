@@ -16,11 +16,19 @@ import { useSports } from "../../hooks/useSports";
 import { useCreateGame } from "../../hooks/useGames";
 import { useAuthStore } from "../../store/authStore";
 import { isCricketFamily } from "../../lib/api/sports";
-import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
-import { PLAYERS_PER_TEAM_OPTIONS, addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
-import { createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter, TITLE_MAX_LENGTH } from "../../lib/nameValidation";
+import { PLAYERS_PER_TEAM_OPTIONS, MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL, addMinutesWithOverflow, addDays, diffMinutes, dailyHoursForWindow, isTimeSlotPast, formatTime12 } from "../../lib/gameFormHelpers";
+import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
+import { addHostToFirstTeam, createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import type { ImagePickerAsset } from "expo-image-picker";
+import { useQueryClient } from "@tanstack/react-query";
+import CreateImagePickerCard, { uploadCreatedImage } from "../../components/CreateImagePickerCard";
+import { BrandGameTile } from "../../components/BrandSportVisual";
+import { supabase } from "../../lib/supabase";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
+import PaymentDetailsField, { EntryFeeField } from "../../components/PaymentDetailsField";
+import { EMPTY_PAYMENT_DETAILS, savePaymentDetailsAfterCreate, type PaymentDetailsInput } from "../../lib/api/paymentReceipts";
 
 type Nav = NativeStackNavigationProp<GamesStackParamList>;
 
@@ -130,6 +138,8 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
   const createGame = useCreateGame();
+  const queryClient = useQueryClient();
+  const [imageAsset, setImageAsset] = useState<ImagePickerAsset | null>(null);
   const { data: sports } = useSports();
 
   const [title, setTitle] = useState("");
@@ -138,17 +148,23 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [date, setDate] = useState(todayIso());
   const [datePickerVisible, setDatePickerVisible] = useState(false);
+  // Start/End time ("HH:MM") — picked with the same Select Time wheel as the
+  // game's own detail page; required.
+  const [startTime, setStartTime] = useState<string | null>(null);
+  const [endTime, setEndTime] = useState<string | null>(null);
+  const [timePickerVisible, setTimePickerVisible] = useState(false);
   const [playersPerTeam, setPlayersPerTeam] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsInput>(EMPTY_PAYMENT_DETAILS);
 
   const selectedSportName = sports?.find((s) => s.id === sportId)?.name ?? null;
   const isCricketSport = isCricketFamily(selectedSportName);
   const isFootballSport = (selectedSportName ?? "").toLowerCase().includes("football");
   const playersPerTeamOptions = isCricketSport
-    ? PLAYERS_PER_TEAM_OPTIONS.filter((n) => n !== 1)
+    ? PLAYERS_PER_TEAM_OPTIONS.filter((n) => n !== 1 && n <= MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL)
     : !isFootballSport && selectedSportName
       ? PLAYERS_PER_TEAM_OPTIONS.slice(0, 2)
-      : PLAYERS_PER_TEAM_OPTIONS;
+      : PLAYERS_PER_TEAM_OPTIONS.filter((n) => n <= MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL);
 
   const handleClose = () => {
     if (submitting) return;
@@ -192,15 +208,23 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
       Alert.alert("Missing Info", "Please select a team size.");
       return;
     }
+    if (!startTime || !endTime) {
+      Alert.alert("Missing Info", "Please select a time.");
+      return;
+    }
+    if (isTimeSlotPast(date, startTime)) {
+      Alert.alert("Invalid Time", "That start time has already passed. Please pick a later time.");
+      return;
+    }
     setSubmitting(true);
 
-    // Time-of-day isn't collected in this simplified form — default to a
-    // 1-hour window; the host can set the real start/end time later from
-    // the game's own "Select Time" on its detail page.
-    const defaultStartTime = "09:00";
-    const singleDayEnd = addMinutesWithOverflow(defaultStartTime, 60);
-    const endDateValue = singleDayEnd.daysOverflow > 0 ? addDays(date, singleDayEnd.daysOverflow) : null;
-    const endTimeValue = `${singleDayEnd.time}:00`;
+    // Same as saving "Select Time" on the game's detail page: End Time is
+    // stored as picked, and the game only runs into the next day if the
+    // Start→End window itself crosses midnight.
+    const dailyHoursValue = dailyHoursForWindow(startTime, endTime);
+    const dayEnd = addMinutesWithOverflow(startTime, diffMinutes(startTime, endTime));
+    const endDateValue = dayEnd.daysOverflow > 0 ? addDays(date, dayEnd.daysOverflow) : null;
+    const endTimeValue = `${endTime}:00`;
 
     let navigatedAway = false;
 
@@ -215,7 +239,7 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
         customVenueLng: location?.kind === "manual" ? location.lng : null,
         gameDate: date,
         endDate: endDateValue,
-        startTime: `${defaultStartTime}:00`,
+        startTime: `${startTime}:00`,
         endTime: endTimeValue,
         maxPlayers: perTeam * 2,
         skillLevel: null,
@@ -227,15 +251,36 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
         numberOfTeams: 2,
         playersPerTeam: perTeam,
         tournamentFormat: null,
-        dailyHours: null,
+        dailyHours: dailyHoursValue,
         poolQualifiersPerGroup: null,
       });
+
+      // Optional custom image — uploaded once the game exists (game-icons
+      // RLS checks the creator via this row). No image → icon_url stays
+      // null and the generated visual shows. A failed upload doesn't undo
+      // the create; it can be added later from Edit.
+      if (imageAsset) {
+        try {
+          const iconUrl = await uploadCreatedImage(imageAsset, "game-icons", game.id);
+          const { error: iconError } = await supabase.from("games").update({ cover_url: iconUrl }).eq("id", game.id);
+          if (iconError) throw new Error(iconError.message);
+          queryClient.invalidateQueries({ queryKey: ["games"] });
+          queryClient.invalidateQueries({ queryKey: ["game", game.id] });
+        } catch (iconErr) {
+          Alert.alert("Image not uploaded", getFriendlyErrorMessage(iconErr, "Your game was created, but the cover image couldn't be uploaded."));
+        }
+      }
+
+      await savePaymentDetailsAfterCreate("game", game.id, paymentDetails, "game");
 
       navigation.replace("TournamentMatches", { gameId: game.id });
       navigatedAway = true;
       onClose();
 
-      await createTournamentTeamPlaceholders(game.id, ["Team A", "Team B"]);
+      const gameTeams = await createTournamentTeamPlaceholders(game.id, ["Team A", "Team B"]);
+      // The host starts out on Team A.
+      await addHostToFirstTeam(gameTeams, userId);
+      queryClient.invalidateQueries({ queryKey: ["tournamentTeams", game.id] });
     } catch (err) {
       Alert.alert(
         "Error",
@@ -258,9 +303,17 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
         title="Create Game"
         footer={<BrandButton label="Create Game" onPress={handleCreate} loading={submitting} />}
       >
+        <View style={{ marginBottom: 14 }}>
+          <CreateImagePickerCard
+            asset={imageAsset}
+            onChange={setImageAsset}
+            title={title.trim() || "Your Game"}
+            preview={<BrandGameTile id={title.trim() || "new-game"} sport={sports?.find((s) => s.id === sportId)?.name} size={64} />}
+          />
+        </View>
         <BrandLabel required>Game Name</BrandLabel>
         <BrandInputBox>
-          <TextInput
+          <TextInput maxLength={TITLE_MAX_LENGTH}
             value={title}
             onChangeText={setTitle}
             placeholder="e.g. Sunday Evening Football"
@@ -290,6 +343,13 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
           </Text>
         </BrandInputBox>
 
+        <BrandLabel required style={{ marginTop: 14 }}>Time</BrandLabel>
+        <BrandInputBox icon="time-outline" onPress={() => setTimePickerVisible(true)}>
+          <Text numberOfLines={1} style={{ fontSize: 13.5, color: startTime && endTime ? colors.ink : colors.muted }}>
+            {startTime && endTime ? `${formatTime12(startTime)} – ${formatTime12(endTime)}` : "Select Time"}
+          </Text>
+        </BrandInputBox>
+
         <BrandStepper
           label="Team Size"
           style={{ marginTop: 10, paddingLeft: 0 }}
@@ -303,6 +363,9 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
             if (sizeIdx < playersPerTeamOptions.length - 1) setPlayersPerTeam(playersPerTeamOptions[sizeIdx + 1]);
           }}
         />
+
+        <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} />
+        <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
       </BrandSheet>
 
       <LocationChoiceModal
@@ -311,11 +374,24 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
         sportId={sportId}
         onConfirm={(result) => setLocation(result)}
       />
+      <SelectTimeRangeModal
+        visible={timePickerVisible}
+        onClose={() => setTimePickerVisible(false)}
+        initialStartTime={startTime ?? "09:00"}
+        initialEndTime={endTime ?? "10:00"}
+        description="Set your game's start time and end time."
+        onConfirm={(start, end) => {
+          setStartTime(start);
+          setEndTime(end);
+          setTimePickerVisible(false);
+        }}
+      />
       <CalendarPickerModal
         visible={datePickerVisible}
         onClose={() => setDatePickerVisible(false)}
         value={date}
         title="Select Date"
+        minDateIso={todayIso()}
         onConfirm={(iso) => setDate(iso)}
       />
     </>

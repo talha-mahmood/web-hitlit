@@ -16,15 +16,23 @@ import { useSports } from "../../hooks/useSports";
 import { useCreateGame } from "../../hooks/useGames";
 import { useAuthStore } from "../../store/authStore";
 import { isCricketFamily } from "../../lib/api/sports";
-import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
-import { NUMBER_OF_TEAMS_OPTIONS, PLAYERS_PER_TEAM_OPTIONS, addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter, TITLE_MAX_LENGTH } from "../../lib/nameValidation";
+import { NUMBER_OF_TEAMS_OPTIONS, PLAYERS_PER_TEAM_OPTIONS, MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL, addMinutesWithOverflow, addDays, diffMinutes, dailyHoursForWindow, isTimeSlotPast, formatTime12 } from "../../lib/gameFormHelpers";
+import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
 import { distributeTeamsIntoGroups } from "../../lib/tournamentFixtures";
 import { createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
 import { createPools } from "../../lib/api/tournamentPools";
 import { generateMatches, generatePoolMatches } from "../../lib/api/tournamentMatches";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import type { ImagePickerAsset } from "expo-image-picker";
+import { useQueryClient } from "@tanstack/react-query";
+import CreateImagePickerCard, { uploadCreatedImage } from "../../components/CreateImagePickerCard";
+import { BrandGameTile } from "../../components/BrandSportVisual";
+import { supabase } from "../../lib/supabase";
 import { useSelectPulse } from "../../lib/useSelectPulse";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
+import PaymentDetailsField, { EntryFeeField } from "../../components/PaymentDetailsField";
+import { EMPTY_PAYMENT_DETAILS, savePaymentDetailsAfterCreate, type PaymentDetailsInput } from "../../lib/api/paymentReceipts";
 import type { Database } from "../../types/database.types";
 
 type TournamentFormat = Database["public"]["Enums"]["tournament_format_type"];
@@ -169,6 +177,8 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
   const createGame = useCreateGame();
+  const queryClient = useQueryClient();
+  const [imageAsset, setImageAsset] = useState<ImagePickerAsset | null>(null);
   const { data: sports } = useSports();
 
   const [title, setTitle] = useState("");
@@ -179,19 +189,25 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
   const [endDate, setEndDate] = useState<string | null>(null);
   const [startDatePickerVisible, setStartDatePickerVisible] = useState(false);
   const [endDatePickerVisible, setEndDatePickerVisible] = useState(false);
+  // Start/End time ("HH:MM") — picked with the same Select Time wheel as the
+  // tournament's own detail page; required.
+  const [startTime, setStartTime] = useState<string | null>(null);
+  const [endTime, setEndTime] = useState<string | null>(null);
+  const [timePickerVisible, setTimePickerVisible] = useState(false);
   const [tournamentFormat, setTournamentFormat] = useState<TournamentFormat | null>(null);
   const [numberOfTeams, setNumberOfTeams] = useState<number | null>(null);
   const [playersPerTeam, setPlayersPerTeam] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsInput>(EMPTY_PAYMENT_DETAILS);
 
   const selectedSportName = sports?.find((s) => s.id === sportId)?.name ?? null;
   const isCricketSport = isCricketFamily(selectedSportName);
   const isFootballSport = (selectedSportName ?? "").toLowerCase().includes("football");
   const playersPerTeamOptions = isCricketSport
-    ? PLAYERS_PER_TEAM_OPTIONS.filter((n) => n !== 1)
+    ? PLAYERS_PER_TEAM_OPTIONS.filter((n) => n !== 1 && n <= MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL)
     : !isFootballSport && selectedSportName
       ? PLAYERS_PER_TEAM_OPTIONS.slice(0, 2)
-      : PLAYERS_PER_TEAM_OPTIONS;
+      : PLAYERS_PER_TEAM_OPTIONS.filter((n) => n <= MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL);
 
   const handleClose = () => {
     if (submitting) return;
@@ -214,6 +230,14 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
       Alert.alert("Missing Info", "Please select a tournament type.");
       return;
     }
+    if (!startTime || !endTime) {
+      Alert.alert("Missing Info", "Please select a time.");
+      return;
+    }
+    if (isTimeSlotPast(startDate, startTime)) {
+      Alert.alert("Invalid Time", "That start time has already passed. Please pick a later time.");
+      return;
+    }
     if (!endDate) {
       Alert.alert("Missing Info", "Please select an end date.");
       return;
@@ -230,19 +254,20 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
     }
     setSubmitting(true);
 
-    // Daily timing isn't collected in this simplified form — default to a
-    // 2-hour single-day window, or (when an End Date was actually chosen)
-    // the same multi-day convention CreateGameScreen's tournament form uses:
-    // the final day closes at 23:59:59 rather than a fixed hour.
-    const defaultStartTime = "09:00";
+    // Daily timing isn't collected in this simplified form, so the last day
+    // always closes at 23:59:59 — for a single-day tournament too. (A fixed
+    // 2-hour window used to auto-complete a same-day tournament at 11 am,
+    // which dropped its Join/Manage tabs and locked every team slot before
+    // the host had even finished setting it up.)
+    // Same as saving "Select Time" on the tournament's detail page: End Time
+    // is stored as picked; a multi-day tournament keeps its End Date, a
+    // single-day one only runs into the next day if Start→End crosses
+    // midnight.
+    const dailyHoursValue = dailyHoursForWindow(startTime, endTime);
+    const dayEnd = addMinutesWithOverflow(startTime, diffMinutes(startTime, endTime));
     const isMultiDay = !!endDate && endDate !== startDate;
-    const singleDayEnd = !isMultiDay ? addMinutesWithOverflow(defaultStartTime, 120) : null;
-    const endDateValue = isMultiDay
-      ? endDate
-      : singleDayEnd!.daysOverflow > 0
-        ? addDays(startDate, singleDayEnd!.daysOverflow)
-        : null;
-    const endTimeValue = isMultiDay ? "23:59:59" : `${singleDayEnd!.time}:00`;
+    const endDateValue = isMultiDay ? endDate : dayEnd.daysOverflow > 0 ? addDays(startDate, dayEnd.daysOverflow) : null;
+    const endTimeValue = `${endTime}:00`;
 
     const teamNames = Array.from({ length: teams }, (_, i) => `Team ${indexToLetters(i)}`);
     let navigatedAway = false;
@@ -258,7 +283,7 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
         customVenueLng: location?.kind === "manual" ? location.lng : null,
         gameDate: startDate,
         endDate: endDateValue,
-        startTime: `${defaultStartTime}:00`,
+        startTime: `${startTime}:00`,
         endTime: endTimeValue,
         maxPlayers: teams * perTeam,
         skillLevel: null,
@@ -270,10 +295,26 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
         numberOfTeams: teams,
         playersPerTeam: perTeam,
         tournamentFormat,
-        dailyHours: null,
+        dailyHours: dailyHoursValue,
         poolQualifiersPerGroup: tournamentFormat === "POOL" ? 2 : null,
         season: null,
       });
+
+      // Optional custom image — see CreateGameModal. Uploaded once the
+      // tournament exists; none picked → the generated visual shows.
+      if (imageAsset) {
+        try {
+          const iconUrl = await uploadCreatedImage(imageAsset, "game-icons", game.id);
+          const { error: iconError } = await supabase.from("games").update({ cover_url: iconUrl }).eq("id", game.id);
+          if (iconError) throw new Error(iconError.message);
+          queryClient.invalidateQueries({ queryKey: ["games"] });
+          queryClient.invalidateQueries({ queryKey: ["game", game.id] });
+        } catch (iconErr) {
+          Alert.alert("Image not uploaded", getFriendlyErrorMessage(iconErr, "Your tournament was created, but the cover image couldn't be uploaded."));
+        }
+      }
+
+      await savePaymentDetailsAfterCreate("game", game.id, paymentDetails, "tournament");
 
       navigation.replace("TournamentMatches", { gameId: game.id });
       navigatedAway = true;
@@ -302,6 +343,12 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
         const createdTeams = await createTournamentTeamPlaceholders(game.id, teamNames);
         await generateMatches(game.id, tournamentFormat, createdTeams.map((t) => ({ id: t.id, name: t.name })));
       }
+      // The hub opened above before these teams/matches existed — refresh
+      // it so Team A/B show without having to switch tabs.
+      queryClient.invalidateQueries({ queryKey: ["tournamentTeams", game.id] });
+      queryClient.invalidateQueries({ queryKey: ["tournamentMatches", game.id] });
+      queryClient.invalidateQueries({ queryKey: ["tournamentPools", game.id] });
+      queryClient.invalidateQueries({ queryKey: ["game", game.id] });
     } catch (err) {
       Alert.alert(
         "Error",
@@ -326,9 +373,17 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
         title="Create Tournament"
         footer={<BrandButton label="Create Tournament" onPress={handleCreate} loading={submitting} />}
       >
+        <View style={{ marginBottom: 14 }}>
+          <CreateImagePickerCard
+            asset={imageAsset}
+            onChange={setImageAsset}
+            title={title.trim() || "Your Tournament"}
+            preview={<BrandGameTile id={title.trim() || "new-tournament"} sport={selectedSportName} size={64} />}
+          />
+        </View>
         <BrandLabel required>Tournament Name</BrandLabel>
         <BrandInputBox>
-          <TextInput
+          <TextInput maxLength={TITLE_MAX_LENGTH}
             value={title}
             onChangeText={setTitle}
             placeholder="e.g. Summer Premier League"
@@ -367,6 +422,13 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
             </BrandInputBox>
           </View>
         </View>
+
+        <BrandLabel required style={{ marginTop: 14 }}>Time</BrandLabel>
+        <BrandInputBox icon="time-outline" onPress={() => setTimePickerVisible(true)}>
+          <Text numberOfLines={1} style={{ fontSize: 13.5, color: startTime && endTime ? colors.ink : colors.muted }}>
+            {startTime && endTime ? `${formatTime12(startTime)} – ${formatTime12(endTime)}` : "Select Time"}
+          </Text>
+        </BrandInputBox>
 
         <BrandLabel required style={{ marginTop: 14 }}>Tournament Type</BrandLabel>
         <BrandSegRow>
@@ -407,6 +469,9 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
             if (sizeIdx < playersPerTeamOptions.length - 1) setPlayersPerTeam(playersPerTeamOptions[sizeIdx + 1]);
           }}
         />
+
+        <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} />
+        <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
       </BrandSheet>
 
       <LocationChoiceModal
@@ -415,11 +480,24 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
         sportId={sportId}
         onConfirm={(result) => setLocation(result)}
       />
+      <SelectTimeRangeModal
+        visible={timePickerVisible}
+        onClose={() => setTimePickerVisible(false)}
+        initialStartTime={startTime ?? "09:00"}
+        initialEndTime={endTime ?? "10:00"}
+        description="Set your tournament's start time and end time."
+        onConfirm={(start, end) => {
+          setStartTime(start);
+          setEndTime(end);
+          setTimePickerVisible(false);
+        }}
+      />
       <CalendarPickerModal
         visible={startDatePickerVisible}
         onClose={() => setStartDatePickerVisible(false)}
         value={startDate}
         title="Select Start Date"
+        minDateIso={todayIso()}
         onConfirm={(iso) => {
           setStartDate(iso);
           if (endDate && endDate < iso) setEndDate(null);

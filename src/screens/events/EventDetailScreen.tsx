@@ -2,13 +2,15 @@
 // screens (HOME everyone, MANAGE host-only, omitted entirely for non-hosts
 // rather than relabeled, since there's no non-host alternative content for
 // that slot). Route name/params are unchanged ("EventDetail", { eventId }).
+import PullToRefresh from "../../components/PullToRefresh";
+import PaymentSection from "../../components/PaymentSection";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandGameTile } from "../../components/BrandSportVisual";
 import { BrandPill } from "../../components/HomeWideCards";
 import { BrandButton } from "../../components/BrandForm";
 import { useState } from "react";
-import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, RefreshControl, Modal, Switch } from "react-native";
+import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, Modal, Switch } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -42,15 +44,15 @@ import { GENDER_COLORS } from "../../lib/badgeColors";
 import GradientFill from "../../components/GradientFill";
 import { PillRow } from "../../components/GameFormControls";
 import type { CommunityStackParamList } from "../../navigation/CommunityStackNavigator";
-import EventJoinRequestModal from "../../components/EventJoinRequestModal";
 import InviteUsersModal from "../../components/InviteUsersModal";
 import LocationMapPicker from "../../components/LocationMapPicker";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import ChatIcon from "../../components/ChatIcon";
 import { SkeletonDetailHeader } from "../../components/Skeleton";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
-import { addMinutesWithOverflow, addDays, diffHours } from "../../lib/gameFormHelpers";
+import { addMinutesWithOverflow, addDays, diffMinutes, dailyHoursForWindow } from "../../lib/gameFormHelpers";
 import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
+import EditDescriptionModal from "../../components/EditDescriptionModal";
 import { hasEventEnded } from "../../lib/api/events";
 import { useDismissedInvites } from "../../lib/useDismissedInvites";
 
@@ -251,12 +253,12 @@ function EventHomeTab({ eventId }: { eventId: string }) {
   const { userId, isOwner, canManage, hasJoined } = core;
   const myGender = useProfileStore((s) => s.profile?.gender);
   const [codeCopied, setCodeCopied] = useState(false);
-  const [showJoinModal, setShowJoinModal] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [confirmingLocation, setConfirmingLocation] = useState(false);
   const [genderPickerVisible, setGenderPickerVisible] = useState(false);
   const [timePickerVisible, setTimePickerVisible] = useState(false);
+  const [descriptionVisible, setDescriptionVisible] = useState(false);
   const joinEvent = useJoinEvent();
   const leaveEvent = useLeaveEvent();
   const updateEvent = useUpdateEvent();
@@ -285,7 +287,7 @@ function EventHomeTab({ eventId }: { eventId: string }) {
       ? `${formatDateOnly(event.event_date)} – ${formatDateOnly(event.end_date)}`
       : formatDateOnly(event.event_date);
   const activeMembers = event.event_members.filter((m) => m.status === "ACTIVE");
-  const genderLabel = event.gender === "male" ? "Male Only" : event.gender === "female" ? "Female Only" : "Select Gender";
+  const genderLabel = event.gender === "male" ? "Male Only" : event.gender === "female" ? "Female Only" : canManage ? "Select Gender" : "Everyone";
   const genderPillColor = event.gender === "male" ? GENDER_COLORS.male : event.gender === "female" ? GENDER_COLORS.female : canManage ? colors.primary : colors.muted;
   const isBusy = joinEvent.isPending || leaveEvent.isPending;
 
@@ -341,8 +343,8 @@ function EventHomeTab({ eventId }: { eventId: string }) {
     // several calendar days (end_date set at creation) keeps that last
     // day; a single-day one only moves to the next day if the picked
     // Start→End window itself crosses midnight.
-    const dailyHours = diffHours(startTime, endTime);
-    const dayEnd = addMinutesWithOverflow(startTime, dailyHours * 60);
+    const dailyHours = dailyHoursForWindow(startTime, endTime);
+    const dayEnd = addMinutesWithOverflow(startTime, diffMinutes(startTime, endTime));
     const isMultiDay = !!event.end_date && event.end_date !== event.event_date;
     const endDateValue = isMultiDay ? event.end_date : dayEnd.daysOverflow > 0 ? addDays(event.event_date, dayEnd.daysOverflow) : null;
     updateEvent.mutate({
@@ -383,16 +385,17 @@ function EventHomeTab({ eventId }: { eventId: string }) {
     ]);
   };
 
+  // "Request to Join" sends the request straight away — no extra sheet.
   const handleJoin = () => {
-    if (!userId) return;
-    setShowJoinModal(true);
+    if (!userId || joinEvent.isPending) return;
+    handleSubmitJoinRequest("");
   };
 
   const handleSubmitJoinRequest = (location: string) => {
     if (!userId) return;
     joinEvent.mutate(
       { eventId: event.id, userId, location },
-      { onSuccess: () => setShowJoinModal(false), onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request. Try again.")) }
+      { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request. Try again.")) }
     );
   };
 
@@ -416,10 +419,13 @@ function EventHomeTab({ eventId }: { eventId: string }) {
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={{ paddingBottom: hasJoined ? 40 : 120 }}
-      refreshControl={<RefreshControl refreshing={core.isRefetching} onRefresh={core.refetch} />}
+      refreshControl={<PullToRefresh refreshing={core.isRefetching} onRefresh={core.refetch} />}
     >
 
-      {myEventInvite && !isInviteDismissed(myEventInvite.id) && (
+      {/* No Accept/Decline once the event is over, or for a player the
+          event's gender rule already keeps out (same rule as the join
+          button below) — accepting would only fail or join a past event. */}
+      {myEventInvite && !isInviteDismissed(myEventInvite.id) && !hasEnded && !myGenderRestricted && (
         <View className="mx-5 mt-5 bg-blue-50 border border-blue-200 rounded-2xl p-4">
           <View className="flex-row items-start">
             <Text className="text-ink font-semibold text-sm mb-1 flex-1 pr-2">
@@ -490,12 +496,27 @@ function EventHomeTab({ eventId }: { eventId: string }) {
         </View>
       </View>
 
-      {!!event.description && (
+      {/* Payment details + receipts (only when the host added payment details). */}
+      <PaymentSection entityType="event" entityId={event.id} viewerKey={`${hasJoined}-${hasRequested}`} />
+
+      {(!!event.description || canManage) && (
         <View className="px-3.5 mt-6">
-          <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 14 }}>
-            <Text className="text-ink font-black" style={{ fontSize: 17 }}>About this event</Text>
-            <Text className="text-ink mt-1.5" style={{ fontSize: 13, lineHeight: 19 }}>{event.description}</Text>
-          </View>
+          <Pressable
+            disabled={!canManage}
+            onPress={() => setDescriptionVisible(true)}
+            className="bg-surface border border-border"
+            style={{ ...cardShadow, borderRadius: 18, padding: 14 }}
+          >
+            <View className="flex-row items-center" style={{ gap: 8 }}>
+              <Text className="text-ink font-black flex-1" style={{ fontSize: 17 }}>About this event</Text>
+              {canManage && !!event.description ? <Ionicons name="create-outline" size={17} color={colors.primaryDark} /> : null}
+            </View>
+            {event.description ? (
+              <Text className="text-ink mt-1.5" style={{ fontSize: 13, lineHeight: 19 }}>{event.description}</Text>
+            ) : (
+              <Text className="font-bold mt-1.5" style={{ fontSize: 13, color: colors.primaryDark }}>Add Description</Text>
+            )}
+          </Pressable>
         </View>
       )}
 
@@ -571,20 +592,13 @@ function EventHomeTab({ eventId }: { eventId: string }) {
         </View>
       )}
 
-      <EventJoinRequestModal
-        visible={showJoinModal}
-        onClose={() => setShowJoinModal(false)}
-        onSubmit={handleSubmitJoinRequest}
-        submitting={joinEvent.isPending}
-        title="Request to Join"
-        subtitle="The host must approve your request before you're added."
-      />
 
       <InviteUsersModal
         visible={showInviteModal}
         onClose={() => setShowInviteModal(false)}
         title={`Invite Players · ${event.name}`}
-        excludeIds={[event.event_owner_id, ...event.event_members.map((m) => m.user_id)]}
+        sentInvite={{ kind: "event", targetId: event.id }}
+        excludeIds={[event.event_owner_id, ...event.event_members.filter((m) => m.status === "ACTIVE" || m.status === "PENDING").map((m) => m.user_id)]}
         onInvite={async (user) => {
           if (!userId) return;
           await createInvite.mutateAsync({ invitedUserId: user.id, invitedBy: userId });
@@ -633,6 +647,23 @@ function EventHomeTab({ eventId }: { eventId: string }) {
         description="Set your event's start time and end time."
         submitting={updateEvent.isPending}
         onConfirm={handleSaveTime}
+      />
+
+      <EditDescriptionModal
+        visible={descriptionVisible}
+        onClose={() => setDescriptionVisible(false)}
+        initialDescription={event.description ?? ""}
+        description="Tell players what this event is about."
+        submitting={updateEvent.isPending}
+        onConfirm={(description) =>
+          updateEvent.mutate(
+            { ...buildUpdateBase(), description },
+            {
+              onSuccess: () => setDescriptionVisible(false),
+              onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not save the description.")),
+            },
+          )
+        }
       />
     </ScrollView>
   );
@@ -871,7 +902,7 @@ export default function EventDetailScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }} coverImageUrl={event?.cover_url}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
           <BrandHeaderTitle title="Event" />
@@ -902,7 +933,7 @@ export default function EventDetailScreen() {
             </View>
             <View className="flex-row flex-wrap" style={{ gap: 6, marginTop: 12 }}>
               {[
-                event.join_requests_blocked ? { label: "Closed", bg: "#5E5E73" } : { label: "Open", bg: "#15803D" },
+                hasEventEnded(event.event_date, event.end_date, event.end_time) ? { label: "Ended", bg: "#5E5E73" } : event.join_requests_blocked ? { label: "Closed", bg: "#5E5E73" } : { label: "Open", bg: "#15803D" },
                 { label: event.gender === "male" ? "Male Only" : event.gender === "female" ? "Female Only" : "Everyone", bg: "rgba(255,255,255,0.12)" },
               ].map((c) => (
                 <View key={c.label} style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, backgroundColor: c.bg, justifyContent: "center" }}>

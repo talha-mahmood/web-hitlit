@@ -1,5 +1,7 @@
+import PullToRefresh from "../../components/PullToRefresh";
+import PaymentSection from "../../components/PaymentSection";
 import { useState } from "react";
-import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, RefreshControl, Modal, TextInput } from "react-native";
+import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, Modal, TextInput } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -11,6 +13,8 @@ import { useGameDetail, useJoinGame, useLeaveGame, useCancelGame, useApprovePlay
 import LocationChoiceModal, { type LocationChoiceResult } from "../../components/LocationChoiceModal";
 import { useGameChatUnreadCount } from "../../hooks/useGameMessages";
 import { useTournamentTeams } from "../../hooks/useTournamentTeams";
+import { useTournamentMatches } from "../../hooks/useTournamentMatches";
+import { canHostDeleteGame } from "../../lib/gameDeletion";
 import {
   useMyPendingGameInvite,
   useCreateGameInvite,
@@ -26,7 +30,6 @@ import { useAuthStore } from "../../store/authStore";
 import { colors, primaryButtonShadow, cardShadow } from "../../constants/theme";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import type { GameDetail } from "../../lib/api/games";
-import JoinRequestModal from "../../components/JoinRequestModal";
 import InviteUsersModal from "../../components/InviteUsersModal";
 import SquadFillModal from "../../components/SquadFillModal";
 import AddManualMemberModal from "../../components/AddManualMemberModal";
@@ -42,6 +45,7 @@ import { addMinutesWithOverflow } from "../../lib/gameFormHelpers";
 import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandCourtArt } from "../../components/BrandSportVisual";
+import CoverImageBackdrop from "../../components/CoverImageBackdrop";
 import { BrandPill } from "../../components/HomeWideCards";
 import { BrandButton, BrandNote } from "../../components/BrandForm";
 import { SkeletonDetailHeader } from "../../components/Skeleton";
@@ -268,9 +272,13 @@ function PendingRequestRow({ name, avatar, skill, location, onApprove, onReject,
           <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>
             {name ?? "Player"}
           </Text>
-          <Text className="text-muted mt-0.5" style={{ fontSize: 11.5 }} numberOfLines={1}>
-            {skillLevelLabel(skill)} · {location ?? "Location not specified"}
-          </Text>
+          {/* Skill level and location are no longer asked for — shown only on
+              older requests that still carry them. */}
+          {skill || location ? (
+            <Text className="text-muted mt-0.5" style={{ fontSize: 11.5 }} numberOfLines={1}>
+              {[skill ? skillLevelLabel(skill) : null, location].filter(Boolean).join(" · ")}
+            </Text>
+          ) : null}
         </View>
         <Pressable onPress={onApprove} disabled={disabled || approveDisabled} style={{ opacity: disabled || approveDisabled ? 0.5 : 1 }}>
           <BrandPill label="Approve" kind="pri" />
@@ -291,7 +299,6 @@ export default function GameDetailScreen() {
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
   const [codeCopied, setCodeCopied] = useState(false);
-  const [showJoinModal, setShowJoinModal] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showSquadFillModal, setShowSquadFillModal] = useState(false);
   const [showAddManualPlayer, setShowAddManualPlayer] = useState(false);
@@ -319,6 +326,7 @@ export default function GameDetailScreen() {
   const joinGame = useJoinGame();
   const leaveGame = useLeaveGame();
   const cancelGame = useCancelGame();
+  const { data: gameMatches } = useTournamentMatches(params.gameId);
   const approvePlayer = useApprovePlayer(params.gameId);
   const addManualPlayer = useAddManualGamePlayer(params.gameId);
   const rejectPlayer = useRejectPlayer(params.gameId);
@@ -406,6 +414,9 @@ export default function GameDetailScreen() {
   // bottom bar (join/leave/request), which is what the scroll padding below
   // now reserves space for.
   const showsFixedBottomBar = isOpen && !isCreator && !isTeamBased;
+  // Delete stays available until scoring starts on any match — not tied to
+  // whether the venue was booked.
+  const canDelete = isCreator && gameMatches !== undefined && canHostDeleteGame(game.status, gameMatches);
 
   const skillLabel = !game.skill_level ? "Any Level" : game.skill_level === "BEGINNER" ? "Beginner" : game.skill_level === "INTERMEDIATE" ? "Intermediate" : game.skill_level === "ADVANCED" ? "Advanced" : "Pro";
   const skillPillColor = game.skill_level ? GAME_SKILL_COLORS[game.skill_level] : colors.muted;
@@ -413,17 +424,17 @@ export default function GameDetailScreen() {
   const genderLabel = game.gender === "male" ? "Male Only" : game.gender === "female" ? "Female Only" : "Everyone";
   const genderPillColor = game.gender === "male" ? GENDER_COLORS.male : game.gender === "female" ? GENDER_COLORS.female : colors.primary;
 
+  // "Request to Join" sends the request straight away — no extra sheet.
   const handleJoin = () => {
-    if (!userId) return;
-    setShowJoinModal(true);
+    if (!userId || joinGame.isPending) return;
+    handleSubmitJoinRequest(null, "");
   };
 
-  const handleSubmitJoinRequest = (skillLevel: Database["public"]["Enums"]["skill_level_type"], location: string) => {
+  const handleSubmitJoinRequest = (skillLevel: Database["public"]["Enums"]["skill_level_type"] | null, location: string) => {
     if (!userId) return;
     joinGame.mutate(
       { gameId: game.id, userId, skillLevel, location },
       {
-        onSuccess: () => setShowJoinModal(false),
         onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request. Try again.")),
       },
     );
@@ -505,10 +516,10 @@ export default function GameDetailScreen() {
 
   const handleCancel = () => {
     const noun = isTournament ? "tournament" : "game";
-    Alert.alert(`Cancel ${isTournament ? "Tournament" : "Game"}`, `This will cancel the ${noun} for all ${isTournament ? "teams" : "players"}. This cannot be undone.`, [
+    Alert.alert(`Delete ${isTournament ? "Tournament" : "Game"}`, `This will delete the ${noun} for all ${isTournament ? "teams" : "players"}. This cannot be undone.`, [
       { text: "Keep", style: "cancel" },
       {
-        text: `Cancel ${isTournament ? "Tournament" : "Game"}`,
+        text: `Delete ${isTournament ? "Tournament" : "Game"}`,
         style: "destructive",
         onPress: () => {
           cancelGame.mutate(game.id, {
@@ -617,7 +628,7 @@ export default function GameDetailScreen() {
       {/* Hero (brandbook): court illustration with the sport cut-out,
           glass buttons, tag chips and the condensed title. */}
       <View style={{ borderBottomLeftRadius: 26, borderBottomRightRadius: 26, overflow: "hidden", backgroundColor: "#0B0B14" }}>
-        <BrandCourtArt sport={game.sports?.name} />
+        {game.cover_url ? <CoverImageBackdrop uri={game.cover_url} /> : <BrandCourtArt sport={game.sports?.name} />}
         <LinearGradient
           colors={["rgba(11,11,20,0.25)", "rgba(11,11,20,0.35)", "rgba(11,11,20,0.92)"]}
           locations={[0, 0.45, 1]}
@@ -680,7 +691,7 @@ export default function GameDetailScreen() {
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingBottom: showsFixedBottomBar ? 120 : 40 }}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+        refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
       >
         {/* Pending host invite — shown regardless of game_type, since the
             normal bottom join CTA is hidden entirely for a tournament
@@ -851,6 +862,17 @@ export default function GameDetailScreen() {
           </View>
         </View>
 
+        {/* Payment details + receipts (only when the host added payment details). */}
+        <PaymentSection
+          entityType="game"
+          entityId={game.id}
+          viewerKey={[
+            hasJoined,
+            hasRequested,
+            ...(tournamentTeams ?? []).flatMap((t) => t.tournament_team_members.filter((m) => m.user_id === userId).map((m) => `${t.id}:${m.status}`)),
+          ].join("|")}
+        />
+
         {/* Description */}
         {!!game.description && (
           <View className="px-3.5 mt-6">
@@ -963,13 +985,13 @@ export default function GameDetailScreen() {
         {/* Host management — Book Venue / Cancel — sits right under "Hosted
             by" instead of pinned to the bottom of the screen, so it scrolls
             with the rest of the details instead of floating over them. */}
-        {isCreator && isOpen && (showBookVenue || !isVenueBooked) && (
+        {((isCreator && isOpen && showBookVenue) || canDelete) && (
           <View className="px-3.5 mt-4">
             {cancelGame.isPending ? (
               <ActivityIndicator color={colors.primary} />
             ) : (
               <>
-                {showBookVenue && (
+                {isOpen && showBookVenue && (
                   <Pressable
                     onPress={() => {
                       if (isVenueBooked) return;
@@ -986,8 +1008,10 @@ export default function GameDetailScreen() {
                     )}
                   </Pressable>
                 )}
-                {!isVenueBooked && (
-                  <BrandButton label={`Cancel This ${isTournament ? "Tournament" : "Game"}`} kind="dan" onPress={handleCancel} />
+                {/* A typed-in location is "booked" from creation, but nothing was
+                  actually reserved — the host can still call the game off. */}
+              {canDelete && (
+                  <BrandButton label={`Delete This ${isTournament ? "Tournament" : "Game"}`} kind="dan" onPress={handleCancel} />
                 )}
               </>
             )}
@@ -1022,7 +1046,6 @@ export default function GameDetailScreen() {
         </View>
       )}
 
-      <JoinRequestModal visible={showJoinModal} onClose={() => setShowJoinModal(false)} onSubmit={handleSubmitJoinRequest} submitting={joinGame.isPending} title="Request to Join" subtitle={game.entry_fee > 0 ? `Entry fee: Rs ${game.entry_fee.toLocaleString()} (pay at the venue). The host must approve your request before you're added.` : "The host must approve your request before you're added."} />
 
       <LocationChoiceModal
         visible={locationModalVisible}

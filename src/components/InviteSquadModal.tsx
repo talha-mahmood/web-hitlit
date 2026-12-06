@@ -31,6 +31,10 @@ export default function InviteSquadModal({
   alreadyInvitedSquadIds,
   onInvite,
   title = "Invite a Team",
+  sportId,
+  description,
+  cancellableSquadIds,
+  onCancelInvite,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -38,36 +42,50 @@ export default function InviteSquadModal({
   alreadyInvitedSquadIds: string[];
   onInvite: (squadId: string, squadName: string) => void;
   title?: string;
+  // Only teams of this sport (a team-slot invite from a game/tournament).
+  sportId?: string | null;
+  description?: string;
+  // Squads whose invite is still pending — they get a Cancel button next to
+  // "Invited" so the host can take the invite back.
+  cancellableSquadIds?: string[];
+  onCancelInvite?: (squadId: string, squadName: string) => void;
 }) {
   const insets = useSafeAreaInsets();
   const [search, setSearch] = useState("");
   const noun = title.replace(/^Invite an? /i, "");
   const nounLower = noun.toLowerCase();
-  const { data: squads, isLoading } = useSquads({ search: search || undefined, groupType: NOUN_TO_GROUP_TYPE[noun] });
+  const { data: squads, isLoading } = useSquads({ search: search || undefined, groupType: NOUN_TO_GROUP_TYPE[noun], sportId: sportId ?? undefined });
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View className="flex-1 bg-black/40 justify-end">
+      {/* Top padding keeps the sheet below the status bar: once the
+          keyboard pushes it up, the list shrinks instead of the heading and
+          close button sliding under the phone's clock. */}
+      <View className="flex-1 bg-black/40 justify-end" style={{ paddingTop: insets.top + 12 }}>
         {/* "padding" on both platforms, same as CreateTeamModal — this
             sheet is bottom-anchored (justify-end) with an auto-focused
             field, so padding pushes it up above the keyboard instead of
             leaving it hidden behind it. */}
-        <KeyboardAvoidingView behavior="padding">
+        <KeyboardAvoidingView behavior="padding" style={{ flexShrink: 1 }}>
           {/* Shadow points up (negative height) since this sheet rises
               from the bottom of the screen, same as CreateTeamModal. */}
           <View
             className="bg-sheet rounded-t-[26px] px-5 pt-5"
-            style={{ paddingBottom: 32 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
+            style={{ flexShrink: 1, paddingBottom: 32 + insets.bottom, ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
           >
             <View className="flex-row items-center justify-between mb-1">
-              <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 25, lineHeight: 27, textTransform: "uppercase", paddingTop: 2 }}>{title}</Text>
+              {/* Upper-cased here rather than with textTransform — Android
+                  measured the lower-case width and cut the last word off. */}
+              <Text className="text-ink flex-1" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 25, lineHeight: 30, paddingTop: 2 }} numberOfLines={1}>
+                {title.toUpperCase()}
+              </Text>
               <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Close" style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceRaised, alignItems: "center", justifyContent: "center" }}>
               <Ionicons name="close" size={16} color={colors.ink} />
             </Pressable>
             </View>
             <Text className="text-muted text-sm mb-2">
-              Search for a {nounLower} and invite it to join — its owner completes the actual join once
-              they see the invite.
+              {description ??
+                `Search for a ${nounLower} and invite it to join — its owner completes the actual join once they see the invite.`}
             </Text>
 
             <SearchField
@@ -84,7 +102,7 @@ export default function InviteSquadModal({
               <FlatList
                 data={squads ?? []}
                 keyExtractor={(item) => item.id}
-                style={{ maxHeight: 340, marginTop: 12 }}
+                style={{ maxHeight: 340, marginTop: 12, flexGrow: 0, flexShrink: 1 }}
                 contentContainerStyle={{ gap: 8 }}
                 keyboardShouldPersistTaps="handled"
                 ListEmptyComponent={
@@ -117,6 +135,16 @@ export default function InviteSquadModal({
                           </GradientFill>
                         )}
                       </Pressable>
+                      {alreadyInvited && onCancelInvite && cancellableSquadIds?.includes(item.id) ? (
+                        <Pressable
+                          onPress={() => onCancelInvite(item.id, item.name)}
+                          disabled={submitting}
+                          accessibilityLabel={`Cancel invite to ${item.name}`}
+                          className="rounded-lg px-3 py-2 border border-border"
+                        >
+                          <Text className="text-xs font-semibold" style={{ color: colors.danger }}>Cancel</Text>
+                        </Pressable>
+                      ) : null}
                     </View>
                   );
                 }}

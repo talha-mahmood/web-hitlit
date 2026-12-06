@@ -78,25 +78,31 @@ function DistancePill({ km }: { km: number | null }) {
   );
 }
 
-// Friendly placeholder shown in place of a horizontal row when it has no
-// data — spans the row's full width rather than leaving a tiny line of text
-// where three cards would otherwise sit.
+// Card shown in place of a "near you" row when it has nothing to show — a
+// regular white rounded card (same as the row's own cards) with an icon tile,
+// the "nothing here yet" line and a short hint, so the section never looks
+// blank.
 export function NearbyEmptyRow({
   icon,
   label,
+  hint = "Nothing here yet — check back soon or tap See all to explore more.",
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
+  hint?: string;
 }) {
   return (
     <View
-      className="items-center justify-center rounded-2xl border border-dashed border-border bg-surface"
-      style={{ paddingVertical: 22 }}
+      className="flex-row items-center rounded-2xl bg-surface"
+      style={{ paddingVertical: 16, paddingHorizontal: 14, gap: 12, ...cardShadow }}
     >
-      <View className="w-11 h-11 rounded-full bg-gray-100 items-center justify-center mb-2">
-        <Ionicons name={icon} size={20} color={colors.muted} />
+      <View className="items-center justify-center rounded-2xl" style={{ width: 46, height: 46, backgroundColor: colors.primaryLight }}>
+        <Ionicons name={icon} size={22} color={colors.primaryDark} />
       </View>
-      <Text className="text-muted text-xs font-medium text-center">{label}</Text>
+      <View className="flex-1">
+        <Text className="text-ink font-extrabold" style={{ fontSize: 14.5 }} numberOfLines={2}>{label}</Text>
+        <Text className="text-muted" style={{ fontSize: 12, lineHeight: 16, marginTop: 2 }} numberOfLines={2}>{hint}</Text>
+      </View>
     </View>
   );
 }

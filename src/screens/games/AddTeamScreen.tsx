@@ -9,6 +9,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors, primaryButtonShadow } from "../../constants/theme";
 import GradientFill from "../../components/GradientFill";
 import AddMemberByIdField from "../../components/AddMemberByIdField";
+import InviteUsersModal from "../../components/InviteUsersModal";
+import { useCreateSquadInvite } from "../../hooks/useInvites";
 import { useMyOwnedSquads, useSquadFillTournamentTeam } from "../../hooks/useSquadTeamFill";
 import { useSquadDetail } from "../../hooks/useSquads";
 import type { SquadListItem } from "../../lib/api/squads";
@@ -16,6 +18,8 @@ import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import { useAuthStore } from "../../store/authStore";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { supabase } from "../../lib/supabase";
+import { respondToSquadInvite } from "../../lib/api/squadTeamFill";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 type Route = RouteProp<GamesStackParamList, "AddTeam">;
 type Nav = NativeStackNavigationProp<GamesStackParamList, "AddTeam">;
@@ -53,6 +57,7 @@ export default function AddTeamScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
+  const qc = useQueryClient();
 
   const [selectedSquadId, setSelectedSquadId] = useState<string | null>(params.squadId ?? null);
   const [pickedIds, setPickedIds] = useState<Set<string>>(new Set());
@@ -60,13 +65,33 @@ export default function AddTeamScreen() {
   const { data: ownedSquads, isLoading: squadsLoading } = useMyOwnedSquads(userId);
   const { data: squad, isLoading: squadLoading } = useSquadDetail(selectedSquadId ?? "");
   const squadFillTeam = useSquadFillTournamentTeam(params.gameId);
+  // "Invite Player" — search any app player by name or ID and send them an
+  // invite to this team (they're notified; accepting adds them to the team
+  // as an active member, same as Add Player by ID).
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const createInvite = useCreateSquadInvite(selectedSquadId ?? "");
 
   const required = params.requiredSize;
   const excludeSet = new Set(params.excludeUserIds);
   const genderEligible = (s: SquadListItem) => params.gameGender === "mixed" || s.gender === params.gameGender;
   const eligibleCountFor = (s: SquadListItem) =>
     s.squad_members.filter((m) => m.status === "ACTIVE" && !excludeSet.has(m.user_id)).length;
-  const teamSquads = (ownedSquads ?? []).filter((s) => s.group_type === "team");
+  // Only teams of the game's/tournament's own sport can be added.
+  const { data: gameSport, isLoading: gameSportLoading } = useQuery({
+    queryKey: ["addTeamGameSport", params.gameId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("games").select("sport_id, sports(name)").eq("id", params.gameId).single();
+      if (error) throw new Error(error.message);
+      const sports = data.sports as { name: string } | { name: string }[] | null;
+      const name = Array.isArray(sports) ? sports[0]?.name : sports?.name;
+      return { sportId: data.sport_id as string | null, name: name ?? null };
+    },
+  });
+  const gameSportId = gameSport?.sportId ?? null;
+  const sportLabel = gameSport?.name ?? null;
+  const teamSquads = (ownedSquads ?? []).filter(
+    (s) => s.group_type === "team" && (!gameSportId || s.sports?.id === gameSportId)
+  );
 
   const handleSelectSquad = (id: string) => {
     setSelectedSquadId(id);
@@ -77,6 +102,8 @@ export default function AddTeamScreen() {
     navigation.navigate("CreateSquad", {
       presetType: "team",
       lockType: true,
+      // A new team is created with the game's/tournament's sport, fixed.
+      ...(gameSportId ? { presetSportId: gameSportId, lockSport: true } : {}),
       returnTo: {
         gameId: params.gameId,
         teamId: params.teamId,
@@ -104,6 +131,13 @@ export default function AddTeamScreen() {
       { teamId: params.teamId, squadId: squad.id, memberUserIds, teamName: squad.name },
       {
         onSuccess: async () => {
+          // Accepting a team-slot invite: the team is in — mark the invite
+          // accepted (this notifies the host and every member of the team).
+          if (params.inviteId) {
+            await respondToSquadInvite(params.inviteId, true).catch(() => undefined);
+            qc.invalidateQueries({ queryKey: ["gameSquadInvites"] });
+            qc.invalidateQueries({ queryKey: ["pendingSquadInvites"] });
+          }
           Alert.alert("Team Added", `"${squad.name}" has been added to this match.`);
           const { data: gameRow } = await supabase.from("games").select("game_type").eq("id", params.gameId).single();
           if (gameRow?.game_type === "TOURNAMENT") {
@@ -155,14 +189,16 @@ export default function AddTeamScreen() {
           </Text>
         ) : !selectedSquadId ? (
           <>
-            <Text className="text-ink text-sm font-bold mb-3">Select one of your teams</Text>
-            {squadsLoading ? (
+            <Text className="text-ink text-sm font-bold mb-3">
+              {sportLabel ? `Select one of your ${sportLabel} teams` : "Select one of your teams"}
+            </Text>
+            {squadsLoading || gameSportLoading ? (
               <ActivityIndicator color={colors.primary} className="mt-4" />
             ) : teamSquads.length === 0 ? (
               <View className="border border-dashed border-border rounded-xl p-6 items-center">
                 <Ionicons name="people-outline" size={28} color={colors.border} />
                 <Text className="text-muted text-sm text-center mt-2 mb-4">
-                  You don't have a team yet.
+                  {sportLabel ? `You don't have a ${sportLabel} team yet.` : "You don't have a team yet."}
                 </Text>
                 <Pressable onPress={handleCreateTeam} style={primaryButtonShadow}>
                   <GradientFill className="rounded-xl px-5 py-3">
@@ -233,6 +269,36 @@ export default function AddTeamScreen() {
                     groupNoun="team"
                   />
                 </View>
+                <Pressable
+                  onPress={() => setInviteOpen(true)}
+                  className="flex-row items-center justify-center rounded-2xl mt-3"
+                  style={{ borderWidth: 1.5, borderColor: colors.primary, paddingVertical: 12, gap: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Invite Player"
+                >
+                  <Ionicons name="paper-plane-outline" size={16} color={colors.primaryDark} />
+                  <Text className="font-bold text-sm" style={{ color: colors.primaryDark }}>Invite Player</Text>
+                </Pressable>
+                <Text className="text-muted text-xs mt-2 text-center">
+                  Search a player by name or ID and send an invite — they join your team when they accept.
+                </Text>
+                <InviteUsersModal
+                  visible={inviteOpen}
+                  onClose={() => setInviteOpen(false)}
+                  title={`Invite Players · ${squad.name}`}
+                  sentInvite={{ kind: "squad", targetId: squad.id }}
+                  excludeIds={[
+                    ...new Set([
+                      squad.squad_owner_id,
+                      ...squad.squad_members.filter((m) => m.status === "ACTIVE" || m.status === "PENDING").map((m) => m.user_id),
+                      ...params.excludeUserIds,
+                    ]),
+                  ]}
+                  onInvite={async (user) => {
+                    if (!userId) return;
+                    await createInvite.mutateAsync({ invitedUserId: user.id, invitedBy: userId });
+                  }}
+                />
               </>
             ) : count === required ? (
               <>

@@ -10,6 +10,7 @@ import {
   Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -183,7 +184,9 @@ export default function DirectChatScreen() {
   // A notification tap only carries friendshipId — resolve who the other
   // participant is in that case (navigating here from PlayerProfileScreen
   // already passes it).
-  const { data: resolvedParticipant } = useOtherParticipant(params.friendshipId, userId, !params.otherUserId);
+  // Always fetched (not only when otherUserId is missing) — it's also the
+  // only source of the header's avatar, which the callers don't pass.
+  const { data: resolvedParticipant } = useOtherParticipant(params.friendshipId, userId, true);
   const otherUserId = params.otherUserId ?? resolvedParticipant?.userId;
   const otherUserName = params.otherUserName ?? resolvedParticipant?.fullName ?? "Player";
 
@@ -265,14 +268,16 @@ export default function DirectChatScreen() {
       className="flex-1"
       style={{ backgroundColor: colors.background, position: "relative" }}
       behavior="padding"
-      keyboardVerticalOffset={insets.top}
+      // Android draws this screen under the status bar already, so an
+      // extra status-bar offset there left a gap above the keyboard.
+      keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
     >
       {/* Header */}
       <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
         <BrandIconButton onPress={() => navigation.goBack()} />
         <Pressable
           className="flex-1 flex-row items-center"
-          style={{ gap: 10 }}
+          style={{ gap: 10, marginLeft: 12 }}
           disabled={!otherUserId}
           onPress={() => otherUserId && navigation.navigate("PlayerProfile", { userId: otherUserId })}
         >

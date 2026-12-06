@@ -1,5 +1,6 @@
+import PullToRefresh from "../../components/PullToRefresh";
 import { useMemo, useState } from "react";
-import { View, Text, FlatList, Pressable, RefreshControl } from "react-native";
+import { View, Text, FlatList, Pressable } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { Ionicons } from "@expo/vector-icons";
 import { useSports } from "../../hooks/useSports";
@@ -12,6 +13,8 @@ import SelectSportModal from "../../components/SelectSportModal";
 import Bouncy from "../../components/Bouncy";
 import FieldInput from "../../components/FieldInput";
 import { SkeletonCardRows } from "../../components/Skeleton";
+import { useIncrementalList } from "../../hooks/useIncrementalList";
+import ListLoadingFooter from "../../components/ListLoadingFooter";
 
 function PlayerRow({
   player,
@@ -113,34 +116,37 @@ export default function PlayersDashboardContent({
   // (SquadsListScreen, GamesListScreen, VenuesListScreen, …) rather than a
   // bare spinner replacing the whole screen.
   const searchAndFilterRow = (
-    <View className="px-3.5" style={{ paddingTop: 14 }}>
-      <FieldInput
-        value={search}
-        onChangeText={setSearch}
-        placeholder="Search players by name or ID"
-        autoCorrect={false}
-        returnKeyType="search"
-        left={<Ionicons name="search-outline" size={18} color={colors.muted} style={{ marginRight: 8 }} />}
-        right={
-          search ? (
-            <Ionicons name="close-circle" size={18} color={colors.muted} onPress={() => setSearch("")} />
-          ) : undefined
-        }
-      />
-      <View className="flex-row justify-end" style={{ marginTop: 12, marginBottom: 10 }}>
-        <Pressable
-          onPress={() => setSportSheetOpen(true)}
-          className="flex-row items-center bg-surface border border-border"
-          style={{ height: 34, paddingHorizontal: 14, borderRadius: 999, gap: 6, ...cardShadow }}
-        >
-          <Ionicons name="options-outline" size={14} color={colors.primaryDark} />
-          <Text className="font-bold" style={{ fontSize: 12.5, color: colors.inkSecondary }}>
-            {sportId ? (sports ?? []).find((sp) => sp.id === sportId)?.name ?? "Sport" : "Sport"}
-          </Text>
-        </Pressable>
+    <View className="px-3.5 flex-row items-center" style={{ paddingTop: 14, marginBottom: 10, gap: 10 }}>
+      <View className="flex-1">
+        <FieldInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search players by name or ID"
+          autoCorrect={false}
+          returnKeyType="search"
+          left={<Ionicons name="search-outline" size={18} color={colors.muted} style={{ marginRight: 8 }} />}
+          right={
+            search ? (
+              <Ionicons name="close-circle" size={18} color={colors.muted} onPress={() => setSearch("")} />
+            ) : undefined
+          }
+        />
       </View>
+      {/* Sport filter — right of the search field. */}
+      <Pressable
+        onPress={() => setSportSheetOpen(true)}
+        className="flex-row items-center bg-surface border border-border"
+        style={{ height: 34, paddingHorizontal: 14, borderRadius: 999, gap: 6, maxWidth: 140, ...cardShadow }}
+      >
+        <Ionicons name="options-outline" size={14} color={colors.primaryDark} />
+        <Text className="font-bold" numberOfLines={1} style={{ fontSize: 12.5, color: colors.inkSecondary, flexShrink: 1 }}>
+          {sportId ? (sports ?? []).find((sp) => sp.id === sportId)?.name ?? "Sport" : "Sport"}
+        </Text>
+      </Pressable>
     </View>
   );
+
+  const listPage = useIncrementalList(visiblePlayers);
 
   return (
     <>
@@ -151,12 +157,16 @@ export default function PlayersDashboardContent({
       </View>
     ) : (
       <FlatList
-        data={visiblePlayers}
+        data={listPage.visible}
+        // Cards appear 10 at a time as the list is scrolled.
+        onEndReached={listPage.loadMore}
+        onEndReachedThreshold={0.6}
+        ListFooterComponent={<ListLoadingFooter visible={listPage.hasMore} />}
         keyboardShouldPersistTaps="handled"
         keyExtractor={(item) => item.player.userId}
         style={{ marginHorizontal: 14 }}
         contentContainerStyle={{ paddingBottom: 40 }}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+        refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
         ListEmptyComponent={
           <View className="items-center mt-16" style={{ gap: 12 }}>
             <Ionicons name="trophy-outline" size={48} color={colors.border} />

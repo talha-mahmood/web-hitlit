@@ -1,4 +1,5 @@
-import { View, Text, FlatList, ScrollView, Pressable, RefreshControl, Alert } from "react-native";
+import PullToRefresh from "../../components/PullToRefresh";
+import { View, Text, FlatList, ScrollView, Pressable, Alert } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
@@ -11,14 +12,13 @@ import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { useEvents, useJoinEvent } from "../../hooks/useEvents";
+import { useEvents, useJoinEvent, useLeaveEvent } from "../../hooks/useEvents";
 import { isEventLive, hasEventEnded } from "../../lib/api/events";
 import { useDeviceLocation } from "../../hooks/useDeviceLocation";
 import { distanceKm } from "../../lib/distance";
 import FieldInput from "../../components/FieldInput";
 import SelectDistanceModal from "../../components/SelectDistanceModal";
 import SelectLocationModal from "../../components/SelectLocationModal";
-import EventJoinRequestModal from "../../components/EventJoinRequestModal";
 import Bouncy from "../../components/Bouncy";
 import AvatarStack from "../../components/AvatarStack";
 import { colors, cardShadow, primaryButtonShadow, LIST_CARD_MIN_HEIGHT } from "../../constants/theme";
@@ -30,6 +30,8 @@ import { useAuthStore } from "../../store/authStore";
 import { useProfileStore } from "../../store/profileStore";
 import { matchesLocationQuery } from "../../lib/locationFilter";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { useIncrementalList } from "../../hooks/useIncrementalList";
+import ListLoadingFooter from "../../components/ListLoadingFooter";
 
 type Nav = NativeStackNavigationProp<CommunityStackParamList, "ExploreEvents">;
 
@@ -37,6 +39,7 @@ function EventCard({
   event,
   onPress,
   onJoinPress,
+  onCancelRequestPress,
   currentUserId,
   myGender,
   index,
@@ -44,6 +47,8 @@ function EventCard({
   event: EventListItem;
   onPress: () => void;
   onJoinPress: () => void;
+  // Withdraws the user's own pending join request.
+  onCancelRequestPress: () => void;
   currentUserId?: string;
   myGender?: string | null;
   index: number;
@@ -83,20 +88,29 @@ function EventCard({
               {event.event_type}{event.location ? ` · ${event.location}` : ""} · {active.length} member{active.length !== 1 ? "s" : ""}
             </Text>
             <View className="flex-row" style={{ marginTop: 8 }}>
-              {isClosedToJoins && !hasJoined ? (
+              {hasEventEnded(event.event_date, event.end_date, event.end_time) ? (
+                <BrandPill label="Ended" kind="mute" />
+              ) : isClosedToJoins && !hasJoined ? (
                 <BrandPill label="Closed" kind="mute" />
               ) : !isMyEvent && isGenderRestricted ? (
                 <BrandPill label={event.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
               ) : (
-                <Bouncy onPress={hasJoined || isMyEvent ? undefined : onJoinPress} scaleTo={0.94}>
-                  {hasJoined || isMyEvent ? (
-                    <BrandPill label="Joined" kind="soft" />
-                  ) : hasRequested ? (
+                hasRequested && !hasJoined && !isMyEvent ? (
+                  <View className="flex-row" style={{ gap: 6 }}>
                     <BrandPill label="Requested" kind="mute" />
-                  ) : (
-                    <BrandPill label="Join" kind="pri" />
-                  )}
-                </Bouncy>
+                    <Bouncy onPress={onCancelRequestPress} scaleTo={0.94}>
+                      <BrandPill label="Cancel" kind="line" />
+                    </Bouncy>
+                  </View>
+                ) : (
+                  <Bouncy onPress={hasJoined || isMyEvent ? undefined : onJoinPress} scaleTo={0.94}>
+                    {hasJoined || isMyEvent ? (
+                      <BrandPill label="Joined" kind="soft" />
+                    ) : (
+                      <BrandPill label="Join" kind="pri" />
+                    )}
+                  </Bouncy>
+                )
               )}
             </View>
           </View>
@@ -168,18 +182,35 @@ export default function ExploreEventsScreen() {
 
   // Join-request modal is a single shared instance (not one per card) —
   // this tracks which event (if any) it's currently open for.
-  const [joinTargetEvent, setJoinTargetEvent] = useState<EventListItem | null>(null);
   const joinEvent = useJoinEvent();
-  const handleSubmitJoinRequest = (location: string) => {
-    if (!userId || !joinTargetEvent) return;
-    joinEvent.mutate(
-      { eventId: joinTargetEvent.id, userId, location },
+  const leaveEvent = useLeaveEvent();
+  const handleCancelRequest = (event: EventListItem) => {
+    if (!userId) return;
+    Alert.alert("Cancel Request", `Withdraw your request to join "${event.name}"?`, [
+      { text: "Keep Request", style: "cancel" },
       {
-        onSuccess: () => setJoinTargetEvent(null),
+        text: "Withdraw",
+        style: "destructive",
+        onPress: () =>
+          leaveEvent.mutate(
+            { eventId: event.id, userId },
+            { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not withdraw. Try again.")) }
+          ),
+      },
+    ]);
+  };
+  // "Join" sends the request straight away — no extra sheet.
+  const handleSubmitJoinRequest = (target: EventListItem) => {
+    if (!userId || joinEvent.isPending) return;
+    joinEvent.mutate(
+      { eventId: target.id, userId, location: "" },
+      {
         onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")),
       }
     );
   };
+
+  const listPage = useIncrementalList(events ?? []);
 
   return (
     <View className="flex-1 bg-app">
@@ -276,10 +307,14 @@ export default function ExploreEventsScreen() {
         </View>
       ) : (
         <FlatList
-          data={events ?? []}
+          data={listPage.visible}
+          // Cards appear 10 at a time as the list is scrolled.
+          onEndReached={listPage.loadMore}
+          onEndReachedThreshold={0.6}
+          ListFooterComponent={<ListLoadingFooter visible={listPage.hasMore} />}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 20, paddingTop: 4, gap: 8 }}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+          refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
           ListEmptyComponent={
             debouncedSearch || locationTags.length > 0 || listFilter !== "all" || distanceKmFilter != null ? (
               <View className="items-center mt-16" style={{ gap: 12 }}>
@@ -325,20 +360,13 @@ export default function ExploreEventsScreen() {
               myGender={myGender}
               index={index}
               onPress={() => navigation.navigate("EventDetail", { eventId: item.id })}
-              onJoinPress={() => setJoinTargetEvent(item)}
+              onJoinPress={() => handleSubmitJoinRequest(item)}
+              onCancelRequestPress={() => handleCancelRequest(item)}
             />
           )}
         />
       )}
 
-      <EventJoinRequestModal
-        visible={!!joinTargetEvent}
-        onClose={() => setJoinTargetEvent(null)}
-        onSubmit={handleSubmitJoinRequest}
-        submitting={joinEvent.isPending}
-        title="Request to Join"
-        subtitle="The event host will see this and can approve or reject your request."
-      />
     </View>
   );
 }

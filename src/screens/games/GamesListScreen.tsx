@@ -1,4 +1,6 @@
-import { View, Text, FlatList, Pressable, ActivityIndicator, RefreshControl, Alert, ScrollView } from "react-native";
+import { teamFills } from "../../lib/gameCardSummary";
+import PullToRefresh from "../../components/PullToRefresh";
+import { View, Text, FlatList, Pressable, ActivityIndicator, Alert, ScrollView } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
@@ -20,12 +22,10 @@ import SelectSportModal from "../../components/SelectSportModal";
 import SelectDistanceModal from "../../components/SelectDistanceModal";
 import SelectLocationModal from "../../components/SelectLocationModal";
 import { SPORT_ICON_BADGE_SIZE } from "../../components/SportsBySportSection";
-import JoinRequestModal from "../../components/JoinRequestModal";
 import SelectJoinTeamModal, { type JoinableTeam } from "../../components/SelectJoinTeamModal";
 import Bouncy from "../../components/Bouncy";
-import AvatarStack from "../../components/AvatarStack";
-import { BrandPill } from "../../components/HomeWideCards";
 import { BrandGameTile } from "../../components/BrandSportVisual";
+import { BrandPill, CardCountText } from "../../components/HomeWideCards";
 import { colors, cardShadow, primaryButtonShadow, LIST_CARD_MIN_HEIGHT } from "../../constants/theme";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import type { GameListItem } from "../../lib/api/games";
@@ -43,6 +43,8 @@ import GradientFill from "../../components/GradientFill";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import CreateTournamentModal from "./CreateTournamentModal";
 import CreateGameModal from "./CreateGameModal";
+import { useIncrementalList } from "../../hooks/useIncrementalList";
+import ListLoadingFooter from "../../components/ListLoadingFooter";
 
 type Nav = NativeStackNavigationProp<GamesStackParamList, "GamesList">;
 type GamesListRoute = RouteProp<GamesStackParamList, "GamesList">;
@@ -240,19 +242,12 @@ function GameCard({
 
             <View className="flex-row items-center justify-between" style={{ marginTop: 8, gap: 8 }}>
               <View className="flex-row items-center flex-1" style={{ gap: 6, minWidth: 0 }}>
-                <AvatarStack
-                  people={joined.map((p) => ({
-                    avatar: p.profiles?.avatar ?? null,
-                    name: p.profiles?.full_name ?? p.manual_name ?? null,
-                  }))}
-                  size={24}
+                <CardCountText
+                  game={game}
+                  joinedCount={joined.length}
+                  tournamentCounts={isTournament ? { joined: approvedTeams.length, total: requiredTeams } : null}
+                  fills={isTeamBased && !isTournament ? teamFills(game) : []}
                 />
-                <Text className="text-muted font-semibold" style={{ fontSize: 11, flexShrink: 1 }} numberOfLines={1}>
-                  <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 17 }}>
-                    {isTeamBased ? `${approvedTeams.length}/${requiredTeams}` : `${joined.length}/${game.max_players}`}
-                  </Text>{" "}
-                  {isTeamBased ? "teams" : "joined"}
-                </Text>
               </View>
               <View style={{ flexShrink: 0 }}>
                 {isMyGame ? (
@@ -338,6 +333,17 @@ export default function GamesListScreen() {
     setShowTournaments(gameType === "TOURNAMENT");
   }, [gameType]);
 
+  // Arriving from the tab bar's Create (+) menu: open the same Create Game /
+  // Create Tournament pop-up as this screen's own Create button.
+  const openCreate = route.params?.openCreate;
+  useEffect(() => {
+    if (!openCreate) return;
+    if (gameType === "TOURNAMENT") setCreateTournamentModalVisible(true);
+    else setCreateGameModalVisible(true);
+    navigation.setParams({ openCreate: undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openCreate]);
+
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
     return () => clearTimeout(t);
@@ -406,7 +412,6 @@ export default function GamesListScreen() {
 
   // Join-request modal is a single shared instance (not one per card) —
   // this tracks which regular game (if any) it's currently open for.
-  const [joinTargetGame, setJoinTargetGame] = useState<GameListItem | null>(null);
   const joinGame = useJoinGame();
   // Same shared-instance pattern for team-based games/tournaments — picking
   // a team here joins it directly (see requestToJoinTeam's rejoin-safe
@@ -442,20 +447,19 @@ export default function GamesListScreen() {
       }
     );
   };
-  const handleSubmitJoinRequest = (
-    skillLevel: Database["public"]["Enums"]["skill_level_type"],
-    location: string
-  ) => {
-    if (!userId || !joinTargetGame) return;
+  // "Join" sends the request straight away — no extra sheet.
+  const handleSubmitJoinRequest = (target: GameListItem) => {
+    if (!userId || joinGame.isPending) return;
     joinGame.mutate(
-      { gameId: joinTargetGame.id, userId, skillLevel, location },
+      { gameId: target.id, userId, skillLevel: null, location: "" },
       {
-        onSuccess: () => setJoinTargetGame(null),
         onError: (err) =>
           Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")),
       }
     );
   };
+
+  const listPage = useIncrementalList(games ?? []);
 
   return (
     <View className="flex-1 bg-app">
@@ -639,10 +643,14 @@ export default function GamesListScreen() {
         </View>
       ) : (
         <FlatList
-          data={games ?? []}
+          data={listPage.visible}
+          // Cards appear 10 at a time as the list is scrolled.
+          onEndReached={listPage.loadMore}
+          onEndReachedThreshold={0.6}
+          ListFooterComponent={<ListLoadingFooter visible={listPage.hasMore} />}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 20, paddingTop: 4, gap: 10 }}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+          refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
           ListEmptyComponent={
             debouncedSearch || locationTags.length > 0 || listFilter !== "all" || timeRange ? (
               <View className="items-center mt-16" style={{ gap: 12 }}>
@@ -702,7 +710,7 @@ export default function GamesListScreen() {
                   navigation.navigate("GameDetail", { gameId: item.id });
                 }
               }}
-              onJoinPress={() => setJoinTargetGame(item)}
+              onJoinPress={() => handleSubmitJoinRequest(item)}
               onTeamJoinPress={() => setTeamJoinTargetGame(item)}
             />
           )}
@@ -719,18 +727,6 @@ export default function GamesListScreen() {
         onClose={() => setCreateGameModalVisible(false)}
       />
 
-      <JoinRequestModal
-        visible={!!joinTargetGame}
-        onClose={() => setJoinTargetGame(null)}
-        onSubmit={handleSubmitJoinRequest}
-        submitting={joinGame.isPending}
-        title="Request to Join"
-        subtitle={
-          joinTargetGame && joinTargetGame.entry_fee > 0
-            ? `Entry fee: Rs ${joinTargetGame.entry_fee.toLocaleString()} (pay at the venue). The host must approve your request before you're added.`
-            : "The host must approve your request before you're added."
-        }
-      />
 
       <SelectJoinTeamModal
         visible={!!teamJoinTargetGame}

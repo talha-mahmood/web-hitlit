@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { View, Text } from "react-native";
 import Image from "./images/OptimizedImage";
 import { colors } from "../constants/theme";
@@ -6,19 +7,40 @@ type Person = { avatar: string | null; name: string | null };
 
 // Overlapping circular avatars (like "2 Going" on an event card) — up to
 // `max` shown, with a "+N" bubble for the rest.
+//
+// `fit`: take only the width left over in its row (e.g. next to a Join /
+// Challenge button on a narrow card) and show as many avatars as fit there,
+// folding the rest into the "+N" bubble — so the stack never pushes the
+// button outside the card, however many members there are.
 export default function AvatarStack({
   people,
   size = 24,
   max = 3,
+  fit,
 }: {
   people: Person[];
   size?: number;
   max?: number;
+  fit?: boolean;
 }) {
-  const visible = people.slice(0, max);
-  const extra = people.length - visible.length;
+  const [width, setWidth] = useState<number | null>(null);
+  const step = size * 0.65;
 
-  return (
+  let shown = Math.min(max, people.length);
+  if (fit && width !== null) {
+    // How many circles (avatars + the "+N" bubble) fit in the width.
+    const circles = width < size ? 0 : 1 + Math.floor((width - size) / step);
+    if (people.length <= Math.min(max, circles)) {
+      shown = people.length;
+    } else {
+      shown = Math.max(0, Math.min(max, circles - 1));
+    }
+  }
+  const visible = people.slice(0, shown);
+  const extra = people.length - visible.length;
+  const showExtra = extra > 0 && (!fit || width === null || width >= size);
+
+  const stack = (
     <View className="flex-row items-center">
       {visible.map((p, i) => (
         <View
@@ -46,10 +68,10 @@ export default function AvatarStack({
           )}
         </View>
       ))}
-      {extra > 0 && (
+      {showExtra && (
         <View
           style={{
-            marginLeft: -size * 0.35,
+            marginLeft: visible.length === 0 ? 0 : -size * 0.35,
             width: size,
             height: size,
             borderRadius: size / 2,
@@ -60,9 +82,21 @@ export default function AvatarStack({
             justifyContent: "center",
           }}
         >
-          <Text style={{ fontSize: size * 0.34, fontWeight: "700", color: colors.muted }}>+{extra}</Text>
+          <Text style={{ fontSize: size * 0.34, fontWeight: "700", color: colors.muted }} numberOfLines={1}>
+            +{extra}
+          </Text>
         </View>
       )}
+    </View>
+  );
+
+  if (!fit) return stack;
+  return (
+    <View
+      style={{ flex: 1, minWidth: 0, overflow: "hidden", opacity: width === null ? 0 : 1 }}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+    >
+      {stack}
     </View>
   );
 }

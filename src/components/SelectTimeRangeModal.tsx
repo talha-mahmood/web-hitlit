@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, Modal, FlatList, type NativeSyntheticEvent, type NativeScrollEvent } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SunsetBackdrop } from "./GradientFill";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors, cardShadow } from "../constants/theme";
@@ -14,23 +15,24 @@ import { colors, cardShadow } from "../constants/theme";
 const ROW_HEIGHT = 40;
 const HOURS = Array.from({ length: 12 }, (_, i) => String(i + 1));
 const AMPM = ["AM", "PM"];
+// Minutes come in half-hour steps: on the hour or half past.
+const MINUTES = ["00", "30"];
 
-// Minute is always ":00" everywhere this picker is used (every caller's
-// own underlying time slots are hour-only, see TIME_SLOTS in
-// gameFormHelpers.ts) — the middle column is a fixed display, not a real
-// wheel, so there's nothing to scroll.
-function parseTime12(time: string): { hourIndex: number; ampmIndex: number } {
+// The minute wheel offers :00 or :30 — any other stored minute rounds to
+// the nearest of those two when the sheet opens.
+function parseTime12(time: string): { hourIndex: number; minuteIndex: number; ampmIndex: number } {
   const h = parseInt(time.slice(0, 2), 10);
+  const m = parseInt(time.slice(3, 5), 10) || 0;
   const ampmIndex = h >= 12 ? 1 : 0;
   const hour12 = h % 12 === 0 ? 12 : h % 12;
-  return { hourIndex: hour12 - 1, ampmIndex };
+  return { hourIndex: hour12 - 1, minuteIndex: m >= 30 ? 1 : 0, ampmIndex };
 }
 
-function toTime24(hourIndex: number, ampmIndex: number): string {
+function toTime24(hourIndex: number, minuteIndex: number, ampmIndex: number): string {
   const hour12 = hourIndex + 1;
   const isPM = ampmIndex === 1;
   const h24 = isPM ? (hour12 === 12 ? 12 : hour12 + 12) : hour12 === 12 ? 0 : hour12;
-  return `${String(h24).padStart(2, "0")}:00`;
+  return `${String(h24).padStart(2, "0")}:${MINUTES[minuteIndex]}`;
 }
 
 const CHEVRON_ROW_HEIGHT = 28;
@@ -155,14 +157,18 @@ function ColonSpacer() {
 function TimeWheelCard({
   label,
   hourIndex,
+  minuteIndex,
   ampmIndex,
   onChangeHour,
+  onChangeMinute,
   onChangeAmPm,
 }: {
   label: string;
   hourIndex: number;
+  minuteIndex: number;
   ampmIndex: number;
   onChangeHour: (i: number) => void;
+  onChangeMinute: (i: number) => void;
   onChangeAmPm: (i: number) => void;
 }) {
   return (
@@ -178,12 +184,11 @@ function TimeWheelCard({
           style={{ top: CHEVRON_ROW_HEIGHT + ROW_HEIGHT, left: 10, right: 10, height: ROW_HEIGHT, backgroundColor: colors.surface }}
         />
         {/* Hour loops past 12 back to 1 (and before 1 back to 12) — a real
-            24-hour clock has no "last" hour. Minute has only one value
-            (":00", every caller here is hour-only) and AM/PM has just two,
-            so neither needs to loop. */}
+            24-hour clock has no "last" hour. Minute (:00 / :30) and AM/PM
+            have just two values each, so neither needs to loop. */}
         <WheelColumn items={HOURS} index={hourIndex} onChange={onChangeHour} cyclic />
         <ColonSpacer />
-        <WheelColumn items={["00"]} index={0} onChange={() => {}} />
+        <WheelColumn items={MINUTES} index={minuteIndex} onChange={onChangeMinute} />
         <WheelColumn items={AMPM} index={ampmIndex} onChange={onChangeAmPm} />
       </View>
     </View>
@@ -202,7 +207,7 @@ export default function SelectTimeRangeModal({
 }: {
   visible: boolean;
   onClose: () => void;
-  // "HH:MM" or "HH:MM:SS" — only the hour is read (see parseTime12).
+  // "HH:MM" or "HH:MM:SS" — hour and minute are read (see parseTime12).
   initialStartTime: string;
   initialEndTime: string;
   title?: string;
@@ -212,6 +217,8 @@ export default function SelectTimeRangeModal({
   // these (see e.g. TournamentHubScreen's handleSaveTime).
   onConfirm: (startTime: string, endTime: string) => void;
 }) {
+  // Keeps Cancel / Save above Android's on-screen navigation buttons.
+  const insets = useSafeAreaInsets();
   const [start, setStart] = useState(() => parseTime12(initialStartTime));
   const [end, setEnd] = useState(() => parseTime12(initialEndTime));
 
@@ -225,9 +232,9 @@ export default function SelectTimeRangeModal({
   }, [visible]);
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <View className="flex-1 justify-end" style={{ backgroundColor: "rgba(0,0,0,0.45)" }}>
-        <View className="rounded-t-3xl px-5 pt-3 pb-6" style={{ backgroundColor: colors.surface, ...cardShadow, shadowOffset: { width: 0, height: -6 } }}>
+        <View className="rounded-t-3xl px-5 pt-3" style={{ paddingBottom: 24 + insets.bottom, backgroundColor: colors.surface, ...cardShadow, shadowOffset: { width: 0, height: -6 } }}>
           <View className="items-center">
             <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border }} />
           </View>
@@ -253,15 +260,19 @@ export default function SelectTimeRangeModal({
             <TimeWheelCard
               label="Start Time"
               hourIndex={start.hourIndex}
+              minuteIndex={start.minuteIndex}
               ampmIndex={start.ampmIndex}
               onChangeHour={(i) => setStart((s) => ({ ...s, hourIndex: i }))}
+              onChangeMinute={(i) => setStart((s) => ({ ...s, minuteIndex: i }))}
               onChangeAmPm={(i) => setStart((s) => ({ ...s, ampmIndex: i }))}
             />
             <TimeWheelCard
               label="End Time"
               hourIndex={end.hourIndex}
+              minuteIndex={end.minuteIndex}
               ampmIndex={end.ampmIndex}
               onChangeHour={(i) => setEnd((s) => ({ ...s, hourIndex: i }))}
+              onChangeMinute={(i) => setEnd((s) => ({ ...s, minuteIndex: i }))}
               onChangeAmPm={(i) => setEnd((s) => ({ ...s, ampmIndex: i }))}
             />
           </View>
@@ -271,7 +282,7 @@ export default function SelectTimeRangeModal({
               <Text className="font-bold text-sm" style={{ color: colors.ink }}>Cancel</Text>
             </Pressable>
             <Pressable
-              onPress={() => onConfirm(toTime24(start.hourIndex, start.ampmIndex), toTime24(end.hourIndex, end.ampmIndex))}
+              onPress={() => onConfirm(toTime24(start.hourIndex, start.minuteIndex, start.ampmIndex), toTime24(end.hourIndex, end.minuteIndex, end.ampmIndex))}
               disabled={submitting}
               className="flex-1 items-center justify-center rounded-2xl"
               style={{ backgroundColor: colors.primary, paddingVertical: 15, opacity: submitting ? 0.7 : 1 }}

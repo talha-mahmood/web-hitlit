@@ -3,6 +3,7 @@ import BrandMark from "./BrandMark";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../constants/theme";
+import LitText from "./LitText";
 
 type MenuItem = {
   key: string;
@@ -42,9 +43,10 @@ export default function AdminMenuOverlay({
           <View className="flex-row items-center justify-between" style={{ paddingHorizontal: 18, marginBottom: 14 }}>
             <View className="flex-row items-center" style={{ gap: 7 }}>
               <BrandMark size={24} />
-              <Text className="text-ink font-black" style={{ fontSize: 21 }}>
-                Hit<Text style={{ color: colors.blaze }}>Lit</Text>
-              </Text>
+              <View className="flex-row" style={{ alignItems: "baseline" }}>
+                <Text className="text-ink font-black" style={{ fontSize: 21 }}>Hit</Text>
+                <LitText size={21} />
+              </View>
             </View>
             <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close menu" style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceRaised, alignItems: "center", justifyContent: "center" }}>
               <Ionicons name="close" size={16} color={colors.ink} />

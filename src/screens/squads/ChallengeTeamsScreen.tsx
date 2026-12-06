@@ -14,7 +14,7 @@ import TeamChallengeComposerModal from "../../components/challenges/TeamChalleng
 import { SkeletonBlock } from "../../components/Skeleton";
 import SelectChallengeCityModal from "../../components/SelectChallengeCityModal";
 import SelectSportModal from "../../components/SelectSportModal";
-import { useSquads, useTeamChallenges } from "../../hooks/useSquads";
+import { useSquads, useTeamChallenges, useConfirmCancelChallengeTo } from "../../hooks/useSquads";
 import { useMyOwnedSquads } from "../../hooks/useSquadTeamFill";
 import { useSports } from "../../hooks/useSports";
 import { useDeviceLocation } from "../../hooks/useDeviceLocation";
@@ -24,6 +24,8 @@ import { distanceKm, formatDistanceKm } from "../../lib/distance";
 import { challengeFormatsForSport } from "../../lib/teamChallengeFormats";
 import type { SquadListItem } from "../../lib/api/squads";
 import type { HomeStackParamList } from "../../navigation/HomeStackNavigator";
+import { useIncrementalList } from "../../hooks/useIncrementalList";
+import ListLoadingFooter from "../../components/ListLoadingFooter";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList, "ChallengeTeams">;
 type Scope = "near" | "city";
@@ -71,6 +73,7 @@ export default function ChallengeTeamsScreen() {
   // Teams a managed team of mine has already challenged and is still
   // waiting on a response from — send_team_challenge blocks a second
   // pending challenge to the same team, so reflect that here too.
+  const confirmCancelChallenge = useConfirmCancelChallengeTo(managerIds, myChallenges);
   const pendingReceiverIds = useMemo(
     () => new Set(myChallenges.filter((c) => c.status === "pending" && managerIds.includes(c.sender_squad_id)).map((c) => c.receiver_squad_id)),
     [myChallenges, managerIds]
@@ -126,6 +129,8 @@ export default function ChallengeTeamsScreen() {
   }
 
   const selectedOpponent = opponent;
+  const listPage = useIncrementalList(teams);
+
   return (
     <View className="flex-1 bg-app">
       {/* Brandbook header: title, My Challenges, search and filter pills. */}
@@ -174,7 +179,11 @@ export default function ChallengeTeamsScreen() {
   function renderTeamList() {
     return (
       <FlatList
-        data={teams}
+        data={listPage.visible}
+        // Cards appear 10 at a time as the list is scrolled.
+        onEndReached={listPage.loadMore}
+        onEndReachedThreshold={0.6}
+        ListFooterComponent={<ListLoadingFooter visible={listPage.hasMore} />}
         keyExtractor={({ team }) => team.id}
         onRefresh={() => void refetch()}
         refreshing={isFetching && !isLoading}
@@ -193,11 +202,16 @@ export default function ChallengeTeamsScreen() {
               <View className="flex-1">
                 <Text className="text-ink font-black" numberOfLines={1} style={{ fontSize: 17 }}>{team.name}</Text>
                 <Text className="text-muted" numberOfLines={1} style={{ fontSize: 11.5, marginTop: 2 }}>
-                  {[team.sports?.name, `${team.squad_members.filter((m) => m.status === "ACTIVE").length}${team.max_players ? `/${team.max_players}` : ""}`, km !== null ? formatDistanceKm(km) : team.location || team.profiles?.city].filter(Boolean).join(" · ")}
+                  {[team.sports?.name, (() => { const n = team.squad_members.filter((m) => m.status === "ACTIVE").length; return `${n}${team.max_players ? `/${team.max_players}` : ""} ${n === 1 && !team.max_players ? "member" : "members"}`; })(), km !== null ? formatDistanceKm(km) : team.location || team.profiles?.city].filter(Boolean).join(" · ")}
                 </Text>
                 <View className="flex-row" style={{ marginTop: 8 }}>
                   {alreadyPending ? (
-                    <BrandPill label="Pending" kind="line" />
+                    <View className="flex-row" style={{ gap: 6 }}>
+                      <BrandPill label="Pending" kind="line" />
+                      <Pressable onPress={() => confirmCancelChallenge(team.id, team.name)}>
+                        <BrandPill label="Cancel" kind="line" />
+                      </Pressable>
+                    </View>
                   ) : (
                     <Pressable onPress={() => startChallenge(team)}>
                       <BrandPill label="Challenge" kind="pri" />

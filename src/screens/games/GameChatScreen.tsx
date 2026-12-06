@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
 import {
@@ -10,6 +10,8 @@ import {
   Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
+  Platform,
+  ScrollView,
 } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -36,6 +38,18 @@ import PollCreateModal from "../../components/PollCreateModal";
 import PollMessageCard from "../../components/PollMessageCard";
 import { useCreatePoll } from "../../hooks/usePolls";
 import { containsObjectionableContent } from "../../lib/contentFilter";
+import { useGameDetail } from "../../hooks/useGames";
+import { useTournamentTeams } from "../../hooks/useTournamentTeams";
+import {
+  findActiveMentionTrigger,
+  insertMention,
+  computeMentions,
+  splitTextWithMentions,
+  rankByQuery,
+  type Mention,
+  type MentionCandidate,
+} from "../../lib/mentionParser";
+import { soloAwareTeamName } from "../../lib/api/tournamentMatches";
 
 type ChatRoute = RouteProp<GamesStackParamList, "GameChat">;
 type Nav = NativeStackNavigationProp<GamesStackParamList, "GameChat">;
@@ -95,6 +109,98 @@ function BubbleFill({
   );
 }
 
+// Someone or some team that can be @tagged in this chat.
+type TagOption = MentionCandidate & { subtitle: string; avatar: string | null };
+
+// The @tag dropdown above the composer: this game's teams and players.
+function TagSuggestions({ options, onSelect }: { options: TagOption[]; onSelect: (option: TagOption) => void }) {
+  if (options.length === 0) return null;
+  return (
+    <View
+      style={{
+        marginHorizontal: 12,
+        marginBottom: 8,
+        maxHeight: 230,
+        borderRadius: 16,
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.border,
+        overflow: "hidden",
+        ...cardShadow,
+      }}
+    >
+      <ScrollView keyboardShouldPersistTaps="always" nestedScrollEnabled>
+        {options.map((o, i) => {
+          const isTeam = o.entityType === "team";
+          return (
+            <Pressable
+              key={`${o.entityType}:${o.entityId}`}
+              onPress={() => onSelect(o)}
+              className="flex-row items-center px-3 py-2.5"
+              style={{ gap: 10, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}
+            >
+              {!isTeam && o.avatar ? (
+                <Image source={{ uri: o.avatar }} style={{ width: 34, height: 34, borderRadius: 17 }} />
+              ) : (
+                <View
+                  className="items-center justify-center rounded-full"
+                  style={{ width: 34, height: 34, backgroundColor: isTeam ? "#FDF2F8" : colors.infoLight }}
+                >
+                  <MaterialCommunityIcons name={isTeam ? "shield-account" : "account"} size={18} color={isTeam ? "#DB2777" : "#2F5BFF"} />
+                </View>
+              )}
+              <View className="flex-1">
+                <Text className="text-ink font-bold text-sm" numberOfLines={1}>{o.displayName}</Text>
+                <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>{o.subtitle}</Text>
+              </View>
+              <View className="rounded-full px-2 py-1" style={{ backgroundColor: isTeam ? "#FDF2F8" : colors.infoLight }}>
+                <Text className="text-[10px] font-bold" style={{ color: isTeam ? "#DB2777" : "#2F5BFF" }}>{isTeam ? "Team" : "Player"}</Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+// A sent message's text with its @tags in bold Blaze — tapping a player
+// opens their profile, a team opens that team.
+function TaggedMessageText({
+  body,
+  mentions,
+  color,
+  mentionColor,
+  onPressMention,
+}: {
+  body: string;
+  mentions: Mention[] | null | undefined;
+  color: string;
+  mentionColor: string;
+  onPressMention: (mention: Mention) => void;
+}) {
+  const segments = splitTextWithMentions(body, mentions);
+  return (
+    <Text style={{ fontSize: 13.5, lineHeight: 19, color }}>
+      {segments.map((segment, i) =>
+        segment.type === "mention" ? (
+          <Text
+            key={i}
+            onPress={() => onPressMention(segment.mention)}
+            // Explicit Inter Bold: inside the own (Blaze) bubble a plain bold
+            // weight would switch to the upper-cased display face.
+            style={{ fontFamily: "Inter-Bold", color: mentionColor }}
+          >
+            {segment.text}
+          </Text>
+        ) : (
+          <Text key={i}>{segment.text}</Text>
+        )
+      )}
+    </Text>
+  );
+}
+
 function MessageBubble({
   message,
   isOwn,
@@ -106,6 +212,7 @@ function MessageBubble({
   onDelete,
   onJumpToParent,
   onPressAvatar,
+  onPressMention,
 }: {
   message: GameMessage;
   isOwn: boolean;
@@ -117,6 +224,7 @@ function MessageBubble({
   onDelete: () => void;
   onJumpToParent: () => void;
   onPressAvatar: () => void;
+  onPressMention: (mention: Mention) => void;
 }) {
   const name = message.profiles?.full_name ?? "Player";
   const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
@@ -174,7 +282,17 @@ function MessageBubble({
               ) : (
                 <>
                   {parent && <QuotedPreview parent={parent} isOwn={isOwn} onPress={onJumpToParent} />}
-                  <Text style={{ fontSize: 13.5, lineHeight: 19, color: isOwn ? colors.onPrimary : colors.ink }}>{message.message}</Text>
+                  {message.mentions && message.mentions.length > 0 ? (
+                    <TaggedMessageText
+                      body={message.message}
+                      mentions={message.mentions}
+                      color={isOwn ? colors.onPrimary : colors.ink}
+                      mentionColor={isOwn ? colors.onPrimary : colors.primaryDark}
+                      onPressMention={onPressMention}
+                    />
+                  ) : (
+                    <Text style={{ fontSize: 13.5, lineHeight: 19, color: isOwn ? colors.onPrimary : colors.ink }}>{message.message}</Text>
+                  )}
                 </>
               )}
               <View className="flex-row items-center justify-end" style={{ gap: 8, marginTop: 4 }}>
@@ -212,6 +330,13 @@ export default function GameChatScreen() {
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [seenByTarget, setSeenByTarget] = useState<GameMessage | null>(null);
   const [pollModalOpen, setPollModalOpen] = useState(false);
+  // @tagging: where the cursor is (to find the "@name" being typed), a
+  // one-off cursor move after inserting a tag, and which players/teams were
+  // actually picked from the list. The text box itself stays plain.
+  const [cursor, setCursor] = useState({ start: 0, end: 0 });
+  const [forcedSelection, setForcedSelection] = useState<{ start: number; end: number } | undefined>(undefined);
+  const [confirmedTags, setConfirmedTags] = useState<MentionCandidate[]>([]);
+  const [justInsertedEnd, setJustInsertedEnd] = useState<number | null>(null);
 
   const { data: allMessages, isLoading, error } = useGameMessages(params.gameId);
   const sendMessage = useSendGameMessage(params.gameId);
@@ -222,6 +347,89 @@ export default function GameChatScreen() {
   const qc = useQueryClient();
 
   const messages = (allMessages ?? []).filter((m) => !blockedIds?.has(m.sender_id));
+
+  // Who can be tagged: only people who can actually read this chat (hosts,
+  // joined players, members of approved teams) and those approved teams —
+  // same rule as the chat's own access (game_messages_select_participant).
+  const { data: game } = useGameDetail(params.gameId);
+  const { data: teams } = useTournamentTeams(params.gameId);
+  const localTagOptions = useMemo<TagOption[]>(() => {
+    const out: TagOption[] = [];
+    const seenPlayers = new Set<string>();
+    const addPlayer = (id: string | null | undefined, name: string | null | undefined, avatar: string | null | undefined, subtitle: string) => {
+      if (!id || !name || seenPlayers.has(id)) return;
+      seenPlayers.add(id);
+      out.push({ entityType: "player", entityId: id, displayName: name, subtitle, avatar: avatar ?? null });
+    };
+    for (const t of teams ?? []) {
+      if (t.status !== "APPROVED") continue;
+      const joined = t.tournament_team_members.filter((m) => m.status === "JOINED");
+      const name = soloAwareTeamName(t.name, t.tournament_team_members.map((m) => ({ status: m.status, full_name: m.profiles?.full_name })));
+      out.push({
+        entityType: "team",
+        entityId: t.id,
+        displayName: name,
+        // A one-player team shows by its player's name (as everywhere else),
+        // so name the slot too.
+        subtitle: `${name === t.name ? "Team" : t.name} · ${joined.length} player${joined.length === 1 ? "" : "s"}`,
+        avatar: null,
+      });
+    }
+    for (const t of teams ?? []) {
+      if (t.status !== "APPROVED") continue;
+      for (const m of t.tournament_team_members) {
+        if (m.status !== "JOINED") continue;
+        addPlayer(m.user_id, m.profiles?.full_name, m.profiles?.avatar, `Player · ${t.name}`);
+      }
+    }
+    for (const h of game?.hosts ?? []) addPlayer(h.id, h.full_name, h.avatar, "Host");
+    for (const p of game?.game_players ?? []) {
+      if (p.status !== "JOINED") continue;
+      addPlayer(p.user_id, p.profiles?.full_name, p.profiles?.avatar, "Player");
+    }
+    return out.filter((o) => !(o.entityType === "player" && o.entityId === userId));
+  }, [teams, game, userId]);
+
+  const rawTrigger = findActiveMentionTrigger(draft, cursor.start);
+  const tagMentions = computeMentions(draft, confirmedTags);
+  const cursorInConfirmedTag = !!rawTrigger && tagMentions.some((m) => m.startIndex === rawTrigger.atIndex);
+  const tagTrigger = rawTrigger && (cursor.start === justInsertedEnd || cursorInConfirmedTag) ? null : rawTrigger;
+  const tagQuery = tagTrigger?.query ?? "";
+  const tagOptions = useMemo<TagOption[]>(() => {
+    if (!tagTrigger) return [];
+    const q = tagQuery.trim();
+    const local = q
+      ? rankByQuery(
+          localTagOptions.filter((o) => o.displayName.toLowerCase().includes(q.toLowerCase())),
+          q
+        )
+      : localTagOptions;
+    return local.slice(0, 20);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tagTrigger?.atIndex, tagQuery, localTagOptions]);
+
+  const handleChangeDraft = (next: string) => {
+    setDraft(next);
+    setJustInsertedEnd(null);
+  };
+
+  const handleSelectTag = (option: TagOption) => {
+    if (!tagTrigger) return;
+    const result = insertMention(draft, tagTrigger, cursor.end, option);
+    setDraft(result.text);
+    setCursor({ start: result.cursor, end: result.cursor });
+    setForcedSelection({ start: result.cursor, end: result.cursor });
+    setJustInsertedEnd(result.cursor);
+    setConfirmedTags((prev) => [...prev, { entityType: option.entityType, entityId: option.entityId, displayName: option.displayName }]);
+  };
+
+  const handlePressMention = (mention: Mention) => {
+    if (mention.entityType === "player") {
+      navigation.navigate("PlayerProfile", { userId: mention.entityId });
+    } else if (mention.entityType === "team") {
+      navigation.navigate("TournamentTeamDetail", { gameId: params.gameId, teamId: mention.entityId });
+    }
+  };
   const deleteMessage = useDeleteChatMessage("game", params.gameId);
   const { data: seenBy, isLoading: seenByLoading } = useSeenBy(
     "game",
@@ -284,15 +492,21 @@ export default function GameChatScreen() {
       Alert.alert("Message not sent", "Your message contains language that violates our community guidelines.");
       return;
     }
+    // Worked out against the trimmed text, since trimming shifts positions.
+    const mentions = computeMentions(text, confirmedTags);
+    const tagsBeforeSend = confirmedTags;
     setDraft("");
+    setConfirmedTags([]);
+    setJustInsertedEnd(null);
     const parentId = replyTarget?.id;
     setReplyTarget(null);
     sendMessage.mutate(
-      { senderId: userId, message: text, parentId },
+      { senderId: userId, message: text, parentId, mentions },
       {
         onError: (err) => {
           Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send message."));
           setDraft(text);
+          setConfirmedTags(tagsBeforeSend);
         },
       }
     );
@@ -330,7 +544,9 @@ export default function GameChatScreen() {
       // (pushes the whole column, composer included, up together) on both
       // platforms rather than a height recalculation.
       behavior="padding"
-      keyboardVerticalOffset={insets.top}
+      // Android draws this screen under the status bar already, so an
+      // extra status-bar offset there left a gap above the keyboard.
+      keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
     >
       {/* Decorative sport watermark, behind header + message list */}
       <MaterialCommunityIcons
@@ -351,7 +567,7 @@ export default function GameChatScreen() {
       {/* Header */}
       <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
         <BrandIconButton onPress={() => navigation.goBack()} />
-        <View className="flex-1">
+        <View className="flex-1" style={{ marginLeft: 12 }}>
           <Text className="text-ink font-black" style={{ fontSize: 23 }} numberOfLines={1}>
             {params.isTournament ? "Tournament Chat" : "Game Chat"}
           </Text>
@@ -395,6 +611,7 @@ export default function GameChatScreen() {
               onDelete={() => handleDelete(item)}
               onJumpToParent={() => item.parent_id && handleJumpToParent(item.parent_id)}
               onPressAvatar={() => navigation.navigate("PlayerProfile", { userId: item.sender_id })}
+              onPressMention={handlePressMention}
               onLongPress={() => {
                 if (!userId) return;
                 if (item.sender_id === userId) {
@@ -466,6 +683,9 @@ export default function GameChatScreen() {
         </View>
       )}
 
+      {/* @tag suggestions — players and teams. */}
+      <TagSuggestions options={tagOptions} onSelect={handleSelectTag} />
+
       {/* Composer */}
       <View
         className="flex-row items-center px-3 py-2.5"
@@ -487,8 +707,13 @@ export default function GameChatScreen() {
         </Pressable>
         <TextInput
           value={draft}
-          onChangeText={setDraft}
-          placeholder={`Message the ${memberLabel}...`}
+          onChangeText={handleChangeDraft}
+          onSelectionChange={(e) => {
+            setCursor(e.nativeEvent.selection);
+            setForcedSelection(undefined);
+          }}
+          selection={forcedSelection}
+          placeholder={`Message the ${memberLabel}... (@ to tag)`}
           placeholderTextColor={colors.muted}
           className="flex-1 border border-border rounded-2xl px-4 py-2.5 text-ink"
           style={{ maxHeight: 140, textAlignVertical: "top" }}

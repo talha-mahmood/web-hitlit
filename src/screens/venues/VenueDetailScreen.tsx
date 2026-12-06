@@ -1,3 +1,5 @@
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import PullToRefresh from "../../components/PullToRefresh";
 import { useState } from "react";
 import {
   View,
@@ -10,8 +12,7 @@ import {
   NativeScrollEvent,
   Linking,
   Alert,
-  RefreshControl,
-} from "react-native";
+  } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useRoute, useNavigation, RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -42,7 +43,19 @@ function toWhatsAppUrl(raw: string): string {
   return `https://wa.me/${international}`;
 }
 
+// Venue hours are stored as "HH:MM:SS" (24h) — shown as "6:00 AM".
+function formatOpenTime(value: string | null): string {
+  if (!value) return "";
+  const [hStr, mStr = "00"] = value.split(":");
+  const h = parseInt(hStr, 10);
+  if (Number.isNaN(h)) return value;
+  const suffix = h >= 12 ? "PM" : "AM";
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12}:${mStr.padStart(2, "0")} ${suffix}`;
+}
+
 export default function VenueDetailScreen() {
+  const insets = useSafeAreaInsets();
   const { params } = useRoute<RouteProp<VenueDetailParams, "VenueDetail">>();
   const navigation = useNavigation<VenueDetailNav>();
   const { width } = useWindowDimensions();
@@ -96,10 +109,11 @@ export default function VenueDetailScreen() {
   const amenities = Array.from(new Set(venue.court.flatMap((c) => c.amenities ?? [])));
 
   return (
+    <View className="flex-1 bg-app">
     <ScrollView
       className="flex-1 bg-app"
       showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+      refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
     >
       {/* Brandbook hero: photo (or court illustration), glass back button,
           rating + location chips and the condensed venue name on top. */}
@@ -175,7 +189,7 @@ export default function VenueDetailScreen() {
               </View>
               <View className="flex-1">
                 <Text className="text-ink font-bold" style={{ fontSize: 13.5 }}>Open hours</Text>
-                <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }}>{venue.start_time} – {venue.end_time}</Text>
+                <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }}>{formatOpenTime(venue.start_time)} – {formatOpenTime(venue.end_time)}</Text>
               </View>
             </View>
           )}
@@ -270,5 +284,9 @@ export default function VenueDetailScreen() {
         </View>
       </View>
     </ScrollView>
+      {/* Solid strip behind the status bar, so the hero photo and its chips
+          don't scroll up underneath the clock/battery icons. */}
+      <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top, backgroundColor: "#0B0B14" }} />
+    </View>
   );
 }

@@ -32,6 +32,7 @@ import {
   DURATIONS,
   TOURNAMENT_DURATIONS_DAYS,
   MAX_PLAYERS_OPTIONS,
+  MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL,
   addMinutesWithOverflow,
   addDays,
   diffHours,
@@ -43,6 +44,7 @@ import { pickImages, uploadImage } from "../../lib/upload";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import GradientFill from "../../components/GradientFill";
 import { saveGeneratedVisualAsset } from "../../services/assets/assetGenerator";
+import { isCricketFamily } from "../../lib/api/sports";
 
 type EditRoute = RouteProp<GamesStackParamList, "EditGame">;
 type Nav = NativeStackNavigationProp<GamesStackParamList, "EditGame">;
@@ -181,6 +183,15 @@ function EditGameForm({ game, minPlayers }: { game: GameDetail; minPlayers: numb
     const perTeam = parseInt(playersPerTeam, 10) || 0;
     if (isTournament && (teams < 2 || perTeam < 1)) {
       Alert.alert("Missing Info", "Please enter a number of teams (2+) and players per team.");
+      return;
+    }
+    const editSportName = (game.sports?.name ?? "").toLowerCase();
+    if (
+      isTournament &&
+      (isCricketFamily(game.sports?.name ?? null) || editSportName.includes("football")) &&
+      perTeam > MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL
+    ) {
+      Alert.alert("Too Many Players", `A ${game.sports?.name} team can have at most ${MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL} players.`);
       return;
     }
     if (!isTournament && maxPlayers < minPlayers) {

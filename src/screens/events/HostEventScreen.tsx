@@ -1,3 +1,4 @@
+import { BrandLabel, BrandInputBox } from "../../components/BrandForm";
 import { useState, type ReactNode } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
@@ -13,10 +14,17 @@ import type { CommunityStackParamList } from "../../navigation/CommunityStackNav
 import LocationMapPicker from "../../components/LocationMapPicker";
 import CalendarPickerModal from "../../components/CalendarPickerModal";
 import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
-import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
+import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter, NAME_MAX_LENGTH, TITLE_MAX_LENGTH } from "../../lib/nameValidation";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import type { ImagePickerAsset } from "expo-image-picker";
+import { useQueryClient } from "@tanstack/react-query";
+import CreateImagePickerCard, { uploadCreatedImage } from "../../components/CreateImagePickerCard";
+import { BrandGameTile } from "../../components/BrandSportVisual";
+import { supabase } from "../../lib/supabase";
 import { reverseGeocodeViaNominatim } from "../../lib/locationPicker";
 import { addMinutesWithOverflow, addDays } from "../../lib/gameFormHelpers";
+import PaymentDetailsField, { EntryFeeField } from "../../components/PaymentDetailsField";
+import { EMPTY_PAYMENT_DETAILS, savePaymentDetailsAfterCreate, type PaymentDetailsInput } from "../../lib/api/paymentReceipts";
 
 type Nav = NativeStackNavigationProp<CommunityStackParamList, "HostEvent">;
 
@@ -25,18 +33,13 @@ type Nav = NativeStackNavigationProp<CommunityStackParamList, "HostEvent">;
 // keep those already-stable popups completely untouched.
 
 function FieldLabel({ label, required }: { label: string; required?: boolean }) {
-  return (
-    <Text className="font-semibold mb-2" style={{ color: colors.primary, fontSize: 13, letterSpacing: 0.2 }}>
-      {label}
-      {required && <Text style={{ color: "#EF4444" }}> *</Text>}
-    </Text>
-  );
+  // Same boxed-form label as Create Game / Create Tournament (BrandForm kit).
+  return <BrandLabel required={required}>{label}</BrandLabel>;
 }
 
 function UnderlineRow({ children }: { children: ReactNode }) {
-  return (
-    <View style={{ borderBottomWidth: 1.5, borderBottomColor: colors.border, paddingBottom: 8 }}>{children}</View>
-  );
+  // Rounded input box, matching the rest of the app's forms.
+  return <BrandInputBox>{children}</BrandInputBox>;
 }
 
 function TapField({ value, placeholder, onPress }: { value: string | null; placeholder: string; onPress: () => void }) {
@@ -64,6 +67,8 @@ export default function HostEventScreen() {
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
   const createEvent = useCreateEvent();
+  const queryClient = useQueryClient();
+  const [imageAsset, setImageAsset] = useState<ImagePickerAsset | null>(null);
 
   const [name, setName] = useState("");
   const [eventType, setEventType] = useState("");
@@ -75,6 +80,7 @@ export default function HostEventScreen() {
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [confirmingLocation, setConfirmingLocation] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsInput>(EMPTY_PAYMENT_DETAILS);
 
   const handleConfirmMapLocation = async (lat: number, lng: number) => {
     setConfirmingLocation(true);
@@ -137,8 +143,22 @@ export default function HostEventScreen() {
         dailyHours: null,
       });
 
-      // No icon is auto-generated; it's left null (a plain placeholder
-      // shows instead) until the host picks or generates one from Edit.
+      // Optional custom image — uploaded once the event exists (event-icons
+      // RLS checks the owner via this row). None picked → icon_url stays
+      // null and the generated visual shows. A failed upload doesn't undo
+      // the create.
+      if (imageAsset) {
+        try {
+          const iconUrl = await uploadCreatedImage(imageAsset, "event-icons", event.id);
+          const { error: iconError } = await supabase.from("events").update({ cover_url: iconUrl }).eq("id", event.id);
+          if (iconError) throw new Error(iconError.message);
+          queryClient.invalidateQueries({ queryKey: ["events"] });
+          queryClient.invalidateQueries({ queryKey: ["event", event.id] });
+        } catch (iconErr) {
+          Alert.alert("Image not uploaded", getFriendlyErrorMessage(iconErr, "Your event was created, but the cover image couldn't be uploaded."));
+        }
+      }
+      await savePaymentDetailsAfterCreate("event", event.id, paymentDetails, "event");
       navigation.replace("EventDetail", { eventId: event.id });
     } catch (err) {
       Alert.alert("Error", getFriendlyErrorMessage(err, "Could not create event. Please try again."));
@@ -159,9 +179,17 @@ export default function HostEventScreen() {
       </BrandHeader>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View style={{ marginBottom: 18 }}>
+          <CreateImagePickerCard
+            asset={imageAsset}
+            onChange={setImageAsset}
+            title={name.trim() || "Your Event"}
+            preview={<BrandGameTile id={name.trim() || "new-event"} sport={eventType} size={64} />}
+          />
+        </View>
         <FieldLabel label="Event Name" required />
         <UnderlineRow>
-          <TextInput
+          <TextInput maxLength={TITLE_MAX_LENGTH}
             value={name}
             onChangeText={setName}
             placeholder="e.g. Sunday Sports Fest"
@@ -173,7 +201,7 @@ export default function HostEventScreen() {
         <View style={{ marginTop: 16 }}>
           <FieldLabel label="Event Type" required />
           <UnderlineRow>
-            <TextInput
+            <TextInput maxLength={NAME_MAX_LENGTH}
               value={eventType}
               onChangeText={setEventType}
               placeholder="e.g. Cricket Tournament, Fitness Camp"
@@ -205,6 +233,11 @@ export default function HostEventScreen() {
           </UnderlineRow>
         </View>
 
+        <View style={{ marginTop: 6 }}>
+          <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} compact />
+          <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} compact />
+        </View>
+
         <Pressable
           onPress={handleCreate}
           disabled={submitting}
@@ -227,6 +260,7 @@ export default function HostEventScreen() {
         onClose={() => setStartDatePickerVisible(false)}
         value={startDate}
         title="Select Start Date"
+        minDateIso={todayIso()}
         onConfirm={(iso) => {
           setStartDate(iso);
           if (endDate && endDate < iso) setEndDate(null);

@@ -1,4 +1,5 @@
-import { View, Text, Pressable, FlatList, RefreshControl } from "react-native";
+import PullToRefresh from "../../components/PullToRefresh";
+import { View, Text, Pressable, FlatList } from "react-native";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle } from "../../components/BrandHeaderParts";
 import { brandGroupedRow } from "../../components/BrandForm";
@@ -55,7 +56,7 @@ export default function AdminVenueListScreen() {
         data={venues ?? []}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 40 }}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+        refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
         ListEmptyComponent={
           <View className="items-center" style={{ paddingVertical: 26, paddingHorizontal: 18, borderRadius: 18, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.border }}>
             <View className="items-center justify-center" style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: colors.primaryLight, marginBottom: 10 }}>

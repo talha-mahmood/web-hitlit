@@ -79,3 +79,39 @@ describe("Last Man Stand", () => {
     expect(matchResultSummary("A", "B", firstInnings, secondInnings)).toBe("B won by 1 wicket");
   });
 });
+
+describe("Bonus (penalty) runs", () => {
+  it("keeps the selected bowler when bonus runs come before the first ball", () => {
+    let state = createInitialInningsState("A", 5, 11, "P1", "P2");
+    expect(state.currentBowler).toBeNull();
+    state = applyBall(state, ball({ seq: 1, extraType: "PENALTY", runsBatted: 0, extraRuns: 4 }));
+    expect(state.runs).toBe(4);
+    expect(state.extras.penalty).toBe(4);
+    expect(state.currentBowler).toBe("B1");
+    // Still not a delivery: no balls, no bowler stats.
+    expect(state.legalBalls).toBe(0);
+    expect(state.bowlingStats.B1).toBeUndefined();
+    // A second bonus keeps the same bowler; the next real ball works normally.
+    state = applyBall(state, ball({ seq: 2, extraType: "PENALTY", runsBatted: 0, extraRuns: 2 }));
+    expect(state.currentBowler).toBe("B1");
+    state = applyBall(state, ball({ seq: 3, runsBatted: 1 }));
+    expect(state.runs).toBe(7);
+    expect(state.legalBalls).toBe(1);
+  });
+
+  it("keeps the next over's bowler when bonus runs come right after an over", () => {
+    let state = createInitialInningsState("A", 5, 11, "P1", "P2");
+    for (let i = 1; i <= 6; i++) state = applyBall(state, ball({ seq: i, runsBatted: 0 }));
+    expect(state.currentBowler).toBeNull();
+    state = applyBall(state, ball({ seq: 7, extraType: "PENALTY", runsBatted: 0, extraRuns: 5, bowlerName: "B2" }));
+    expect(state.currentBowler).toBe("B2");
+    expect(state.previousOverBowler).toBe("B1");
+  });
+
+  it("does not replace a bowler who is already bowling", () => {
+    let state = createInitialInningsState("A", 5, 11, "P1", "P2");
+    state = applyBall(state, ball({ seq: 1, runsBatted: 1 }));
+    state = applyBall(state, ball({ seq: 2, extraType: "PENALTY", runsBatted: 0, extraRuns: 5, bowlerName: "B9" }));
+    expect(state.currentBowler).toBe("B1");
+  });
+});

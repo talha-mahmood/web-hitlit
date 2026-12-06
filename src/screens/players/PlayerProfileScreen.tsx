@@ -1,7 +1,9 @@
+import { BrandButton } from "../../components/BrandForm";
+import PullToRefresh from "../../components/PullToRefresh";
 import { useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
-import { View, Text, ScrollView, ActivityIndicator, Pressable, RefreshControl, Alert } from "react-native";
+import { View, Text, ScrollView, ActivityIndicator, Pressable, Alert } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -9,7 +11,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { usePlayerPublicProfile } from "../../hooks/usePlayers";
-import { useFollowState, useToggleFollow } from "../../hooks/usePlayerFollows";
+import { useFollowState, useToggleFollow, useFollowingList } from "../../hooks/usePlayerFollows";
 import { useBlockUser, useBlockedUserIds, useReportMessage } from "../../hooks/useModeration";
 import {
   useFriendStatus,
@@ -57,6 +59,7 @@ import {
   addImportedToBreakdown,
 } from "../../hooks/useImportedCricketStats";
 import type { HomeStackParamList } from "../../navigation/HomeStackNavigator";
+import { OnDarkBannerContext } from "../../lib/fontPolyfill";
 
 export type ProfileTab = "profile" | "overview" | "statistics" | "matches" | "teams" | "tournaments" | "clubs" | "insights" | "compare";
 
@@ -99,13 +102,15 @@ function ProfileTabBar({
 // Shown on any non-"profile" tab while "All Sports" is selected (or the
 // selected sport has no scorecard module) — the tabs are always visible
 // now, so this tells the viewer what to do instead of a blank tab.
-function SelectSportPrompt() {
+function SelectSportPrompt({ onPickSport }: { onPickSport: () => void }) {
   return (
     <View className="items-center" style={{ paddingTop: 48, paddingHorizontal: 24 }}>
       <Ionicons name="stats-chart-outline" size={32} color={colors.border} />
       <Text className="text-center mt-3" style={{ color: colors.muted, fontSize: 13 }}>
         Select a specific sport to show results
       </Text>
+      {/* Opens the same sport picker as the header's "All Sports" pill. */}
+      <BrandButton small label="All Sports" icon="options-outline" onPress={onPickSport} style={{ marginTop: 16 }} />
     </View>
   );
 }
@@ -126,6 +131,9 @@ export default function PlayerProfileScreen() {
   const { data: allSportsProfile } = usePlayerPublicProfile(route.params.userId);
   const { data: followState } = useFollowState(viewerId, route.params.userId);
   const toggleFollow = useToggleFollow(route.params.userId, viewerId);
+  // Players, teams and clubs this player follows — the "Following" button.
+  const { data: following } = useFollowingList(route.params.userId);
+  const followingCount = (following?.players.length ?? 0) + (following?.teams.length ?? 0) + (following?.clubs.length ?? 0);
   const reportMessage = useReportMessage();
   const blockUser = useBlockUser(viewerId);
   const { data: blockedIds } = useBlockedUserIds(viewerId);
@@ -364,7 +372,7 @@ export default function PlayerProfileScreen() {
                     <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 26, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 2 }} numberOfLines={1}>
                       {player?.fullName ?? "Player"}
                     </Text>
-                    <Text className="text-xs mt-1" style={{ color: "rgba(255,255,255,0.75)" }}>Play Together, Stay Active</Text>
+                    <Text className="text-xs mt-1" style={{ color: "rgba(255,255,255,0.75)" }}>Play Together, Stay Connected</Text>
                   </View>
                 </View>
           </View>
@@ -437,6 +445,9 @@ export default function PlayerProfileScreen() {
               disabled={toggleFollow.isPending || !viewerId}
             >
               {followState?.isFollowing ? (
+                // Light pill inside the dark header: keep its ink text dark
+                // (the banner otherwise lifts dark text to white).
+                <OnDarkBannerContext.Provider value={false}>
                 <View
                   className="flex-row items-center rounded-full px-3 py-1.5"
                   style={{ gap: 5, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface }}
@@ -450,6 +461,7 @@ export default function PlayerProfileScreen() {
                     </>
                   )}
                 </View>
+                </OnDarkBannerContext.Provider>
               ) : (
                 <GradientFill className="flex-row items-center rounded-full px-3 py-1.5" style={{ gap: 5 }}>
                   {toggleFollow.isPending ? (
@@ -464,6 +476,24 @@ export default function PlayerProfileScreen() {
               )}
             </Pressable>
           )}
+          <Pressable
+            onPress={() => navigation.navigate("FollowingList", { userId: route.params.userId, name: player?.fullName ?? undefined })}
+            accessibilityRole="button"
+            accessibilityLabel="See who this player follows"
+          >
+            {/* Light pill inside the dark header — keep its text dark. */}
+            <OnDarkBannerContext.Provider value={false}>
+            <View
+              className="flex-row items-center rounded-full px-3 py-1.5"
+              style={{ gap: 5, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface }}
+            >
+              <Ionicons name="heart-outline" size={14} color={colors.ink} />
+              <Text className="text-xs font-bold" style={{ color: colors.ink }}>
+                {followingCount} Following
+              </Text>
+            </View>
+            </OnDarkBannerContext.Provider>
+          </Pressable>
         </View>
         {!isLoading && player ? (
           <ProfileTabBar
@@ -517,7 +547,7 @@ export default function PlayerProfileScreen() {
             style={{ backgroundColor: colors.background }}
             contentContainerStyle={{ paddingBottom: 40 }}
             showsVerticalScrollIndicator={false}
-            refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+            refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
           >
             {/* Gradient hero — same dark-green treatment Tournament's own
                 Home tab uses, shown only on the Player Profile tab (full
@@ -555,7 +585,7 @@ export default function PlayerProfileScreen() {
                 // "All Sports" (or a sport with no scorecard module) — the
                 // tabs are always shown now, so this tells the viewer what
                 // to do instead of rendering a blank tab.
-                <SelectSportPrompt />
+                <SelectSportPrompt onPickSport={() => setSportSheetOpen(true)} />
               ) : (
                 // "Player Profile" tab (the default).
                 <PlayerStatCards

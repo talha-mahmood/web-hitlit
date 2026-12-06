@@ -1,4 +1,5 @@
-import { View, Text, FlatList, ScrollView, Pressable, ActivityIndicator, RefreshControl, Alert } from "react-native";
+import PullToRefresh from "../../components/PullToRefresh";
+import { View, Text, FlatList, ScrollView, Pressable, ActivityIndicator, Alert } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
@@ -12,23 +13,22 @@ import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useState, useEffect } from "react";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useSquads, useJoinSquad } from "../../hooks/useSquads";
+import { useSquads, useJoinSquad, useLeaveSquad } from "../../hooks/useSquads";
 import { useSports } from "../../hooks/useSports";
 import { useDeviceLocation } from "../../hooks/useDeviceLocation";
 import { distanceKm } from "../../lib/distance";
 import FieldInput from "../../components/FieldInput";
-import SelectSportModal from "../../components/SelectSportModal";
+import SelectSportModal, { OTHER_SPORT_FILTER } from "../../components/SelectSportModal";
 import SelectDistanceModal from "../../components/SelectDistanceModal";
 import SelectLocationModal from "../../components/SelectLocationModal";
 import SelectGroupTypeModal from "../../components/SelectGroupTypeModal";
-import JoinRequestModal from "../../components/JoinRequestModal";
 import Bouncy from "../../components/Bouncy";
 import AvatarStack from "../../components/AvatarStack";
 import { colors, cardShadow, primaryButtonShadow, LIST_CARD_MIN_HEIGHT } from "../../constants/theme";
 import GradientFill from "../../components/GradientFill";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import type { SquadsStackParamList } from "../../navigation/SquadsStackNavigator";
-import type { SquadListItem, SquadGroupType } from "../../lib/api/squads";
+import { hasSquadEnded, type SquadListItem, type SquadGroupType } from "../../lib/api/squads";
 import type { Database } from "../../types/database.types";
 import { useAuthStore } from "../../store/authStore";
 import { useProfileStore } from "../../store/profileStore";
@@ -37,6 +37,8 @@ import { getSportImage } from "../../lib/sportImages";
 import { getSportIcon } from "../../lib/sportIcons";
 import { matchesLocationQuery } from "../../lib/locationFilter";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { useIncrementalList } from "../../hooks/useIncrementalList";
+import ListLoadingFooter from "../../components/ListLoadingFooter";
 
 type Nav = NativeStackNavigationProp<SquadsStackParamList, "SquadsList">;
 
@@ -51,6 +53,7 @@ function SquadCard({
   squad,
   onPress,
   onJoinPress,
+  onCancelRequestPress,
   currentUserId,
   myGender,
   index,
@@ -58,6 +61,8 @@ function SquadCard({
   squad: SquadListItem;
   onPress: () => void;
   onJoinPress: () => void;
+  // Withdraws the user's own pending join request.
+  onCancelRequestPress: () => void;
   currentUserId?: string;
   myGender?: string | null;
   index: number;
@@ -67,6 +72,8 @@ function SquadCard({
   // Owner-closed via "Block New Join Requests" on the squad's own page —
   // shown and treated exactly like being full.
   const isClosedToJoins = isFull || squad.join_requests_blocked;
+  // A training camp past its last day can no longer be joined.
+  const hasEnded = hasSquadEnded(squad.start_date, squad.end_date, squad.end_time);
   const isMySquad = squad.squad_owner_id === currentUserId;
   // A squad owner auto-joins their own squad as captain, so hasJoined
   // already covers them too — no separate "My Squad" badge needed, same as
@@ -109,23 +116,32 @@ function SquadCard({
               {squad.name}
             </Text>
             <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
-              {squad.group_type === "team" ? "Team" : squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Squad"}{squad.sports ? ` · ${squad.sports.name}` : ""} · {active.length}{!!squad.max_players ? `/${squad.max_players}` : ""}
+              {squad.group_type === "team" ? "Team" : squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Squad"}{squad.sports ? ` · ${squad.sports.name}` : squad.custom_sport_name ? ` · ${squad.custom_sport_name}` : ""} · {active.length}{!!squad.max_players ? `/${squad.max_players}` : ""} {active.length === 1 && !squad.max_players ? "member" : "members"}
             </Text>
             <View className="flex-row" style={{ marginTop: 8 }}>
-              {isClosedToJoins && !hasJoined ? (
+              {hasEnded ? (
+                <BrandPill label="Ended" kind="mute" />
+              ) : isClosedToJoins && !hasJoined ? (
                 <BrandPill label="Full" kind="mute" />
               ) : !isMySquad && isGenderRestricted ? (
                 <BrandPill label={squad.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
               ) : (
-                <Bouncy onPress={hasJoined || isMySquad ? undefined : onJoinPress} scaleTo={0.94}>
-                  {hasJoined || isMySquad ? (
-                    <BrandPill label="Joined" kind="soft" />
-                  ) : hasRequested ? (
+                hasRequested && !hasJoined && !isMySquad ? (
+                  <View className="flex-row" style={{ gap: 6 }}>
                     <BrandPill label="Requested" kind="mute" />
-                  ) : (
-                    <BrandPill label="Join" kind="soft" />
-                  )}
-                </Bouncy>
+                    <Bouncy onPress={onCancelRequestPress} scaleTo={0.94}>
+                      <BrandPill label="Cancel" kind="line" />
+                    </Bouncy>
+                  </View>
+                ) : (
+                  <Bouncy onPress={hasJoined || isMySquad ? undefined : onJoinPress} scaleTo={0.94}>
+                    {hasJoined || isMySquad ? (
+                      <BrandPill label="Joined" kind="soft" />
+                    ) : (
+                      <BrandPill label="Join" kind="pri" />
+                    )}
+                  </Bouncy>
+                )
               )}
             </View>
           </View>
@@ -184,11 +200,15 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
   const { data: sports } = useSports();
   const { data: squadsData, isLoading, isRefetching, refetch } = useSquads({
     search: debouncedSearch || undefined,
-    sportId: selectedSportId,
+    sportId: selectedSportId === OTHER_SPORT_FILTER ? undefined : selectedSportId,
   });
-  const locationFiltered = locationTags.length > 0
-    ? (squadsData ?? []).filter((s) => matchesLocationQuery([s.location], locationTags))
+  // "Other" = clubs whose sport was typed in by hand (no sport_id).
+  const sportScoped = selectedSportId === OTHER_SPORT_FILTER
+    ? (squadsData ?? []).filter((s) => !s.sport_id && !!s.custom_sport_name)
     : squadsData;
+  const locationFiltered = locationTags.length > 0
+    ? (sportScoped ?? []).filter((s) => matchesLocationQuery([s.location], locationTags))
+    : sportScoped;
   const myScoped = myOnly
     ? (locationFiltered ?? []).filter(
         (s) =>
@@ -216,22 +236,36 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
 
   // Join-request modal is a single shared instance (not one per card) —
   // this tracks which squad (if any) it's currently open for.
-  const [joinTargetSquad, setJoinTargetSquad] = useState<SquadListItem | null>(null);
   const joinSquad = useJoinSquad();
-  const handleSubmitJoinRequest = (
-    skillLevel: Database["public"]["Enums"]["skill_level_type"],
-    location: string
-  ) => {
-    if (!userId || !joinTargetSquad) return;
-    joinSquad.mutate(
-      { squadId: joinTargetSquad.id, userId, skillLevel, location },
+  const leaveSquad = useLeaveSquad();
+  const handleCancelRequest = (squad: SquadListItem) => {
+    if (!userId) return;
+    Alert.alert("Cancel Request", `Withdraw your request to join "${squad.name}"?`, [
+      { text: "Keep Request", style: "cancel" },
       {
-        onSuccess: () => setJoinTargetSquad(null),
+        text: "Withdraw",
+        style: "destructive",
+        onPress: () =>
+          leaveSquad.mutate(
+            { squadId: squad.id, userId },
+            { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not withdraw. Try again.")) }
+          ),
+      },
+    ]);
+  };
+  // "Join" sends the request straight away — no extra sheet.
+  const handleSubmitJoinRequest = (target: SquadListItem) => {
+    if (!userId || joinSquad.isPending) return;
+    joinSquad.mutate(
+      { squadId: target.id, userId, skillLevel: null, location: "" },
+      {
         onError: (err) =>
           Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")),
       }
     );
   };
+
+  const listPage = useIncrementalList(squads ?? []);
 
   return (
     <View className="flex-1 bg-app">
@@ -376,6 +410,7 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
         onClose={() => setSportSheetOpen(false)}
         sports={sports ?? []}
         selectedSportId={selectedSportId}
+        showOther={lockedGroupType === "club" || !lockedGroupType}
         onApply={(id) => {
           setSelectedSportId(id);
           setSportSheetOpen(false);
@@ -389,10 +424,14 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
         </View>
       ) : (
         <FlatList
-          data={squads ?? []}
+          data={listPage.visible}
+          // Cards appear 10 at a time as the list is scrolled.
+          onEndReached={listPage.loadMore}
+          onEndReachedThreshold={0.6}
+          ListFooterComponent={<ListLoadingFooter visible={listPage.hasMore} />}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 20, paddingTop: 4, gap: 8 }}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+          refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
           ListEmptyComponent={
             debouncedSearch || locationTags.length > 0 || selectedSportId || myOnly || distanceKmFilter != null || groupTypeFilters.length > 0 ? (
               <View className="items-center mt-16" style={{ gap: 12 }}>
@@ -434,20 +473,13 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
               myGender={myGender}
               index={index}
               onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
-              onJoinPress={() => setJoinTargetSquad(item)}
+              onJoinPress={() => handleSubmitJoinRequest(item)}
+              onCancelRequestPress={() => handleCancelRequest(item)}
             />
           )}
         />
       )}
 
-      <JoinRequestModal
-        visible={!!joinTargetSquad}
-        onClose={() => setJoinTargetSquad(null)}
-        onSubmit={handleSubmitJoinRequest}
-        submitting={joinSquad.isPending}
-        title="Request to Join"
-        subtitle={`The ${joinTargetSquad ? GROUP_TYPE_LABELS[joinTargetSquad.group_type as SquadGroupType].toLowerCase() : "group"} captain will see this and can approve or reject your request.`}
-      />
     </View>
   );
 }

@@ -1,7 +1,9 @@
+import { BrandButton } from "../../components/BrandForm";
+import PullToRefresh from "../../components/PullToRefresh";
 import { useCallback, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
-import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal, Alert, BackHandler, RefreshControl } from "react-native";
+import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal, Alert, BackHandler } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useIsFocused, useNavigation, type CompositeNavigationProp } from "@react-navigation/native";
@@ -16,7 +18,7 @@ import { useProfileStore } from "../../store/profileStore";
 import { useAuthStore } from "../../store/authStore";
 import { useProfileStats } from "../../hooks/useProfileStats";
 import { usePlayerPublicProfile } from "../../hooks/usePlayers";
-import { useFollowState } from "../../hooks/usePlayerFollows";
+import { useFollowState, useFollowingList } from "../../hooks/usePlayerFollows";
 import { useFriendsList } from "../../hooks/useFriends";
 import { computeRating, computeRankingRating, getRatingTierInfo } from "../../lib/playerRating";
 import PlayerStatCards from "../../components/PlayerStatCards";
@@ -173,13 +175,15 @@ function ProfileTabBar({
 // Shown on any non-"profile" tab while "All Sports" is selected (or the
 // selected sport has no scorecard module) — the tabs are always visible
 // now, so this tells the viewer what to do instead of a blank tab.
-function SelectSportPrompt() {
+function SelectSportPrompt({ onPickSport }: { onPickSport: () => void }) {
   return (
     <View className="items-center" style={{ paddingTop: 48, paddingHorizontal: 24 }}>
       <Ionicons name="stats-chart-outline" size={32} color={colors.border} />
       <Text className="text-center mt-3" style={{ color: colors.muted, fontSize: 13 }}>
         Select a specific sport to show results
       </Text>
+      {/* Opens the same sport picker as the header's "All Sports" pill. */}
+      <BrandButton small label="All Sports" icon="options-outline" onPress={onPickSport} style={{ marginTop: 16 }} />
     </View>
   );
 }
@@ -228,6 +232,8 @@ export default function ProfileScreen() {
   const importedForFilter = importedTotalsForFilter(importedBySport, filterSportId);
   const sportsPlayed = addImportedToBreakdown(allSportsProfile?.sportBreakdown ?? [], importedBySport, allSports);
   const { data: followState } = useFollowState(userId, userId);
+  const { data: following } = useFollowingList(userId);
+  const followingCount = (following?.players.length ?? 0) + (following?.teams.length ?? 0) + (following?.clubs.length ?? 0);
   const { data: friends } = useFriendsList(userId);
   // Same tab-set resolution PlayerProfileScreen uses when viewing someone
   // else's profile — the Overview/Statistics/etc. tabs show real content
@@ -290,7 +296,7 @@ export default function ProfileScreen() {
 
   async function handleChangeAvatar() {
     if (!userId) return;
-    const assets = await pickImages({ allowsEditing: true, aspect: [1, 1] });
+    const assets = await pickImages();
     if (assets.length === 0) return;
 
     setUploadingAvatar(true);
@@ -417,6 +423,18 @@ export default function ProfileScreen() {
                   </Text>
                   <Ionicons name="chevron-forward" size={10} color="rgba(255,255,255,0.75)" />
                 </Pressable>
+                {!!userId && (
+                  <Pressable
+                    onPress={() => navigation.navigate("FollowingList", { userId, name: profile?.full_name ?? undefined })}
+                    className="flex-row items-center mt-1"
+                    style={{ gap: 4 }}
+                    hitSlop={6}
+                  >
+                    <Ionicons name="heart-outline" size={10} color="rgba(255,255,255,0.75)" />
+                    <Text style={{ fontSize: 10, color: "rgba(255,255,255,0.75)" }}>{followingCount} following</Text>
+                    <Ionicons name="chevron-forward" size={10} color="rgba(255,255,255,0.75)" />
+                  </Pressable>
+                )}
               </View>
             </View>
             </View>
@@ -443,7 +461,7 @@ export default function ProfileScreen() {
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={{ paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+        refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
       >
       {/* Gradient hero — same dark-green treatment Tournament's own Home
           tab uses, shown only on the Player Profile tab (full player info);
@@ -481,7 +499,7 @@ export default function ProfileScreen() {
           // "All Sports" (or a sport with no scorecard module) — the tabs
           // are always shown now, so this tells the viewer what to do
           // instead of rendering a blank tab.
-          <SelectSportPrompt />
+          <SelectSportPrompt onPickSport={() => setSportSheetOpen(true)} />
         ) : (
           <PlayerStatCards
             data={{

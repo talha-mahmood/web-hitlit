@@ -29,6 +29,7 @@ import TeamChallengeDetailsScreen from "../screens/squads/TeamChallengeDetailsSc
 import TeamFixtureDetailsScreen from "../screens/squads/TeamFixtureDetailsScreen";
 import PlayersDashboardScreen from "../screens/players/PlayersDashboardScreen";
 import PlayerProfileScreen from "../screens/players/PlayerProfileScreen";
+import FollowingListScreen from "../screens/players/FollowingListScreen";
 import ManualScoreScreen from "../screens/scorecard/ManualScoreScreen";
 import NewMatchScreen from "../screens/scorecard/NewMatchScreen";
 import LiveScoringScreen from "../screens/scorecard/LiveScoringScreen";
@@ -69,19 +70,23 @@ export type HomeStackParamList = {
   // highlights the Games tab icon. These reuse the exact same screens as the
   // Games tab; only the route name's parent stack differs.
   GamesList:
-    | { sportId?: string; gameType?: Database["public"]["Enums"]["game_type_type"] }
+    // openCreate: set (to a fresh timestamp) by the tab bar's Create (+) menu
+    // to open this screen's own Create Game / Create Tournament pop-up.
+    | { sportId?: string; gameType?: Database["public"]["Enums"]["game_type_type"]; openCreate?: number }
     | undefined;
   CreateGame: { gameType?: Database["public"]["Enums"]["game_type_type"] } | undefined;
   GameDetail: { gameId: string };
   GameChat: { gameId: string; gameTitle?: string; isTournament?: boolean };
   TeamChat: { teamId: string; teamName?: string };
   EditGame: { gameId: string };
-  TournamentMatches: { gameId: string };
+  // teamInviteId: open on the Join tab with that team-slot invite's popup.
+  TournamentMatches: { gameId: string; teamInviteId?: string; initialTab?: "JOIN" };
   TournamentTeamDetail: { gameId: string; teamId: string };
   AddTeam: AddTeamParams;
   PlayersDashboard: undefined;
   // sportId/sportName: set when opened from Top Players with a sport filter on.
   PlayerProfile: { userId: string; sportId?: string; sportName?: string };
+  FollowingList: { userId: string; name?: string };
   DirectChat: { friendshipId: string; otherUserId?: string; otherUserName?: string };
   ManualScore: ManualScoreParams;
   NewMatch: { prefill?: ScorecardPrefill; teamFixture?: TeamFixturePrefill } | undefined;
@@ -148,6 +153,7 @@ export default function HomeStackNavigator() {
       <Stack.Screen name="AddTeam" component={AddTeamScreen} />
       <Stack.Screen name="PlayersDashboard" component={PlayersDashboardScreen} />
       <Stack.Screen name="PlayerProfile" component={PlayerProfileScreen} />
+      <Stack.Screen name="FollowingList" component={FollowingListScreen} />
       <Stack.Screen name="DirectChat" component={DirectChatScreen} />
       <Stack.Screen name="ManualScore" component={ManualScoreScreen} />
       <Stack.Screen name="NewMatch" component={NewMatchScreen} />

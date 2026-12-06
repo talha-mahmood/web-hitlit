@@ -1,7 +1,8 @@
+import PullToRefresh from "../../components/PullToRefresh";
 import { useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
-import { View, Text, Pressable, Alert, ActivityIndicator, ScrollView, RefreshControl, Modal, TextInput, KeyboardAvoidingView } from "react-native";
+import { View, Text, Pressable, Alert, ActivityIndicator, ScrollView, Modal, TextInput, KeyboardAvoidingView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -23,6 +24,7 @@ import {
 } from "../../hooks/useTournamentMatches";
 import { useTournamentPools, useAssignTeamToPool, useRemoveTeamFromPool, useCreatePool } from "../../hooks/useTournamentPools";
 import { useSetTeamManualStatus } from "../../hooks/useTournamentTeams";
+import { canHostDeleteGame } from "../../lib/gameDeletion";
 import type { ManualTeamStatus } from "../../lib/api/tournamentTeams";
 import FieldInput from "../../components/FieldInput";
 import { SectionLabel } from "../../components/GameFormControls";
@@ -45,6 +47,7 @@ import type { TournamentPool } from "../../lib/api/tournamentPools";
 import GradientFill from "../../components/GradientFill";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { SHORT_NAME_MAX_LENGTH } from "../../lib/nameValidation";
 import {
   computeFixtures,
   computeStandings,
@@ -1896,7 +1899,7 @@ function ManualMatchesPanel({
               );
             })}
           </ScrollView>
-          <FieldInput
+          <FieldInput maxLength={SHORT_NAME_MAX_LENGTH}
             value={newStageName}
             onChangeText={setNewStageName}
             placeholder="Or type a custom stage name"
@@ -2992,13 +2995,16 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
   const hasEndedForSetup = new Date(`${game.end_date ?? game.game_date}T${game.end_time}+05:00`).getTime() < Date.now();
   const isOpenForSetup = (game.status === "OPEN" || game.status === "FULL") && !hasEndedForSetup;
   const showBookVenue = !!game.venue_id || !!game.custom_venue_name;
-  const showSetup = isHost && isOpenForSetup && (showBookVenue || !isVenueBooked);
+  // Delete stays available until scoring starts on any match — not tied to
+  // whether the venue was booked.
+  const canDelete = isHost && matches !== undefined && canHostDeleteGame(game.status, matches);
+  const showSetup = (isHost && isOpenForSetup && showBookVenue) || canDelete;
 
   const handleCancelTournament = () => {
-    Alert.alert("Cancel Tournament", "This will cancel the tournament for all players. This cannot be undone.", [
+    Alert.alert("Delete Tournament", "This will delete the tournament for all players. This cannot be undone.", [
       { text: "Keep", style: "cancel" },
       {
-        text: "Cancel Tournament",
+        text: "Delete Tournament",
         style: "destructive",
         onPress: () => cancelGame.mutate(game.id, { onSuccess: () => navigation.goBack(), onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not cancel.")) }),
       },
@@ -3291,7 +3297,7 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
 
       <ScrollView
         contentContainerStyle={{ paddingBottom: 40 }}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
+        refreshControl={<PullToRefresh refreshing={isRefreshing} onRefresh={handleRefresh} />}
       >
         {showSetup && (
           <View className="mx-4 mt-4">
@@ -3300,7 +3306,7 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
                 <ActivityIndicator color={colors.primary} />
               ) : (
                 <View className="flex-row" style={{ gap: 12 }}>
-                  {showBookVenue && (
+                  {isOpenForSetup && showBookVenue && (
                     <Pressable
                       onPress={() => {
                         if (isVenueBooked) return;
@@ -3316,14 +3322,14 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
                       </Text>
                     </Pressable>
                   )}
-                  {!isVenueBooked && (
+                  {canDelete && (
                     <Pressable
                       onPress={handleCancelTournament}
                       className="flex-1 flex-row items-center justify-center rounded-full py-3"
                       style={{ gap: 6, borderWidth: 1.5, borderColor: colors.danger }}
                     >
                       <Ionicons name="trash-outline" size={16} color={colors.danger} />
-                      <Text className="font-bold text-sm" style={{ color: colors.danger }}>Cancel Tournament</Text>
+                      <Text className="font-bold text-sm" style={{ color: colors.danger }}>Delete Tournament</Text>
                     </Pressable>
                   )}
                 </View>
@@ -3466,6 +3472,7 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
         initialVenueName={scheduleModalMatch?.venue_name ?? null}
         onConfirm={handleConfirmSchedule}
         submitting={updateMatchSchedule.isPending}
+        sportId={game?.sports?.id ?? null}
       />
     </View>
   );

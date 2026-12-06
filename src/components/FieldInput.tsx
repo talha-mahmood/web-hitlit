@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import { View, TextInput } from "react-native";
+import SafeTextInput from "./SafeTextInput";
 import { colors } from "../constants/theme";
 
 // Shared "appealing" text field: rounded, a soft border, and a green
@@ -49,7 +50,7 @@ export default function FieldInput({
       ]}
     >
       {left}
-      <TextInput
+      <SafeTextInput
         {...props}
         multiline={multiline}
         onFocus={(e) => {

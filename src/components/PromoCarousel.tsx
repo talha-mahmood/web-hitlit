@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
   View,
@@ -13,6 +14,7 @@ import {
 import Image from "./images/OptimizedImage";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { SunsetBackdrop } from "./GradientFill";
 import { colors } from "../constants/theme";
 import { OnDarkBannerContext } from "../lib/fontPolyfill";
 
@@ -36,6 +38,9 @@ export type PromoSlide = {
   // Brand card extras (brandbook Home): the sport cut-out tilted in the
   // bottom-right corner, the title/subtitle colour and the CTA chip colours.
   art?: ImageSourcePropType;
+  // Drawn icon matching the banner's text (Community-card style) — shown
+  // on the right instead of `art` / the faint Ionicon.
+  artIcon?: (size: number) => ReactNode;
   textColor?: string;
   ctaBg?: string;
   ctaTextColor?: string;
@@ -94,7 +99,14 @@ function PromoCard({ slide, width }: { slide: PromoSlide; width: number }) {
               }}
             />
           ))}
-          {slide.art ? (
+          {slide.artIcon ? (
+            <View
+              pointerEvents="none"
+              style={{ position: "absolute", right: 16, top: (CARD_HEIGHT - 96) / 2, transform: [{ rotate: "-8deg" }], shadowColor: "#000", shadowOpacity: 0.28, shadowRadius: 7, shadowOffset: { width: 0, height: 8 } }}
+            >
+              {slide.artIcon(96)}
+            </View>
+          ) : slide.art ? (
             <Image
               source={slide.art}
               resizeMode="contain"
@@ -134,6 +146,8 @@ function PromoCard({ slide, width }: { slide: PromoSlide; width: number }) {
               className="flex-row items-center self-start"
               style={{ height: 30, paddingHorizontal: 12, borderRadius: 10, backgroundColor: ctaBg, gap: 6 }}
             >
+              {/* An orange CTA uses the Sunset gradient, like every other orange button. */}
+              {ctaBg.toUpperCase() === "#FF5A1F" ? <SunsetBackdrop radius={10} /> : null}
               <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14, letterSpacing: 0.8, textTransform: "uppercase", color: ctaTextColor }}>
                 {slide.cta}
               </Text>

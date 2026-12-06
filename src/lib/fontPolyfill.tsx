@@ -29,8 +29,8 @@
 //
 // Must be imported once, before anything renders (top of App.tsx). The font
 // files themselves are loaded by useFonts in App.tsx (see BRAND_FONTS).
-import { createContext, forwardRef, useContext } from "react";
-import { StyleSheet, type TextInputProps, type TextProps } from "react-native";
+import { Children, cloneElement, createContext, forwardRef, useContext, type ReactNode } from "react";
+import { StyleSheet, View, type TextInputProps, type TextProps } from "react-native";
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const RN = require("react-native");
@@ -211,7 +211,16 @@ function resolveStyle(
         out.fontFamily = weight >= 900 ? "BarlowCondensed-BlackItalic" : "BarlowCondensed-ExtraBoldItalic";
         out.fontWeight = "normal";
         out.fontSize = scaled;
-        if (typeof flat.lineHeight === "number") out.lineHeight = Math.max(flat.lineHeight, Math.round(scaled * 1.08));
+        // No lineHeight on the italic display face. A lineHeight makes Android
+        // lay the label out with its full StaticLayout path, and on Android
+        // 15+ React Native sizes that by the glyphs' visual bounds — the
+        // slanted last letter overhangs the measured box by a pixel, so the
+        // whole last word wraps onto a clipped second line ("SIGN IN WITH
+        // GOOGLE" → "SIGN IN WITH", "USE THIS LOCATION" → "USE THIS").
+        // Without one, a single-line label takes the "boring" one-line path
+        // and is drawn exactly as measured. Clears any lineHeight a text-*
+        // size class supplied; the font's own line height is about the same.
+        out.lineHeight = undefined;
         out.textTransform = "uppercase";
         out.letterSpacing = 0.2;
         out.fontStyle = "normal";
@@ -227,11 +236,242 @@ function resolveStyle(
 const RNText = RN.Text;
 const RNTextInput = RN.TextInput;
 
-const BrandText = forwardRef<unknown, TextProps & { className?: string }>(function BrandText(props, ref) {
+// Upper-casing is done on the string itself rather than via the
+// `textTransform: "uppercase"` style: Android measures a Text's width from
+// the *un-transformed* string, so with a wide condensed-italic face the
+// upper-cased label comes out wider than measured and its last word gets
+// dropped ("SIGN IN WITH GOOGLE" rendered as "SIGN IN WITH"). Pre-upper-
+// cased text is measured exactly as drawn. Nested Texts inherit the
+// transform through UppercaseContext, as they would via textTransform.
+const UppercaseContext = createContext(false);
+
+function upperChildren(children: ReactNode): ReactNode {
+  if (typeof children === "string") return children.toUpperCase();
+  if (Array.isArray(children)) return children.map((c) => (typeof c === "string" ? c.toUpperCase() : c));
+  return children;
+}
+
+// ── Orange text → Blaze Sunset gradient ─────────────────────────────────
+// Brandbook rule: every orange (Blaze) text is filled with the Blaze Sunset
+// gradient — the same gradient as the cards and buttons. React Native can't
+// fill text with a gradient, so an orange Text is drawn as usual and a
+// gradient, masked to the glyphs of the orange parts only, is laid over it
+// (@react-native-masked-view/masked-view). Works for a whole orange Text and
+// for orange words nested inside other text.
+//
+// The masked view is a native module: on a build that doesn't include it yet,
+// everything renders exactly as before (solid Blaze) — nothing is wrapped.
+// Turned off: orange text shows in solid Blaze orange again (no gradient
+// fill). Buttons, cards and backgrounds keep their own gradients — this only
+// ever affected text. Set to true to bring the text gradient back.
+const ORANGE_TEXT_GRADIENT = false;
+
+const SUNSET = ["#FFC049", "#FF8A2A", "#F2541D", "#D93A16"] as const; // = colors.sunset
+const SUNSET_LOCATIONS = [0, 0.42, 0.78, 1] as const;
+
+let maskedViewChecked = false;
+let MaskedViewComponent: any = null;
+let GradientComponent: any = null;
+function gradientParts(): { MaskedView: any; LinearGradient: any } | null {
+  if (!maskedViewChecked) {
+    maskedViewChecked = true;
+    try {
+      if (RN.UIManager?.hasViewManagerConfig?.("RNCMaskedView")) {
+        MaskedViewComponent = require("@react-native-masked-view/masked-view").default;
+        GradientComponent = require("expo-linear-gradient").LinearGradient;
+      }
+    } catch {
+      MaskedViewComponent = null;
+    }
+  }
+  return MaskedViewComponent && GradientComponent ? { MaskedView: MaskedViewComponent, LinearGradient: GradientComponent } : null;
+}
+
+// True when this build can draw gradient text (the native masked view is in
+// the binary). LitText uses it to pick the same masked gradient as every
+// other orange text.
+export function hasTextGradient(): boolean {
+  return ORANGE_TEXT_GRADIENT && gradientParts() !== null;
+}
+
+// Orange = the Blaze family (Blaze, Blaze-hot, Blaze-deep, sunset oranges).
+function isOrange(c: unknown): boolean {
+  if (typeof c !== "string") return false;
+  const v = c.trim().toLowerCase();
+  let r: number, g: number, b: number, a = 1;
+  const hex = /^#([0-9a-f]{6})([0-9a-f]{2})?$/.exec(v);
+  const rgb = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(v);
+  if (hex) {
+    r = parseInt(hex[1].slice(0, 2), 16); g = parseInt(hex[1].slice(2, 4), 16); b = parseInt(hex[1].slice(4, 6), 16);
+    if (hex[2]) a = parseInt(hex[2], 16) / 255;
+  } else if (rgb) {
+    r = Number(rgb[1]); g = Number(rgb[2]); b = Number(rgb[3]);
+    if (rgb[4] !== undefined) a = Number(rgb[4]);
+  } else return false;
+  if (a < 0.5) return false;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  if (max < 150 || max !== r || max === min || (max - min) / max < 0.6) return false;
+  const hue = (60 * (g - b)) / (max - min);
+  return hue >= 8 && hue <= 38;
+}
+
+// Text-colour classes (text-<colour>), as opposed to size classes.
+const SIZE_CLASS = /^text-(xs|sm|base|lg|xl|[2-9]xl|\[\d+(\.\d+)?px\]|left|center|right|justify)$/;
+function colorClass(token: string): string | null {
+  const bare = token.replace(/^.*:/, "");
+  return bare.startsWith("text-") && !SIZE_CLASS.test(bare) ? bare : null;
+}
+function classIsOrange(className: string | undefined): boolean | undefined {
+  if (!className) return undefined;
+  let result: boolean | undefined;
+  for (const token of className.split(/\s+/)) {
+    const c = colorClass(token);
+    if (!c) continue;
+    if (c === "text-primary" || c === "text-primary-dark") result = true;
+    else {
+      const arb = /^text-\[(#[0-9a-fA-F]{6})\]$/.exec(c);
+      result = arb ? isOrange(arb[1]) : false;
+    }
+  }
+  return result;
+}
+
+type TextLike = { style?: TextProps["style"]; className?: string; children?: ReactNode };
+// Own colour of a Text: true = orange, false = another colour, undefined = inherits.
+function ownOrange(p: TextLike): boolean | undefined {
+  const flat = (StyleSheet.flatten(p.style) ?? {}) as { color?: unknown };
+  if (flat.color !== undefined) return isOrange(flat.color);
+  return classIsOrange(p.className);
+}
+
+function isTextElement(el: any): boolean {
+  return !!el && typeof el === "object" && (el.type === BrandText || el.type === RNText);
+}
+
+function hasOrangeSpan(children: ReactNode, inheritedOrange: boolean): boolean {
+  let found = false;
+  Children.forEach(children, (child: any) => {
+    if (found || !isTextElement(child)) return;
+    const own = ownOrange(child.props);
+    const orange = own === undefined ? inheritedOrange : own;
+    if (orange || hasOrangeSpan(child.props.children, orange)) found = true;
+  });
+  return found;
+}
+
+// Icon fonts (Ionicons etc. render through Text) are not text — leave them.
+function isIconFont(style: TextProps["style"]): boolean {
+  const fam = (StyleSheet.flatten(style) as { fontFamily?: string } | undefined)?.fontFamily;
+  return !!fam && !fam.startsWith("Inter") && !fam.startsWith("BarlowCondensed");
+}
+
+// Style keys that place the box (go on the wrapper) vs. draw the text.
+const LAYOUT_KEYS = new Set([
+  "margin", "marginTop", "marginBottom", "marginLeft", "marginRight", "marginHorizontal", "marginVertical", "marginStart", "marginEnd",
+  "flex", "flexGrow", "flexShrink", "flexBasis", "alignSelf", "position", "top", "bottom", "left", "right", "start", "end",
+  "inset", "insetBlock", "insetInline", "zIndex", "width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight",
+  "transform", "opacity", "display",
+]);
+const LAYOUT_CLASS = /^(-?m[trblxyse]?-|flex$|flex-(1|auto|initial|none)$|grow|shrink|basis-|self-|order-|w-|h-|min-w-|min-h-|max-w-|max-h-|size-|absolute$|relative$|-?(top|right|bottom|left|inset|start|end)-|z-|opacity-|hidden$)/;
+
+function splitForWrapper(style: TextProps["style"], className: string | undefined) {
+  const flat = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>;
+  const outer: Record<string, unknown> = {};
+  const inner: Record<string, unknown> = {};
+  for (const k of Object.keys(flat)) (LAYOUT_KEYS.has(k) ? outer : inner)[k] = flat[k];
+  const outerCls: string[] = [];
+  const innerCls: string[] = [];
+  for (const token of (className ?? "").split(/\s+/).filter(Boolean)) {
+    (LAYOUT_CLASS.test(token.replace(/^.*:/, "")) ? outerCls : innerCls).push(token);
+  }
+  return { outer, inner, outerClass: outerCls.join(" ") || undefined, innerClass: innerCls.join(" ") || undefined };
+}
+
+// The mask: the same text, with only the orange parts opaque (black) and
+// everything else (other colours, backgrounds, shadows) transparent.
+const MASK_CLEAR = { backgroundColor: "transparent", borderColor: "transparent", textShadowColor: "transparent", shadowOpacity: 0, elevation: 0 };
+function stripColorAndBg(className: string | undefined): string | undefined {
+  if (!className) return className;
+  return className.split(/\s+/).filter((t) => {
+    const bare = t.replace(/^.*:/, "");
+    return !colorClass(t) && !/^(bg-|border-(?!\d|[trblxy]-|[trblxy]$|$)|shadow)/.test(bare);
+  }).join(" ") || undefined;
+}
+function maskChildren(children: ReactNode): ReactNode {
+  return Children.map(children, (child: any) => {
+    if (!isTextElement(child)) return child;
+    const own = ownOrange(child.props);
+    const color = own === undefined ? undefined : own ? "#000" : "transparent";
+    return cloneElement(child, {
+      className: stripColorAndBg(child.props.className),
+      style: [child.props.style, { backgroundColor: "transparent" }, color ? { color } : null],
+      children: maskChildren(child.props.children),
+    });
+  });
+}
+
+type BrandTextProps = TextProps & { className?: string; noGradient?: boolean; __plain?: boolean };
+
+const GradientText = forwardRef<unknown, BrandTextProps & { rootOrange: boolean; parts: { MaskedView: any; LinearGradient: any } }>(
+  function GradientText({ rootOrange, parts, ...props }, ref) {
+    const { MaskedView, LinearGradient } = parts;
+    const { outer, inner, outerClass, innerClass } = splitForWrapper(props.style, props.className);
+    const { onLayout, ...textProps } = props;
+    // Accessibility/test props stay on the real (base) Text only.
+    const { onPress, onLongPress, onPressIn, onPressOut, testID, nativeID, accessibilityLabel, accessible, accessibilityRole, onTextLayout, selectable, ...maskBase } = textProps;
+    void onPress; void onLongPress; void onPressIn; void onPressOut; void testID; void nativeID; void accessibilityLabel; void accessible; void accessibilityRole; void onTextLayout; void selectable;
+    return (
+      <View style={outer} className={outerClass} onLayout={onLayout}>
+        <BrandText {...textProps} __plain ref={ref} style={inner} className={innerClass} />
+        <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <MaskedView
+            style={StyleSheet.absoluteFill}
+            maskElement={
+              <BrandText
+                {...maskBase}
+                __plain
+                style={[inner, MASK_CLEAR, { color: rootOrange ? "#000" : "transparent" }]}
+                className={stripColorAndBg(innerClass)}
+              >
+                {maskChildren(props.children)}
+              </BrandText>
+            }
+          >
+            <LinearGradient colors={SUNSET} locations={SUNSET_LOCATIONS} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          </MaskedView>
+        </View>
+      </View>
+    );
+  }
+);
+
+const BrandText = forwardRef<unknown, BrandTextProps>(function BrandText(allProps, ref) {
+  const { __plain, noGradient, ...props } = allProps;
   const nested = useContext(NestedTextContext);
   const onPrimary = useContext(OnPrimaryContext);
   const onBanner = useContext(OnDarkBannerContext);
+  const inheritedUpper = useContext(UppercaseContext);
+  if (ORANGE_TEXT_GRADIENT && !__plain && !noGradient && !nested && !isIconFont(props.style)) {
+    const rootOrange = ownOrange(props) === true;
+    if (rootOrange || hasOrangeSpan(props.children, false)) {
+      const parts = gradientParts();
+      if (parts) return <GradientText {...props} ref={ref} rootOrange={rootOrange} parts={parts} />;
+    }
+  }
   const override = resolveStyle(props.style, props.className, nested, onPrimary, true, onBanner);
+  const merged = (StyleSheet.flatten(override ? [props.style, override] : props.style) ?? {}) as { textTransform?: string };
+  const upper = merged.textTransform ? merged.textTransform === "uppercase" : inheritedUpper;
+  if (upper) {
+    return (
+      <UppercaseContext.Provider value>
+        <NestedTextContext.Provider value>
+          <RNText allowFontScaling={false} {...props} ref={ref} style={StyleSheet.flatten([props.style, override, { textTransform: "none" }])}>
+            {upperChildren(props.children)}
+          </RNText>
+        </NestedTextContext.Provider>
+      </UppercaseContext.Provider>
+    );
+  }
   return (
     <NestedTextContext.Provider value>
       {/* Every screen's card/list layouts are built to tight, hand-tuned

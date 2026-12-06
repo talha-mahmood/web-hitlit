@@ -1,7 +1,8 @@
 import { supabase } from "../supabase";
 import { uniqueChannelName } from "../realtimeChannel";
-import type { Database } from "../../types/database.types";
+import type { Database, Json } from "../../types/database.types";
 import type { RealtimeChannel } from "@supabase/supabase-js";
+import type { Mention } from "../mentionParser";
 
 type GameMessageRow = Database["public"]["Tables"]["game_messages"]["Row"];
 
@@ -10,10 +11,17 @@ export type GameMessage = Pick<
   "id" | "game_id" | "sender_id" | "message" | "created_at" | "parent_id" | "deleted_at" | "poll_id"
 > & {
   profiles: { id: string; full_name: string | null; avatar: string | null } | null;
+  // @tagged players / teams (null for a message without tags).
+  mentions?: Mention[] | null;
 };
 
-const MESSAGE_SELECT =
-  "id, game_id, sender_id, message, created_at, parent_id, deleted_at, poll_id, profiles(id, full_name, avatar)";
+// "*" (rather than a fixed column list) so the chat keeps loading even on a
+// database where the newer `mentions` column hasn't been added yet.
+const MESSAGE_SELECT = "*, profiles(id, full_name, avatar)";
+
+function toMentions(value: unknown): Mention[] | null {
+  return Array.isArray(value) ? (value as Mention[]) : null;
+}
 
 // One flat, chronological list — replies show inline (WhatsApp-style, with
 // a quoted preview of the message they're replying to) rather than in a
@@ -35,11 +43,18 @@ export async function sendGameMessage(
   senderId: string,
   message: string,
   parentId?: string,
-  pollId?: string
+  pollId?: string,
+  mentions?: Mention[]
 ): Promise<void> {
-  const { error } = await supabase
-    .from("game_messages")
-    .insert({ game_id: gameId, sender_id: senderId, message, parent_id: parentId ?? null, poll_id: pollId ?? null });
+  const { error } = await supabase.from("game_messages").insert({
+    game_id: gameId,
+    sender_id: senderId,
+    message,
+    parent_id: parentId ?? null,
+    poll_id: pollId ?? null,
+    // Only sent when something was tagged.
+    ...(mentions && mentions.length > 0 ? { mentions: mentions as unknown as Json } : {}),
+  });
   if (error) throw new Error(error.message);
 }
 
@@ -106,6 +121,7 @@ export function subscribeToGameMessages(
           parent_id: row.parent_id,
           deleted_at: row.deleted_at,
           poll_id: row.poll_id,
+          mentions: toMentions((row as { mentions?: unknown }).mentions),
           profiles: data ?? null,
         });
       }
@@ -124,6 +140,7 @@ export function subscribeToGameMessages(
           parent_id: row.parent_id,
           deleted_at: row.deleted_at,
           poll_id: row.poll_id,
+          mentions: toMentions((row as { mentions?: unknown }).mentions),
           profiles: null,
         });
       }

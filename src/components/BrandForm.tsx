@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, ScrollView, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import SheetKeyboardAvoidingView from "./SheetKeyboardAvoidingView";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, cardShadow } from "../constants/theme";
@@ -226,7 +227,7 @@ export function BrandButton({
           style,
         ]}
       >
-        {kind === "pri" && !disabled ? <SunsetBackdrop radius={small ? 11 : 14} /> : null}
+        {kind === "pri" ? <SunsetBackdrop radius={small ? 11 : 14} /> : null}
         {loading ? (
           <ActivityIndicator color={c.fg} />
         ) : (
@@ -288,8 +289,9 @@ export function BrandSheet({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       {/* "padding" on both platforms so a bottom sheet with a text field
-          rises above the keyboard instead of hiding the field. */}
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: "flex-end" }}>
+          rises above the keyboard instead of hiding the field (and, on
+          Android, drops fully back down when it closes). */}
+      <SheetKeyboardAvoidingView style={{ flex: 1, justifyContent: "flex-end" }}>
         <Pressable onPress={onClose} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(5,5,10,0.62)" }} />
         <View className="bg-sheet" style={{ borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingTop: 10, maxHeight, paddingBottom: Math.max(insets.bottom, 16) + 10 }}>
           <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border, alignSelf: "center", marginBottom: 14 }} />
@@ -317,7 +319,7 @@ export function BrandSheet({
           )}
           {footer ? <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>{footer}</View> : null}
         </View>
-      </KeyboardAvoidingView>
+      </SheetKeyboardAvoidingView>
     </Modal>
   );
 }
@@ -387,7 +389,11 @@ export function BrandVsRow({ home, away, style }: { home?: string | null; away?:
       <BrandCrest name={home} />
       <Text className="text-ink font-bold flex-1" style={{ fontSize: 13 }} numberOfLines={1}>{home ?? "TBD"}</Text>
       <Text style={{ fontFamily: COND_BLACK, fontSize: 16, color: colors.primaryDark }}>VS</Text>
-      <Text className="text-ink font-bold flex-1" style={{ fontSize: 13, textAlign: "right" }} numberOfLines={1}>{away ?? "TBD"}</Text>
+      {/* Right-aligned via the container, not textAlign: on Android a
+          right-aligned Text that gets truncated clips its first letters. */}
+      <View style={{ flex: 1, minWidth: 0, alignItems: "flex-end" }}>
+        <Text className="text-ink font-bold" style={{ fontSize: 13, maxWidth: "100%" }} numberOfLines={1}>{away ?? "TBD"}</Text>
+      </View>
       <BrandCrest name={away} />
     </View>
   );

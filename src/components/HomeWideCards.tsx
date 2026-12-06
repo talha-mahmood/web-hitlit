@@ -1,3 +1,4 @@
+import { formatCardDateRange, formatCardTimeRange, teamFills, tournamentTeamCounts, type TeamFill } from "../lib/gameCardSummary";
 import { View, Text, Pressable } from "react-native";
 import { SunsetBackdrop } from "./GradientFill";
 import Image from "./images/OptimizedImage";
@@ -115,17 +116,24 @@ export function HomeSquadCard({
   distanceLabel,
   onChallenge,
   challengePending = false,
+  onCancelChallenge,
+  onJoin,
 }: {
   squad: SquadListItem;
   currentUserId?: string;
   myGender?: string | null;
   onPress: () => void;
   distanceLabel?: string;
+  // Sends the join request straight from the card (same as the Teams/Clubs
+  // list's own Join) — turns the "Join" pill into a tappable Blaze button.
+  onJoin?: () => void;
   onChallenge?: () => void;
   // A challenge to this squad is already pending their response — shows a
   // disabled "Pending" pill instead of the "Challenge" button until they
   // accept (or decline/it's cancelled), matching ChallengeTeamsScreen.
   challengePending?: boolean;
+  // Takes back that pending challenge.
+  onCancelChallenge?: () => void;
 }) {
   const active = squad.squad_members.filter((m) => m.status === "ACTIVE");
   const isFull = !!squad.max_players && active.length >= squad.max_players;
@@ -144,8 +152,11 @@ export function HomeSquadCard({
         : "Female Only"
       : hasJoined
         ? "Joined"
-        : "Join";
-  const statusKind: PillKind = isClosedToJoins || isGenderRestricted ? "mute" : "soft";
+        : hasRequested && onJoin
+          ? "Requested"
+          : "Join";
+  const statusKind: PillKind = isClosedToJoins || isGenderRestricted || statusLabel === "Requested" ? "mute" : "soft";
+  const canJoinFromCard = !!onJoin && statusLabel === "Join";
 
   return (
     <Bouncy
@@ -161,8 +172,9 @@ export function HomeSquadCard({
               {squad.name}
             </Text>
             <Text className="text-muted" style={{ fontSize: 11, marginTop: 2 }} numberOfLines={1}>
-              {active.length}{squad.max_players ? `/${squad.max_players}` : ""} members
+              {active.length}{squad.max_players ? `/${squad.max_players}` : ""} {active.length === 1 && !squad.max_players ? "member" : "members"}
             </Text>
+
           </View>
         </View>
         {distanceLabel ? (
@@ -171,13 +183,34 @@ export function HomeSquadCard({
             <Text className="text-muted flex-1" style={{ fontSize: 11.5 }} numberOfLines={1}>{distanceLabel} away</Text>
           </View>
         ) : null}
-        <View className="flex-row items-center justify-between" style={{ marginTop: 10 }}>
-          <AvatarStack
-            people={active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }))}
-            size={24}
-          />
+        <View className="flex-row items-center justify-between" style={{ marginTop: 10, gap: 8 }}>
           {onChallenge && challengePending ? (
-            <BrandPill label="Pending" kind="line" />
+            // A pending challenge swaps the member photos for a small
+            // "Pending" tag so it fits on one row with Cancel, keeping this
+            // card the same height as the others in the row.
+            <View className="flex-row items-center" style={{ gap: 4, flexShrink: 1 }}>
+              <Ionicons name="time-outline" size={14} color={colors.primaryDark} />
+              <Text style={{ color: colors.primaryDark, fontWeight: "700", fontSize: 11.5 }} numberOfLines={1}>Pending</Text>
+            </View>
+          ) : (
+            <AvatarStack
+              people={active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }))}
+              size={24}
+              fit
+            />
+          )}
+          {onChallenge && challengePending ? (
+            onCancelChallenge ? (
+              <Pressable
+                onPress={(event) => { event.stopPropagation(); onCancelChallenge(); }}
+                accessibilityRole="button"
+                accessibilityLabel={`Cancel challenge to ${squad.name}`}
+              >
+                <BrandPill label="Cancel" kind="line" />
+              </Pressable>
+            ) : (
+              <BrandPill label="Pending" kind="line" />
+            )
           ) : onChallenge ? (
             <Pressable
               onPress={(event) => { event.stopPropagation(); onChallenge(); }}
@@ -185,6 +218,14 @@ export function HomeSquadCard({
               accessibilityLabel={`Challenge ${squad.name}`}
             >
               <BrandPill label="Challenge" kind="pri" />
+            </Pressable>
+          ) : canJoinFromCard ? (
+            <Pressable
+              onPress={(event) => { event.stopPropagation(); onJoin?.(); }}
+              accessibilityRole="button"
+              accessibilityLabel={`Join ${squad.name}`}
+            >
+              <BrandPill label="Join" kind="pri" />
             </Pressable>
           ) : (
             <BrandPill label={statusLabel} kind={statusKind} />
@@ -203,11 +244,14 @@ export function HomeEventCard({
   currentUserId,
   myGender,
   onPress,
+  onJoin,
 }: {
   event: EventListItem;
   currentUserId?: string;
   myGender?: string | null;
   onPress: () => void;
+  // Same inline join as the Events list — makes "Join" a tappable Blaze button.
+  onJoin?: () => void;
 }) {
   const active = event.event_members.filter((m) => m.status === "ACTIVE");
   const isClosedToJoins = event.join_requests_blocked;
@@ -224,8 +268,11 @@ export function HomeEventCard({
         : "Female Only"
       : hasJoined
         ? "Joined"
-        : "Join";
-  const statusKind: PillKind = isClosedToJoins || isGenderRestricted ? "mute" : "soft";
+        : hasRequested && onJoin
+          ? "Requested"
+          : "Join";
+  const statusKind: PillKind = isClosedToJoins || isGenderRestricted || statusLabel === "Requested" ? "mute" : "soft";
+  const canJoinFromCard = !!onJoin && statusLabel === "Join";
 
   return (
     <Bouncy
@@ -245,24 +292,68 @@ export function HomeEventCard({
             </Text>
           </View>
         </View>
-        <View className="flex-row items-center justify-between" style={{ marginTop: 10 }}>
+        <View className="flex-row items-center justify-between" style={{ marginTop: 10, gap: 8 }}>
           <AvatarStack
             people={active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }))}
             size={24}
+            fit
           />
-          <BrandPill label={statusLabel} kind={statusKind} />
+          {canJoinFromCard ? (
+            <Pressable
+              onPress={(e) => { e.stopPropagation(); onJoin?.(); }}
+              accessibilityRole="button"
+              accessibilityLabel={`Join ${event.name}`}
+            >
+              <BrandPill label="Join" kind="pri" />
+            </Pressable>
+          ) : (
+            <BrandPill label={statusLabel} kind={statusKind} />
+          )}
         </View>
       </View>
     </Bouncy>
   );
 }
 
-function formatTimeRange(startTime: string): string {
-  return new Date(`2000-01-01T${startTime}`).toLocaleTimeString("en-PK", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
+// The card's count line: "2/4 teams" for a tournament, "4/11 vs 3/11" (each
+// team's players) for a team-based game, "3/10 joined" for an older flat-list game.
+export function CardCountText({
+  game,
+  joinedCount,
+  tournamentCounts,
+  fills,
+}: {
+  game: GameListItem;
+  joinedCount: number;
+  tournamentCounts: { joined: number; total: number } | null;
+  fills: TeamFill[];
+}) {
+  // Same size as the labels so both teams fit on one line.
+  const big = { fontWeight: "800", fontSize: 11.5 } as const;
+  if (tournamentCounts) {
+    return (
+      <Text className="text-muted font-semibold" style={{ fontSize: 11, flexShrink: 1 }} numberOfLines={1}>
+        <Text className="text-ink" style={big}>{tournamentCounts.joined}/{tournamentCounts.total}</Text> teams
+      </Text>
+    );
+  }
+  if (fills.length > 0) {
+    return (
+      <Text className="text-muted font-semibold" style={{ fontSize: 11, flexShrink: 1 }} numberOfLines={1}>
+        {fills.map((f, i) => (
+          <Text key={f.id}>
+            {i > 0 ? "  vs  " : ""}
+            <Text className="text-ink" style={big}>{f.joined}/{f.size}</Text>
+          </Text>
+        ))}
+      </Text>
+    );
+  }
+  return (
+    <Text className="text-muted font-semibold" style={{ fontSize: 11, flexShrink: 1 }} numberOfLines={1}>
+      <Text className="text-ink" style={big}>{joinedCount}/{game.max_players}</Text> joined
+    </Text>
+  );
 }
 
 // Wide single-row card for both games and tournaments — thumbnail, title +
@@ -274,22 +365,77 @@ export function HomeGameRowCard({
   game,
   distanceKm,
   onPress,
+  currentUserId,
+  onJoin,
 }: {
   game: GameListItem;
   distanceKm: number | null;
   onPress: () => void;
+  currentUserId?: string;
+  // Games only (not tournaments): shows a tappable Blaze "Join" button
+  // while there's still room and the user isn't playing in it yet.
+  onJoin?: () => void;
 }) {
   const isTournament = game.game_type === "TOURNAMENT";
   // True for real tournaments and for regular games created with the newer
   // team-based join flow (2 teams by default) — false only for old-style
   // regular games that still use the flat game_players join list.
   const isTeamBased = game.number_of_teams != null;
-  const joined = game.game_players.filter((p) => p.status === "JOINED");
+  const directPlayers = game.game_players.filter((p) => p.status === "JOINED");
+  // A team-based game/tournament keeps its players on its teams
+  // (tournament_team_members), not in game_players — count both, each
+  // person once (an app user by id, a host-added player by their row).
+  const joined: { avatar: string | null; name: string | null }[] = [];
+  const seenUserIds = new Set<string>();
+  for (const p of directPlayers) {
+    if (p.user_id) {
+      if (seenUserIds.has(p.user_id)) continue;
+      seenUserIds.add(p.user_id);
+    }
+    joined.push({ avatar: p.profiles?.avatar ?? null, name: p.profiles?.full_name ?? p.manual_name ?? null });
+  }
+  if (isTeamBased) {
+    for (const team of game.tournament_teams ?? []) {
+      if (team.status === "REJECTED") continue;
+      for (const m of team.tournament_team_members ?? []) {
+        if (m.status !== "JOINED" || m.deleted_at) continue;
+        if (m.user_id) {
+          if (seenUserIds.has(m.user_id)) continue;
+          seenUserIds.add(m.user_id);
+        }
+        joined.push({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? m.manual_name ?? null });
+      }
+    }
+  }
   // Varies by time of day for every card, tournament or not — a single
   // flat tournament color read as monotone next to the games' own variety.
   const badgeColor = timeBadgeColor(game.start_time);
   const placeName = game.venues?.name ?? game.custom_venue_name ?? "Location TBD";
   const isFull = game.status === "FULL" || (!isTeamBased && joined.length >= game.max_players);
+  // Tournaments: teams in out of the total. Team-based games: each team's
+  // players out of its team size. Older flat-list games: players joined.
+  const tournamentCounts = isTournament ? tournamentTeamCounts(game) : null;
+  const fills = isTeamBased && !isTournament ? teamFills(game) : [];
+  const dateRange = isTournament ? formatCardDateRange(game.game_date, game.end_date) : null;
+  // Games near you "Join" — never on a tournament card.
+  const hasJoinedGame =
+    !!currentUserId &&
+    (directPlayers.some((p) => p.user_id === currentUserId) ||
+      (game.tournament_teams ?? []).some(
+        (t) =>
+          t.status !== "REJECTED" &&
+          (t.tournament_team_members ?? []).some((m) => m.user_id === currentUserId && m.status === "JOINED" && !m.deleted_at)
+      ));
+  const allTeamsFull = fills.length > 0 && fills.every((f) => f.size > 0 && f.joined >= f.size);
+  const gameIsFull = isTeamBased ? game.status === "FULL" || allTeamsFull : isFull;
+  const showJoinButton = !isTournament && !!onJoin && !hasJoinedGame && !gameIsFull;
+  const pill: { label: string; kind: PillKind } = isTournament || !onJoin
+    ? { label: isTeamBased ? "View Details" : isFull ? "Full" : "Join", kind: isTeamBased ? "soft" : isFull ? "mute" : "pri" }
+    : hasJoinedGame
+      ? { label: "Joined", kind: "soft" }
+      : gameIsFull
+        ? { label: "Full", kind: "mute" }
+        : { label: "Join", kind: "pri" };
 
   return (
     <Bouncy
@@ -305,7 +451,7 @@ export function HomeGameRowCard({
               {game.title}
             </Text>
             <View className="items-center justify-center" style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, backgroundColor: badgeColor }}>
-              <Text style={{ color: "#FFFFFF", fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, textTransform: "uppercase", letterSpacing: 1.1 }}>{dayLabel(game.game_date)}</Text>
+              <Text style={{ color: "#FFFFFF", fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, textTransform: "uppercase", letterSpacing: 1.1 }}>{dateRange ?? dayLabel(game.game_date)}</Text>
             </View>
           </View>
           <View className="flex-row items-center" style={{ gap: 5, marginTop: 3 }}>
@@ -317,23 +463,23 @@ export function HomeGameRowCard({
           </View>
           <View className="flex-row items-center" style={{ gap: 5, marginTop: 3 }}>
             <Ionicons name="time-outline" size={12} color={colors.muted} />
-            <Text className="text-muted" style={{ fontSize: 11.5 }}>{formatTimeRange(game.start_time)}</Text>
+            <Text className="text-muted flex-1" style={{ fontSize: 11.5 }} numberOfLines={1}>{formatCardTimeRange(game.start_time, game.end_time)}</Text>
           </View>
-          <View className="flex-row items-center justify-between" style={{ marginTop: 8 }}>
-            <View className="flex-row items-center flex-1" style={{ gap: 6 }}>
-              <AvatarStack
-                people={joined.map((p) => ({ avatar: p.profiles?.avatar ?? null, name: p.profiles?.full_name ?? null }))}
-                size={24}
-              />
-              <Text className="text-muted font-semibold" style={{ fontSize: 11 }} numberOfLines={1}>
-                <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 17 }}>
-                  {joined.length}
-                  {!isTeamBased ? `/${game.max_players}` : ""}
-                </Text>{" "}
-                joined
-              </Text>
+          <View className="flex-row items-center justify-between" style={{ marginTop: 8, gap: 8 }}>
+            <View className="flex-row items-center flex-1" style={{ gap: 6, minWidth: 0 }}>
+              <CardCountText game={game} joinedCount={joined.length} tournamentCounts={tournamentCounts} fills={fills} />
             </View>
-            <BrandPill label={isTeamBased ? "View Details" : isFull ? "Full" : "Join"} kind={isTeamBased ? "soft" : isFull ? "mute" : "pri"} />
+            {showJoinButton ? (
+              <Pressable
+                onPress={(e) => { e.stopPropagation(); onJoin?.(); }}
+                accessibilityRole="button"
+                accessibilityLabel={`Join ${game.title}`}
+              >
+                <BrandPill label="Join" kind="pri" />
+              </Pressable>
+            ) : (
+              <BrandPill label={pill.label} kind={pill.kind} />
+            )}
           </View>
         </View>
       </View>

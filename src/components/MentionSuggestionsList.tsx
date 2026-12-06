@@ -45,6 +45,7 @@ const TYPE_META: Record<MentionEntityType, { icon: keyof typeof MaterialCommunit
   tournament: { icon: "trophy", bg: "#FFFBEB", fg: "#D97706", label: "Tournament" },
   squad: { icon: "account-group", bg: "#FDF2F8", fg: "#DB2777", label: "Group" },
   event: { icon: "calendar-star", bg: "#ECFDF5", fg: "#059669", label: "Event" },
+  team: { icon: "shield-account", bg: "#FDF2F8", fg: "#DB2777", label: "Team" },
 };
 
 function SuggestionRow({ item, onPress }: { item: MentionSuggestion; onPress: () => void }) {

@@ -181,7 +181,7 @@ export default function PlayerStatCards({
           </View>
           <View className="flex-row items-center mb-2" style={{ gap: 4 }}>
             <Text className="text-xs" style={{ color: colors.muted }}>
-              {ratingTier.nextLabel ? `${ratingTier.remaining} points to ${ratingTier.nextLabel}` : "Top tier"}
+              {ratingTier.nextLabel ? `${ratingTier.remaining} ${ratingTier.remaining === 1 ? "point" : "points"} to ${ratingTier.nextLabel}` : "Top tier"}
             </Text>
             <Ionicons name="information-circle-outline" size={13} color={colors.muted} />
           </View>

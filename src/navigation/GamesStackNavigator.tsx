@@ -28,6 +28,7 @@ import TableTennisLiveScoringScreen from "../screens/scorecard/TableTennisLiveSc
 import FootballNewMatchScreen from "../screens/scorecard/FootballNewMatchScreen";
 import FootballLiveScoringScreen from "../screens/scorecard/FootballLiveScoringScreen";
 import PlayerProfileScreen from "../screens/players/PlayerProfileScreen";
+import FollowingListScreen from "../screens/players/FollowingListScreen";
 import DirectChatScreen from "../screens/players/DirectChatScreen";
 import AddTeamScreen from "../screens/games/AddTeamScreen";
 import CreateSquadScreen from "../screens/squads/CreateSquadScreen";
@@ -40,14 +41,17 @@ import type { CreateSquadRouteParams, AddTeamParams } from "./addTeamTypes";
 
 export type GamesStackParamList = {
   GamesList:
-    | { sportId?: string; gameType?: Database["public"]["Enums"]["game_type_type"] }
+    // openCreate: set (to a fresh timestamp) by the tab bar's Create (+) menu
+    // to open this screen's own Create Game / Create Tournament pop-up.
+    | { sportId?: string; gameType?: Database["public"]["Enums"]["game_type_type"]; openCreate?: number }
     | undefined;
   CreateGame: { gameType?: Database["public"]["Enums"]["game_type_type"] } | undefined;
   GameDetail: { gameId: string };
   GameChat: { gameId: string; gameTitle?: string; isTournament?: boolean; sportName?: string };
   TeamChat: { teamId: string; teamName?: string; sportName?: string };
   EditGame: { gameId: string };
-  TournamentMatches: { gameId: string };
+  // teamInviteId: open on the Join tab with that team-slot invite's popup.
+  TournamentMatches: { gameId: string; teamInviteId?: string; initialTab?: "JOIN" };
   TournamentTeamDetail: { gameId: string; teamId: string };
   AddTeam: AddTeamParams;
   CreateSquad: CreateSquadRouteParams;
@@ -73,6 +77,7 @@ export type GamesStackParamList = {
   FootballNewMatch: { prefill?: ScorecardPrefill } | undefined;
   FootballLiveScoring: { matchId: string };
   PlayerProfile: { userId: string; sportId?: string; sportName?: string };
+  FollowingList: { userId: string; name?: string };
   DirectChat: { friendshipId: string; otherUserId?: string; otherUserName?: string };
 };
 
@@ -113,6 +118,7 @@ export default function GamesStackNavigator() {
       <Stack.Screen name="FootballNewMatch" component={FootballNewMatchScreen} />
       <Stack.Screen name="FootballLiveScoring" component={FootballLiveScoringScreen} />
       <Stack.Screen name="PlayerProfile" component={PlayerProfileScreen} />
+      <Stack.Screen name="FollowingList" component={FollowingListScreen} />
       <Stack.Screen name="DirectChat" component={DirectChatScreen} />
     </Stack.Navigator>
   );
