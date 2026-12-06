@@ -60,8 +60,8 @@ export default function AcceptTermsPage() {
   };
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-brand px-6 py-6">
-      <main className="flex h-[min(calc(100dvh-48px),760px)] w-full max-w-lg flex-col rounded-3xl bg-surface px-6 py-6 shadow-hero">
+    <div className="flex min-h-dvh items-center justify-center bg-obsidian px-6 py-6">
+      <main className="flex h-[min(calc(100dvh-48px),760px)] w-full max-w-lg flex-col rounded-3xl border border-white/10 bg-surface px-6 py-6 shadow-hero">
         <button type="button" onClick={handleBack} disabled={isGoingBack} aria-label="Back" className="-ml-2 -mt-2 mb-1 flex h-9 w-9 items-center justify-center self-start rounded-full hover:bg-black/5">
           {isGoingBack ? <Spinner size={18} color={colors.ink} /> : <Ionicon name="arrow-back" size={20} color={colors.ink} />}
         </button>

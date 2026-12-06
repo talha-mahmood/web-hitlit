@@ -1,4 +1,4 @@
-import { useLocation, useParams } from "react-router";
+import { useLocation, useParams, useSearchParams } from "react-router";
 import { colors } from "@app/constants/theme";
 import { useGameMessages, useSendGameMessage } from "@app/hooks/useGameMessages";
 import { useTeamMessages, useSendTeamMessage } from "@app/hooks/useTeamMessages";
@@ -11,6 +11,12 @@ import { useSquadDetail } from "@app/hooks/useSquads";
 import { markGameChatRead } from "@app/lib/api/gameMessages";
 import { markTeamChatRead } from "@app/lib/api/teamMessages";
 import { markSquadChatRead } from "@app/lib/api/squadMessages";
+import { useDirectMessages, useSendDirectMessage } from "@app/hooks/useDirectMessages";
+import { useOtherParticipant } from "@app/hooks/useFriends";
+import { markDirectChatRead } from "@app/lib/api/directMessages";
+import { useAuthStore } from "@app/store/authStore";
+import { Avatar } from "@/components/ui/Avatar";
+import { useAppNavigate } from "@/routes/navigation";
 import { getSportIcon } from "@app/lib/sportIcons";
 import { MCIcon } from "@/components/icons/Icon";
 import ChatRoom, { type ChatMessage } from "@/components/chat/ChatRoom";
@@ -135,3 +141,46 @@ export function EventChatPage() {
 }
 
 export type { ChatMessage };
+
+// Port of DirectChatScreen: a 1:1 chat between friends — replies, delete
+// own, "Seen by", report / block; no polls. A notification link only
+// carries the friendship id, so the other participant is looked up then
+// (the profile's Message button passes ?user=&name= along).
+export function DirectChatPage() {
+  const { friendshipId = "" } = useParams();
+  const [search] = useSearchParams();
+  const navigate = useAppNavigate();
+  const viewerId = useAuthStore((s) => s.session?.user.id);
+  const paramUserId = search.get("user") ?? undefined;
+  const { data: participant } = useOtherParticipant(friendshipId, viewerId, !paramUserId);
+  const otherUserId = paramUserId ?? participant?.userId;
+  const otherUserName = search.get("name") ?? participant?.fullName ?? "Player";
+  return (
+    <ChatRoom
+      kind="direct"
+      contextId={friendshipId}
+      title={otherUserName}
+      titleContent={
+        <button
+          type="button"
+          disabled={!otherUserId}
+          onClick={() => otherUserId && navigate(paths.player(otherUserId))}
+          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+        >
+          <Avatar url={participant?.avatar ?? null} name={otherUserName} size={40} />
+          <span className="truncate text-lg font-extrabold text-white">{otherUserName}</span>
+        </button>
+      }
+      placeholder={`Message ${otherUserName}...`}
+      emptyText={`No messages yet. Say hi to ${otherUserName}!`}
+      fallbackName="Player"
+      reportSource="direct_message"
+      messagesQuery={useDirectMessages(friendshipId)}
+      send={useSendDirectMessage(friendshipId)}
+      markRead={markDirectChatRead}
+      unreadKey="directChatUnread"
+      backFallback={otherUserId ? paths.player(otherUserId) : paths.community}
+      allowPolls={false}
+    />
+  );
+}

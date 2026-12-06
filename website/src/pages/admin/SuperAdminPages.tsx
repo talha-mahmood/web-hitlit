@@ -18,7 +18,6 @@ import {
   useAllUsers,
   useSetUserActive,
 } from "@app/hooks/useSuperadmin";
-import { useUnreadNotificationCount } from "@app/hooks/useNotifications";
 import { useAuthStore } from "@app/store/authStore";
 import { isValidName, NAME_REQUIREMENT_HINT } from "@app/lib/nameValidation";
 import { formatCommunityTimeAgo } from "@app/lib/communityTime";
@@ -29,9 +28,9 @@ import { Alert } from "@/lib/alert";
 import { Ionicon } from "@/components/icons/Icon";
 import { Avatar } from "@/components/ui/Avatar";
 import FieldInput from "@/components/ui/FieldInput";
-import NotificationBell from "@/components/NotificationBell";
 import { SkeletonCardRows } from "@/components/ui/Skeleton";
-import { SuperAdminSectionSwitcher, type SuperSection } from "@/components/admin/AdminMenus";
+import { SuperAdminHeader, type SuperSection } from "@/components/admin/AdminMenus";
+import { BrandPill } from "@/components/home/BrandVisuals";
 import { AdminPageHeader, CyclingSearchField, EmptyBox, FieldLabel, GradientAction, PageBody, TextArea, useAdminPaths } from "@/components/admin/AdminParts";
 import { useAppNavigate } from "@/routes/navigation";
 
@@ -42,8 +41,8 @@ const confirmDestructive = (title: string, message: string, label: string, onCon
   ]);
 const onErr = (fallback: string) => (err: unknown) => Alert.alert("Error", getFriendlyErrorMessage(err, fallback));
 
-// Every superadmin section page: section switcher + title + bell (+ extra
-// actions), a cycling search field, then the list.
+// Every superadmin section page: the brandbook banner (caption + title,
+// bell, Sign Out, section pills, extra actions, search), then the list.
 function SectionShell({
   active,
   title,
@@ -67,26 +66,15 @@ function SectionShell({
   emptyText: string;
   children: ReactNode[] | null;
 }) {
-  const p = useAdminPaths();
-  const navigate = useAppNavigate();
-  const userId = useAuthStore((s) => s.session?.user.id);
-  const { data: unreadCount } = useUnreadNotificationCount(userId);
   return (
-    <div className="mx-auto w-full max-w-5xl px-3.5 pb-16 pt-[calc(env(safe-area-inset-top)+16px)] lg:px-8 lg:pt-8">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <SuperAdminSectionSwitcher active={active} />
-          <h1 className="text-2xl font-bold text-ink">{title}</h1>
-        </div>
-        <div className="flex items-center gap-3.5">
-          <NotificationBell unreadCount={unreadCount} onPress={() => navigate(p.notifications)} />
-          {actions}
-        </div>
+    <div className="pb-16">
+      <SuperAdminHeader active={active} title={title}>
+        {actions && <div className="mb-3 flex">{actions}</div>}
+        <CyclingSearchField banner value={search} onChange={setSearch} prefix="Search by " variants={variants} />
+      </SuperAdminHeader>
+      <div className="mx-auto w-full max-w-5xl px-3.5 pt-5 sm:px-4 lg:px-8">
+        {isLoading ? <SkeletonCardRows /> : !children || children.length === 0 ? <EmptyBox icon={emptyIcon} text={emptyText} /> : <div className="flex flex-col gap-2.5">{children}</div>}
       </div>
-      <div className="mb-3">
-        <CyclingSearchField value={search} onChange={setSearch} prefix="Search by " variants={variants} />
-      </div>
-      {isLoading ? <SkeletonCardRows /> : !children || children.length === 0 ? <EmptyBox icon={emptyIcon} text={emptyText} /> : <div className="flex flex-col gap-2.5">{children}</div>}
     </div>
   );
 }
@@ -120,7 +108,7 @@ export function AllVenuesListPage() {
     <SectionShell
       active="venues"
       title="All Venues"
-      actions={<GradientAction small icon="add" label="New Venue" onPress={() => navigate(p.createVenue)} />}
+      actions={<GradientAction icon="add" label="New Venue" onPress={() => navigate(p.createVenue)} />}
       search={search}
       setSearch={setSearch}
       variants={["venue name"]}
@@ -129,11 +117,11 @@ export function AllVenuesListPage() {
       emptyText="No venues found."
     >
       {(venues ?? []).map((v) => (
-        <Link key={v.id} to={p.venue(v.id)} className="flex items-center rounded-2xl border border-border bg-surface p-4 transition hover:border-primary/40">
+        <Link key={v.id} to={p.venue(v.id)} className="flex items-center rounded-[18px] border border-border bg-surface p-3.5 shadow-card transition hover:border-primary/40">
           <div className="mr-3 min-w-0 flex-1">
             <p className="flex items-center gap-2">
-              <span className="truncate text-sm font-semibold text-ink">{v.name}</span>
-              {!v.isactive && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-muted">Closed</span>}
+              <span className="truncate text-[13.5px] font-bold text-ink">{v.name}</span>
+              {!v.isactive && <BrandPill label="Closed" kind="mute" />}
             </p>
             <p className="mt-0.5 truncate text-xs text-muted">{v.city ?? "City not set"}</p>
             <p className="mt-1 truncate text-xs" style={{ color: v.profiles ? colors.primaryDark : colors.warning }}>
@@ -160,11 +148,11 @@ export function AllVenuesListPage() {
 
 function ListRow({ title, badge, sub, by, onDelete, deleteLabel }: { title: string; badge?: string; sub: string; by: string; onDelete: () => void; deleteLabel: string }) {
   return (
-    <div className="flex items-center rounded-2xl border border-border bg-surface p-4">
+    <div className="flex items-center rounded-[18px] border border-border bg-surface p-3.5 shadow-card">
       <div className="mr-3 min-w-0 flex-1">
         <p className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{title}</span>
-          {badge && <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-muted">{badge}</span>}
+          <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-ink">{title}</span>
+          {badge && <BrandPill label={badge} kind="mute" className="shrink-0" />}
         </p>
         <p className="mt-0.5 truncate text-xs text-muted">{sub}</p>
         <p className="mt-1 truncate text-xs text-primary-dark">{by}</p>
@@ -308,12 +296,12 @@ export function ModerationPage() {
       emptyText={search.trim() ? `No reports match "${search.trim()}"` : "No reports."}
     >
       {visible.map((r) => (
-        <div key={r.id} className="rounded-2xl border border-border bg-surface p-4">
+        <div key={r.id} className="rounded-[18px] border border-border bg-surface p-3.5 shadow-card">
           <div className="mb-1.5 flex items-center justify-between">
-            <span className="rounded-full bg-primary-light px-2.5 py-0.5 text-xs font-semibold text-primary-dark">{SOURCE_LABELS[r.source] ?? r.source}</span>
-            <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-danger">Unreviewed</span>
+            <span className="rounded-[10px] bg-primary-light px-2.5 py-0.5 font-display text-[13px] font-extrabold uppercase italic tracking-[0.05em] text-primary-dark">{SOURCE_LABELS[r.source] ?? r.source}</span>
+            <span className="rounded-[10px] bg-danger-light px-2.5 py-0.5 font-display text-[13px] font-extrabold uppercase italic tracking-[0.05em] text-danger">Unreviewed</span>
           </div>
-          <p className="truncate text-sm font-semibold text-ink">Reported: {r.reported?.full_name ?? r.reported?.email ?? "Unknown user"}</p>
+          <p className="truncate text-[13.5px] font-bold text-ink">Reported: {r.reported?.full_name ?? r.reported?.email ?? "Unknown user"}</p>
           <p className="mt-0.5 truncate text-xs text-muted">
             By {r.reporter?.full_name ?? r.reporter?.email ?? "Unknown"} · {r.reason}
           </p>
@@ -351,12 +339,12 @@ export function AllUsersListPage() {
       {(users ?? []).map((u) => {
         const ejected = u.isactive === false;
         return (
-          <div key={u.id} className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-4">
+          <div key={u.id} className="flex items-center gap-3 rounded-[18px] border border-border bg-surface p-3.5 shadow-card">
             <Avatar url={u.avatar} name={u.full_name ?? "?"} size={44} />
             <div className="mr-2 min-w-0 flex-1">
               <p className="flex items-center gap-1.5">
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{u.full_name ?? "Unnamed"}</span>
-                {ejected && <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-danger">Ejected</span>}
+                <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-ink">{u.full_name ?? "Unnamed"}</span>
+                {ejected && <span className="shrink-0 rounded-[10px] bg-danger-light px-2 py-0.5 font-display text-[13px] font-extrabold uppercase italic tracking-[0.05em] text-danger">Ejected</span>}
               </p>
               <p className="mt-0.5 truncate text-xs text-muted">{u.email ?? u.phone ?? "No contact info"}</p>
               <p className="mt-1 truncate text-xs text-primary-dark">
@@ -364,8 +352,8 @@ export function AllUsersListPage() {
               </p>
             </div>
             {u.type === "superadmin" ? null : ejected ? (
-              <button type="button" onClick={() => reactivate(u)} className="rounded-lg bg-primary-light px-3 py-2 text-xs font-semibold text-primary-dark">
-                Reactivate
+              <button type="button" onClick={() => reactivate(u)} aria-label={`Reactivate ${u.full_name ?? "user"}`}>
+                <BrandPill label="Reactivate" kind="soft" />
               </button>
             ) : (
               <IconButton icon="person-remove-outline" color={colors.danger} label="Eject user" onPress={() => eject(u)} />
@@ -419,7 +407,7 @@ export function CreateVenuePage() {
 
   return (
     <>
-      <AdminPageHeader title="Create Venue" backTo={p.home} right={<GradientAction label="Create" onPress={create} pending={createVenue.isPending} />} />
+      <AdminPageHeader narrow title="Create Venue" backTo={p.home} right={<GradientAction label="Create" onPress={create} pending={createVenue.isPending} />} />
       <PageBody narrow>
         <form onSubmit={(e) => (e.preventDefault(), create())}>
           {field("Venue Name", name, setName, "e.g. Elite Sports Arena", 80)}

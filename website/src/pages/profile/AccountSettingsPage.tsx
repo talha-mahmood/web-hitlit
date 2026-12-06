@@ -14,33 +14,44 @@ import Spinner from "@/components/ui/Spinner";
 import { useAppNavigate } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
 import PlainHeader from "@/components/ui/PlainHeader";
+import { BrandButton } from "@/components/ui/Button";
+import Switch from "@/components/ui/Switch";
 
-function SectionCard({ icon, iconBg = colors.primaryLight, iconFg = colors.primaryDark, title, subtitle, children }: { icon: string; iconBg?: string; iconFg?: string; title: string; subtitle: string; children: ReactNode }) {
+// Brandbook settings card: small caps label (or a red condensed title for
+// the danger zone), the control, and the helper line.
+function SectionCard({ title, subtitle, danger, children }: { title?: string; subtitle?: string; danger?: boolean; children: ReactNode }) {
   return (
-    <section className="mb-4 rounded-2xl bg-surface p-4 shadow-card">
-      <div className="mb-4 flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: iconBg }}>
-          <Ionicon name={icon} size={20} color={iconFg} />
-        </span>
-        <div className="flex-1">
-          <h2 className="text-base font-bold text-ink">{title}</h2>
-          <p className="mt-0.5 text-sm text-muted">{subtitle}</p>
-        </div>
-      </div>
+    <section className="mb-3 rounded-[18px] border border-border bg-surface p-3.5 shadow-card">
+      {danger ? (
+        <>
+          <h2 className="font-display text-[19px] font-black uppercase italic text-[#F43F5E]">{title}</h2>
+          <p className="mb-3 mt-1 text-xs leading-[17px] text-muted">{subtitle}</p>
+        </>
+      ) : title ? (
+        <h2 className="mb-2 text-[10.5px] font-bold uppercase tracking-[0.12em] text-muted">{title}</h2>
+      ) : null}
       {children}
     </section>
   );
 }
 
-function SaveButton({ enabled, saving, label, onPress }: { enabled: boolean; saving: boolean; label: string; onPress: () => void }) {
+function SettingsRow({ icon, label, value, onPress, isLast }: { icon: string; label: string; value?: string; onPress?: () => void; isLast?: boolean }) {
+  const border = isLast ? "" : "border-b border-border";
+  if (value !== undefined) {
+    return (
+      <div className={`flex items-center gap-3 px-3.5 py-[11px] ${border}`}>
+        <span className="flex-1 text-[12.5px] font-medium text-muted">{label}</span>
+        <span className="min-w-0 truncate text-[12.5px] font-bold text-ink">{value}</span>
+      </div>
+    );
+  }
   return (
-    <button
-      type="submit"
-      onClick={onPress}
-      disabled={!enabled || saving}
-      className={`mt-3 flex w-full items-center justify-center rounded-2xl py-3.5 font-bold ${enabled ? "press bg-brand text-white" : "cursor-not-allowed bg-gray-200 text-muted"}`}
-    >
-      {saving ? <Spinner size={18} color="white" /> : label}
+    <button type="button" onClick={onPress} className={`flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors hover:bg-gray-50 ${border}`}>
+      <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] bg-primary-light">
+        <Ionicon name={icon} size={17} color={colors.primaryDark} />
+      </span>
+      <span className="flex-1 truncate text-[13.5px] font-semibold text-ink">{label}</span>
+      <Ionicon name="chevron-forward" size={15} color={colors.muted} />
     </button>
   );
 }
@@ -50,8 +61,9 @@ const signOut = async () => {
   signOutWithPushCleanup();
 };
 
-// Port of AccountSettingsScreen: email, Blocked Users, display name, jersey
-// number, profile visibility, the type-DELETE account deletion, Sign out.
+// Port of AccountSettingsScreen (brandbook): Logout in the banner; the
+// Account group (email, Help, Blocked Users); display name, jersey number,
+// the visibility switch and the type-DELETE account deletion.
 export default function AccountSettingsPage() {
   const navigate = useAppNavigate();
   const profile = useProfileStore((s) => s.profile);
@@ -115,51 +127,46 @@ export default function AccountSettingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl pb-10 lg:px-8">
-      <PlainHeader wide crumbs={[{ label: "Home", to: "/" }, { label: "Profile", to: "/profile" }]} title="Account Settings" subtitle="Manage your account details" />
-      <div className="mb-4" />
+      <PlainHeader
+        wide
+        crumbs={[{ label: "Home", to: "/" }, { label: "Profile", to: "/profile" }]}
+        title="Account Settings"
+        subtitle="Manage your account details"
+        right={
+          <button type="button" onClick={signOut} className="flex h-[34px] items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/10 px-3.5 text-[12.5px] font-bold text-white transition hover:bg-white/15">
+            <Ionicon name="power" size={15} color="#FF7A45" />
+            Logout
+          </button>
+        }
+      />
 
-      <div className="px-5 lg:px-0">
-        <div className="mb-4 flex items-center gap-3 rounded-2xl bg-surface p-4 shadow-card">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-light">
-            <Ionicon name="mail-outline" size={20} color={colors.primaryDark} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-xs text-muted">Email</p>
-            <p className="mt-0.5 truncate text-sm font-bold text-ink">{profile?.email ?? "—"}</p>
-          </div>
+      <div className="px-3.5 pt-5 lg:px-0">
+        <p className="mb-[7px] text-[10.5px] font-bold tracking-[0.12em] text-muted">ACCOUNT</p>
+        <div className="mb-3 overflow-hidden rounded-[18px] border border-border bg-surface shadow-card">
+          <SettingsRow icon="mail-outline" label="Email" value={profile?.email ?? "—"} />
+          <SettingsRow icon="book-outline" label="Help & User Guide" onPress={() => navigate(paths.helpGuide)} />
+          <SettingsRow icon="hand-left-outline" label="Blocked Users" onPress={() => navigate(paths.blockedUsers)} isLast />
         </div>
 
-        <button type="button" onClick={() => navigate(paths.helpGuide)} className="mb-4 flex w-full items-center gap-3 rounded-2xl bg-surface p-4 text-left shadow-card transition hover:shadow-hero">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-light">
-            <Ionicon name="book-outline" size={20} color={colors.primaryDark} />
-          </span>
-          <span className="flex-1">
-            <span className="block text-base font-bold text-ink">Help &amp; User Guide</span>
-            <span className="mt-0.5 block text-sm text-muted">Learn how to use HitLit</span>
-          </span>
-          <Ionicon name="chevron-forward" size={18} color={colors.muted} />
-        </button>
-
-        <button type="button" onClick={() => navigate(paths.blockedUsers)} className="mb-4 flex w-full items-center gap-3 rounded-2xl bg-surface p-4 text-left shadow-card transition hover:shadow-hero">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-light">
-            <Ionicon name="hand-left-outline" size={20} color={colors.primaryDark} />
-          </span>
-          <span className="flex-1">
-            <span className="block text-base font-bold text-ink">Blocked Users</span>
-            <span className="mt-0.5 block text-sm text-muted">Manage who you've blocked</span>
-          </span>
-          <Ionicon name="chevron-forward" size={18} color={colors.muted} />
-        </button>
-
-        <SectionCard icon="person-outline" title="Display Name" subtitle="This name will be visible to other players.">
+        <SectionCard title="Display Name">
           <form onSubmit={(e) => e.preventDefault()}>
             <FieldInput value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" maxLength={60} aria-label="Display name" />
+            <p className="mt-2 text-[11.5px] text-muted">This name will be visible to other players.</p>
             {!nameValid && name.length > 0 && <p className="mt-2 text-xs text-red-500">Name must be {NAME_REQUIREMENT_HINT}.</p>}
-            <SaveButton enabled={nameChanged && nameValid} saving={savingName} label="Save Name" onPress={() => nameValid && save({ full_name: name.trim() }, setSavingName, "Your display name has been updated.")} />
+            <BrandButton
+              type="submit"
+              small
+              label="Save Name"
+              kind={nameChanged && nameValid ? "pri" : "mute"}
+              disabled={!(nameChanged && nameValid) || savingName}
+              loading={savingName}
+              onClick={() => nameValid && save({ full_name: name.trim() }, setSavingName, "Your display name has been updated.")}
+              className="mt-3"
+            />
           </form>
         </SectionCard>
 
-        <SectionCard icon="shirt-outline" title="Jersey Number" subtitle="Shown on your profile and player card.">
+        <SectionCard title="Jersey Number">
           <form onSubmit={(e) => e.preventDefault()}>
             <FieldInput
               value={jerseyNumber}
@@ -169,54 +176,38 @@ export default function AccountSettingsPage() {
               maxLength={3}
               aria-label="Jersey number"
             />
+            <p className="mt-2 text-[11.5px] text-muted">Shown on your profile and player card.</p>
             {!jerseyValid && <p className="mt-2 text-xs text-red-500">Jersey number must be up to 3 digits.</p>}
-            <SaveButton
-              enabled={jerseyChanged && jerseyValid}
-              saving={savingJersey}
+            <BrandButton
+              type="submit"
+              small
               label="Save Jersey Number"
-              onPress={() => jerseyValid && save({ jersey_number: jerseyNumber === "" ? null : Number(jerseyNumber) }, setSavingJersey, "Your jersey number has been updated.")}
+              kind={jerseyChanged && jerseyValid ? "pri" : "mute"}
+              disabled={!(jerseyChanged && jerseyValid) || savingJersey}
+              loading={savingJersey}
+              onClick={() => jerseyValid && save({ jersey_number: jerseyNumber === "" ? null : Number(jerseyNumber) }, setSavingJersey, "Your jersey number has been updated.")}
+              className="mt-3"
             />
           </form>
         </SectionCard>
 
-        <SectionCard icon="eye-outline" title="Profile Visibility" subtitle="Public players can be found and invited to teams/squads. Private players are hidden from Invite Players search.">
-          <div role="radiogroup" aria-label="Profile visibility" className="flex gap-1 rounded-2xl bg-gray-100 p-1">
-            {(["public", "private"] as const).map((option) => {
-              const selected = visibility === option;
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => userId && option !== visibility && save({ visibility: option }, setSavingVisibility)}
-                  disabled={savingVisibility}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-bold ${selected ? "bg-brand text-white" : "text-muted hover:text-ink"}`}
-                >
-                  {selected && savingVisibility ? (
-                    <Spinner size={16} color="white" />
-                  ) : (
-                    <>
-                      <Ionicon name={option === "public" ? "eye-outline" : "eye-off-outline"} size={15} color={selected ? "white" : colors.muted} />
-                      {option === "public" ? "Public" : "Private"}
-                    </>
-                  )}
-                </button>
-              );
-            })}
+        <SectionCard>
+          <div className="flex items-center gap-3">
+            <div className="flex-1">
+              <p className="text-[13.5px] font-bold text-ink">Profile Visibility: {visibility === "public" ? "Public" : "Private"}</p>
+              <p className="mt-0.5 text-[11.5px] leading-[15px] text-muted">Public players can be found and invited to teams/clubs. Private players are hidden from Invite Players search.</p>
+            </div>
+            {savingVisibility ? (
+              <Spinner size={18} />
+            ) : (
+              <Switch label="Public profile" checked={visibility === "public"} onChange={() => userId && save({ visibility: visibility === "public" ? "private" : "public" }, setSavingVisibility)} />
+            )}
           </div>
         </SectionCard>
 
-        <SectionCard icon="warning-outline" iconBg="rgb(var(--jz-red-50))" iconFg={colors.danger} title="Danger Zone" subtitle="Permanently delete your account and everything tied to it. This can't be undone.">
-          <button type="button" onClick={() => setDeleteModalOpen(true)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 py-3 font-semibold text-danger hover:bg-red-100">
-            <Ionicon name="trash-outline" size={16} color={colors.danger} />
-            Delete Account
-          </button>
+        <SectionCard danger title="Danger Zone" subtitle="Permanently delete your account and everything tied to it. This can't be undone.">
+          <BrandButton label="Delete Account" kind="dan" icon="trash-outline" onClick={() => setDeleteModalOpen(true)} />
         </SectionCard>
-
-        <button type="button" onClick={signOut} className="press mt-4 w-full rounded-xl bg-brand py-4 text-[17px] font-semibold text-white">
-          Sign out
-        </button>
       </div>
 
       {deleteModalOpen && (
@@ -226,7 +217,7 @@ export default function AccountSettingsPage() {
             <span className="mb-3 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-red-50">
               <Ionicon name="warning-outline" size={26} color={colors.danger} />
             </span>
-            <h2 id="delete-title" className="mb-1 text-lg font-bold text-ink">
+            <h2 id="delete-title" className="mb-1 text-[21px] font-black text-ink">
               Delete Account
             </h2>
             <p className="mb-4 text-center text-sm text-muted">This permanently deletes your account and everything tied to it — games you've hosted, squads you've created, bookings, and messages. This can't be undone.</p>

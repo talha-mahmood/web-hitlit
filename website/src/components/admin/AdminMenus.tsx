@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, Outlet, useLocation, useParams } from "react-router";
 import { colors } from "@app/constants/theme";
@@ -9,9 +9,13 @@ import { signOutGoogle } from "@app/lib/googleAuth";
 import { signOutWithPushCleanup } from "@app/lib/pushNotifications";
 import { Alert } from "@/lib/alert";
 import { Ionicon } from "../icons/Icon";
-import { useAdminPaths } from "./AdminParts";
+import { GlassIconButton, useAdminPaths } from "./AdminParts";
+import FilterPill from "../filters/FilterPill";
+import { useUnreadNotificationCount } from "@app/hooks/useNotifications";
+import { useAppNavigate } from "@/routes/navigation";
 import { PageSuspense } from "../PageSuspense";
 import { MAIN_CONTENT_ID, SkipLink, useFocusMainOnNavigate } from "../SkipLink";
+import BrandMark from "@/components/site/BrandMark";
 
 const signOut = async () => {
   await signOutGoogle();
@@ -61,15 +65,19 @@ function activeKeyFor(pathname: string, venueId: string, items: MenuItem[]) {
   return match?.key ?? (venueId ? "dashboard" : "");
 }
 
+// Brandbook side menu rows: soft Blaze icon squares, Sign Out in red.
 function MenuList({ items, activeKey, onNavigate }: { items: MenuItem[]; activeKey: string; onNavigate?: () => void }) {
   return (
-    <nav aria-label="Venue admin" className="flex flex-col gap-1">
-      {items.map((item) => {
+    <nav aria-label="Venue admin" className="flex flex-col">
+      {items.map((item, i) => {
         const active = item.key === activeKey;
-        const cls = `flex items-center gap-3.5 rounded-xl px-4 py-3 text-base transition ${active ? "bg-primary font-semibold text-white" : "text-gray-300 hover:bg-white/10 hover:text-white"}`;
+        const danger = /sign ?out|log ?out/i.test(item.label);
+        const cls = `group flex items-center gap-3 px-0.5 py-3 text-[13.5px] font-semibold transition ${i === 0 ? "" : "border-t border-border"} ${danger ? "text-[#F43F5E]" : active ? "text-primary-dark" : "text-ink hover:text-primary-dark"}`;
         const content = (
           <>
-            <Ionicon name={item.icon} size={20} color={active ? "white" : "#9CA3AF"} />
+            <span className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] ${danger ? "bg-[rgba(225,29,72,0.14)]" : active ? "bg-brand" : "bg-primary-light"}`}>
+              <Ionicon name={item.icon} size={17} color={danger ? "#F43F5E" : active ? "#0B0B14" : colors.primaryDark} />
+            </span>
             {item.label}
           </>
         );
@@ -89,23 +97,26 @@ function MenuList({ items, activeKey, onNavigate }: { items: MenuItem[]; activeK
 
 function MenuChrome({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
   return (
-    <div className="flex h-full flex-col bg-[#062A19]">
-      <div className="flex items-center justify-between px-5 py-4">
-        <span className="flex items-center gap-2 text-lg font-bold text-white">
-          <Ionicon name="tennisball" size={22} color="#4ADE80" />
-          HitLit
+    <div className="flex h-full flex-col border-r border-border bg-sheet pb-[calc(env(safe-area-inset-bottom)+20px)] pt-[calc(env(safe-area-inset-top)+14px)]">
+      <div className="mb-3.5 flex items-center justify-between px-[18px]">
+        <span className="flex items-center gap-[7px]">
+          <BrandMark size={24} />
+          <span className="font-display text-[21px] font-black leading-none text-ink">
+            Hit<span className="text-blaze">Lit</span>
+          </span>
         </span>
         {onClose && (
-          <button type="button" onClick={onClose} aria-label="Close menu" className="rounded-full p-1 hover:bg-white/10">
-            <Ionicon name="close" size={26} color="white" />
+          <button type="button" onClick={onClose} aria-label="Close menu" className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-surface-raised hover:brightness-95">
+            <Ionicon name="close" size={16} color={colors.ink} />
           </button>
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-2">{children}</div>
-      <a href={HELP_MAILTO} className="flex items-center gap-2.5 px-5 pb-[calc(env(safe-area-inset-bottom)+20px)] pt-4 text-sm text-gray-300 hover:text-white">
-        <Ionicon name="help-circle-outline" size={20} color="#9CA3AF" />
-        Need Help? Visit Help Center
-      </a>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3.5">
+        {children}
+        <a href={HELP_MAILTO} className="mt-3.5 block px-0.5 text-[12.5px] font-bold text-primary-dark hover:underline">
+          Need Help? Visit Help Center
+        </a>
+      </div>
     </div>
   );
 }
@@ -123,8 +134,8 @@ export function VenueMenuOverlay({ venueId, open, onClose }: { venueId: string; 
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-[95]">
-      <div className="absolute inset-0 animate-fadeUp bg-black/45" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label="Menu" className="absolute inset-y-0 left-0 w-[min(320px,86vw)] animate-fadeUp shadow-hero">
+      <div className="absolute inset-0 animate-fadeUp bg-[rgba(5,5,10,0.62)]" onClick={onClose} />
+      <div role="dialog" aria-modal="true" aria-label="Menu" className="absolute inset-y-0 left-0 w-[min(340px,80vw)] animate-fadeUp shadow-hero">
         <MenuChrome onClose={onClose}>
           <MenuList items={items} activeKey={activeKeyFor(pathname, venueId, items)} onNavigate={onClose} />
         </MenuChrome>
@@ -146,7 +157,7 @@ export function VenueAdminLayout() {
       <SkipLink />
       <aside className="sticky top-0 hidden h-dvh w-[260px] shrink-0 lg:block">
         <MenuChrome>
-          {venue && <p className="mb-3 truncate px-4 text-xs font-semibold uppercase tracking-wider text-white/50">{venue.name}</p>}
+          {venue && <p className="mb-1 truncate px-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-muted">{venue.name}</p>}
           <MenuList items={items} activeKey={activeKeyFor(pathname, venueId, items)} />
         </MenuChrome>
       </aside>
@@ -163,35 +174,37 @@ export function VenueAdminLayout() {
 const SECTIONS = [
   { key: "venues", label: "Venues", icon: "business-outline" },
   { key: "games", label: "Games", icon: "trophy-outline" },
-  { key: "groups", label: "Squads", icon: "people-outline" },
+  { key: "groups", label: "Groups", icon: "people-outline" },
   { key: "events", label: "Events", icon: "calendar-outline" },
   { key: "moderation", label: "Reports", icon: "flag-outline" },
   { key: "users", label: "Users", icon: "person-outline" },
+  { key: "import", label: "Import Profile", icon: "cloud-upload-outline" },
 ] as const;
 export type SuperSection = (typeof SECTIONS)[number]["key"];
 
 function useSectionPath() {
   const p = useAdminPaths();
-  return (key: SuperSection) => ({ venues: p.home, games: p.games, groups: p.groups, events: p.events, moderation: p.reports, users: p.users })[key];
+  return (key: SuperSection) => ({ venues: p.home, games: p.games, groups: p.groups, events: p.events, moderation: p.reports, users: p.users, import: p.importProfile })[key];
 }
 
-function SectionList({ active, onNavigate }: { active: SuperSection | null; onNavigate?: () => void }) {
+function SectionList({ active }: { active: SuperSection | null }) {
   const pathFor = useSectionPath();
   return (
     <>
-      <p className="mb-3 px-3 text-xs font-bold tracking-[0.5px] text-muted">SUPERADMIN</p>
-      <nav aria-label="Superadmin" className="flex flex-col gap-1">
-        {SECTIONS.map((s) => {
+      <p className="mb-1 px-0.5 text-[10px] font-bold tracking-[0.12em] text-muted">SUPERADMIN</p>
+      <nav aria-label="Superadmin" className="flex flex-col">
+        {SECTIONS.map((s, i) => {
           const isActive = s.key === active;
           return (
             <Link
               key={s.key}
               to={pathFor(s.key)}
-              onClick={onNavigate}
               aria-current={isActive ? "page" : undefined}
-              className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold ${isActive ? "bg-primary-light text-primary" : "text-ink hover:bg-app"}`}
+              className={`flex items-center gap-3 px-0.5 py-3 text-[13.5px] font-semibold transition ${i === 0 ? "" : "border-t border-border"} ${isActive ? "text-primary-dark" : "text-ink hover:text-primary-dark"}`}
             >
-              <Ionicon name={s.icon} size={18} color={isActive ? colors.primary : colors.muted} />
+              <span className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] ${isActive ? "bg-brand" : "bg-primary-light"}`}>
+                <Ionicon name={s.icon} size={17} color={isActive ? "#0B0B14" : colors.primaryDark} />
+              </span>
               {s.label}
             </Link>
           );
@@ -201,45 +214,47 @@ function SectionList({ active, onNavigate }: { active: SuperSection | null; onNa
   );
 }
 
-function SignOutRow() {
+// The app's SuperAdminSectionPills: the scrollable section pill row in the
+// banner (phones/tablets; desktop has the permanent sidebar).
+export function SuperAdminSectionPills({ active }: { active: SuperSection }) {
+  const pathFor = useSectionPath();
+  const navigate = useAppNavigate();
   return (
-    <div className="border-t border-border pt-3">
-      <button type="button" onClick={signOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-danger hover:bg-red-50">
-        <Ionicon name="log-out-outline" size={18} color={colors.danger} />
-        Sign Out
-      </button>
+    <div className="no-scrollbar -mx-4 mt-3.5 flex gap-2 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:hidden">
+      {SECTIONS.map((s) => (
+        <FilterPill key={s.key} label={s.label} active={s.key === active} onPress={() => s.key !== active && navigate(pathFor(s.key))} />
+      ))}
     </div>
   );
 }
 
-// Port of SuperAdminSectionSwitcher: the hamburger that opens the section
-// drawer (phones/tablets only — desktop has the permanent sidebar).
-export function SuperAdminSectionSwitcher({ active }: { active: SuperSection }) {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+// The app's SuperAdminSignOutPill (glass pill on the banner).
+export function SuperAdminSignOutPill() {
+  return <FilterPill label="Sign Out" active={false} onPress={signOut} />;
+}
+
+// Brandbook superadmin header: Blaze "SUPERADMIN" caption + condensed title,
+// bell, Sign Out, the section pills, then `children` (actions / search).
+export function SuperAdminHeader({ active, title, children }: { active: SuperSection; title: string; children?: ReactNode }) {
+  const p = useAdminPaths();
+  const navigate = useAppNavigate();
+  const userId = useAuthStore((s) => s.session?.user.id);
+  const { data: unreadCount } = useUnreadNotificationCount(userId);
   return (
-    <>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Open sections menu" className="flex h-7 w-7 items-center justify-center lg:hidden">
-        <Ionicon name="menu" size={24} color={colors.ink} />
-      </button>
-      {open &&
-        createPortal(
-          <div className="fixed inset-0 z-[95] lg:hidden">
-            <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-            <div role="dialog" aria-modal="true" aria-label="Superadmin sections" className="relative flex h-full w-[250px] animate-fadeUp flex-col bg-surface px-2.5 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-[calc(env(safe-area-inset-top)+20px)] shadow-card">
-              <SectionList active={active} onNavigate={() => setOpen(false)} />
-              <div className="flex-1" />
-              <SignOutRow />
-            </div>
-          </div>,
-          document.body
-        )}
-    </>
+    <div className="mx-auto w-full max-w-5xl sm:px-4 sm:pt-5 lg:px-8">
+      <header className="brand-banner rounded-b-[26px] px-4 pb-4 pt-[calc(env(safe-area-inset-top)+12px)] sm:rounded-hero sm:px-6 sm:pb-5 sm:pt-5">
+        <div className="flex min-h-[40px] items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-[10.5px] font-bold tracking-[0.15em] text-blaze">SUPERADMIN</p>
+            <h1 className="truncate font-display text-[24px] font-black uppercase italic leading-[1.05] text-white sm:text-[30px]">{title}</h1>
+          </div>
+          <GlassIconButton icon="notifications-outline" label="Notifications" badge={unreadCount || null} onPress={() => navigate(p.notifications)} />
+          <SuperAdminSignOutPill />
+        </div>
+        <SuperAdminSectionPills active={active} />
+        {children && <div className="mt-3">{children}</div>}
+      </header>
+    </div>
   );
 }
 
@@ -258,24 +273,31 @@ export function SuperAdminLayout() {
           ? "moderation"
           : pathname.startsWith(p.users)
             ? "users"
-            : pathname === p.home || pathname.startsWith(p.createVenue)
+            : pathname.startsWith(p.importProfile)
+              ? "import"
+              : pathname === p.home || pathname.startsWith(p.createVenue)
               ? "venues"
               : null;
   useFocusMainOnNavigate();
   return (
     <div className="min-h-dvh bg-app lg:flex">
       <SkipLink />
-      <aside className="sticky top-0 hidden h-dvh w-[250px] shrink-0 flex-col border-r border-border bg-surface px-2.5 pb-6 pt-6 lg:flex">
-        <Link to={p.home} className="mb-6 flex items-center gap-3 px-3">
-          <img src="/logo.png" alt="" className="h-9 w-9" />
-          <span className="text-lg font-extrabold text-ink">
-            Hit<span className="text-primary">Lit</span>
+      <aside className="sticky top-0 hidden h-dvh w-[260px] shrink-0 flex-col overflow-y-auto border-r border-border bg-sheet px-3.5 pb-6 pt-5 lg:flex">
+        <Link to={p.home} className="mb-5 flex items-center gap-[7px] px-0.5">
+          <BrandMark size={24} />
+          <span className="font-display text-[21px] font-black leading-none text-ink">
+            Hit<span className="text-blaze">Lit</span>
           </span>
         </Link>
         <SectionList active={active} />
         <div className="flex-1" />
-        {profile && <p className="mb-2 truncate px-3 text-xs text-muted">Signed in as {profile.full_name ?? profile.email}</p>}
-        <SignOutRow />
+        {profile && <p className="mb-2 truncate px-0.5 text-xs text-muted">Signed in as {profile.full_name ?? profile.email}</p>}
+        <button type="button" onClick={signOut} className="flex items-center gap-3 border-t border-border px-0.5 py-3 text-[13.5px] font-semibold text-[#F43F5E]">
+          <span className="flex h-[34px] w-[34px] items-center justify-center rounded-[10px] bg-[rgba(225,29,72,0.14)]">
+            <Ionicon name="log-out-outline" size={17} color="#F43F5E" />
+          </span>
+          Sign Out
+        </button>
       </aside>
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className="min-w-0 flex-1 outline-none">
         <PageSuspense>

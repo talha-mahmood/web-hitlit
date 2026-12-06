@@ -20,7 +20,8 @@ const TITLES: [RegExp, string][] = [
   [/^\/venues\/[^/]+$/, "Venue"],
   [/^\/venues$/, "Venues"],
   [/^\/games\/new$/, "Create Game"],
-  [/^\/games\/[^/]+\/matches$/, "Tournament Dashboard"],
+  [/^\/games\/[^/]+\/matches$/, "Tournament"],
+  [/^\/games\/[^/]+\/teams\/[^/]+$/, "Team Details"],
   [/^\/games\/[^/]+\/chat$/, "Game Chat"],
   [/^\/games\/[^/]+\/add-team$/, "Add Team"],
   [/^\/games\/[^/]+$/, "Game"],
@@ -31,6 +32,8 @@ const TITLES: [RegExp, string][] = [
   [/^\/squads\/[^/]+$/, "Squad"],
   [/^\/squads$/, "Squads"],
   [/^\/training-camps$/, "Training Camps"],
+  [/^\/teams$/, "Teams"],
+  [/^\/clubs$/, "Clubs"],
   [/^\/events\/new$/, "Host an Event"],
   [/^\/events\/[^/]+\/chat$/, "Event Chat"],
   [/^\/events\/[^/]+$/, "Event"],
@@ -40,6 +43,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/challenges$/, "Challenge a Team"],
   [/^\/fixtures\//, "Fixture"],
   [/^\/players\//, "Player Profile"],
+  [/^\/messages\//, "Messages"],
   [/^\/scorecard\/manual$/, "Manual Score"],
   [/^\/scorecard\/[^/]+\/new$/, "New Match"],
   [/^\/scorecard\/[^/]+$/, "Matches"],
@@ -48,6 +52,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/profile\/bookings$/, "My Bookings"],
   [/^\/profile\/settings$/, "Account Settings"],
   [/^\/profile\/blocked$/, "Blocked Users"],
+  [/^\/profile\/friends$/, "Friends"],
   [/^\/profile\/help$/, "Help & User Guide"],
   [/^\/profile$/, "Profile"],
   // Venue admin (owner: /admin/…, superadmin: /superadmin/…).
@@ -72,6 +77,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/superadmin\/events$/, "All Events"],
   [/^\/superadmin\/reports$/, "Reports"],
   [/^\/superadmin\/users$/, "All Users"],
+  [/^\/superadmin\/import$/, "Import Profile"],
   [/^\/superadmin$/, "All Venues"],
 ];
 

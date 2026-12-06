@@ -29,15 +29,15 @@ import { useAppNavigate } from "@/routes/navigation";
 import { paths, type MatchSport } from "@/routes/paths";
 import manualAvatar from "@/assets/web/avatar.webp";
 import { Ionicon } from "../icons/Icon";
-import Spinner from "../ui/Spinner";
-import { ChatIcon, WaveDivider } from "../ui/Decor";
+import { ChatIcon } from "../ui/Decor";
+import GeneratedEntityVisual from "../GeneratedEntityVisual";
 import { LinkedMatchScoreDetails } from "./MatchScoreDetails";
 import { SelectJoinTeamModal, type JoinableTeam } from "./JoinSheets";
 import { AddManualMemberModal, CreateTeamModal, InviteUsersModal, RenameTeamModal } from "./GameModals";
 import { SelectScorerModal, type ScorerCandidate } from "./FixtureModals";
 import { SkeletonCardRows } from "../ui/Skeleton";
 
-const TEAM_STATUS_META: Record<string, { label: string; iconColor: string }> = {
+export const TEAM_STATUS_META: Record<string, { label: string; iconColor: string }> = {
   FORMING: { label: "Recruiting", iconColor: "#D97706" },
   PENDING_HOST_APPROVAL: { label: "Awaiting Approval", iconColor: "#D97706" },
   APPROVED: { label: "Full", iconColor: colors.primaryDark },
@@ -70,7 +70,7 @@ export function linkedScorecardId(
   return ids[sport] ?? null;
 }
 
-function MemberAvatar({ name, avatar, colorIndex, isManual, onRemove, onPressAvatar }: { name: string | null; avatar: string | null; colorIndex: number; isManual?: boolean; onRemove?: () => void; onPressAvatar?: () => void }) {
+export function MemberAvatar({ name, avatar, colorIndex, isManual, onRemove, onPressAvatar }: { name: string | null; avatar: string | null; colorIndex: number; isManual?: boolean; onRemove?: () => void; onPressAvatar?: () => void }) {
   return (
     <div className="flex w-14 flex-col items-center">
       <div className="relative">
@@ -144,7 +144,6 @@ function TeamCard({
   const isPendingApproval = team.status === "PENDING_HOST_APPROVAL";
   const playersNeeded = Math.max(requiredSize - joined.length, 0);
   const badge = TEAM_STATUS_META[team.status];
-  const statusIcon = team.status === "APPROVED" ? "trophy" : team.status === "REJECTED" ? "close-circle" : "hourglass";
   const isJoinedMember = myMembership?.status === "JOINED";
   const { data: chatUnread } = useTeamChatUnreadCount(isJoinedMember ? team.id : undefined, userId);
   const { data: pendingInviteCount } = usePendingTeamInviteCount(team.id);
@@ -159,40 +158,45 @@ function TeamCard({
   const belongsToFillingSquad = !team.filled_by_squad_id || (myTeamSquads ?? []).some((sq) => sq.id === team.filled_by_squad_id);
   const isEmpty = joined.length === 0;
   const canJoin = isRosterEditable && !isTeamFull && !hasActiveTeamElsewhere && !isJoinedMember && !genderMismatch && belongsToFillingSquad;
-  const canHostRemove = isHost && activeStatus && !isVenueBooked;
+  // Once a team is APPROVED its roster is locked — the host can only pull a
+  // member off while it's still FORMING / awaiting approval (app parity).
+  const canHostRemove = isHost && (team.status === "FORMING" || team.status === "PENDING_HOST_APPROVAL") && !isVenueBooked;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
-      <div className="relative bg-gradient-to-br from-primary-dark to-primary p-4 pb-7">
+    <div className="overflow-hidden rounded-card border border-border bg-surface shadow-card">
+      <div className="brand-banner p-4">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface">
-            <Ionicon name={statusIcon} size={19} color={badge?.iconColor ?? colors.primaryDark} />
-          </span>
+          {team.squad ? (
+            <button type="button" aria-label={`Open ${team.squad.name}`} onClick={() => navigate(paths.squad(team.squad!.id))} className="shrink-0">
+              <GeneratedEntityVisual id={team.squad.id} name={team.squad.name} sport={team.squad.sport} kind={team.squad.kind} imageUrl={team.squad.imageUrl} size={40} />
+            </button>
+          ) : (
+            <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={40} />
+          )}
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <p className="truncate text-base font-bold text-white">{team.name}</p>
+              <p className="truncate font-display text-[19px] font-black leading-none text-[#F4F3F0]">{team.name}</p>
               {canEditName && (
                 <button type="button" aria-label="Rename team" onClick={() => setRenameOpen(true)}>
                   <Ionicon name="pencil" size={14} color="rgba(255,255,255,0.85)" />
                 </button>
               )}
             </div>
-            <p className="mt-0.5 text-xs text-white/75">
+            <p className="mt-1 text-xs text-white/60">
               {joined.length}/{requiredSize || "—"} players
               {!!pendingInviteCount && ` · ${pendingInviteCount} invited`}
             </p>
           </div>
-          {badge && <span className="rounded-full bg-white/[0.22] px-3 py-1 text-xs font-bold text-white">{badge.label}</span>}
+          {badge && <span className="inline-flex h-[26px] items-center rounded-[10px] bg-white/10 px-2.5 font-display text-[13px] font-extrabold tracking-[0.05em] text-[#FF7A45]">{badge.label}</span>}
           {isJoinedMember && (
             <button type="button" onClick={onOpenChat} aria-label="Team chat" className="ml-2 flex h-8 w-8 items-center justify-center rounded-full bg-surface">
               <ChatIcon size={16} unreadCount={chatUnread} />
             </button>
           )}
         </div>
-        <WaveDivider color="white" height={22} />
       </div>
 
-      <div className="p-4 pt-1">
+      <div className="p-4 pt-2">
         {joined.length > 0 && (
           <div className="mt-1 flex flex-wrap gap-2.5">
             {joined.map((m, i) => (
@@ -224,7 +228,7 @@ function TeamCard({
                     <Ionicon name="close" size={16} color={colors.danger} />
                     Reject
                   </button>
-                  <button type="button" onClick={onApprove} disabled={disabled} className="press flex flex-1 items-center justify-center gap-1.5 rounded-full bg-brand py-3 text-sm font-bold text-white">
+                  <button type="button" onClick={onApprove} disabled={disabled} className="press flex flex-1 items-center justify-center gap-1.5 h-11 rounded-btn bg-brand font-display text-[16px] font-extrabold tracking-[0.05em] text-obsidian">
                     <Ionicon name="checkmark" size={16} color="white" />
                     Approve
                   </button>
@@ -244,7 +248,7 @@ function TeamCard({
               </p>
             )}
             {!isHost && canJoin && onJoinTeam && (
-              <button type="button" onClick={onJoinTeam} disabled={disabled} className="press mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-brand py-3.5 text-sm font-bold text-white">
+              <button type="button" onClick={onJoinTeam} disabled={disabled} className="press mt-3 flex w-full items-center justify-center gap-2 h-12 rounded-btn bg-brand font-display text-[16px] font-extrabold tracking-[0.05em] text-obsidian">
                 <Ionicon name="add" size={17} color="white" />
                 Join Team
               </button>
@@ -267,7 +271,7 @@ function TeamCard({
               </button>
             )}
             {isEmpty && onAddTeam && (
-              <button type="button" onClick={onAddTeam} disabled={disabled} className="press flex flex-1 items-center justify-center gap-1.5 rounded-full bg-brand py-3 text-xs font-bold text-white">
+              <button type="button" onClick={onAddTeam} disabled={disabled} className="press flex flex-1 items-center justify-center gap-1.5 h-11 rounded-[10px] bg-brand font-display text-[14px] font-extrabold tracking-[0.05em] text-obsidian">
                 <Ionicon name="people-outline" size={15} color="white" />
                 Add Team
               </button>
@@ -357,7 +361,7 @@ function HeadToHeadMatchCard({ game, isHost, teams }: { game: GameDetail; isHost
   const venue = game.venues?.name ?? game.custom_venue_name ?? undefined;
 
   return (
-    <div className="mx-4 mt-4 rounded-2xl border border-border bg-surface p-4 shadow-card lg:mx-0">
+    <div className="mx-4 mt-4 rounded-card border border-border bg-surface p-4 shadow-card lg:mx-0">
       <div
         role={linkedId ? "button" : undefined}
         tabIndex={linkedId ? 0 : undefined}
@@ -422,7 +426,7 @@ function HeadToHeadMatchCard({ game, isHost, teams }: { game: GameDetail; isHost
                   sportId: game.sports?.id,
                 })
               }
-              className="press mt-2 w-full rounded-lg bg-brand py-2 text-xs font-semibold text-white"
+              className="press mt-2 w-full h-[34px] rounded-[10px] bg-brand font-display text-[14px] font-extrabold tracking-[0.05em] text-obsidian"
             >
               Go To Scorecard
             </button>
@@ -474,7 +478,9 @@ function HeadToHeadMatchCard({ game, isHost, teams }: { game: GameDetail; isHost
 // head-to-head match card (team-based game), then the team cards with every
 // roster action (create / join / add myself / invite / add team /
 // add manually / rename / approve / reject / remove / leave / team chat).
-export default function TournamentTeamsSection({ game, isGameHost }: { game: GameDetail; isGameHost?: boolean }) {
+// hideMatchesLink: the Tournament Hub's Join tab reuses this section but
+// skips the "Matches List" / head-to-head card (the Hub is where that leads).
+export default function TournamentTeamsSection({ game, isGameHost, hideMatchesLink }: { game: GameDetail; isGameHost?: boolean; hideMatchesLink?: boolean }) {
   const navigate = useAppNavigate();
   const userId = useAuthStore((s) => s.session?.user.id);
   const myGender = useProfileStore((s) => s.profile?.gender);
@@ -512,7 +518,10 @@ export default function TournamentTeamsSection({ game, isGameHost }: { game: Gam
   const requiredTeams = game.number_of_teams ?? 0;
   const activeTeams = teams.filter((t) => t.status !== "REJECTED");
   const myTeam = userId ? teams.find((t) => t.status !== "REJECTED" && t.tournament_team_members.some((m) => m.user_id === userId && m.status === "JOINED")) : undefined;
-  const canCreateTeam = !myTeam && requiredTeams > 0 && activeTeams.length < requiredTeams && !genderMismatch;
+  // A completed game/tournament's roster is frozen — nobody can join,
+  // invite, fill or add players anymore.
+  const isCompleted = game.status === "COMPLETED";
+  const canCreateTeam = !myTeam && requiredTeams > 0 && activeTeams.length < requiredTeams && !genderMismatch && !isCompleted;
   const hiddenByGenderOnly = !myTeam && requiredTeams > 0 && activeTeams.length < requiredTeams && genderMismatch;
   const isPoolFormat = game.tournament_format === "POOL";
   const isVenueBooked = game.venue_id ? !!game.booking_id || game.venue_contacted : !!game.custom_venue_name;
@@ -528,11 +537,11 @@ export default function TournamentTeamsSection({ game, isGameHost }: { game: Gam
 
   return (
     <div>
-      {isTournament ? (
+      {hideMatchesLink ? null : isTournament ? (
         <button
           type="button"
           onClick={() => navigate(paths.tournamentMatches(game.id))}
-          className="press mx-4 mt-4 flex w-[calc(100%-2rem)] items-center gap-3 rounded-2xl border border-border bg-surface p-4 text-left shadow-card hover:shadow-hero lg:mx-0 lg:w-full"
+          className="press mx-4 mt-4 flex w-[calc(100%-2rem)] items-center gap-3 rounded-card border border-border bg-surface p-4 text-left shadow-card hover:shadow-hero lg:mx-0 lg:w-full"
         >
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-light">
             <Ionicon name="list-outline" size={19} color={colors.primaryDark} />
@@ -552,14 +561,14 @@ export default function TournamentTeamsSection({ game, isGameHost }: { game: Gam
           Teams ({activeTeams.length}/{requiredTeams || "—"})
         </h2>
         <div className="flex gap-2">
-          {isHost && !myTeam && (
-            <button type="button" onClick={() => setShowJoinTeam(true)} className="press flex items-center gap-1.5 rounded-full bg-gradient-to-r from-primary-dark to-primary px-4 py-2.5 text-sm font-bold text-white shadow-cta">
+          {isHost && !myTeam && !isCompleted && (
+            <button type="button" onClick={() => setShowJoinTeam(true)} className="press flex h-[30px] items-center gap-1.5 rounded-[10px] bg-brand px-3 font-display text-[14px] font-extrabold tracking-[0.05em] text-obsidian">
               <Ionicon name="person-add-outline" size={16} color="white" />
               Add Myself
             </button>
           )}
           {canCreateTeam && (
-            <button type="button" onClick={() => setShowCreate(true)} className="press flex items-center gap-1 rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white">
+            <button type="button" onClick={() => setShowCreate(true)} className="press flex items-center gap-1 h-[30px] px-3 rounded-[10px] bg-brand font-display text-[14px] font-extrabold tracking-[0.05em] text-obsidian">
               <Ionicon name="add" size={14} color="white" />
               Create Team
             </button>
@@ -575,7 +584,7 @@ export default function TournamentTeamsSection({ game, isGameHost }: { game: Gam
 
       <div className="mx-4 grid gap-3 md:grid-cols-2 lg:mx-0">
         {teams.length === 0 ? (
-          <div className="flex flex-col items-center rounded-2xl border border-dashed border-border p-6 md:col-span-2">
+          <div className="flex flex-col items-center rounded-card border border-dashed border-border p-6 md:col-span-2">
             <Ionicon name="people-outline" size={32} color={colors.border} />
             <p className="mt-2 text-center text-sm text-muted">No teams yet. Be the first to create one!</p>
           </div>
@@ -597,7 +606,12 @@ export default function TournamentTeamsSection({ game, isGameHost }: { game: Gam
                   { text: "Leave", style: "destructive", onPress: () => leaveTeam.mutate({ teamId: team.id, userId }, { onError: err("Could not leave.") }) },
                 ])
               }
-              onApprove={() => approveTeam.mutate(team.id, { onError: err("Could not approve this team.") })}
+              onApprove={() =>
+                Alert.alert("Approve Team", "Once approved, this team's roster will be locked — you won't be able to add or remove members anymore. Continue?", [
+                  { text: "Cancel", style: "cancel" },
+                  { text: "Approve", onPress: () => approveTeam.mutate(team.id, { onError: err("Could not approve this team.") }) },
+                ])
+              }
               onReject={() =>
                 Alert.alert("Reject Team", "This will clear the pending roster and reopen this slot. Continue?", [
                   { text: "Cancel", style: "cancel" },
@@ -605,17 +619,17 @@ export default function TournamentTeamsSection({ game, isGameHost }: { game: Gam
                 ])
               }
               onOpenChat={() => navigate(paths.teamChat(team.id), { state: { teamName: team.name, sportName: game.sports?.name } })}
-              onInvitePlayer={userId ? () => setInvitePlayerTeamId(team.id) : undefined}
+              onInvitePlayer={userId && !isCompleted ? () => setInvitePlayerTeamId(team.id) : undefined}
               onAddTeam={
-                userId
+                userId && !isCompleted
                   ? () =>
                       navigate(paths.addTeam(game.id), {
                         state: { addTeam: { gameId: game.id, teamId: team.id, requiredSize, excludeUserIds: joinedElsewhere, gameGender: game.gender } },
                       })
                   : undefined
               }
-              onAddManually={userId ? () => setAddManuallyTeamId(team.id) : undefined}
-              onJoinTeam={userId ? () => requestToJoinTeam.mutate({ teamId: team.id, userId }, { onError: err("Could not join this team.") }) : undefined}
+              onAddManually={userId && !isCompleted ? () => setAddManuallyTeamId(team.id) : undefined}
+              onJoinTeam={userId && !isCompleted ? () => requestToJoinTeam.mutate({ teamId: team.id, userId }, { onError: err("Could not join this team.") }) : undefined}
               onRemoveMember={(memberId, name) =>
                 Alert.alert("Remove Player", `Remove ${name ?? "this player"} from this team?`, [
                   { text: "Cancel", style: "cancel" },

@@ -47,7 +47,7 @@ const PENALTY_NAMESPACE = "football-penalty";
 // way, so it needs no such change.
 const PHASE_NAMESPACE = "football-phase";
 
-type GoalPayload = { seq: number; team: Team; phase: Phase; minuteLabel: string; scorerName?: string | null };
+type GoalPayload = { seq: number; team: Team; phase: Phase; minuteLabel: string; scorerName?: string | null; assistName?: string | null };
 type PenaltyPayload = { seq: number; team: Team; scored: boolean };
 
 type QueuedFootballPhasePayload =
@@ -81,6 +81,7 @@ function goalToRow(payload: GoalPayload, id: string): FootballGoalRow {
     phase: payload.phase,
     minute_label: payload.minuteLabel,
     scorer_name: payload.scorerName ?? null,
+    assist_name: payload.assistName ?? null,
     created_at: new Date().toISOString(),
   };
 }
@@ -177,7 +178,7 @@ async function flushFootballQueues(qc: QueryClient, matchId: string): Promise<vo
   const goals = await getQueueForMatch<GoalPayload>(GOAL_NAMESPACE, matchId);
   for (const item of goals) {
     try {
-      await addFootballGoal(matchId, item.payload.seq, item.payload.team, item.payload.phase, item.payload.minuteLabel, item.payload.scorerName);
+      await addFootballGoal(matchId, item.payload.seq, item.payload.team, item.payload.phase, item.payload.minuteLabel, item.payload.scorerName, item.payload.assistName);
       await removeFromQueue(GOAL_NAMESPACE, item.localId);
       flushedAny = true;
     } catch (err) {
@@ -402,7 +403,7 @@ export function useAddFootballGoal(matchId: string) {
         return;
       }
       try {
-        const { id } = await addFootballGoal(matchId, args.seq, args.team, args.phase, args.minuteLabel, args.scorerName);
+        const { id } = await addFootballGoal(matchId, args.seq, args.team, args.phase, args.minuteLabel, args.scorerName, args.assistName);
         patchGoals(qc, matchId, (rows) => rows.map((r) => (r.seq === args.seq ? { ...r, id } : r)));
         qc.invalidateQueries({ queryKey: ["footballMatches"] });
       } catch (err) {

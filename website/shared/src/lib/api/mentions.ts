@@ -7,7 +7,32 @@ import { rankByQuery, type MentionCandidate, type MentionEntityType } from "../m
 export type MentionSuggestion = MentionCandidate & {
   subtitle: string;
   avatar?: string | null;
+  // Overrides the row's own type badge (normally one static label per
+  // entityType — see MentionSuggestionsList's TYPE_META) with this row's
+  // real, more specific kind — e.g. a squad result badges as "Team" or
+  // "Club", not a generic "Group", even though it's still entityType
+  // "squad" underneath.
+  badgeLabel?: string;
 };
+
+// The dropdown's own filter pills, one level more specific than
+// MentionEntityType — "squad" never appears to the user, so each real squad
+// kind (same four CreateSquadScreen/SquadsListScreen's own type pickers use)
+// gets its own dedicated pill instead of one combined "Group" pill.
+// Everything still lands as entityType "squad" once picked/stored (see
+// searchSquads below) — on purpose: an old message's stored mention keeps
+// working, and MentionText's render/navigate switch stays keyed on the one
+// real entity table (squads) rather than on a type that was only ever a
+// search-time filter. This only changes what the search/filter narrows to.
+export type MentionFilterType =
+  | "player"
+  | "game"
+  | "tournament"
+  | "team"
+  | "club"
+  | "training_camp"
+  | "group"
+  | "event";
 
 const SUGGESTION_LIMIT = 6;
 
@@ -50,19 +75,55 @@ async function searchGamesOrTournaments(
   }));
 }
 
-async function searchSquads(term: string): Promise<MentionSuggestion[]> {
-  const { data, error } = await supabase
+const SQUAD_GROUP_TYPE_LABEL: Record<string, string> = {
+  team: "Team",
+  club: "Club",
+  training_camp: "Training Camp",
+  group: "Group",
+};
+
+// `groupType` narrows to just that one kind (the Team/Club/Training Camp/
+// Group filter pills); omitted, it searches every squad kind — same as
+// before any of these filter pills existed — with each row's own real kind
+// in the subtitle instead of a hardcoded "Group" label.
+async function searchSquads(
+  term: string,
+  groupType?: "team" | "club" | "training_camp" | "group"
+): Promise<MentionSuggestion[]> {
+  let query = supabase
     .from("squads")
-    .select("id, name, sports(name)")
+    .select("id, name, group_type, sports(name)")
+    .is("deleted_at", null)
+    .ilike("name", `%${term}%`)
+    .limit(SUGGESTION_LIMIT);
+  if (groupType) query = query.eq("group_type", groupType);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((s) => {
+    const label = SQUAD_GROUP_TYPE_LABEL[s.group_type] ?? "Group";
+    return {
+      entityType: "squad" as const,
+      entityId: s.id,
+      displayName: s.name,
+      subtitle: `${label}${s.sports?.name ? ` · ${s.sports.name}` : ""}`,
+      badgeLabel: label,
+    };
+  });
+}
+
+async function searchEvents(term: string): Promise<MentionSuggestion[]> {
+  const { data, error } = await supabase
+    .from("events")
+    .select("id, name, event_type")
     .is("deleted_at", null)
     .ilike("name", `%${term}%`)
     .limit(SUGGESTION_LIMIT);
   if (error) throw new Error(error.message);
-  return (data ?? []).map((s) => ({
-    entityType: "squad" as const,
-    entityId: s.id,
-    displayName: s.name,
-    subtitle: `Group${s.sports?.name ? ` · ${s.sports.name}` : ""}`,
+  return (data ?? []).map((e) => ({
+    entityType: "event" as const,
+    entityId: e.id,
+    displayName: e.name,
+    subtitle: `Event${e.event_type ? ` · ${e.event_type}` : ""}`,
   }));
 }
 
@@ -73,7 +134,7 @@ async function searchSquads(term: string): Promise<MentionSuggestion[]> {
 // merely-contains match in another, and finally capped again for the UI.
 export async function searchMentionCandidates(
   term: string,
-  type?: MentionEntityType
+  type?: MentionFilterType
 ): Promise<MentionSuggestion[]> {
   const trimmed = term.trim();
   if (!trimmed) return [];
@@ -82,7 +143,14 @@ export async function searchMentionCandidates(
   if (!type || type === "player") sources.push(searchPlayers(trimmed));
   if (!type || type === "game") sources.push(searchGamesOrTournaments(trimmed, "REGULAR"));
   if (!type || type === "tournament") sources.push(searchGamesOrTournaments(trimmed, "TOURNAMENT"));
-  if (!type || type === "squad") sources.push(searchSquads(trimmed));
+  // "All" still searches every squad kind combined, same as before any of
+  // the dedicated squad-kind pills existed — each one narrows to just that
+  // kind.
+  if (!type) sources.push(searchSquads(trimmed));
+  if (type === "team" || type === "club" || type === "training_camp" || type === "group") {
+    sources.push(searchSquads(trimmed, type));
+  }
+  if (!type || type === "event") sources.push(searchEvents(trimmed));
 
   const settled = await Promise.allSettled(sources);
   const merged = settled.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
@@ -93,7 +161,8 @@ export async function searchMentionCandidates(
 // navigates into a broken/blank screen — cheap, single-row existence
 // queries, only ever run for the one mention actually tapped.
 export async function mentionEntityExists(entityType: MentionEntityType, entityId: string): Promise<boolean> {
-  const table = entityType === "player" ? "profiles" : entityType === "squad" ? "squads" : "games";
+  const table =
+    entityType === "player" ? "profiles" : entityType === "squad" ? "squads" : entityType === "event" ? "events" : "games";
   const { data, error } = await supabase.from(table).select("id").eq("id", entityId).is("deleted_at", null).maybeSingle();
   if (error) throw new Error(error.message);
   return !!data;

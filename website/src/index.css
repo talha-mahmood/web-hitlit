@@ -1,8 +1,12 @@
-@import "@fontsource/poppins/latin-400.css";
-@import "@fontsource/poppins/latin-500.css";
-@import "@fontsource/poppins/latin-600.css";
-@import "@fontsource/poppins/latin-700.css";
-@import "@fontsource/poppins/latin-800.css";
+/* HitLit 2.0 type: Inter for reading text, Barlow Condensed (italic) for
+   headlines, scores and button labels — same faces as the app. */
+@import "@fontsource/inter/latin-400.css";
+@import "@fontsource/inter/latin-500.css";
+@import "@fontsource/inter/latin-600.css";
+@import "@fontsource/inter/latin-700.css";
+@import "@fontsource/barlow-condensed/latin-700-italic.css";
+@import "@fontsource/barlow-condensed/latin-800-italic.css";
+@import "@fontsource/barlow-condensed/latin-900-italic.css";
 
 @import "./theme.css";
 
@@ -32,10 +36,50 @@
        the click lands on a different element. Keep the scroll position put. */
     overflow-anchor: none;
   }
-  h1,
-  h2,
-  h3 {
-    letter-spacing: -0.01em;
+  /* Brand headline type (the app's fontPolyfill rules): heavy, larger text
+     is set in Barlow Condensed ExtraBold/Black Italic, upper-case — 800+ at
+     13px and up, 700 at 18px and up, 600 at 20px and up, plus every
+     semibold+ label on a Blaze fill. Everything else stays Inter. */
+  .font-display,
+  :is(.font-extrabold, .font-black):not(.text-xs, .text-\[10px\], .text-\[11px\], .text-\[12px\], .font-sans-only),
+  .font-bold:is(.text-lg, .text-xl, .text-2xl, .text-3xl, .text-4xl, .text-5xl, .text-6xl):not(.font-sans-only),
+  .font-semibold:is(.text-xl, .text-2xl, .text-3xl, .text-4xl):not(.font-sans-only),
+  :is(.bg-brand, .bg-primary):is(.font-semibold, .font-bold, .font-extrabold):not(.font-sans-only),
+  :is(.bg-brand, .bg-primary) :is(.font-semibold, .font-bold, .font-extrabold):not(.font-sans-only) {
+    font-family: theme("fontFamily.display");
+    font-style: italic;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    /* Barlow Condensed runs small next to Inter at the same size — match
+       the x-height so headings keep their weight (the app scales by 1.14). */
+    font-size-adjust: 0.5;
+  }
+  .font-black:not(.font-sans-only) {
+    font-weight: 900;
+  }
+  /* Form fields always read in Inter. */
+  input,
+  textarea,
+  select {
+    font-family: theme("fontFamily.sans");
+  }
+  /* The brand never puts white on Blaze (3.1:1 fails): text and icons on a
+     Blaze fill are Obsidian. Covers white text classes and white icons
+     (inline color/fill), and leaves multi-colour art (the Google logo) alone. */
+  :is(.bg-brand, .bg-primary):is(.text-white, .text-jazba-white),
+  :is(.bg-brand, .bg-primary) :is(.text-white, .text-jazba-white) {
+    color: #0b0b14;
+  }
+  :is(.bg-brand, .bg-primary):is(.text-white\/70, .text-white\/75, .text-white\/80, .text-white\/85, .text-white\/90),
+  :is(.bg-brand, .bg-primary) :is(.text-white\/70, .text-white\/75, .text-white\/80, .text-white\/85, .text-white\/90) {
+    color: rgb(11 11 20 / 0.78);
+  }
+  :is(.bg-brand, .bg-primary) :is([style*="color: white"], [style*="color: #fff"], [style*="color: #FFF"], [style*="color: rgb(255, 255, 255)"]) {
+    color: #0b0b14 !important;
+  }
+  :is(.bg-brand, .bg-primary) :is([fill="white"], [fill="#fff"], [fill="#FFF"], [fill="#ffffff"], [fill="#FFFFFF"]) {
+    fill: #0b0b14;
   }
   /* Same "pure white canvas" the app uses behind every screen. */
   #root {
@@ -48,16 +92,79 @@
 }
 
 @layer components {
-  /* The app's standard list/detail card: white, rounded-2xl, light border + cardShadow. */
+  /* The app's standard list/detail card: surface, 18px radius (brandbook
+     "card"), light border + one soft shadow in light mode. */
   .card {
-    @apply bg-surface rounded-2xl border border-border shadow-card;
+    @apply bg-surface rounded-card border border-border shadow-card;
   }
   /* Bouncy press feedback (the app's <Bouncy> spring) as a CSS transition. */
   .press {
     @apply transition-transform duration-150 ease-out active:scale-[0.98];
   }
+  /* Section headings ("Venues near you"): Barlow Condensed Black Italic, caps. */
   .section-title {
-    @apply text-lg font-bold tracking-tight text-ink lg:text-xl;
+    /* Plain CSS (not @apply of font-display/text-xl/font-black): applying
+       classes that appear in the base display-type selector makes Tailwind
+       splice .section-title into that rule. */
+    font-family: theme("fontFamily.display");
+    font-style: italic;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    font-size: 1.25rem;
+    line-height: 1.75rem;
+    font-size-adjust: 0.5;
+    color: rgb(var(--jz-ink));
+  }
+  @media (min-width: 1024px) {
+    .section-title {
+      font-size: 1.5rem;
+      line-height: 2rem;
+    }
+  }
+  /* HitLit 2.0 page banner (the app's BrandHeader): Obsidian in light mode,
+     a raised slate with a Blaze bottom edge in dark mode, a Blaze floodlight
+     glow in the top-right. Everything inside uses the dark palette, so
+     fields, pills and text drawn with the shared tokens stay readable. */
+  .brand-banner {
+    --jz-app: 11 11 20;
+    --jz-surface: 30 30 44;
+    --jz-card: 30 30 44;
+    --jz-surface-raised: 42 42 59;
+    --jz-surface-overlay: 42 42 59;
+    --jz-border: 58 58 82;
+    --jz-ink: 244 243 240;
+    --jz-ink-secondary: 212 212 224;
+    --jz-muted: 180 180 204;
+    --jz-primary-light: 58 22 9;
+    --jz-primary-dark: 255 122 69;
+    --jz-gray-50: 26 26 39;
+    --jz-gray-100: 42 42 59;
+    --jz-gray-200: 58 58 82;
+    color-scheme: dark;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background-color: rgb(var(--jz-header));
+    color: #f4f3f0;
+    box-shadow: 0 10px 18px rgba(0, 0, 0, 0.18);
+  }
+  :root[data-theme="dark"] .brand-banner,
+  :root:not([data-theme]) .brand-banner {
+    --jz-surface: 46 46 72;
+    --jz-card: 46 46 72;
+    --jz-surface-raised: 56 56 90;
+    --jz-surface-overlay: 56 56 90;
+    --jz-border: 74 74 106;
+    border-bottom: 2px solid rgba(255, 90, 31, 0.55);
+  }
+  .brand-banner::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(to bottom left, rgba(255, 90, 31, 0.42), rgba(255, 90, 31, 0.1) 35%, rgba(255, 90, 31, 0) 75%);
   }
   /* Page-width container shared by the header, footer and pages. */
   .site-container {
@@ -70,11 +177,20 @@
   @media (hover: hover) {
     .lift:hover {
       transform: translateY(-2px);
-      box-shadow: 0 14px 28px rgba(15, 23, 42, 0.12);
+      box-shadow: 0 14px 28px rgba(11, 11, 20, 0.12);
     }
   }
+  /* Brandbook "kicker": Inter Bold, wide-tracked caps, Blaze. */
   .eyebrow {
-    @apply text-xs font-bold uppercase tracking-[0.12em] text-primary-dark;
+    @apply text-xs font-bold uppercase tracking-[0.24em] text-primary-dark;
+  }
+  /* Brand device 01, "speed trails": a faint diagonal texture for banners. */
+  .speed-trails {
+    background-image: repeating-linear-gradient(-18deg, transparent 0 46px, rgba(255, 255, 255, 0.035) 46px 48px);
+  }
+  /* Same device on a Blaze fill: faint Obsidian stripes. */
+  .speed-trails-dark {
+    background-image: repeating-linear-gradient(-18deg, transparent 0 46px, rgba(11, 11, 20, 0.05) 46px 48px), linear-gradient(135deg, #ffc049 0%, #ff8a2a 42%, #f2541d 78%, #d93a16 100%);
   }
   .no-scrollbar {
     scrollbar-width: none;

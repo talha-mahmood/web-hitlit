@@ -10,36 +10,38 @@ import FieldInput from "@/components/ui/FieldInput";
 import Spinner from "@/components/ui/Spinner";
 import { SelectSportSheet } from "@/components/filters/FilterSheets";
 
-function PlayerRow({ player, rank, onPress }: { player: TopPlayer; rank: number; onPress: () => void }) {
+const AVATAR_COLORS = ["#2F5BFF", "#C2370A", "#15803D", "#6D28D9", "#B45309", "#0369A1", "#BE185D"];
+
+// Brandbook player row: avatar (or coloured initials), name, a short sub
+// line and the condensed rating with its tier flame on the right.
+function PlayerRow({ player, rank, onPress, divider }: { player: TopPlayer; rank: number; onPress: () => void; divider: boolean }) {
   const rating = computeRankingRating(player);
   const tier = getRatingTierInfo(rating);
+  const name = player.fullName ?? "Player";
+  const initials = (player.fullName ?? "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
+  const avatarBg = AVATAR_COLORS[(player.fullName ?? "").length % 7];
   return (
-    <button type="button" onClick={onPress} className="card press flex w-full items-center px-4 py-3 text-left hover:shadow-hero">
-      <span className="mr-3">
-        <Avatar url={player.avatar} name={player.fullName} size={48} />
-      </span>
-      <span className="mr-2 min-w-0 flex-1">
-        <span className="flex items-center gap-1.5">
-          <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-brand" />
-          <span className="truncate text-sm font-bold text-ink">{player.fullName ?? "Player"}</span>
+    <button
+      type="button"
+      onClick={onPress}
+      aria-label={`${name}, rank ${rank < 10 ? `0${rank}` : rank}`}
+      className={`flex w-full items-center gap-[11px] bg-surface px-3.5 py-[11px] text-left transition-colors hover:bg-gray-50 ${divider ? "border-t border-border" : ""}`}
+    >
+      {player.avatar ? (
+        <Avatar url={player.avatar} name={name} size={38} />
+      ) : (
+        <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white" style={{ backgroundColor: avatarBg }}>
+          {initials}
         </span>
-        <span className="mt-1 block truncate text-xs text-muted">
-          {player.gamesPlayedTotal} games · {player.tournamentsPlayedTotal} tournaments
-        </span>
-        <span className="mt-1 flex items-center gap-1.5 text-xs text-muted/80">
-          <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: tier.bg }}>
-            <Ionicon name="flame" size={11} color={tier.color} />
-          </span>
-          <span className="truncate">
-            Rating {rating} · {tier.label}
-          </span>
-          <span className="flex shrink-0 items-center gap-[3px]">
-            <Ionicon name="people-outline" size={12} color={colors.muted} />
-            {player.followerCount} follower{player.followerCount === 1 ? "" : "s"}
-          </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13.5px] font-bold text-ink">{name}</span>
+        <span className="mt-px block truncate text-[11.5px] text-muted">
+          {player.gamesPlayedTotal} games · {tier.label} · {player.followerCount} follower{player.followerCount === 1 ? "" : "s"}
         </span>
       </span>
-      <span className="text-xs font-semibold text-muted"># {rank < 10 ? `0${rank}` : rank}</span>
+      <Ionicon name="flame" size={13} color={tier.color} />
+      <span className="min-w-[30px] text-right font-display text-[21px] font-black italic text-ink">{rating}</span>
     </button>
   );
 }
@@ -75,14 +77,13 @@ export default function PlayersDashboardContent({ onPressPlayer }: { onPressPlay
 
   return (
     <div className="mx-auto w-full max-w-3xl px-3.5 pb-10 pt-1 lg:px-0">
-      <div className="mb-3 flex items-center gap-2.5">
+      <div className="pt-3.5">
         <FieldInput
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search players by name or ID"
           type="search"
           aria-label="Search players"
-          containerClassName="flex-1"
           left={<span className="mr-2"><Ionicon name="search-outline" size={18} color={colors.muted} /></span>}
           right={
             search ? (
@@ -92,15 +93,17 @@ export default function PlayersDashboardContent({ onPressPlayer }: { onPressPlay
             ) : undefined
           }
         />
-        <button
-          type="button"
-          onClick={() => setSportSheetOpen(true)}
-          aria-label="Filter by sport"
-          className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-[1.5px] border-border bg-surface shadow-card hover:bg-gray-50"
-        >
-          <Ionicon name="options-outline" size={20} color={colors.ink} />
-          {sportId && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-brand" />}
-        </button>
+        <div className="mb-2.5 mt-3 flex justify-end">
+          <button
+            type="button"
+            onClick={() => setSportSheetOpen(true)}
+            aria-label="Filter by sport"
+            className="flex h-[34px] items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 shadow-card hover:bg-gray-50"
+          >
+            <Ionicon name="options-outline" size={14} color={colors.primaryDark} />
+            <span className="text-[12.5px] font-bold text-ink-secondary">{selectedSport?.name ?? "Sport"}</span>
+          </button>
+        </div>
       </div>
 
       {visible.length === 0 ? (
@@ -118,9 +121,10 @@ export default function PlayersDashboardContent({ onPressPlayer }: { onPressPlay
           </div>
         )
       ) : (
-        <div className="flex flex-col gap-3">
-          {visible.map(({ player, rank }) => (
-            <PlayerRow key={player.userId} player={player} rank={rank} onPress={() => onPressPlayer(player.userId, selectedSport)} />
+        // Rows read as one grouped white card (brandbook).
+        <div className="overflow-hidden rounded-[18px] border border-border">
+          {visible.map(({ player, rank }, i) => (
+            <PlayerRow key={player.userId} player={player} rank={rank} divider={i > 0} onPress={() => onPressPlayer(player.userId, selectedSport)} />
           ))}
         </div>
       )}

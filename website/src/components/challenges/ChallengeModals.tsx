@@ -28,7 +28,7 @@ export function CenterDialog({ open, onClose, label, maxWidth = 520, children }:
   return createPortal(
     <div className="fixed inset-0 z-[90] flex items-center justify-center px-4 py-6">
       <div className="absolute inset-0 bg-black/75" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label={label} className="relative flex max-h-[88dvh] w-full animate-pop flex-col overflow-hidden rounded-3xl border border-border bg-surface" style={{ maxWidth }}>
+      <div role="dialog" aria-modal="true" aria-label={label} className="relative flex max-h-[88dvh] w-full animate-pop flex-col overflow-hidden rounded-card border border-border bg-surface" style={{ maxWidth }}>
         {children}
       </div>
     </div>,
@@ -50,10 +50,10 @@ export function TeamManagerRequiredModal({ open, onClose, onCreateTeam }: { open
           <p className="mt-3 text-center text-[17px] leading-[25px] text-muted">Challenging and messaging teams is for team managers. Create your team first.</p>
         </div>
         <div className="mt-6 flex flex-col gap-2.5">
-          <button type="button" onClick={onClose} className="min-h-[58px] rounded-2xl border border-border bg-surface-raised text-lg font-bold text-ink">
+          <button type="button" onClick={onClose} className="min-h-[58px] rounded-card border border-border bg-surface-raised text-lg font-bold text-ink">
             Not now
           </button>
-          <button type="button" onClick={onCreateTeam} className="min-h-[58px] rounded-2xl bg-primary text-lg font-bold text-white">
+          <button type="button" onClick={onCreateTeam} className="press min-h-[52px] rounded-btn bg-brand font-display text-[17px] font-extrabold tracking-[0.06em] text-obsidian shadow-cta">
             Create Team
           </button>
         </div>
@@ -166,7 +166,7 @@ export function TeamChallengeComposerModal({
     }
   };
 
-  const inputCls = "min-h-[52px] w-full rounded-2xl border border-border bg-surface-raised px-[15px] text-[15px] text-ink outline-none placeholder:text-muted focus:border-primary";
+  const inputCls = "min-h-[52px] w-full rounded-card border border-border bg-surface-raised px-[15px] text-[15px] text-ink outline-none placeholder:text-muted focus:border-primary";
 
   return (
     <CenterDialog open={open} onClose={onClose} label="Send Challenge">
@@ -185,7 +185,7 @@ export function TeamChallengeComposerModal({
             <p className="mb-2 mt-4 font-semibold text-ink">Challenge from</p>
             <div className="no-scrollbar flex gap-2 overflow-x-auto">
               {matchingSenderTeams.map((team) => (
-                <Choice key={team.id} selected={team.id === senderSquadId} onPress={() => setSenderSquadId(team.id)} className="flex items-center gap-2 rounded-2xl px-3 py-2">
+                <Choice key={team.id} selected={team.id === senderSquadId} onPress={() => setSenderSquadId(team.id)} className="flex items-center gap-2 rounded-card px-3 py-2">
                   <GeneratedEntityVisual id={team.id} name={team.name} sport={team.sports?.name} kind="team" imageUrl={team.icon_url} size={26} />
                   <span className="max-w-[160px] truncate font-semibold text-ink">{team.name}</span>
                 </Choice>
@@ -209,7 +209,7 @@ export function TeamChallengeComposerModal({
         <p className="mb-2 mt-5 font-semibold text-ink">Date</p>
         <div className="no-scrollbar flex gap-2 overflow-x-auto">
           {DAYS.map((day) => (
-            <Choice key={day.iso} selected={date === day.iso} onPress={() => (setDate(day.iso), setTime(""))} className="flex min-w-[62px] flex-col items-center rounded-2xl px-3 py-2">
+            <Choice key={day.iso} selected={date === day.iso} onPress={() => (setDate(day.iso), setTime(""))} className="flex min-w-[62px] flex-col items-center rounded-card px-3 py-2">
               <span className={`text-xs ${date === day.iso ? "text-primary" : "text-muted"}`}>{day.day}</span>
               <span className="mt-0.5 font-bold text-ink">{day.label}</span>
             </Choice>
@@ -245,7 +245,7 @@ export function TeamChallengeComposerModal({
         {isRacquetSport ? (
           <div className="flex gap-2.5">
             {["1", "2"].map((v) => (
-              <Choice key={v} selected={totalPlayers === v} onPress={() => setTotalPlayers(v)} className="flex min-h-[52px] flex-1 items-center justify-center rounded-2xl">
+              <Choice key={v} selected={totalPlayers === v} onPress={() => setTotalPlayers(v)} className="flex min-h-[52px] flex-1 items-center justify-center rounded-card">
                 <span className={`text-base font-bold ${totalPlayers === v ? "text-primary" : "text-ink"}`}>{v}</span>
               </Choice>
             ))}
@@ -267,16 +267,16 @@ export function TeamChallengeComposerModal({
 
         {sendChallenge.error && <p className="mt-4 text-sm text-danger">{getFriendlyErrorMessage(sendChallenge.error, "We couldn't send this challenge. Please try again.")}</p>}
         <div className="mt-6 flex gap-2.5">
-          <button type="button" onClick={onClose} disabled={sendChallenge.isPending} className="min-h-14 flex-1 rounded-2xl border border-border bg-surface-raised font-bold text-ink">
+          <button type="button" onClick={onClose} disabled={sendChallenge.isPending} className="h-12 flex-1 rounded-btn border-2 border-border bg-transparent font-display text-[17px] font-extrabold tracking-[0.06em] text-ink">
             Cancel
           </button>
           <button
             type="submit"
             disabled={!valid || sendChallenge.isPending}
-            className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl font-bold text-white"
-            style={{ backgroundColor: valid ? colors.primary : colors.primaryDark, opacity: valid ? 1 : 0.62 }}
+            className="press flex h-12 flex-1 items-center justify-center gap-2 rounded-btn bg-brand font-display text-[17px] font-extrabold tracking-[0.06em] text-obsidian shadow-cta"
+            style={{ opacity: valid ? 1 : 0.55 }}
           >
-            {sendChallenge.isPending && <Spinner size={16} color="white" />}
+            {sendChallenge.isPending && <Spinner size={16} color="#0B0B14" />}
             {sendChallenge.isPending ? "Sending…" : "Send Challenge"}
           </button>
         </div>

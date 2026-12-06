@@ -45,12 +45,12 @@ import { Alert } from "@/lib/alert";
 import { Ionicon } from "@/components/icons/Icon";
 import FieldInput from "@/components/ui/FieldInput";
 import Modal from "@/components/ui/Modal";
-import Spinner from "@/components/ui/Spinner";
 import { PillRow } from "@/components/forms/FormControls";
 import SportNewMatchHeader from "@/components/scorecard/SportNewMatchHeader";
 import AddPlayersFromGroupModal from "@/components/scorecard/AddPlayersFromGroupModal";
 import { CardSection, InfoBox, NumberPresetSection, StartMatchButton, LOCKED_FIELD, DUPLICATE_PLAYERS_REASON } from "@/components/scorecard/NewMatchParts";
-import { CornerAccents, OfflineScoringBanner, OutlineActionButton, ScoringCodeBadge, TeamCrest, TEAM_A_COLOR, TEAM_B_COLOR, TEAM_B_LIGHT } from "@/components/scorecard/ScorecardParts";
+import { LiveMark, OfflineScoringBanner, ScoreHeader, ScoringCodeBadge, TEAM_A_COLOR, TEAM_B_BRAND, TEAM_B_COLOR, TEAM_B_LIGHT } from "@/components/scorecard/ScorecardParts";
+import { BrandButton } from "@/components/ui/Button";
 import { LiveLoading, RacketCompleteView, useLiveMatchChannel } from "@/components/scorecard/RacketLive";
 import { useAppNavigate, useGoBack } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
@@ -59,7 +59,7 @@ const HOME = `${paths.scorecard}/football`;
 const STANDARD_MATCH_TOTAL_MINUTES = 90;
 const STANDARD_EXTRA_TIME_TOTAL_MINUTES = 30;
 
-// Free-form team roster: type-and-add names, "Add From a Squad", removable chips.
+// Free-form team roster: type-and-add names, "Add From a Team", removable chips.
 function AddPlayersField({ players, onPlayersChange, playersLocked, otherTeamPlayers, team }: { players: NamedEntry[]; onPlayersChange: (p: NamedEntry[]) => void; playersLocked?: boolean; otherTeamPlayers: NamedEntry[]; team: "A" | "B" }) {
   const [draft, setDraft] = useState("");
   const [groupOpen, setGroupOpen] = useState(false);
@@ -101,7 +101,7 @@ function AddPlayersField({ players, onPlayersChange, playersLocked, otherTeamPla
       {!playersLocked && (
         <button type="button" onClick={() => setGroupOpen(true)} className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-sm font-semibold text-primary-dark hover:bg-primary-light/50">
           <Ionicon name="people-outline" size={16} color={colors.primaryDark} />
-          Add From a Squad
+          Add From a Team
         </button>
       )}
       {players.length > 0 && (
@@ -316,7 +316,7 @@ function GoalHistoryCard({ goals, teamAName, teamBName }: { goals: GoalEvent[]; 
         <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-primary-light">
           <Ionicon name="football" size={14} color={colors.primaryDark} />
         </span>
-        <p className="text-sm font-extrabold tracking-[0.5px] text-ink">GOAL HISTORY</p>
+        <p className="font-display text-[17px] font-extrabold uppercase italic tracking-[0.05em] text-ink">Goal History</p>
       </div>
       <div className={goals.length > 4 ? "max-h-[248px] overflow-y-auto" : ""}>
         {goals.map((g, i) => {
@@ -334,44 +334,13 @@ function GoalHistoryCard({ goals, teamAName, teamBName }: { goals: GoalEvent[]; 
               <span className="ml-2 min-w-0 flex-1">
                 <span className="block truncate text-sm font-bold text-ink">{g.team === "A" ? teamAName : teamBName}</span>
                 <span className="block truncate text-xs text-muted">{g.scorerName || "Goal"}</span>
+                {!!g.assistName && <span className="block truncate text-xs text-primary-dark">Assist: {g.assistName}</span>}
               </span>
             </div>
           );
         })}
       </div>
     </div>
-  );
-}
-
-function ActionButton({ onPress, disabled, from, to, icon, label, sub, watermark, shadow = true }: { onPress: () => void; disabled?: boolean; from: string; to: string; icon: string; label: string; sub?: string; watermark: string; shadow?: boolean }) {
-  return (
-    <button
-      type="button"
-      onClick={onPress}
-      disabled={disabled}
-      className={`press relative flex w-full items-center overflow-hidden rounded-2xl px-3.5 py-3.5 text-left ${shadow ? "shadow-cta" : ""}`}
-      style={{ backgroundImage: `linear-gradient(90deg, ${from}, ${to})` }}
-    >
-      <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-white/25">
-        <Ionicon name={icon} size={17} color="white" />
-      </span>
-      <span className="mx-3.5 h-[26px] w-px bg-white/35" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-base font-bold text-white">{label}</span>
-        {sub && <span className="mt-0.5 block text-xs text-white/85">{sub}</span>}
-      </span>
-      <span className="pointer-events-none absolute right-4 opacity-20">
-        <Ionicon name={watermark} size={40} color="white" />
-      </span>
-    </button>
-  );
-}
-
-function PrimaryBlock({ onPress, pending, label }: { onPress: () => void; pending: boolean; label: string }) {
-  return (
-    <button type="button" onClick={onPress} disabled={pending} className="press flex w-full items-center justify-center rounded-2xl bg-brand py-4 text-base font-bold text-white shadow-cta">
-      {pending ? <Spinner size={20} color="white" /> : label}
-    </button>
   );
 }
 
@@ -403,6 +372,7 @@ export function FootballLivePage() {
   const profile = useProfileStore((s) => s.profile);
   const [generatingReport, setGeneratingReport] = useState(false);
   const [goalPickerTeam, setGoalPickerTeam] = useState<Team | null>(null);
+  const [assistPicker, setAssistPicker] = useState<{ team: Team; scorerName: string } | null>(null);
   const [now, setNow] = useState(Date.now());
   const [ringingPhase, setRingingPhase] = useState<Phase | null>(null);
 
@@ -514,15 +484,27 @@ export function FootballLivePage() {
     }
   };
 
-  const handleGoal = (team: Team, scorerName?: string | null) => {
+  const handleGoal = (team: Team, scorerName?: string | null, assistName?: string | null) => {
     if (!isRunning || isPaused || isRinging) return;
-    addGoal.mutate({ seq: goals.length + 1, team, phase, minuteLabel: formatGoalMinuteLabel(elapsedSeconds), scorerName }, { onError: err("Could not record goal.") });
+    addGoal.mutate({ seq: goals.length + 1, team, phase, minuteLabel: formatGoalMinuteLabel(elapsedSeconds), scorerName, assistName }, { onError: err("Could not record goal.") });
   };
   const handleGoalTap = (team: Team) => {
     if (!isRunning || isPaused || isRinging) return;
     const players = team === "A" ? match.team_a_players : match.team_b_players;
     if (players.length > 0) setGoalPickerTeam(team);
-    else handleGoal(team, null);
+    else handleGoal(team, null, null);
+  };
+  // Picking the scorer opens a second step for who assisted — skippable,
+  // since not every goal has one (solo run, penalty, own goal…).
+  const handleSelectGoalScorer = (playerName: string) => {
+    if (!goalPickerTeam) return;
+    setAssistPicker({ team: goalPickerTeam, scorerName: playerName });
+    setGoalPickerTeam(null);
+  };
+  const finishAssist = (assistName: string | null) => {
+    if (!assistPicker) return;
+    handleGoal(assistPicker.team, assistPicker.scorerName, assistName);
+    setAssistPicker(null);
   };
 
   const handleUndo = () => {
@@ -582,7 +564,7 @@ export function FootballLivePage() {
           breakdownTitle: "Period-by-Period",
           breakdown: periodRows.map((row) => ({ label: row.label, scoreA: String(row.a), scoreB: String(row.b) })),
           eventsTitle: "Goal History",
-          events: goals.map((g) => ({ time: g.minuteLabel, team: g.team, label: g.scorerName ? `Goal — ${g.scorerName}` : "Goal" })),
+          events: goals.map((g) => ({ time: g.minuteLabel, team: g.team, label: g.scorerName ? `Goal — ${g.scorerName}${g.assistName ? ` (Assist: ${g.assistName})` : ""}` : "Goal" })),
           appName: "HitLit",
         });
         await generateAndShareMatchReport(html);
@@ -614,65 +596,77 @@ export function FootballLivePage() {
   const goalBlocked = addGoal.isPending || isPaused || isRinging;
   const nextKickTeam: Team = penaltyKicks.length % 2 === 0 ? "A" : "B";
   const pickerPlayers = goalPickerTeam === "A" ? match.team_a_players : goalPickerTeam === "B" ? match.team_b_players : [];
+  const assistPlayers = (assistPicker?.team === "A" ? match.team_a_players : assistPicker?.team === "B" ? match.team_b_players : []).filter((p) => p !== assistPicker?.scorerName);
+  const condLabel = "font-display text-[15.5px] font-extrabold uppercase italic tracking-[0.05em] text-muted";
 
   const controls = (
     <>
       {isRunning && (
         <>
-          <div className={`flex flex-col gap-2.5 ${goalBlocked ? "pointer-events-none" : ""} ${isPaused || isRinging ? "opacity-50" : ""}`}>
-            <ActionButton onPress={() => handleGoalTap("A")} from={colors.primary} to={colors.primaryDark} icon="football" label={`${match.team_a_name} Goal`} watermark="football-outline" shadow={!goalBlocked} />
-            <ActionButton onPress={() => handleGoalTap("B")} from="#2563EB" to={TEAM_B_COLOR} icon="football" label={`${match.team_b_name} Goal`} watermark="football-outline" shadow={!goalBlocked} />
-          </div>
-          <div className="mt-3">
-            {isRinging ? (
-              <ActionButton
-                onPress={handleEndPeriodPress}
-                disabled={endRunningPeriod.isPending}
-                from={colors.danger}
-                to="#B91C1C"
-                icon="notifications-off"
-                label={phase === "FIRST_HALF" ? "End First Half" : phase === "SECOND_HALF" ? "End Second Half" : phase === "EXTRA_TIME_FIRST" ? "End Extra Time (1st Half)" : "End Extra Time (2nd Half)"}
-                sub="Tap to stop the alarm"
-                watermark="notifications"
-                shadow={false}
-              />
-            ) : (
-              <ActionButton
-                onPress={handleToggleClock}
-                disabled={pauseMatch.isPending || resumeMatch.isPending}
-                from={isPaused ? colors.primary : "#F59E0B"}
-                to={isPaused ? colors.primaryDark : "#D97706"}
-                icon={isPaused ? "play" : "pause"}
+          {isRinging && (
+            <BrandButton
+              kind="danf"
+              icon="notifications-off"
+              onClick={handleEndPeriodPress}
+              disabled={endRunningPeriod.isPending}
+              label={phase === "FIRST_HALF" ? "End First Half" : phase === "SECOND_HALF" ? "End Second Half" : phase === "EXTRA_TIME_FIRST" ? "End Extra Time (1st Half)" : "End Extra Time (2nd Half)"}
+              className="mb-2.5"
+            />
+          )}
+          <div className="flex gap-2">
+            {!isRinging && (
+              <BrandButton
+                kind="out"
+                icon={isPaused ? "play-outline" : "time-outline"}
                 label={isPaused ? "Start Time" : "Stop Time"}
-                watermark="stopwatch-outline"
-                shadow={false}
+                onClick={handleToggleClock}
+                disabled={pauseMatch.isPending || resumeMatch.isPending}
+                className="flex-1"
               />
             )}
+            <BrandButton
+              kind="out"
+              icon="arrow-undo-outline"
+              label="Undo Last Goal"
+              onClick={handleUndo}
+              disabled={goals.length === 0 || deleteLastGoal.isPending || isPaused || isRinging}
+              className="flex-[1.2]"
+            />
           </div>
-          <OutlineActionButton
-            onPress={handleUndo}
-            disabled={goals.length === 0 || deleteLastGoal.isPending || isPaused || isRinging}
-            icon="refresh"
-            label="Undo Last Goal"
-            tint={colors.primaryDark}
-            className="mt-2"
-            style={{ borderColor: colors.primary, opacity: goals.length === 0 || isPaused || isRinging ? 0.5 : 1 }}
-          />
+          <div className={`mt-2.5 flex gap-2 ${goalBlocked ? "pointer-events-none" : ""} ${isPaused || isRinging ? "opacity-50" : ""}`}>
+            {(["A", "B"] as const).map((team) => (
+              <button
+                key={team}
+                type="button"
+                onClick={() => handleGoalTap(team)}
+                className={`press flex h-[74px] min-w-0 flex-1 flex-col items-center justify-center rounded-2xl transition hover:brightness-105 ${team === "A" ? "bg-brand" : ""}`}
+                style={{
+                  backgroundColor: team === "A" ? undefined : TEAM_B_BRAND,
+                  color: team === "A" ? "#0B0B14" : "#FFFFFF",
+                  boxShadow: goalBlocked ? undefined : `0 8px 11px -2px ${team === "A" ? "rgba(255,90,31,0.35)" : "rgba(47,91,255,0.35)"}`,
+                }}
+              >
+                <Ionicon name="football-outline" size={18} color={team === "A" ? "#0B0B14" : "#FFFFFF"} />
+                <span className="font-display text-[22px] font-black italic leading-none">GOAL</span>
+                <span className={`mt-0.5 max-w-full truncate px-2 font-sans-only text-[9.5px] font-bold uppercase tracking-[0.11em] ${team === "A" ? "text-obsidian" : "opacity-85"}`}>{team === "A" ? match.team_a_name : match.team_b_name}</span>
+              </button>
+            ))}
+          </div>
         </>
       )}
-      {phase === "HALF_TIME" && <PrimaryBlock onPress={() => startRunningPeriod.mutate("SECOND_HALF", { onError: err("Could not start the second half.") })} pending={startRunningPeriod.isPending} label="Start Second Half" />}
+      {phase === "HALF_TIME" && <BrandButton label="Start Second Half" kind="soft" onClick={() => startRunningPeriod.mutate("SECOND_HALF", { onError: err("Could not start the second half.") })} loading={startRunningPeriod.isPending} />}
       {phase === "FULL_TIME" &&
         (scoreSummary.current.a === scoreSummary.current.b && match.requires_winner ? (
-          <PrimaryBlock onPress={() => startRunningPeriod.mutate("EXTRA_TIME_FIRST", { onError: err("Could not start extra time.") })} pending={startRunningPeriod.isPending} label="Start Extra Time" />
+          <BrandButton label="Start Extra Time" kind="out" onClick={() => startRunningPeriod.mutate("EXTRA_TIME_FIRST", { onError: err("Could not start extra time.") })} loading={startRunningPeriod.isPending} />
         ) : (
-          <PrimaryBlock onPress={handleFinishAsIs} pending={completeMatch.isPending} label="Finish Match" />
+          <BrandButton label="Finish Match" kind="out" onClick={handleFinishAsIs} loading={completeMatch.isPending} />
         ))}
-      {phase === "EXTRA_TIME_BREAK" && <PrimaryBlock onPress={() => startRunningPeriod.mutate("EXTRA_TIME_SECOND", { onError: err("Could not start extra time.") })} pending={startRunningPeriod.isPending} label="Start Extra Time (2nd Half)" />}
+      {phase === "EXTRA_TIME_BREAK" && <BrandButton label="Start Extra Time (2nd Half)" kind="out" onClick={() => startRunningPeriod.mutate("EXTRA_TIME_SECOND", { onError: err("Could not start extra time.") })} loading={startRunningPeriod.isPending} />}
       {phase === "EXTRA_TIME_FULL_TIME" &&
         (scoreSummary.current.a === scoreSummary.current.b ? (
-          <PrimaryBlock onPress={() => startPenalties.mutate(undefined, { onError: err("Could not start the shootout.") })} pending={startPenalties.isPending} label="Start Penalty Shootout" />
+          <BrandButton label="Start Penalty Shootout" kind="out" onClick={() => startPenalties.mutate(undefined, { onError: err("Could not start the shootout.") })} loading={startPenalties.isPending} />
         ) : (
-          <PrimaryBlock onPress={handleFinishAsIs} pending={completeMatch.isPending} label="Finish Match" />
+          <BrandButton label="Finish Match" kind="out" onClick={handleFinishAsIs} loading={completeMatch.isPending} />
         ))}
       {phase === "PENALTIES" && (
         <>
@@ -702,61 +696,80 @@ export function FootballLivePage() {
     </>
   );
 
-  return (
-    <div className="mx-auto max-w-5xl pb-10 lg:px-8">
-      <header className="sticky top-[var(--header-h)] z-20 flex items-center gap-2 bg-white/95 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+16px)] backdrop-blur lg:px-0 lg:pt-6">
-        <button type="button" onClick={back} aria-label="Back" className="rounded-full p-1 hover:bg-gray-100">
-          <Ionicon name="arrow-back" size={22} color={colors.ink} />
-        </button>
-        <span className="inline-flex shrink-0 items-center gap-[5px] rounded-full bg-red-500 px-2.5 py-1 text-xs font-bold text-white">
-          <span className="h-1.5 w-1.5 animate-blink rounded-full bg-surface" />
-          LIVE
-        </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-base font-extrabold text-ink">
-            {match.team_a_name} vs {match.team_b_name}
-          </h1>
-          <p className="mt-0.5 text-xs text-muted">Football</p>
-        </div>
-        <ScoringCodeBadge code={match.scoring_code} />
-      </header>
+  const scoreTile = (n: number, accent?: boolean) => (
+    <span className={`flex h-14 min-w-11 items-center justify-center rounded-[11px] border border-white/[0.12] bg-white/[0.08] px-1.5 font-display text-[40px] font-black italic leading-none ${accent ? "text-blaze" : "text-white"}`}>{n}</span>
+  );
+  const statusText = "text-[10.5px] font-bold tracking-[0.12em] text-white/70";
 
-      <div className="px-5 pt-1 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6 lg:px-0">
+  const playerPicker = (open: boolean, onClose: () => void, title: string, subtitle: string, players: string[], onPick: (name: string) => void, onSkip?: () => void) => (
+    <Modal open={open} onClose={onClose} title={title} subtitle={subtitle}>
+      {players.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted">No players added for this team.</p>
+      ) : (
+        players.map((name, i) => (
+          <button
+            key={`${name}-${i}`}
+            type="button"
+            onClick={() => onPick(name)}
+            className="mb-2 flex w-full items-center gap-2.5 rounded-2xl border-[1.5px] border-border bg-surface px-4 py-3 text-left hover:border-primary/40"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-sm font-bold text-muted">{name.charAt(0).toUpperCase()}</span>
+            <span className="flex-1 truncate text-sm font-semibold text-ink">{name}</span>
+            <Ionicon name="chevron-forward" size={16} color={colors.muted} />
+          </button>
+        ))
+      )}
+      {onSkip && <BrandButton kind="out" label="No Assist" onClick={onSkip} className="mt-1" />}
+    </Modal>
+  );
+
+  return (
+    <div className="mx-auto max-w-5xl pb-10 lg:px-8 lg:pt-6">
+      <ScoreHeader
+        title="Football"
+        subtitle={`${match.team_a_name} vs ${match.team_b_name}`}
+        onBack={back}
+        right={
+          <>
+            <ScoringCodeBadge code={match.scoring_code} variant="dark" />
+            <LiveMark light />
+          </>
+        }
+      >
+        <div className="mt-3.5 rounded-2xl border border-white/10 bg-[rgba(11,11,20,0.55)] p-3.5">
+          <div className="flex items-center justify-between">
+            <span className={statusText}>{(PHASE_LABEL[phase] ?? phase).toUpperCase()}</span>
+            {isRinging ? (
+              <span className={`flex items-center gap-1 ${statusText}`}>
+                <Ionicon name="notifications-outline" size={11} color="rgba(255,255,255,0.7)" />
+                ALARM ON
+              </span>
+            ) : isPaused ? (
+              <span className={statusText}>PAUSED</span>
+            ) : null}
+          </div>
+          {isRunning && (
+            <p className="mt-1 text-center font-display text-[56px] font-black italic leading-none tabular-nums text-white" aria-label="Match clock">
+              {clock}
+            </p>
+          )}
+          <div className={`flex items-center gap-2.5 ${isRunning ? "mt-1" : "mt-3"}`}>
+            <span className="min-w-0 flex-1 truncate font-display text-[19px] font-black uppercase italic text-white">{match.team_a_name}</span>
+            {scoreTile(scoreSummary.current.a)}
+            <span className="font-display text-2xl font-black italic text-white/35">-</span>
+            {scoreTile(scoreSummary.current.b, true)}
+            <span className="min-w-0 flex-1 truncate text-right font-display text-[19px] font-black uppercase italic text-white">{match.team_b_name}</span>
+          </div>
+        </div>
+      </ScoreHeader>
+
+      <div className="px-3.5 pt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6 lg:px-0">
         <div>
           <OfflineScoringBanner isOnline={isOnline} pendingCount={pendingCount} unit="event" idleText="Offline — goals are saved on this device and will sync when back online" />
 
-          <div className="relative mb-4 overflow-hidden rounded-2xl bg-surface shadow-card">
-            <CornerAccents size={56} />
-            <div className="relative flex flex-col items-center p-5">
-              <div className="flex w-full items-center justify-between">
-                <div className="flex w-[92px] flex-col items-center">
-                  <TeamCrest color={TEAM_A_COLOR} />
-                  <p className="mt-2 w-full truncate text-center text-sm font-bold text-ink">{match.team_a_name}</p>
-                </div>
-                <div className="flex flex-1 flex-col items-center">
-                  <div className="flex items-center gap-4">
-                    <span className="text-[42px] font-extrabold leading-none text-ink">{scoreSummary.current.a}</span>
-                    <span className="text-[22px] font-bold text-muted">-</span>
-                    <span className="text-[42px] font-extrabold leading-none text-ink">{scoreSummary.current.b}</span>
-                  </div>
-                  {isRunning && <span className="mt-2 rounded-full bg-surface px-3 py-1.5 text-[15px] font-extrabold tabular-nums text-ink shadow-card" aria-label="Match clock">{clock}</span>}
-                  <span className="mt-2 rounded-full bg-primary-light px-3 py-1 text-xs font-extrabold text-primary-dark">{PHASE_LABEL[phase] ?? phase}</span>
-                </div>
-                <div className="flex w-[92px] flex-col items-center">
-                  <TeamCrest color={TEAM_B_COLOR} />
-                  <p className="mt-2 w-full truncate text-center text-sm font-bold text-ink">{match.team_b_name}</p>
-                </div>
-              </div>
-              <span className="mt-5 h-px w-full bg-white/70" />
-              <span className="absolute -bottom-2 right-3.5 opacity-90">
-                <Ionicon name="football" size={28} color={colors.ink} />
-              </span>
-            </div>
-          </div>
-
           {AFTER_HALF_TIME.includes(phase) && (
             <div className="mb-4 flex items-center justify-between rounded-2xl bg-surface px-4 py-3 shadow-card">
-              <span className="text-xs font-semibold text-muted">HALF-TIME</span>
+              <span className={condLabel}>Half-Time</span>
               <span className="text-sm font-bold text-ink">
                 {scoreSummary.halfTime.a} - {scoreSummary.halfTime.b}
               </span>
@@ -764,7 +777,7 @@ export function FootballLivePage() {
           )}
           {phase === "PENALTIES" && (
             <div className="mb-4 flex items-center justify-between rounded-2xl bg-surface px-4 py-3 shadow-card">
-              <span className="text-xs font-semibold text-muted">PENALTY SHOOTOUT</span>
+              <span className={condLabel}>Penalty Shootout</span>
               <span className="text-sm font-bold text-ink">
                 {shootout?.scoreA ?? 0} - {shootout?.scoreB ?? 0}
               </span>
@@ -784,31 +797,26 @@ export function FootballLivePage() {
           )}
         </div>
 
-        {isScorer && <aside className="mt-1 lg:sticky lg:top-[calc(var(--header-h)+96px)] lg:mt-0 lg:self-start">{controls}</aside>}
+        {isScorer && <aside className="mt-1 lg:sticky lg:top-[calc(var(--header-h)+24px)] lg:mt-0 lg:self-start">{controls}</aside>}
       </div>
 
-      <Modal open={!!goalPickerTeam} onClose={() => setGoalPickerTeam(null)} title="Select a Player" subtitle={`Who scored for ${goalPickerTeam === "A" ? match.team_a_name : match.team_b_name}?`}>
-        {pickerPlayers.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted">No players added for this team.</p>
-        ) : (
-          pickerPlayers.map((name, i) => (
-            <button
-              key={`${name}-${i}`}
-              type="button"
-              onClick={() => {
-                if (!goalPickerTeam) return;
-                handleGoal(goalPickerTeam, name);
-                setGoalPickerTeam(null);
-              }}
-              className="mb-2 flex w-full items-center gap-2.5 rounded-2xl border-[1.5px] border-border bg-surface px-4 py-3 text-left hover:border-primary/40"
-            >
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-sm font-bold text-muted">{name.charAt(0).toUpperCase()}</span>
-              <span className="flex-1 truncate text-sm font-semibold text-ink">{name}</span>
-              <Ionicon name="chevron-forward" size={16} color={colors.muted} />
-            </button>
-          ))
-        )}
-      </Modal>
+      {playerPicker(
+        !!goalPickerTeam,
+        () => setGoalPickerTeam(null),
+        "Select a Player",
+        `Who scored for ${goalPickerTeam === "A" ? match.team_a_name : match.team_b_name}?`,
+        pickerPlayers,
+        handleSelectGoalScorer
+      )}
+      {playerPicker(
+        !!assistPicker,
+        () => setAssistPicker(null),
+        "Assisted By",
+        assistPicker ? `Who set up ${assistPicker.scorerName}'s goal? (optional)` : "",
+        assistPlayers,
+        (name) => finishAssist(name),
+        () => finishAssist(null)
+      )}
     </div>
   );
 }

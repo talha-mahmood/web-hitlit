@@ -7,9 +7,10 @@ import { computeManualResult, isValidOversText, oversToDecimal, type ManualInnin
 import { Alert } from "@/lib/alert";
 import { Ionicon } from "@/components/icons/Icon";
 import FieldInput from "@/components/ui/FieldInput";
-import Spinner from "@/components/ui/Spinner";
+import { BrandButton } from "@/components/ui/Button";
 import { PillRow } from "@/components/forms/FormControls";
 import { CardSection } from "@/components/scorecard/NewMatchParts";
+import { ScoreHeader } from "@/components/scorecard/ScorecardParts";
 import { useGoBack } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
 
@@ -132,23 +133,15 @@ function ManualScoreForm({ params }: { params: ManualScoreParams }) {
   };
 
   return (
-    <div className="mx-auto max-w-2xl pb-16 lg:px-8">
-      <div className="flex items-center gap-1.5 px-4 pb-4 pt-[calc(env(safe-area-inset-top)+16px)] lg:px-0 lg:pt-6">
-        <button type="button" onClick={goBack} aria-label="Back" className="rounded-full p-1 hover:bg-gray-100">
-          <Ionicon name="arrow-back" size={22} color={colors.ink} />
-        </button>
-        <div className="flex-1">
-          <h1 className="text-2xl font-bold text-ink">Enter Score</h1>
-          <p className="mt-0.5 text-sm text-muted">Record the final score</p>
-        </div>
-      </div>
+    <div className="mx-auto max-w-2xl pb-16 lg:px-8 lg:pt-6">
+      <ScoreHeader title="Enter Score" subtitle="Record the final score" onBack={goBack} />
 
-      <div className="px-5 pt-1 lg:px-0">
+      <div className="px-5 pt-4 lg:px-0">
         <section className="mb-4 rounded-2xl bg-surface p-4 shadow-card">
           <div className="flex items-center">
-            <p className="flex-1 truncate text-base font-bold text-ink">{teamAName}</p>
-            <span className="mx-2 text-xs font-bold text-muted">VS</span>
-            <p className="flex-1 truncate text-right text-base font-bold text-ink">{teamBName}</p>
+            <p className="flex-1 truncate font-display text-[19px] font-black uppercase italic text-ink">{teamAName}</p>
+            <span className="mx-2 font-display text-sm font-extrabold italic text-muted">VS</span>
+            <p className="flex-1 truncate text-right font-display text-[19px] font-black uppercase italic text-ink">{teamBName}</p>
           </div>
           {(prefill.teamAPlayers.length > 0 || prefill.teamBPlayers.length > 0) && (
             <div className="mt-3 flex gap-2.5 text-xs text-muted">
@@ -216,16 +209,10 @@ function ManualScoreForm({ params }: { params: ManualScoreParams }) {
             ))}
             <div className="mt-4 flex gap-2.5">
               {rows.length < (isRacquetSets ? 5 : 7) && (
-                <button type="button" onClick={() => setRows([...rows, { a: "", b: "" }])} className="flex items-center gap-1.5 rounded-xl border border-primary px-3 py-2 text-sm font-semibold text-primary hover:bg-primary-light">
-                  <Ionicon name="add" size={16} color={colors.primary} />
-                  Add {noun}
-                </button>
+                <BrandButton small kind="out" icon="add" label={`Add ${noun}`} onClick={() => setRows([...rows, { a: "", b: "" }])} className="!w-auto px-4" />
               )}
               {rows.length > 1 && (
-                <button type="button" onClick={() => setRows(rows.slice(0, -1))} className="flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm font-semibold text-muted hover:bg-gray-50">
-                  <Ionicon name="remove" size={16} color={colors.muted} />
-                  Remove last
-                </button>
+                <BrandButton small kind="mute" icon="remove" label="Remove last" onClick={() => setRows(rows.slice(0, -1))} className="!w-auto px-4" />
               )}
             </div>
             {tiedSets ? <InfoBox tone="error" text={`Each ${noun.toLowerCase()} needs a winner, and both teams can't win the same number of ${noun.toLowerCase()}s.`} /> : null}
@@ -256,21 +243,7 @@ function ManualScoreForm({ params }: { params: ManualScoreParams }) {
         {drawNotAllowed ? <InfoBox tone="error" text="A draw isn't allowed for this match — it needs a winner." /> : null}
         {isValid && result && <InfoBox text={result.isDraw ? "Result: Draw" : `Result: ${result.winner === "A" ? teamAName : teamBName} won`} />}
 
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={!isValid || enterScore.isPending}
-          className={`mt-4 flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-base font-bold ${isValid ? "press bg-brand text-white shadow-cta" : "cursor-not-allowed bg-gray-200 text-muted"}`}
-        >
-          {enterScore.isPending ? (
-            <Spinner size={20} color="white" />
-          ) : (
-            <>
-              <Ionicon name="checkmark" size={16} color={isValid ? "white" : colors.muted} />
-              Save Score
-            </>
-          )}
-        </button>
+        <BrandButton icon="checkmark" label="Save Score" kind={isValid ? "pri" : "mute"} loading={enterScore.isPending} disabled={!isValid || enterScore.isPending} onClick={handleSave} className="mt-4" />
       </div>
     </div>
   );

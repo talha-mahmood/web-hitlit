@@ -18,7 +18,8 @@ import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import { Alert } from "@/lib/alert";
 import { Ionicon } from "@/components/icons/Icon";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
-import PlainHeader from "@/components/ui/PlainHeader";
+import PlainHeader, { BannerPillRow, BannerSearch } from "@/components/ui/PlainHeader";
+import FilterPill from "@/components/filters/FilterPill";
 import GeneratedEntityVisual from "@/components/GeneratedEntityVisual";
 import { SelectCitySheet, SelectSportSheet } from "@/components/filters/FilterSheets";
 import { TeamChallengeComposerModal, TeamManagerRequiredModal } from "@/components/challenges/ChallengeModals";
@@ -49,23 +50,10 @@ const SPORT_BY_TABLE: Record<string, MatchSport> = {
   table_tennis_matches: "table_tennis",
 };
 
-function FilterChip({ icon, label, active, onPress, bold }: { icon: string; label: string; active?: boolean; onPress: () => void; bold?: boolean }) {
-  return (
-    <button
-      type="button"
-      onClick={onPress}
-      aria-pressed={active}
-      className={`flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs ${bold ? "font-bold" : "font-medium"} ${active ? "border-primary bg-primary-light text-primary" : "border-border bg-surface-raised text-muted hover:border-primary/40"}`}
-    >
-      <Ionicon name={icon} size={15} color={active ? colors.primary : colors.muted} />
-      <span className="max-w-[140px] truncate">{label}</span>
-    </button>
-  );
-}
 
 function TeamRowSkeleton() {
   return (
-    <div className="mb-1.5 flex min-h-14 items-center rounded-2xl border border-border bg-surface px-2 py-1.5 shadow-card">
+    <div className="mb-1.5 flex min-h-14 items-center rounded-card border border-border bg-surface px-2 py-1.5 shadow-card">
       <SkeletonBlock width={36} height={36} radius={9} />
       <div className="ml-2 mr-1.5 flex flex-1 flex-col gap-1.5">
         <SkeletonBlock width="55%" height={13} />
@@ -159,33 +147,31 @@ export function ChallengeTeamsPage() {
 
   return (
     <div className="bg-app">
-      <PlainHeader crumbs={[{ label: "Home", to: "/" }]} title="Challenge a Team" subtitle="Pick a team and send a match request" backFallback={paths.home} />
-      <div className="mx-auto w-full max-w-3xl">
-        <div className="flex items-center justify-between px-4 pb-2 pt-2">
-          <h2 className="text-base font-bold text-ink">Pick a team to challenge</h2>
-          <button type="button" onClick={() => setExpanded((v) => !v)} aria-label={expanded ? "Collapse filters" : "Expand filters"} className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-raised">
-            <Ionicon name={expanded ? "chevron-up" : "chevron-down"} size={19} color={colors.ink} />
+      <PlainHeader
+        crumbs={[{ label: "Home", to: "/" }]}
+        title="Challenge a Team"
+        subtitle="Pick a team and send a match request"
+        backFallback={paths.home}
+        right={
+          <button type="button" onClick={() => setExpanded((v) => !v)} aria-label={expanded ? "Collapse filters" : "Expand filters"} className="flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 transition hover:bg-white/15">
+            <Ionicon name={expanded ? "chevron-up" : "chevron-down"} size={19} color="#F4F3F0" />
           </button>
-        </div>
+        }
+      >
         {expanded && (
-          <div className="mx-3 mb-3 rounded-3xl border border-border bg-surface p-2.5 shadow-card">
-            <label className="flex min-h-[46px] items-center rounded-2xl border border-border bg-surface-raised px-3">
-              <Ionicon name="search-outline" size={19} color={colors.muted} />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Team name or ID..." aria-label="Search teams" className="ml-2 min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-muted" />
-              {search && (
-                <button type="button" aria-label="Clear search" onClick={() => setSearch("")}>
-                  <Ionicon name="close-circle" size={19} color={colors.muted} />
-                </button>
-              )}
-            </label>
-            <div className="no-scrollbar mt-2.5 flex gap-1.5 overflow-x-auto">
-              <FilterChip icon="list-outline" label="My Challenges" onPress={() => navigate(paths.teamChallenges())} />
-              <FilterChip icon="options-outline" label={sport?.name ?? "Sport"} active={!!sportId} onPress={() => setSportOpen(true)} />
-              <FilterChip icon="navigate-outline" label="Near me" active={scope === "near"} bold onPress={() => (setScope("near"), setSelectedCity(null))} />
-              <FilterChip icon="business-outline" label={selectedCity ?? "City"} active={!!selectedCity} onPress={() => setCityOpen(true)} />
-            </div>
+          <div className="mt-4">
+            <BannerSearch value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Team name or ID..." aria-label="Search teams" />
+            <BannerPillRow className="mt-3">
+              <FilterPill icon="list-outline" label="My Challenges" active={false} onPress={() => navigate(paths.teamChallenges())} />
+              <FilterPill icon="options-outline" label={sport?.name ?? "Sport"} active={!!sportId} onPress={() => setSportOpen(true)} />
+              <FilterPill icon="navigate-outline" label="Near me" active={scope === "near"} onPress={() => (setScope("near"), setSelectedCity(null))} />
+              <FilterPill icon="business-outline" label={selectedCity ?? "City"} active={!!selectedCity} onPress={() => setCityOpen(true)} />
+            </BannerPillRow>
           </div>
         )}
+      </PlainHeader>
+      <div className="mx-auto w-full max-w-3xl">
+        <h2 className="section-title px-4 pb-3 pt-5">Pick a team to challenge</h2>
         <div className="px-3 pb-10">
           {sportsLoading || isLoading ? (
             Array.from({ length: 6 }, (_, i) => <TeamRowSkeleton key={i} />)
@@ -200,7 +186,7 @@ export function ChallengeTeamsPage() {
                 </div>
               ) : (
                 teams.map(({ team, km }) => (
-                  <div key={team.id} className="mb-1.5 flex min-h-14 items-center rounded-2xl border border-border bg-surface px-2 py-1.5 shadow-card">
+                  <div key={team.id} className="mb-1.5 flex min-h-14 items-center rounded-card border border-border bg-surface px-2 py-1.5 shadow-card">
                     <button type="button" onClick={() => navigate(paths.squad(team.id))} className="flex min-w-0 flex-1 items-center text-left">
                       <GeneratedEntityVisual id={team.id} name={team.name} sport={team.sports?.name} kind="team" imageUrl={team.icon_url} size={36} />
                       <span className="ml-2 mr-1.5 min-w-0 flex-1">
@@ -217,7 +203,7 @@ export function ChallengeTeamsPage() {
                     {pendingReceiverIds.has(team.id) ? (
                       <span className="flex min-h-8 items-center rounded-lg border border-border bg-surface-raised px-2.5 text-[11.5px] font-bold text-muted">Pending</span>
                     ) : (
-                      <button type="button" onClick={() => startChallenge(team)} className="min-h-8 rounded-lg bg-primary px-2.5 text-[11.5px] font-bold text-white hover:brightness-110">
+                      <button type="button" onClick={() => startChallenge(team)} className="min-h-8 rounded-[10px] bg-brand px-2.5 text-[13px] font-display font-extrabold tracking-[0.05em] text-obsidian hover:brightness-105">
                         Challenge
                       </button>
                     )}
@@ -354,9 +340,9 @@ export function TeamChallengesPage() {
     <div className="bg-app">
       <PlainHeader title="Team Challenges" subtitle="Requests and confirmed fixtures" backFallback={paths.challengeTeams()} />
       <div className="mx-auto w-full max-w-3xl">
-        <div role="tablist" className="mx-3 mb-2.5 flex rounded-xl bg-surface-raised p-1">
+        <div role="tablist" className="mx-3 mb-3 mt-4 flex rounded-btn border border-border bg-surface p-1">
           {(["received", "sent", "fixtures", "history"] as const).map((key) => (
-            <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={`flex-1 rounded-lg py-2 text-xs font-bold capitalize ${tab === key ? "bg-primary-light text-primary" : "text-muted"}`}>
+            <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={`flex-1 rounded-[10px] py-2 font-display text-[15px] font-extrabold tracking-[0.05em] ${tab === key ? "bg-brand text-obsidian" : "text-muted hover:text-ink"}`}>
               {key}
             </button>
           ))}
@@ -369,7 +355,7 @@ export function TeamChallengesPage() {
               <Ionicon name="shield-outline" size={42} color={colors.muted} />
               <p className="mt-3 text-lg font-bold text-ink">No managed team yet</p>
               <p className="mt-2 text-muted">Team owners and active hosts can manage challenges for supported sports.</p>
-              <button type="button" onClick={() => navigate(paths.createSquadWith({ presetType: "team", lockType: true }))} className="mt-5 rounded-2xl bg-primary px-5 py-3 font-bold text-white">
+              <button type="button" onClick={() => navigate(paths.createSquadWith({ presetType: "team", lockType: true }))} className="mt-5 rounded-btn bg-brand px-5 py-3 text-[16px] font-display font-extrabold tracking-[0.05em] text-obsidian shadow-cta">
                 Create Team
               </button>
             </div>
@@ -442,7 +428,7 @@ export function TeamChallengesPage() {
                           <button type="button" disabled={busy} onClick={() => void answer(c, false)} className="min-h-8 flex-1 rounded-lg border border-border bg-surface-raised text-[11px] font-bold text-ink">
                             Decline
                           </button>
-                          <button type="button" disabled={busy} onClick={() => void answer(c, true)} className="min-h-8 flex-1 rounded-lg bg-primary text-[11px] font-bold text-white">
+                          <button type="button" disabled={busy} onClick={() => void answer(c, true)} className="min-h-8 flex-1 rounded-[10px] bg-brand text-[13px] font-display font-extrabold tracking-[0.05em] text-obsidian">
                             Accept
                           </button>
                         </>
@@ -456,7 +442,7 @@ export function TeamChallengesPage() {
                     <button
                       type="button"
                       onClick={(e) => (e.stopPropagation(), navigate(paths.game(c.fixture!.game_id!)))}
-                      className="mt-2.5 min-h-8 w-full rounded-lg bg-primary text-[11px] font-bold text-white"
+                      className="mt-2.5 min-h-8 w-full rounded-[10px] bg-brand text-[13px] font-display font-extrabold tracking-[0.05em] text-obsidian"
                     >
                       Go to Game
                     </button>
@@ -485,7 +471,7 @@ function DetailRow({ icon, label, value }: { icon: string; label: string; value:
 
 function DetailSkeleton({ rows }: { rows: { icon: string; label: string }[] }) {
   return (
-    <div className="rounded-3xl border border-border bg-surface p-5">
+    <div className="rounded-card border border-border bg-surface p-5">
       <div className="flex items-center">
         {[0, 1].map((i) => (
           <div key={i} className="flex flex-1 flex-col items-center gap-2">
@@ -514,7 +500,7 @@ function DetailSkeleton({ rows }: { rows: { icon: string; label: string }[] }) {
 
 function Unavailable({ title, body }: { title: string; body: string }) {
   return (
-    <div className="flex flex-col items-center rounded-2xl border border-border bg-surface p-6 text-center">
+    <div className="flex flex-col items-center rounded-card border border-border bg-surface p-6 text-center">
       <Ionicon name="alert-circle-outline" size={38} color={colors.muted} />
       <p className="mt-3 font-bold text-ink">{title}</p>
       <p className="mt-1 text-muted">{body}</p>
@@ -579,7 +565,7 @@ export function TeamChallengeDetailsPage() {
           <Unavailable title="Challenge unavailable" body="It may have been removed or you may no longer manage either team." />
         ) : (
           <>
-            <div className="rounded-3xl border border-border bg-surface p-5">
+            <div className="rounded-card border border-border bg-surface p-5">
               <div className="flex items-center">
                 {[challenge.sender, challenge.receiver].map((team) => (
                   <div key={team.id} className="flex flex-1 flex-col items-center gap-2">
@@ -597,22 +583,22 @@ export function TeamChallengeDetailsPage() {
               </div>
             </div>
             {challenge.status === "accepted" && challenge.fixture?.game_id && (
-              <button type="button" onClick={() => navigate(paths.game(challenge.fixture!.game_id!))} className="mt-4 w-full rounded-2xl bg-primary py-4 font-bold text-white">
+              <button type="button" onClick={() => navigate(paths.game(challenge.fixture!.game_id!))} className="mt-4 w-full rounded-btn bg-brand py-3.5 text-[17px] font-display font-extrabold tracking-[0.05em] text-obsidian shadow-cta">
                 Go to Game
               </button>
             )}
             {challenge.status === "pending" && isReceiver && (
               <div className="mt-4 flex gap-2.5">
-                <button type="button" disabled={respond.isPending} onClick={() => void handleResponse(false)} className="flex-1 rounded-2xl border border-border bg-surface-raised py-4 font-bold text-ink">
+                <button type="button" disabled={respond.isPending} onClick={() => void handleResponse(false)} className="flex-1 rounded-card border border-border bg-surface-raised py-4 font-bold text-ink">
                   Decline
                 </button>
-                <button type="button" disabled={respond.isPending} onClick={() => void handleResponse(true)} className="flex-1 rounded-2xl bg-primary py-4 font-bold text-white">
+                <button type="button" disabled={respond.isPending} onClick={() => void handleResponse(true)} className="flex-1 rounded-btn bg-brand py-3.5 text-[17px] font-display font-extrabold tracking-[0.05em] text-obsidian shadow-cta">
                   Accept challenge
                 </button>
               </div>
             )}
             {challenge.status === "pending" && isSender && (
-              <button type="button" disabled={cancel.isPending} onClick={() => void handleCancel()} className="mt-4 w-full rounded-2xl border border-border bg-surface-raised py-4 font-bold text-ink">
+              <button type="button" disabled={cancel.isPending} onClick={() => void handleCancel()} className="mt-4 w-full rounded-card border border-border bg-surface-raised py-4 font-bold text-ink">
                 Cancel challenge
               </button>
             )}
@@ -710,7 +696,7 @@ export function TeamFixtureDetailsPage() {
         ) : !fixture || error || !memberOfFixture ? (
           <Unavailable title="Fixture unavailable" body={error ? getFriendlyErrorMessage(error, "This fixture is only visible to members of either team.") : "This fixture is only visible to members of either team."} />
         ) : (
-          <div className="rounded-3xl border border-border bg-surface p-5">
+          <div className="rounded-card border border-border bg-surface p-5">
             <div className="flex items-center">
               {[fixture.home, fixture.away].map((team) => (
                 <div key={team.id} className="flex flex-1 flex-col items-center gap-2">
@@ -732,11 +718,11 @@ export function TeamFixtureDetailsPage() {
               </div>
             )}
             {isManager && linkedTable && linkedMatchId ? (
-              <button type="button" onClick={() => navigate(paths.match(SPORT_BY_TABLE[linkedTable] ?? "football", linkedMatchId))} className="mt-5 w-full rounded-xl bg-primary py-3 font-bold text-white">
+              <button type="button" onClick={() => navigate(paths.match(SPORT_BY_TABLE[linkedTable] ?? "football", linkedMatchId))} className="mt-5 w-full rounded-btn bg-brand py-3 text-[17px] font-display font-extrabold tracking-[0.05em] text-obsidian shadow-cta">
                 Open Scorecard
               </button>
             ) : isManager && canStart ? (
-              <button type="button" disabled={starting} onClick={handleStart} className="mt-5 w-full rounded-xl bg-primary py-3 font-bold text-white" style={{ opacity: starting ? 0.6 : 1 }}>
+              <button type="button" disabled={starting} onClick={handleStart} className="mt-5 w-full rounded-btn bg-brand py-3 text-[17px] font-display font-extrabold tracking-[0.05em] text-obsidian shadow-cta" style={{ opacity: starting ? 0.6 : 1 }}>
                 {starting ? "Starting…" : `Start ${fixture.sportName} Scorecard`}
               </button>
             ) : isManager && fixture.status === "scheduled" ? (

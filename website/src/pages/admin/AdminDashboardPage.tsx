@@ -15,9 +15,12 @@ import { imageUrl } from "@/lib/cn";
 import { Ionicon, MCIcon } from "@/components/icons/Icon";
 import Modal from "@/components/ui/Modal";
 import { SkeletonCardRows } from "@/components/ui/Skeleton";
-import { EmptyBox, Loading, RevenueBarChart, ScaleToggle, SectionCard, SportIconBadge, StatCard, StatusBadge, useAdminPaths } from "@/components/admin/AdminParts";
+import { EmptyBox, GlassIconButton, Loading, RevenueBarChart, ScaleToggle, SectionCard, SportIconBadge, StatCard, StatusBadge, useAdminPaths } from "@/components/admin/AdminParts";
+import FilterPill from "@/components/filters/FilterPill";
+import { BrandButton } from "@/components/ui/Button";
 import { VenueMenuOverlay } from "@/components/admin/AdminMenus";
 import { useAppNavigate } from "@/routes/navigation";
+import BrandMark from "@/components/site/BrandMark";
 
 function formatTimeRange(startIso: string, endIso: string): string {
   const fmt = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
@@ -36,71 +39,53 @@ export function AdminVenueListPage() {
     signOutWithPushCleanup();
   };
 
+  // Brandbook: title + "Sign out" pill in the header, venues as one grouped
+  // card of rows.
   return (
-    <div className="min-h-dvh bg-app">
-      <header className="sticky top-0 z-40 border-b border-border/70 bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
-        <div className="site-container flex h-16 items-center gap-3">
-          <span className="flex items-center gap-2.5">
-            <img src="/logo.png" alt="" className="h-9 w-9" />
-            <span className="text-[21px] font-extrabold tracking-tight text-ink">
-              Hit<span className="text-primary">Lit</span>
-            </span>
-          </span>
-          <span className="ml-1 hidden rounded-full bg-primary-light px-2.5 py-1 text-xs font-bold text-primary-dark sm:inline">Venue dashboard</span>
-          <button
-            type="button"
-            onClick={signOut}
-            className="ml-auto flex items-center gap-2 rounded-xl border border-border px-3.5 py-2 text-sm font-semibold text-danger transition-colors hover:border-danger/40 hover:bg-red-50"
-          >
-            <Ionicon name="log-out-outline" size={17} color={colors.danger} />
-            Sign out
-          </button>
-        </div>
-      </header>
-
-      <main className="site-container pb-16 pt-8 sm:pt-12">
-        <p className="eyebrow">Venue dashboard</p>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">Your Venues</h1>
-        <p className="mt-2 max-w-xl text-ink-secondary">Choose a venue to manage its bookings, courts, photos, reviews and analytics.</p>
-
-        <div className="mt-8">
-          {isLoading ? (
-            <SkeletonCardRows />
-          ) : (venues ?? []).length === 0 ? (
-            <EmptyBox icon="business-outline" text="No venues assigned to you yet. Contact the app admin." />
-          ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {(venues ?? []).map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => navigate(p.venue(v.id))}
-                  className="card press lift group flex flex-col overflow-hidden text-left"
-                >
-                  {v.venue_images[0] ? (
-                    <img src={v.venue_images[0].image_url} alt="" className="aspect-[16/9] w-full bg-app object-cover" />
-                  ) : (
-                    <span className="flex aspect-[16/9] w-full items-center justify-center bg-primary-light">
-                      <Ionicon name="business-outline" size={40} color={colors.primary} />
-                    </span>
-                  )}
-                  <span className="flex items-center gap-3 p-4">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-base font-bold text-ink">{v.name}</span>
-                      <span className="mt-0.5 flex items-center gap-1 truncate text-sm text-ink-secondary">
-                        <Ionicon name="location-outline" size={14} color={colors.muted} />
-                        {v.city ?? "City not set"}
-                      </span>
-                    </span>
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-light transition-colors group-hover:bg-primary/20">
-                      <Ionicon name="arrow-forward" size={17} color={colors.primary} />
-                    </span>
-                  </span>
-                </button>
-              ))}
+    <div className="min-h-dvh bg-app pb-16">
+      <div className="mx-auto w-full max-w-3xl sm:px-4 sm:pt-5">
+        <header className="brand-banner rounded-b-[26px] px-4 pb-[18px] pt-[calc(env(safe-area-inset-top)+12px)] sm:rounded-hero sm:px-6 sm:pt-5">
+          <div className="flex min-h-[40px] items-center gap-2.5">
+            <BrandMark size={30} />
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate font-display text-[24px] font-black uppercase italic leading-[1.05] text-white sm:text-[28px]">Your Venues</h1>
+              <p className="truncate text-[12px] font-semibold text-white/60">Venue admin</p>
             </div>
-          )}
-        </div>
+            <FilterPill label="Sign out" active={false} onPress={signOut} />
+          </div>
+        </header>
+      </div>
+
+      <main className="mx-auto w-full max-w-3xl px-3.5 pt-5 sm:px-4">
+        {isLoading ? (
+          <SkeletonCardRows />
+        ) : (venues ?? []).length === 0 ? (
+          <EmptyBox icon="business-outline" text="No venues assigned to you yet. Contact the app admin." />
+        ) : (
+          <div className="overflow-hidden rounded-[18px] border border-border">
+            {(venues ?? []).map((v, i) => (
+              <button
+                key={v.id}
+                type="button"
+                onClick={() => navigate(p.venue(v.id))}
+                className={`flex w-full items-center gap-3 bg-surface px-3.5 py-[11px] text-left transition hover:bg-surface-raised ${i > 0 ? "border-t border-border" : ""}`}
+              >
+                {v.venue_images[0] ? (
+                  <img src={v.venue_images[0].image_url} alt="" className="h-9 w-9 shrink-0 rounded-[11px] object-cover" />
+                ) : (
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-primary-light">
+                    <Ionicon name="business-outline" size={17} color={colors.primaryDark} />
+                  </span>
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13.5px] font-bold text-ink">{v.name}</span>
+                  <span className="mt-px block truncate text-[11.5px] text-muted">{v.city ?? "City not set"}</span>
+                </span>
+                <Ionicon name="chevron-forward" size={15} color={colors.muted} />
+              </button>
+            ))}
+          </div>
+        )}
       </main>
     </div>
   );
@@ -148,52 +133,52 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="pb-10">
-      <header className="rounded-b-[28px] bg-gradient-to-br from-[#0B3B24] to-[#062A19] px-3.5 pb-11 pt-[calc(env(safe-area-inset-top)+12px)] lg:rounded-b-none lg:px-8 lg:pb-14 lg:pt-8">
-        <div className="mb-5 flex items-center justify-between lg:hidden">
-          <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open menu" className="rounded-full p-0.5 hover:bg-white/10">
-            <Ionicon name="menu" size={26} color="white" />
-          </button>
-          <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open menu">
-            {profile?.avatar ? (
-              <img src={profile.avatar} alt="" className="h-10 w-10 rounded-full object-cover" />
-            ) : (
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 font-bold text-white">{firstName.charAt(0).toUpperCase()}</span>
-            )}
-          </button>
-        </div>
-        <div className="mx-auto max-w-5xl">
-          <p className="text-xs font-semibold tracking-[1px] text-white/65">{greeting.toUpperCase()}</p>
-          <p className="mt-1 text-2xl font-bold text-white">{firstName} 👋</p>
-          {(myVenues?.length ?? 0) > 1 && (
-            <button type="button" onClick={() => setSwitcherOpen(true)} className="mt-3 flex max-w-full items-center gap-2 rounded-full bg-white/15 px-3 py-2 text-sm font-semibold text-white hover:bg-white/25">
-              <Ionicon name="business" size={14} color="white" />
-              <span className="truncate">{venue.name}</span>
-              <Ionicon name="chevron-down" size={14} color="white" />
+      {/* Brandbook header: menu, greeting + venue, account button. */}
+      <div className="mx-auto w-full max-w-5xl sm:px-4 sm:pt-5 lg:px-8">
+        <header className="brand-banner rounded-b-[26px] px-4 pb-[18px] pt-[calc(env(safe-area-inset-top)+10px)] sm:rounded-hero sm:px-6 sm:pt-5">
+          <div className="flex min-h-[40px] items-center gap-2.5">
+            <span className="lg:hidden">
+              <GlassIconButton icon="menu" label="Open menu" onPress={() => setMenuOpen(true)} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate font-display text-[24px] font-black uppercase italic leading-[1.05] text-white sm:text-[30px]">{greeting}</h1>
+              <p className="truncate text-[12px] font-semibold text-white/60">
+                {firstName} · {venue.name}
+              </p>
+            </div>
+            <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open menu" className="lg:pointer-events-none">
+              {profile?.avatar ? (
+                <img src={profile.avatar} alt="" className="h-[38px] w-[38px] rounded-xl object-cover" />
+              ) : (
+                <span className="flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 font-display text-[18px] font-black italic text-white">{firstName.charAt(0).toUpperCase()}</span>
+              )}
             </button>
-          )}
-        </div>
-      </header>
-
-      <div className="mx-auto -mt-[30px] max-w-5xl px-3.5 lg:px-8">
-        <div className="mb-6 flex items-center justify-between gap-3 rounded-2xl bg-surface p-5 shadow-card">
-          <div className="min-w-0">
-            <p className="text-xs text-muted">Today's Revenue</p>
-            <p className="mt-1 truncate text-2xl font-extrabold text-ink">Rs {stats.todaysRevenue.toLocaleString()}</p>
           </div>
-          <button type="button" onClick={() => navigate(p.bookings(venueId))} className="press flex shrink-0 items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white">
-            <Ionicon name="calendar" size={14} color="white" />
-            Bookings
-          </button>
+          {(myVenues?.length ?? 0) > 1 && (
+            <div className="mt-3.5 flex">
+              <FilterPill icon="business-outline" label={venue.name} trailingIcon="chevron-down" active={false} onPress={() => setSwitcherOpen(true)} />
+            </div>
+          )}
+        </header>
+      </div>
+
+      <div className="mx-auto mt-5 max-w-5xl px-3.5 sm:px-4 lg:px-8">
+        <div className="mb-3 flex items-center justify-between gap-3 rounded-[18px] border border-border bg-surface p-3.5 shadow-card">
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold tracking-[0.12em] text-muted">TODAY'S REVENUE</p>
+            <p className="mt-1 truncate font-display text-[28px] font-black uppercase italic leading-none text-ink">Rs {stats.todaysRevenue.toLocaleString()}</p>
+          </div>
+          <BrandButton label="Bookings" icon="calendar-outline" small className="!w-auto shrink-0 px-4" onClick={() => navigate(p.bookings(venueId))} />
         </div>
 
         <div className="mb-6 grid gap-3 md:grid-cols-2">
-          <button type="button" onClick={() => navigate(p.boost(venueId))} className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#111827] p-4 text-left text-sm font-semibold text-white hover:brightness-110">
-            <Ionicon name="rocket" size={18} color="#F59E0B" />
+          <button type="button" onClick={() => navigate(p.boost(venueId))} className="flex items-center justify-between gap-2.5 rounded-[18px] border border-border bg-primary-light p-3.5 text-left text-[12.5px] font-bold text-ink hover:brightness-[0.98]">
+            <Ionicon name="rocket-outline" size={18} color={colors.primaryDark} />
             <span className="flex-1">Boost Your Venue — get more bookings in your area</span>
-            <Ionicon name="chevron-forward" size={16} color="white" />
+            <Ionicon name="arrow-forward" size={16} color={colors.ink} />
           </button>
-          <button type="button" onClick={() => navigate(p.venuePhotos(venueId))} className="flex items-center justify-between gap-2.5 rounded-2xl bg-surface p-4 text-left text-sm font-semibold text-ink shadow-card hover:shadow-hero">
-            <Ionicon name="images" size={18} color={colors.primary} />
+          <button type="button" onClick={() => navigate(p.venuePhotos(venueId))} className="flex items-center justify-between gap-2.5 rounded-[18px] border border-border bg-surface p-3.5 text-left text-[12.5px] font-bold text-ink shadow-card hover:border-primary/40">
+            <Ionicon name="image-outline" size={18} color={colors.ink} />
             <span className="flex-1">Venue Photos — the first one shows on your listing card</span>
             <Ionicon name="chevron-forward" size={16} color={colors.muted} />
           </button>
@@ -201,7 +186,7 @@ export default function AdminDashboardPage() {
 
         {venueSports.length > 0 && (
           <div className="mb-6">
-            <p className="mb-3 text-xs font-bold tracking-[1px] text-ink">SPORTS &amp; COURTS</p>
+            <p className="mb-3 text-[10px] font-bold tracking-[0.12em] text-muted">SPORTS &amp; COURTS</p>
             <div className="no-scrollbar flex gap-[18px] overflow-x-auto">
               {venueSports.map((sport) => {
                 const photo = imageUrl(getSportImage(sport));
@@ -226,11 +211,11 @@ export default function AdminDashboardPage() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard icon="calendar" iconBg={colors.primaryLight} iconColor={colors.primaryDark} label="Today's Bookings" value={String(stats.todaysBookingsCount)} delta={stats.bookingsDelta} />
           <StatCard icon="wallet" iconBg="rgb(var(--jz-purple-100))" iconColor="#7C3AED" label="Today's Revenue" value={`Rs ${stats.todaysRevenue.toLocaleString()}`} delta={stats.revenueDelta} />
-          <StatCard icon="pie-chart" iconBg="rgb(var(--jz-blue-100))" iconColor="#2563EB" label="Occupancy Rate" value={`${stats.occupancyRate}%`} delta={stats.occupancyDelta} />
+          <StatCard icon="pie-chart" iconBg="#E5EBFF" iconColor="#2F5BFF" label="Occupancy Rate" value={`${stats.occupancyRate}%`} delta={stats.occupancyDelta} />
           <StatCard icon="time" iconBg="rgb(var(--jz-orange-100))" iconColor="#EA580C" label="Pending Bookings" value={String(stats.pendingCount)} />
         </div>
 
-        <div className="mt-4 lg:grid lg:grid-cols-2 lg:gap-4">
+        <div className="mt-6 lg:grid lg:grid-cols-2 lg:gap-5">
           <div>
             <SectionCard
               title="Today's Schedule"
@@ -286,7 +271,7 @@ export default function AdminDashboardPage() {
               <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                 <div>
                   <p className="text-xs text-muted">Total Revenue ({revenue.periodLabel})</p>
-                  <p className="mt-0.5 text-2xl font-extrabold text-ink">Rs {revenue.total.toLocaleString()}</p>
+                  <p className="mt-1 font-display text-[28px] font-black uppercase italic leading-none text-ink">Rs {revenue.total.toLocaleString()}</p>
                 </div>
                 {revenue.deltaPct !== null && (
                   <span className="flex items-center gap-0.5 text-[11px]" style={{ color: revenue.deltaPct >= 0 ? colors.primary : colors.danger }}>
@@ -358,7 +343,7 @@ export default function AdminDashboardPage() {
                 type="button"
                 aria-pressed={c.id === hourlyCourtId}
                 onClick={() => setHourlyCourtId(c.id)}
-                className={`shrink-0 rounded-full px-3 py-2 text-sm font-medium ${c.id === hourlyCourtId ? "bg-brand text-white" : "border border-border bg-surface text-ink"}`}
+                className={`shrink-0 rounded-full px-3 py-2 text-sm font-medium ${c.id === hourlyCourtId ? "bg-brand font-sans-only font-bold text-obsidian" : "border border-border bg-surface text-ink"}`}
               >
                 {c.name}
               </button>

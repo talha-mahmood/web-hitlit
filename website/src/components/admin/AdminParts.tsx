@@ -7,6 +7,7 @@ import { imageUrl } from "@/lib/cn";
 import { Ionicon, MCIcon } from "../icons/Icon";
 import Spinner from "../ui/Spinner";
 import FieldInput from "../ui/FieldInput";
+import Switch from "../ui/Switch";
 import { useGoBack } from "@/routes/navigation";
 
 // ───── Where admin pages live ─────
@@ -46,6 +47,7 @@ export function adminPaths(role: AdminRole) {
     events: `${base}/events`,
     reports: `${base}/reports`,
     users: `${base}/users`,
+    importProfile: `${base}/import`,
   };
 }
 
@@ -54,35 +56,55 @@ export function useAdminPaths() {
 }
 
 // ───── Page chrome ─────
-// The admin screens' plain header: back arrow, bold title, optional actions.
-export function AdminPageHeader({ title, backTo, right, back = true }: { title: ReactNode; backTo: string; right?: ReactNode; back?: boolean }) {
+// The app's HitLit 2.0 BrandHeader for admin screens: Obsidian banner with a
+// glass back button, a black title, an actions slot and optional `children`
+// (search / pills) inside the banner. Rounded bottom on phones, a rounded
+// card inside the page column on wider screens.
+export function GlassIconButton({ icon, label, onPress, badge }: { icon: string; label: string; onPress: () => void; badge?: number | null }) {
+  return (
+    <button type="button" onClick={onPress} aria-label={label} title={label} className="relative flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 transition hover:bg-white/15 active:scale-90">
+      <Ionicon name={icon} size={18} color="#FFFFFF" />
+      {!!badge && (
+        <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-blaze px-1 font-sans-only text-[10px] font-bold text-obsidian">{badge > 99 ? "99+" : badge}</span>
+      )}
+    </button>
+  );
+}
+
+export function AdminPageHeader({ title, subtitle, backTo, right, back = true, narrow, children }: { title: ReactNode; subtitle?: ReactNode; backTo: string; right?: ReactNode; back?: boolean; narrow?: boolean; children?: ReactNode }) {
   const goBack = useGoBack(backTo);
   return (
-    <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-app/95 px-4 pb-4 pt-[calc(env(safe-area-inset-top)+16px)] backdrop-blur lg:px-8 lg:pt-6">
-      {back && (
-        <button type="button" onClick={goBack} aria-label="Back" className="mr-1 rounded-full p-1 hover:bg-black/5">
-          <Ionicon name="arrow-back" size={22} color={colors.ink} />
-        </button>
-      )}
-      <h1 className="min-w-0 flex-1 truncate text-base font-bold text-ink lg:text-lg">{title}</h1>
-      {right}
+    <div className={`mx-auto w-full sm:px-4 sm:pt-5 lg:px-8 ${narrow ? "max-w-2xl" : "max-w-5xl"}`}>
+      <header className="brand-banner rounded-b-[26px] px-4 pb-4 pt-[calc(env(safe-area-inset-top)+12px)] sm:rounded-hero sm:px-6 sm:pb-5 sm:pt-5">
+        <div className="flex min-h-[40px] items-center gap-2.5">
+          {back && <GlassIconButton icon="chevron-back" label="Back" onPress={goBack} />}
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[21px] font-black leading-tight text-[#F4F3F0] sm:text-[23px]">{title}</h1>
+            {subtitle && <p className="truncate text-[12px] font-semibold text-white/60">{subtitle}</p>}
+          </div>
+          {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
+        </div>
+        {children && <div className="mt-3.5">{children}</div>}
+      </header>
     </div>
   );
 }
 
+// The banner's action pill (the app's BrandHeaderPill): Blaze sunset with an
+// Obsidian label; `small` keeps the old in-card size for row actions.
 export function GradientAction({ onPress, disabled, pending, icon, label, small }: { onPress: () => void; disabled?: boolean; pending?: boolean; icon?: string; label: string; small?: boolean }) {
   return (
     <button
       type="button"
       onClick={onPress}
       disabled={disabled || pending}
-      className={`press flex shrink-0 items-center gap-1 bg-brand font-semibold text-white shadow-cta disabled:opacity-70 ${small ? "rounded-lg px-3 py-1.5 text-xs" : "rounded-xl px-4 py-2 text-sm"}`}
+      className={`press flex shrink-0 items-center gap-1 bg-brand font-sans-only font-bold text-obsidian shadow-cta transition hover:brightness-105 disabled:opacity-70 ${small ? "h-[30px] rounded-full px-3 text-[12px]" : "h-9 rounded-full px-4 text-[13px]"}`}
     >
       {pending ? (
-        <Spinner size={16} color="white" />
+        <Spinner size={16} color="#0B0B14" />
       ) : (
         <>
-          {icon && <Ionicon name={icon} size={small ? 14 : 16} color="white" />}
+          {icon && <Ionicon name={icon} size={small ? 14 : 16} color="#0B0B14" />}
           {label}
         </>
       )}
@@ -96,9 +118,11 @@ export function PageBody({ children, narrow }: { children: ReactNode; narrow?: b
 
 export function EmptyBox({ icon, text }: { icon: string; text: string }) {
   return (
-    <div className="flex flex-col items-center rounded-2xl border border-dashed border-border p-8 text-center">
-      <Ionicon name={icon} size={32} color={colors.border} />
-      <p className="mt-2 text-sm text-muted">{text}</p>
+    <div className="flex flex-col items-center rounded-[18px] border-[1.5px] border-dashed border-border px-[18px] py-[26px] text-center">
+      <span className="mb-2.5 flex h-[52px] w-[52px] items-center justify-center rounded-2xl bg-primary-light">
+        <Ionicon name={icon} size={24} color={colors.primaryDark} />
+      </span>
+      <p className="text-[12px] text-muted">{text}</p>
     </div>
   );
 }
@@ -137,22 +161,13 @@ export function TextArea({ value, onChange, placeholder, maxLength, rows = 3, la
 // The app's Switch row ("Open for bookings", "Active").
 export function SwitchRow({ title, subtitle, value, onChange }: { title: string; subtitle: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+    <div className="flex items-center justify-between gap-3 rounded-[18px] border border-border bg-surface px-3.5 py-3">
       <span className="flex-1">
-        <span className="block font-medium text-ink">{title}</span>
-        <span className="mt-0.5 block text-xs text-muted">{subtitle}</span>
+        <span className="block text-[13.5px] font-bold text-ink">{title}</span>
+        <span className="mt-0.5 block text-[11.5px] text-muted">{subtitle}</span>
       </span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={value}
-        aria-label={title}
-        onClick={() => onChange(!value)}
-        className={`relative h-7 w-12 shrink-0 rounded-full transition ${value ? "bg-primary" : "bg-border"}`}
-      >
-        <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${value ? "left-[22px]" : "left-0.5"}`} />
-      </button>
-    </label>
+      <Switch checked={value} onChange={() => onChange(!value)} label={title} />
+    </div>
   );
 }
 
@@ -169,33 +184,33 @@ export function DeltaLabel({ value, suffix = "" }: { value: number | null; suffi
   );
 }
 
-export function StatCard({ icon, iconBg, iconColor, label, value, delta, iconSize = 40 }: { icon: string; iconBg: string; iconColor: string; label: string; value: string; delta?: number | null; iconSize?: number }) {
+// Brandbook stat tile: caps label + big condensed value (the app keeps the
+// icon props but no longer draws the icon).
+export function StatCard({ label, value, delta }: { icon?: string; iconBg?: string; iconColor?: string; label: string; value: string; delta?: number | null; iconSize?: number }) {
   return (
-    <div className="rounded-2xl border border-ink/5 bg-surface p-4">
-      <span className="mb-3 flex items-center justify-center rounded-full" style={{ width: iconSize, height: iconSize, backgroundColor: iconBg }}>
-        <Ionicon name={icon} size={iconSize / 2} color={iconColor} />
-      </span>
-      <p className="text-xs text-muted">{label}</p>
-      <p className="mt-0.5 truncate text-xl font-extrabold text-ink">{value}</p>
+    <div className="rounded-[18px] border border-border bg-surface p-3 shadow-card">
+      <p className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-muted">{label}</p>
+      <p className="mt-1.5 truncate font-display text-[28px] font-black uppercase italic leading-none text-ink">{value}</p>
       {delta !== undefined && <DeltaLabel value={delta} suffix="%" />}
     </div>
   );
 }
 
+// Brandbook section: black title (+ action link) above a bordered card.
 export function SectionCard({ title, action, onAction, children, subtitle }: { title: string; action?: string; onAction?: () => void; children: ReactNode; subtitle?: string }) {
   return (
-    <section className="mb-4 rounded-2xl border border-ink/5 bg-surface p-4">
+    <section className="mb-6">
       <div className={`flex items-center justify-between ${subtitle ? "mb-1" : "mb-3"}`}>
-        <h2 className="text-base font-bold text-ink">{title}</h2>
+        <h2 className="text-[18.5px] font-black text-ink">{title}</h2>
         {action && (
-          <button type="button" onClick={onAction} className="flex items-center gap-0.5 text-xs font-semibold text-primary hover:underline">
+          <button type="button" onClick={onAction} className="flex items-center gap-0.5 text-[12.5px] font-bold text-primary-dark hover:underline">
             {action}
-            <Ionicon name="arrow-forward" size={12} color={colors.primary} />
+            <Ionicon name="chevron-forward" size={14} color={colors.primaryDark} />
           </button>
         )}
       </div>
       {subtitle && <p className="mb-3 text-xs text-muted">{subtitle}</p>}
-      {children}
+      <div className="rounded-[18px] border border-border bg-surface p-3.5 shadow-card">{children}</div>
     </section>
   );
 }
@@ -219,7 +234,7 @@ export function SportIconBadge({ sportName, size = 34 }: { sportName: string | u
 // Days / Weeks / Months / Year segmented control for the revenue charts.
 export function ScaleToggle<T extends string>({ options, value, onChange }: { options: T[]; value: T; onChange: (v: T) => void }) {
   return (
-    <div role="tablist" className="mb-4 flex gap-1 rounded-xl bg-app p-1">
+    <div role="tablist" className="mb-4 flex gap-1 rounded-xl border border-border bg-surface-raised p-1">
       {options.map((o) => (
         <button
           key={o}
@@ -227,7 +242,7 @@ export function ScaleToggle<T extends string>({ options, value, onChange }: { op
           role="tab"
           aria-selected={value === o}
           onClick={() => onChange(o)}
-          className={`flex-1 rounded-lg py-1.5 text-xs font-semibold capitalize ${value === o ? "bg-surface text-primary shadow-sm" : "text-muted hover:text-ink"}`}
+          className={`flex-1 rounded-lg py-1.5 text-xs font-bold capitalize ${value === o ? "bg-brand font-sans-only text-obsidian shadow-sm" : "text-muted hover:text-ink"}`}
         >
           {o}
         </button>
@@ -293,7 +308,7 @@ export function RevenueLineChart({ labels, values }: { labels: string[]; values:
 
 // Port of SearchField: search input whose placeholder cycles "Search by …"
 // through its variants once a second.
-export function CyclingSearchField({ value, onChange, prefix, variants }: { value: string; onChange: (v: string) => void; prefix: string; variants: string[] }) {
+export function CyclingSearchField({ value, onChange, prefix, variants, banner }: { value: string; onChange: (v: string) => void; prefix: string; variants: string[]; banner?: boolean }) {
   const [index, setIndex] = useState(0);
   useEffect(() => {
     if (variants.length < 2) return;
@@ -307,11 +322,12 @@ export function CyclingSearchField({ value, onChange, prefix, variants }: { valu
         onChange={(e) => onChange(e.target.value)}
         type="search"
         aria-label={`${prefix}${variants.join(", ")}`}
-        containerClassName="h-[52px] !rounded-[28px] !bg-surface"
-        left={<span className="mr-2"><Ionicon name="search-outline" size={20} color={colors.muted} /></span>}
+        containerClassName={banner ? "h-[46px] !rounded-btn !border !border-white/15 !bg-white/10 lg:max-w-xl" : "h-[52px] !rounded-[28px] !bg-surface"}
+        className={banner ? "text-[14px]" : undefined}
+        left={<span className="mr-2"><Ionicon name="search-outline" size={banner ? 18 : 20} color={banner ? "rgba(255,255,255,0.6)" : colors.muted} /></span>}
       />
       {!value && (
-        <span className="pointer-events-none absolute left-[46px] top-1/2 -translate-y-1/2 text-muted">
+        <span className={`pointer-events-none absolute left-[44px] top-1/2 -translate-y-1/2 ${banner ? "text-[14px] text-white/60" : "text-muted"}`}>
           {prefix}
           <span key={index} className="inline-block animate-fadeUp">
             {variants[index]}

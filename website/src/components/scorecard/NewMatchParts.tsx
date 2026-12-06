@@ -4,7 +4,7 @@ import { namesClash, entryCollides, type NamedEntry } from "@app/lib/matchNameVa
 import type { ScorecardPrefill } from "@app/lib/api/tournamentMatches";
 import { Ionicon } from "../icons/Icon";
 import FieldInput from "../ui/FieldInput";
-import Spinner from "../ui/Spinner";
+import { BrandButton } from "../ui/Button";
 import { PillRow } from "../forms/FormControls";
 import AddPlayersFromGroupModal from "./AddPlayersFromGroupModal";
 
@@ -29,15 +29,12 @@ export function prefillPair(prefill: ScorecardPrefill | undefined, side: "A" | "
   ];
 }
 
-export function CardSection({ icon, title, children }: { icon: string; title: string; children: ReactNode }) {
+// Brandbook form section: a small caps label above the control (no card).
+// `icon` is kept for call sites; the brandbook drops it.
+export function CardSection({ title, children }: { icon?: string; title: string; children: ReactNode }) {
   return (
-    <section className="mb-4 rounded-2xl bg-surface p-4 shadow-card">
-      <div className="mb-3 flex items-center gap-2.5">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-light">
-          <Ionicon name={icon} size={17} color={colors.primaryDark} />
-        </span>
-        <h2 className="text-base font-bold text-ink">{title}</h2>
-      </div>
+    <section className="mb-3.5">
+      <h2 className="mb-[7px] text-[10.5px] font-bold uppercase tracking-[0.12em] text-muted">{title}</h2>
       {children}
     </section>
   );
@@ -45,11 +42,11 @@ export function CardSection({ icon, title, children }: { icon: string; title: st
 
 export function InfoBox({ text }: { text: string }) {
   return (
-    <div className="mt-3 flex gap-2 rounded-xl bg-primary-light px-3 py-2.5">
-      <span className="mt-px shrink-0">
-        <Ionicon name="information-circle" size={16} color={colors.primaryDark} />
+    <div className="mt-2.5 flex gap-[9px] rounded-[13px] bg-primary-light px-3 py-[11px]">
+      <span className="shrink-0">
+        <Ionicon name="information-circle-outline" size={16} color={colors.primaryDark} />
       </span>
-      <p className="flex-1 text-xs text-primary-dark">{text}</p>
+      <p className="flex-1 text-[11.5px] font-semibold leading-4 text-primary-dark">{text}</p>
     </div>
   );
 }
@@ -58,7 +55,7 @@ function AddFromGroupButton({ onPress }: { onPress: () => void }) {
   return (
     <button type="button" onClick={onPress} className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-sm font-semibold text-primary-dark hover:bg-primary-light/50">
       <Ionicon name="people-outline" size={16} color={colors.primaryDark} />
-      Add From a Squad
+      Add From a Team
     </button>
   );
 }
@@ -72,7 +69,7 @@ function Label({ children, className = "" }: { children: ReactNode; className?: 
 }
 
 // Port of the racket sports' TeamCard: a side's name (singles player or
-// doubles team), its two doubles players, "Add From a Squad", name-clash
+// doubles team), its two doubles players, "Add From a Team", name-clash
 // warnings and (Tennis/Badminton) which partner serves for the side.
 export function TeamCard({
   letter,
@@ -142,7 +139,7 @@ export function TeamCard({
   return (
     <section className="mb-4 overflow-hidden rounded-2xl bg-surface shadow-card">
       <div className="flex items-center gap-2.5 bg-primary-light px-4 py-3">
-        <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-brand text-sm font-extrabold text-white">{letter}</span>
+        <span className="font-sans-only flex h-[30px] w-[30px] items-center justify-center rounded-full bg-brand text-sm font-extrabold text-white">{letter}</span>
         <h2 className="flex-1 text-sm font-bold text-ink">{isDoubles ? `Team ${letter}` : `Player ${letter}`}</h2>
       </div>
       <div className="p-4">
@@ -238,24 +235,10 @@ export function standardPresets(values: string[], standard: number) {
 export function StartMatchButton({ valid, pending, reason, onPress, label = "Start Match" }: { valid: boolean; pending: boolean; reason: string | null; onPress: () => void; label?: string }) {
   return (
     <>
-      <button
-        type="button"
-        onClick={onPress}
-        disabled={!valid || pending}
-        className={`mt-2 flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-base font-bold ${valid ? "press bg-brand text-white shadow-cta" : "cursor-not-allowed bg-gray-200 text-muted"}`}
-      >
-        {pending ? (
-          <Spinner size={20} color={valid ? "white" : colors.muted} />
-        ) : (
-          <>
-            <Ionicon name="play" size={16} color={valid ? "white" : colors.muted} />
-            {label}
-          </>
-        )}
-      </button>
+      <BrandButton label={label} icon="play" kind={valid ? "pri" : "mute"} disabled={!valid} loading={pending} onClick={onPress} className="mt-2 !h-[54px]" />
       {reason && <p className="mt-2 text-center text-xs text-muted">{reason}</p>}
     </>
   );
 }
 
-export const DUPLICATE_PLAYERS_REASON = "Two players share the same name — rename one, or add them from a squad so they're tracked as separate people.";
+export const DUPLICATE_PLAYERS_REASON = "Two players share the same name — rename one, or add them from a team so they're tracked as separate people.";

@@ -37,14 +37,14 @@ export default function ImageGallery({ images, className }: { images: { id: stri
       </div>
       {images.length > 1 && (
         <>
-          <div className="absolute bottom-6 flex w-full justify-center gap-1.5 lg:bottom-4">
+          <div className="absolute right-4 top-[calc(env(safe-area-inset-top)+28px)] z-10 flex gap-[5px] lg:right-6 lg:top-8">
             {images.map((img, i) => (
               <button
                 key={img.id}
                 type="button"
                 aria-label={`Photo ${i + 1}`}
                 onClick={() => go(i)}
-                className={`h-1.5 rounded-full transition-all ${i === active ? "w-5 bg-surface" : "w-1.5 bg-white/50"}`}
+                className={`h-1.5 rounded-full transition-all ${i === active ? "w-[18px] bg-blaze" : "w-1.5 bg-white/50"}`}
               />
             ))}
           </div>

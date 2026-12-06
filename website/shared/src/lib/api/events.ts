@@ -39,7 +39,7 @@ export type CreateEventParams = {
   startTime: string;
   endDate: string | null;
   endTime: string;
-  dailyHours: number;
+  dailyHours: number | null;
 };
 
 export type UpdateEventParams = {
@@ -51,6 +51,14 @@ export type UpdateEventParams = {
   location: string;
   description: string;
   gender: Database["public"]["Enums"]["game_gender_type"];
+  eventDate: string;
+  startTime: string;
+  endDate: string | null;
+  endTime: string;
+  // null until the host deliberately sets a real time via "Select Time" —
+  // same tri-state-by-null convention games.daily_hours uses (see
+  // TournamentHubScreen's timeNotSet).
+  dailyHours: number | null;
 };
 
 // A multi-day event's real finish line is end_date (its last day), not
@@ -200,6 +208,11 @@ export async function updateEvent(params: UpdateEventParams): Promise<EventRow> 
       location: params.location || null,
       description: params.description || null,
       gender: params.gender,
+      event_date: params.eventDate,
+      start_time: params.startTime,
+      end_date: params.endDate,
+      end_time: params.endTime,
+      daily_hours: params.dailyHours,
     })
     .eq("id", params.eventId)
     .select()

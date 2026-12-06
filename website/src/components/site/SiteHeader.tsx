@@ -13,6 +13,7 @@ import { Ionicon } from "@/components/icons/Icon";
 import ThemeToggle from "@/components/ThemeToggle";
 import { paths } from "@/routes/paths";
 import { ACCOUNT_LINKS, CREATE_LINKS, NAV, isEntryActive, type NavLink } from "./nav";
+import BrandMark from "./BrandMark";
 
 // Same sign-out as Account Settings, behind the confirmation the venue
 // dashboard's menu uses (a menu item is easy to hit by accident).
@@ -30,13 +31,21 @@ export function confirmSignOut() {
   ]);
 }
 
-export function Brand({ to = "/", size = 36 }: { to?: string; size?: number }) {
+// The app's header lockup: the Strike mark + "HitLit" in Barlow Condensed
+// Black Italic with "Lit" in Blaze. `onDark` for the Obsidian header bar.
+export function Wordmark({ onDark, className = "text-[27px]" }: { onDark?: boolean; className?: string }) {
   return (
-    <Link to={to} className="flex shrink-0 items-center gap-2.5 rounded-xl" aria-label="HitLit home">
-      <img src="/logo.png" alt="" style={{ width: size, height: size }} />
-      <span className="text-[21px] font-extrabold tracking-tight text-ink">
-        Hit<span className="text-primary">Lit</span>
-      </span>
+    <span className={`font-display font-black leading-none ${onDark ? "text-white" : "text-ink"} ${className}`}>
+      Hit<span className="text-blaze">Lit</span>
+    </span>
+  );
+}
+
+export function Brand({ to = "/", size = 34, onDark }: { to?: string; size?: number; onDark?: boolean }) {
+  return (
+    <Link to={to} className="flex shrink-0 items-center gap-2 rounded-xl" aria-label="HitLit home">
+      <BrandMark size={size} />
+      <Wordmark onDark={onDark} />
     </Link>
   );
 }
@@ -151,13 +160,15 @@ function MenuLink({ link, active, onClick, compact }: { link: NavLink; active?: 
   );
 }
 
+// Nav items on the Obsidian bar: Barlow Condensed caps (brandbook nav),
+// Blaze when active with a sunset underline.
 const navItemCls = (active: boolean) =>
-  `relative flex h-10 items-center gap-1 rounded-xl px-3.5 text-[15px] font-semibold transition-colors ${
-    active ? "text-primary-dark" : "text-ink-secondary hover:bg-gray-50 hover:text-ink"
+  `relative flex h-10 items-center gap-1 rounded-btn px-3.5 font-display text-[17px] font-bold tracking-[0.04em] transition-colors ${
+    active ? "text-blaze-hot" : "text-white/75 hover:bg-white/[0.07] hover:text-white"
   }`;
 
 function ActiveBar({ show }: { show: boolean }) {
-  return show ? <span className="absolute inset-x-3.5 -bottom-[13px] h-[3px] rounded-full bg-primary" /> : null;
+  return show ? <span className="absolute inset-x-3.5 -bottom-[13px] h-[3px] rounded-full bg-brand" /> : null;
 }
 
 function BellLink({ unread, active }: { unread?: number; active: boolean }) {
@@ -167,11 +178,11 @@ function BellLink({ unread, active }: { unread?: number; active: boolean }) {
       to={paths.notifications}
       aria-label={has ? `Notifications, ${unread} unread` : "Notifications"}
       aria-current={active ? "page" : undefined}
-      className={`relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${active ? "bg-primary-light" : "hover:bg-gray-50"}`}
+      className={`relative flex h-10 w-10 items-center justify-center rounded-btn transition-colors ${active ? "bg-white/10" : "hover:bg-white/[0.07]"}`}
     >
-      <Ionicon name={active ? "notifications" : "notifications-outline"} size={22} color={active ? colors.primary : colors.ink} />
+      <Ionicon name={active ? "notifications" : "notifications-outline"} size={22} color={active ? colors.blaze : "#F4F3F0"} />
       {has && (
-        <span className="absolute right-1 top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full border-[1.5px] border-surface bg-danger px-1 text-[10px] font-bold text-white">
+        <span className="absolute right-1 top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full border-[1.5px] border-obsidian bg-blaze px-1 text-[10px] font-bold text-obsidian">
           {unread! > 9 ? "9+" : unread}
         </span>
       )}
@@ -275,13 +286,15 @@ export default function SiteHeader() {
   const firstName = profile?.full_name?.split(" ")[0];
 
   return (
+    // The app's header banner: Obsidian (raised slate in dark mode, so it
+    // doesn't melt into the page), white type, Blaze accents.
     <header
-      className={`sticky top-0 z-40 border-b bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur-md transition-shadow ${
-        scrolled ? "border-border shadow-[0_6px_20px_rgba(15,23,42,0.08)]" : "border-border/70"
+      className={`sticky top-0 z-40 border-b bg-banner/95 pt-[env(safe-area-inset-top)] text-white backdrop-blur-md transition-shadow ${
+        scrolled ? "border-white/[0.08] shadow-[0_8px_24px_rgba(11,11,20,0.28)]" : "border-white/[0.06]"
       }`}
     >
       <div className="site-container flex h-16 items-center gap-3">
-        <Brand />
+        <Brand onDark />
 
         <nav aria-label="Main" className="ml-6 hidden items-center gap-0.5 lg:flex">
           {NAV.map((entry) => {
@@ -296,7 +309,7 @@ export default function SiteHeader() {
                   trigger={(open) => (
                     <span className={navItemCls(active)}>
                       {entry.label}
-                      <Ionicon name="chevron-down" size={15} color={active ? colors.primary : colors.muted} style={{ transition: "transform .15s", transform: open ? "rotate(180deg)" : undefined }} />
+                      <Ionicon name="chevron-down" size={15} color={active ? colors.blaze : "rgba(244,243,240,0.6)"} style={{ transition: "transform .15s", transform: open ? "rotate(180deg)" : undefined }} />
                       <ActiveBar show={active} />
                     </span>
                   )}
@@ -327,7 +340,7 @@ export default function SiteHeader() {
               align="right"
               width={300}
               trigger={(open) => (
-                <span className="flex h-10 items-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-cta transition hover:brightness-110">
+                <span className="flex h-10 items-center gap-1.5 rounded-btn bg-brand px-4 text-[17px] font-bold text-white shadow-cta transition hover:brightness-105">
                   <Ionicon name="add" size={18} color="white" />
                   Create
                   <Ionicon name="chevron-down" size={14} color="white" style={{ transition: "transform .15s", transform: open ? "rotate(180deg)" : undefined }} />
@@ -358,10 +371,12 @@ export default function SiteHeader() {
               width={280}
               hover={false}
               trigger={(open) => (
-                <span className={`flex items-center gap-2 rounded-full border py-1 pl-1 pr-2.5 transition-colors ${open || pathname.startsWith("/profile") ? "border-primary/40 bg-primary-light" : "border-border hover:bg-gray-50"}`}>
-                  <Avatar url={profile?.avatar} name={profile?.full_name} size={32} />
-                  <span className="hidden max-w-[110px] truncate text-sm font-semibold text-ink xl:block">{firstName || "Account"}</span>
-                  <Ionicon name="chevron-down" size={14} color={colors.muted} />
+                <span className={`flex items-center gap-2 rounded-full border py-1 pl-1 pr-2.5 transition-colors ${open || pathname.startsWith("/profile") ? "border-blaze/60 bg-white/10" : "border-white/15 hover:bg-white/[0.07]"}`}>
+                  <span className="rounded-full ring-2 ring-blaze/80">
+                    <Avatar url={profile?.avatar} name={profile?.full_name} size={32} />
+                  </span>
+                  <span className="hidden max-w-[110px] truncate text-sm font-semibold text-white xl:block">{firstName || "Account"}</span>
+                  <Ionicon name="chevron-down" size={14} color="rgba(244,243,240,0.6)" />
                 </span>
               )}
             >
@@ -401,9 +416,9 @@ export default function SiteHeader() {
             onClick={() => setDrawer(true)}
             aria-label="Open menu"
             aria-expanded={drawer}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-border hover:bg-gray-50 lg:hidden"
+            className="flex h-10 w-10 items-center justify-center rounded-btn border border-white/15 hover:bg-white/[0.07] lg:hidden"
           >
-            <Ionicon name="menu" size={22} color={colors.ink} />
+            <Ionicon name="menu" size={22} color="#F4F3F0" />
           </button>
         </div>
       </div>

@@ -37,3 +37,12 @@ export async function assignTeamToPool(teamId: string, poolId: string): Promise<
   const { error } = await supabase.from("tournament_teams").update({ pool_id: poolId }).eq("id", teamId);
   if (error) throw new Error(error.message);
 }
+
+// Undoes a group assignment (e.g. the host added the wrong team by mistake)
+// — same enforce_pool_assignment trigger blocks this once the team has a
+// match underway (scoring started or finished) or finished, same as
+// reassigning it to a different group.
+export async function removeTeamFromPool(teamId: string): Promise<void> {
+  const { error } = await supabase.from("tournament_teams").update({ pool_id: null }).eq("id", teamId);
+  if (error) throw new Error(error.message);
+}

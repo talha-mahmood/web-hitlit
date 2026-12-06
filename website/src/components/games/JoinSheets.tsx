@@ -82,7 +82,7 @@ export function JoinRequestModal({
           type="button"
           onClick={() => canSend && skillLevel && onSubmit(skillLevel, location.trim())}
           disabled={!canSend || submitting}
-          className={`mb-2 mt-6 flex w-full items-center justify-center gap-2 rounded-[28px] py-4 text-base font-bold ${canSend ? "press bg-brand text-white shadow-cta" : "cursor-not-allowed bg-border text-muted"}`}
+          className={`mb-2 mt-6 flex w-full items-center justify-center gap-2 h-12 rounded-btn font-display text-[17px] font-extrabold tracking-[0.06em] ${canSend ? "press bg-brand text-obsidian shadow-cta" : "cursor-not-allowed bg-surface-raised text-muted"}`}
         >
           {submitting ? <Spinner color="white" /> : (
             <>
@@ -118,7 +118,7 @@ export function SelectJoinTeamModal({ open, onClose, teams, onSelect, submitting
               setPickingId(team.id);
               onSelect(team.id);
             }}
-            className="mb-2 flex w-full items-center gap-2.5 rounded-2xl border-[1.5px] border-border bg-surface px-4 py-3 text-left hover:border-primary/40"
+            className="mb-2 flex w-full items-center gap-2.5 rounded-card border-[1.5px] border-border bg-surface px-4 py-3 text-left hover:border-primary/40"
           >
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-sm font-bold text-muted">{team.name.charAt(0).toUpperCase()}</span>
             <span className="min-w-0 flex-1">
@@ -163,7 +163,7 @@ export function EventJoinRequestModal({ open, onClose, onSubmit, submitting, tit
           type="button"
           onClick={() => canSend && onSubmit(location.trim())}
           disabled={!canSend || submitting}
-          className={`mb-2 mt-6 flex w-full items-center justify-center gap-2 rounded-[28px] py-4 text-base font-bold ${canSend ? "press bg-brand text-white shadow-cta" : "cursor-not-allowed bg-border text-muted"}`}
+          className={`mb-2 mt-6 flex w-full items-center justify-center gap-2 h-12 rounded-btn font-display text-[17px] font-extrabold tracking-[0.06em] ${canSend ? "press bg-brand text-obsidian shadow-cta" : "cursor-not-allowed bg-surface-raised text-muted"}`}
         >
           {submitting ? (
             <Spinner color="white" />

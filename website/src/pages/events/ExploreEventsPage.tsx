@@ -11,23 +11,22 @@ import { useProfileStore } from "@app/store/profileStore";
 import { Alert } from "@/lib/alert";
 import { useUrlTextParam } from "@/lib/useUrlTextParam";
 import { Ionicon } from "@/components/icons/Icon";
-import { AvatarStack } from "@/components/ui/Avatar";
-import FieldInput from "@/components/ui/FieldInput";
-import PlainHeader from "@/components/ui/PlainHeader";
+import PlainHeader, { BannerCreateButton, BannerPillRow, BannerSearch } from "@/components/ui/PlainHeader";
+import { BrandButton } from "@/components/ui/Button";
+import { BrandGameTile, BrandPill } from "@/components/home/BrandVisuals";
 import { SkeletonCardRows } from "@/components/ui/Skeleton";
 import FilterPill from "@/components/filters/FilterPill";
 import { SelectDistanceSheet, SelectLocationSheet } from "@/components/filters/FilterSheets";
 import { EventJoinRequestModal } from "@/components/games/JoinSheets";
-import GeneratedEntityVisual from "@/components/GeneratedEntityVisual";
 import { useAppNavigate } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
 
 const DISTANCE_OPTIONS_KM = [5, 10, 20, 30] as const;
 type ListFilter = "all" | "upcoming" | "live" | "completed" | "mine";
 
-// Port of ExploreEventsScreen's EventCard: name, location, members, event
-// type, host; Join / Joined / Requested / Closed / gender-only CTA top-right
-// and the event's (custom or generated) badge in the green disc.
+// Port of ExploreEventsScreen's EventCard (brandbook list card): tile ·
+// condensed name · type / place / members line · status pill (Join /
+// Requested open the join sheet; Joined / Closed / gender-only are inert).
 export function EventCard({ event, onPress, onJoinPress, currentUserId, myGender, index = 0 }: { event: EventListItem; onPress: () => void; onJoinPress: () => void; currentUserId?: string; myGender?: string | null; index?: number }) {
   const active = event.event_members.filter((m) => m.status === "ACTIVE");
   const isClosed = event.join_requests_blocked;
@@ -42,54 +41,29 @@ export function EventCard({ event, onPress, onJoinPress, currentUserId, myGender
       tabIndex={0}
       onClick={onPress}
       onKeyDown={(e) => e.key === "Enter" && onPress()}
-      className="press relative min-h-[146px] animate-fadeUp cursor-pointer overflow-hidden rounded-3xl border border-border bg-surface shadow-card transition-shadow hover:shadow-hero"
+      className="lift flex animate-fadeUp cursor-pointer items-center gap-3 rounded-[18px] border border-border bg-surface p-3 shadow-card"
       style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}
     >
-      <div className="absolute right-2.5 top-2.5 z-[5] text-[11.5px]">
-        {isClosed && !hasJoined ? (
-          <span className="block rounded-2xl bg-gray-100 px-2 py-1 font-bold text-muted">Closed</span>
-        ) : !isMine && isGenderRestricted ? (
-          <span className="block rounded-2xl bg-gray-100 px-2 py-1 font-bold text-muted">{event.gender === "male" ? "Male Only" : "Female Only"}</span>
-        ) : hasJoined || isMine ? (
-          <span className="flex min-w-[60px] items-center justify-center gap-[3px] rounded-2xl bg-green-50 px-2 py-1 font-semibold text-primary">
-            <Ionicon name="checkmark-circle" size={13} color={colors.primary} />
-            Joined
-          </span>
-        ) : hasRequested ? (
-          <button type="button" onClick={stop(onJoinPress)} className="min-w-[60px] rounded-2xl bg-orange-50 px-2 py-1 font-semibold text-orange-600">
-            Requested
-          </button>
-        ) : (
-          <button type="button" onClick={stop(onJoinPress)} className="min-w-[60px] rounded-2xl bg-brand px-2 py-1 font-bold text-white shadow-cta transition active:scale-95">
-            Join
-          </button>
-        )}
-      </div>
-      <span className="pointer-events-none absolute -right-7 top-11 flex h-[82px] w-[82px] items-center justify-center overflow-hidden rounded-full bg-primary-light">
-        <GeneratedEntityVisual id={event.id} name={event.name} sport={event.event_type} kind="event" imageUrl={event.icon_url} size={48} style={{ marginRight: 17 }} />
-      </span>
-      <div className="px-2.5 pb-2 pt-2">
-        <div className="mb-1 flex items-center gap-1.5 pr-20">
-          <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[4.4px] bg-primary-light">
-            <Ionicon name="calendar" size={13} color={colors.primary} style={{ opacity: 0.8 }} />
-          </span>
-          <p className="flex-1 truncate text-sm font-extrabold text-ink">{event.name}</p>
-        </div>
-        <p className="mb-1 flex items-center gap-1 pr-[92px] text-[11.5px] text-muted">
-          <Ionicon name="location-outline" size={12} color={colors.muted} />
-          <span className="truncate">{event.location ?? "Location not set"}</span>
+      <BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={60} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[17px] font-black text-ink">{event.name}</p>
+        <p className="mt-0.5 truncate text-[11.5px] text-muted">
+          {event.event_type}
+          {event.location ? ` · ${event.location}` : ""} · {active.length} member{active.length !== 1 ? "s" : ""}
         </p>
-        <div className="mb-1.5 flex items-center gap-[5px] pr-[92px]">
-          <AvatarStack people={active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }))} size={20} />
-          <span className="text-[11.5px] font-medium text-muted">
-            {active.length} member{active.length !== 1 ? "s" : ""}
-          </span>
+        <div className="mt-2 flex">
+          {isClosed && !hasJoined ? (
+            <BrandPill label="Closed" kind="mute" />
+          ) : !isMine && isGenderRestricted ? (
+            <BrandPill label={event.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
+          ) : hasJoined || isMine ? (
+            <BrandPill label="Joined" kind="soft" />
+          ) : (
+            <button type="button" onClick={stop(onJoinPress)} className="transition active:scale-95">
+              <BrandPill label={hasRequested ? "Requested" : "Join"} kind={hasRequested ? "mute" : "pri"} />
+            </button>
+          )}
         </div>
-        <span className="inline-block max-w-[60%] truncate rounded-full bg-primary-light px-2 py-0.5 text-xs font-bold text-primary">{event.event_type}</span>
-        <p className="mt-1.5 flex items-center pr-[92px] text-xs text-muted">
-          <Ionicon name="person-outline" size={13} color={colors.muted} style={{ marginRight: 4 }} />
-          <span className="truncate">{event.profiles?.full_name ?? "Unknown"}</span>
-        </p>
       </div>
     </div>
   );
@@ -161,30 +135,10 @@ export default function ExploreEventsPage() {
         title="Events"
         subtitle="Find and join events nearby"
         backFallback={paths.community}
-        right={
-          <button type="button" onClick={() => navigate(paths.hostEvent)} className="press flex items-center gap-1 rounded-full bg-surface px-3.5 py-2 text-[13px] font-bold text-primary-dark shadow-card hover:bg-gray-50">
-            <Ionicon name="add" size={16} color={colors.primaryDark} />
-            Host
-          </button>
-        }
-      />
-      <div className="px-3.5 pt-4 sm:px-6 lg:px-0">
-        <FieldInput
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          placeholder="Search events..."
-          type="search"
-          aria-label="Search events"
-          autoCapitalize="none"
-          autoCorrect="off"
-          containerClassName="mb-3 h-[52px] !rounded-[28px] lg:max-w-xl"
-          left={
-            <span className="mr-2">
-              <Ionicon name="search-outline" size={20} color={colors.muted} />
-            </span>
-          }
-        />
-        <div className="no-scrollbar -mx-3.5 mb-3 flex gap-2 overflow-x-auto px-3.5 sm:mx-0 sm:flex-wrap sm:px-0">
+        right={<BannerCreateButton label="Host" onClick={() => navigate(paths.hostEvent)} />}
+      >
+        <BannerSearch value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Search events..." aria-label="Search events" />
+        <BannerPillRow className="mt-3.5">
           {(
             [
               ["all", "All"],
@@ -195,51 +149,42 @@ export default function ExploreEventsPage() {
             ] as const
           ).map(([key, label]) => {
             const active = listFilter === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setListFilter(active && key !== "all" ? "all" : key)}
-                className={`shrink-0 rounded-full border px-[9px] py-[5px] text-[11.5px] font-medium sm:px-3 sm:py-1.5 sm:text-[13px] ${active ? "border-primary bg-brand text-white" : "border-border bg-surface text-muted hover:text-ink"}`}
-              >
-                {label}
-              </button>
-            );
+            return <FilterPill key={key} label={label} active={active} onPress={() => setListFilter(active && key !== "all" ? "all" : key)} />;
           })}
+        </BannerPillRow>
+        <BannerPillRow className="mt-2.5">
           <FilterPill icon="location-outline" label={locationTags.length === 0 ? "Location" : locationTags.length === 1 ? locationTags[0] : `${locationTags.length} locations`} active={locationTags.length > 0} onPress={() => setSheet("location")} />
           <FilterPill
-            icon="navigate-outline"
             label={distanceKmFilter != null ? `${distanceKmFilter} km` : "Distance"}
+            trailingIcon="chevron-down"
             active={distanceKmFilter != null}
             onPress={() => {
               if (locationStatus !== "granted") requestLocation();
               setSheet("distance");
             }}
           />
-        </div>
-
+        </BannerPillRow>
+      </PlainHeader>
+      <div className="px-3.5 pt-4 sm:px-6 lg:px-0">
         {isLoading ? (
           <SkeletonCardRows />
         ) : events.length === 0 ? (
           hasFilters ? (
             <div className="mt-16 flex flex-col items-center gap-3 text-center">
               <Ionicon name="search-outline" size={48} color={colors.border} />
-              <p className="text-base font-semibold text-ink">No events found</p>
+              <p className="font-display text-[22px] font-black text-ink">No events found</p>
               <p className="px-8 text-sm text-muted">{emptyMessage}</p>
             </div>
           ) : (
             <div className="mt-16 flex flex-col items-center gap-3 text-center">
               <Ionicon name="calendar-outline" size={48} color={colors.border} />
-              <p className="text-base font-semibold text-ink">No events yet</p>
+              <p className="font-display text-[22px] font-black text-ink">No events yet</p>
               <p className="px-8 text-sm text-muted">Host an event to bring players together near you!</p>
-              <button type="button" onClick={() => navigate(paths.hostEvent)} className="press mt-2 rounded-xl bg-brand px-6 py-3 font-semibold text-white shadow-cta">
-                Host an Event
-              </button>
+              <BrandButton label="Host an Event" onClick={() => navigate(paths.hostEvent)} className="mt-2 !w-auto px-6" />
             </div>
           )
         ) : (
-          <div className="grid gap-2 pb-6 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-2 pb-6 pt-1 md:grid-cols-2 md:gap-3 xl:grid-cols-3">
             {events.map((e, i) => (
               <EventCard key={e.id} event={e} index={i} currentUserId={userId} myGender={myGender} onPress={() => navigate(paths.event(e.id))} onJoinPress={() => setJoinTarget(e)} />
             ))}

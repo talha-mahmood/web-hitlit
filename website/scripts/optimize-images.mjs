@@ -29,12 +29,6 @@ const JOBS = [
   ["sport-icons/padel-card-transparent.png", "sport-padel-card.webp", 360, 82, OUT],
   // Large variants for full-width hero fallbacks (venue detail without photos).
   ...SPORTS.map((f) => [`sport-icons/${f}-transparent.png`, `sport-${f}-lg.webp`, 1400, 78, OUT]),
-  // Community hub cards + banner.
-  ["community-icons/community-chat.jpeg", "community-chat.webp", 640, 80, OUT],
-  ["community-icons/Top-Players.jpeg", "community-top-players.webp", 640, 80, OUT],
-  ["community-icons/explore-events.jpeg", "community-explore-events.webp", 640, 80, OUT],
-  ["community-icons/Explore-TrainingCamps.jpeg", "community-training-camps.webp", 640, 80, OUT],
-  ["community-icons/community-banner.png", "community-banner.webp", 1600, 80, OUT],
   ["splash-background.png", "splash-background.webp", 900, 82, PUBLIC],
   ["splash-background-dark.png", "splash-background-dark.webp", 900, 82, PUBLIC],
   // Default avatar for manually-added players (a 1.2 MB PNG in the app).

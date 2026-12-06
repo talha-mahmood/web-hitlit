@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { searchMentionCandidates, mentionEntityExists } from "../lib/api/mentions";
+import { searchMentionCandidates, mentionEntityExists, type MentionFilterType } from "../lib/api/mentions";
 import type { MentionEntityType } from "../lib/mentionParser";
 
 // Same 300ms debounce convention InviteUsersModal already uses for its own
 // live user search.
-export function useMentionSearch(query: string, type: MentionEntityType | undefined) {
+export function useMentionSearch(query: string, type: MentionFilterType | undefined) {
   const [debounced, setDebounced] = useState(query);
 
   useEffect(() => {

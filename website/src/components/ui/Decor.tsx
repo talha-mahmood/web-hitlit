@@ -1,15 +1,7 @@
 import { colors } from "@app/constants/theme";
 import { Ionicon } from "../icons/Icon";
 
-// Ports of WaveDivider, BlinkingEyeIcon and ChatIcon.
-
-export function WaveDivider({ color, height = 28 }: { color: string; height?: number }) {
-  return (
-    <svg width="100%" height={height} viewBox="0 0 400 40" preserveAspectRatio="none" className="absolute inset-x-0 -bottom-px" aria-hidden>
-      <path d="M0,18 C100,-6 300,42 400,16 L400,40 L0,40 Z" fill={color} />
-    </svg>
-  );
-}
+// Ports of BlinkingEyeIcon and ChatIcon.
 
 // Eye that blinks twice, then rests ~3.5s.
 export function BlinkingEyeIcon({ size = 18, color = colors.muted }: { size?: number; color?: string }) {

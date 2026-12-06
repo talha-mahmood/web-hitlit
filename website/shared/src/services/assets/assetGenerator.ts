@@ -24,7 +24,7 @@ export const GENERATED_ASSET_VERSION = 1;
 
 const palettes = [
   ["#0B2545", "#147D92", "#F5C451"],
-  ["#172554", "#2563EB", "#F8FAFC"],
+  ["#172554", "#2F5BFF", "#F8FAFC"],
   ["#064E3B", "#10B981", "#FDE68A"],
   ["#3B174A", "#A855F7", "#FDE68A"],
   ["#7C2D12", "#EA580C", "#FEF3C7"],

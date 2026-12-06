@@ -10,6 +10,7 @@ const HomePage = lazy(() => import("@/pages/home/HomePage"));
 const ProfilePage = lazy(() => import("@/pages/profile/ProfilePage"));
 const AccountSettingsPage = lazy(() => import("@/pages/profile/AccountSettingsPage"));
 const BlockedUsersPage = lazy(() => import("@/pages/profile/BlockedUsersPage"));
+const FriendsListPage = lazy(() => import("@/pages/profile/FriendsListPage"));
 const HelpGuidePage = lazy(() => import("@/pages/profile/HelpGuidePage"));
 const MyBookingsPage = lazy(() => import("@/pages/profile/MyBookingsPage"));
 const VenuesListPage = lazy(() => import("@/pages/venues/VenuesListPage"));
@@ -24,11 +25,16 @@ const PlayerProfilePage = lazy(() => import("@/pages/players/PlayerProfilePage")
 const GamesListPage = lazy(() => import("@/pages/games/GamesListPage"));
 const GameDetailPage = lazy(() => import("@/pages/games/GameDetailPage"));
 const CreateGamePage = lazy(() => import("@/pages/games/CreateGamePage"));
-const TournamentMatchesPage = lazy(() => import("@/pages/games/TournamentMatchesPage"));
+const TournamentHubPage = lazy(() => import("@/pages/games/TournamentHubPage"));
+const TournamentTeamDetailPage = lazy(() => import("@/pages/games/TournamentTeamDetailPage"));
+const GameShareRedirect = lazy(() => import("@/pages/games/ShareLinkRedirect").then((m) => ({ default: m.GameShareRedirect })));
+const EventShareRedirect = lazy(() => import("@/pages/games/ShareLinkRedirect").then((m) => ({ default: m.EventShareRedirect })));
+const SquadShareRedirect = lazy(() => import("@/pages/games/ShareLinkRedirect").then((m) => ({ default: m.SquadShareRedirect })));
 const EventChatPage = lazy(() => import("@/pages/chat/ChatPages").then((m) => ({ default: m.EventChatPage })));
 const GameChatPage = lazy(() => import("@/pages/chat/ChatPages").then((m) => ({ default: m.GameChatPage })));
 const SquadChatPage = lazy(() => import("@/pages/chat/ChatPages").then((m) => ({ default: m.SquadChatPage })));
 const TeamChatPage = lazy(() => import("@/pages/chat/ChatPages").then((m) => ({ default: m.TeamChatPage })));
+const DirectChatPage = lazy(() => import("@/pages/chat/ChatPages").then((m) => ({ default: m.DirectChatPage })));
 const AddTeamPage = lazy(() => import("@/pages/games/AddTeamPage"));
 const ExploreEventsPage = lazy(() => import("@/pages/events/ExploreEventsPage"));
 const HostEventPage = lazy(() => import("@/pages/events/HostEventPage"));
@@ -77,7 +83,11 @@ export default function UserRoutes() {
         <Route path="games" element={<GamesListPage />} />
         <Route path="games/new" element={<CreateGamePage />} />
         <Route path="games/:gameId" element={<GameDetailPage />} />
-        <Route path="games/:gameId/matches" element={<TournamentMatchesPage />} />
+        <Route path="games/:gameId/matches" element={<TournamentHubPage />} />
+        <Route path="games/:gameId/teams/:teamId" element={<TournamentTeamDetailPage />} />
+        <Route path="game/:id" element={<GameShareRedirect />} />
+        <Route path="event/:id" element={<EventShareRedirect />} />
+        <Route path="squad/:id" element={<SquadShareRedirect />} />
         <Route path="games/:gameId/chat" element={<GameChatPage />} />
         <Route path="games/:gameId/add-team" element={<AddTeamPage />} />
         <Route path="teams/:teamId/chat" element={<TeamChatPage />} />
@@ -87,7 +97,9 @@ export default function UserRoutes() {
         <Route path="squads/new" element={<CreateSquadPage />} />
         <Route path="squads/:squadId" element={<SquadDetailPage />} />
         <Route path="squads/*" element={<Navigate to={paths.squads} replace />} />
-        <Route path="training-camps" element={<SquadsListPage lockedGroupType="training_camp" />} />
+        <Route path="training-camps" element={<SquadsListPage key="training_camp" lockedGroupType="training_camp" />} />
+        <Route path="teams" element={<SquadsListPage key="team" lockedGroupType="team" />} />
+        <Route path="clubs" element={<SquadsListPage key="club" lockedGroupType="club" />} />
         <Route path="events" element={<ExploreEventsPage />} />
         <Route path="events/new" element={<HostEventPage />} />
         <Route path="events/:eventId" element={<EventDetailPage />} />
@@ -99,6 +111,7 @@ export default function UserRoutes() {
         <Route path="fixtures/:fixtureId" element={<TeamFixtureDetailsPage />} />
         <Route path="players" element={<Navigate to="/community/players" replace />} />
         <Route path="players/:userId" element={<PlayerProfilePage />} />
+        <Route path="messages/:friendshipId" element={<DirectChatPage />} />
 
         <Route path="scorecard/*" element={<ScorecardRoutes />} />
         <Route path="matches/*" element={<MatchRoutes />} />
@@ -107,6 +120,7 @@ export default function UserRoutes() {
         <Route path="profile/bookings" element={<MyBookingsPage />} />
         <Route path="profile/settings" element={<AccountSettingsPage />} />
         <Route path="profile/blocked" element={<BlockedUsersPage />} />
+        <Route path="profile/friends" element={<FriendsListPage />} />
         <Route path="profile/help" element={<HelpGuidePage />} />
         <Route path="profile/*" element={<Navigate to={paths.profile} replace />} />
 

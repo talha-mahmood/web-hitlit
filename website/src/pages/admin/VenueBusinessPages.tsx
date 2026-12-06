@@ -26,7 +26,8 @@ import Modal from "@/components/ui/Modal";
 import Spinner from "@/components/ui/Spinner";
 import { SkeletonCardRows } from "@/components/ui/Skeleton";
 import DateRangeSheet, { type DateSelection } from "@/components/filters/DateRangeSheet";
-import { AdminPageHeader, EmptyBox, Loading, PageBody, RevenueLineChart, ScaleToggle, SportIconBadge, StatCard, StatusBadge, useAdminPaths, useAdminRole } from "@/components/admin/AdminParts";
+import { AdminPageHeader, EmptyBox, GlassIconButton, Loading, PageBody, RevenueLineChart, ScaleToggle, SportIconBadge, StatCard, StatusBadge, useAdminPaths, useAdminRole } from "@/components/admin/AdminParts";
+import FilterPill from "@/components/filters/FilterPill";
 import { useAppNavigate, useGoBack } from "@/routes/navigation";
 
 function formatTimeRange(startIso: string, endIso: string): string {
@@ -48,7 +49,7 @@ function SportChips({ sports, selected, onSelect }: { sports: string[]; selected
             type="button"
             aria-pressed={isSel}
             onClick={() => onSelect(sport)}
-            className={`shrink-0 rounded-xl border-[1.5px] px-3 py-2 text-sm font-medium ${isSel ? "border-primary bg-primary text-white" : "border-border bg-surface text-ink hover:border-primary/40"}`}
+            className={`shrink-0 rounded-xl border-[1.5px] px-3 py-2 text-sm font-medium ${isSel ? "border-primary bg-brand font-sans-only text-obsidian" : "border-border bg-surface text-ink hover:border-primary/40"}`}
           >
             {sport ?? "All Sports"}
           </button>
@@ -137,7 +138,7 @@ export function VenueBookingsPage() {
 
   return (
     <>
-      <AdminPageHeader
+      <AdminPageHeader narrow
         title="Bookings"
         backTo={p.venue(venueId)}
         right={
@@ -238,7 +239,7 @@ export function AdminReviewsPage() {
 
   return (
     <>
-      <AdminPageHeader title={`Reviews · ${venue?.name ?? ""}`} backTo={p.venue(venueId)} />
+      <AdminPageHeader narrow title={`Reviews · ${venue?.name ?? ""}`} backTo={p.venue(venueId)} />
       <PageBody narrow>
         {isLoading ? (
           <SkeletonCardRows />
@@ -281,7 +282,7 @@ export function AdminReviewsPage() {
         onClose={() => setRespondingTo(null)}
         title="Respond to Review"
         footer={
-          <button type="button" onClick={submit} disabled={respond.isPending || !responseText.trim()} className={`flex w-full items-center justify-center rounded-xl py-4 text-base font-semibold ${responseText.trim() ? "press bg-brand text-white shadow-cta" : "bg-gray-200 text-muted"}`}>
+          <button type="button" onClick={submit} disabled={respond.isPending || !responseText.trim()} className={`flex w-full items-center justify-center rounded-xl py-4 text-base font-semibold ${responseText.trim() ? "press bg-brand font-sans-only text-obsidian shadow-cta" : "bg-surface-raised text-muted"}`}>
             {respond.isPending ? <Spinner size={20} color="white" /> : "Post Response"}
           </button>
         }
@@ -384,7 +385,7 @@ export function AdminAnalyticsPage() {
         <div className="lg:grid lg:grid-cols-2 lg:gap-4">
           {sportBreakdown.length > 0 && (
             <div className="mb-4 rounded-2xl bg-surface p-5 shadow-card">
-              <p className="mb-1 text-base font-bold text-ink">Court Performance by Sport</p>
+              <p className="mb-1 text-[19px] font-black text-ink">Court Performance by Sport</p>
               <p className="mb-3 text-xs text-muted">How each sport contributes to this venue's business.</p>
               {sportBreakdown.map((s) => (
                 <div key={s.sportName} className="flex items-center justify-between gap-3 border-b border-border py-2">
@@ -401,7 +402,7 @@ export function AdminAnalyticsPage() {
           )}
           {trend.total > 0 && (
             <div className="mb-4 rounded-2xl bg-surface p-5 shadow-card">
-              <p className="mb-1 text-base font-bold text-ink">
+              <p className="mb-1 text-[19px] font-black text-ink">
                 Revenue Trend
                 {scopeLabel ? ` · ${scopeLabel}` : ""}
               </p>
@@ -435,17 +436,17 @@ export function BoostVenuePage() {
 
   return (
     <>
-      <AdminPageHeader title={`Boost · ${venue?.name ?? ""}`} backTo={p.venue(venueId)} />
+      <AdminPageHeader narrow title={`Boost · ${venue?.name ?? ""}`} backTo={p.venue(venueId)} />
       {isLoading ? (
         <Loading />
       ) : (
         <PageBody narrow>
-          <div className="mb-5 rounded-2xl bg-[#111827] p-5">
+          <div className="brand-banner mb-5 rounded-[18px] p-5">
             <p className="mb-2 flex items-center gap-2 text-lg font-extrabold text-white">
-              <Ionicon name="rocket" size={20} color="#F59E0B" />
+              <Ionicon name="rocket" size={20} color="#FF7A45" />
               Boost Your Venue
             </p>
-            <p className="text-sm leading-5 text-gray-300">A boosted venue is pinned to the top of search &amp; "near you" results in its area, so players see it first — more visibility, more bookings.</p>
+            <p className="text-sm leading-5 text-white/70">A boosted venue is pinned to the top of search &amp; "near you" results in its area, so players see it first — more visibility, more bookings.</p>
           </div>
           <div className="mb-5 flex items-center gap-2.5 rounded-2xl bg-surface p-4 shadow-card">
             <Ionicon name={boosted ? "checkmark-circle" : "information-circle-outline"} size={22} color={boosted ? colors.primary : colors.muted} />
@@ -458,7 +459,7 @@ export function BoostVenuePage() {
               <p className="text-sm text-muted">This venue isn't boosted right now.</p>
             )}
           </div>
-          <p className="mb-3 text-base font-bold text-ink">Choose a plan</p>
+          <p className="mb-3 text-[19px] font-black text-ink">Choose a plan</p>
           {TIERS.map((t) => (
             <div key={t.days} className={`mb-3 flex items-center justify-between rounded-2xl bg-surface p-4 shadow-card ${t.best ? "border-[1.5px] border-primary" : ""}`}>
               <div>
@@ -470,7 +471,7 @@ export function BoostVenuePage() {
               </div>
               <div className="flex flex-col items-end">
                 <p className="mb-2 text-lg font-extrabold text-ink">Rs {t.price.toLocaleString("en-PK")}</p>
-                <button type="button" onClick={handlePay} className="rounded-xl bg-gray-200 px-4 py-2 text-xs font-semibold text-muted">
+                <button type="button" onClick={handlePay} className="rounded-full bg-surface-raised px-4 py-2 text-xs font-semibold text-muted">
                   Pay &amp; Boost
                 </button>
               </div>
@@ -484,8 +485,8 @@ export function BoostVenuePage() {
 }
 
 const TYPE_META: Record<string, { icon: string; color: string; bg: string }> = {
-  venue_booking_created: { icon: "calendar", color: colors.primary, bg: "bg-primary-light" },
-  venue_booking_cancelled: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
+  venue_booking_created: { icon: "calendar", color: colors.primaryDark, bg: "bg-surface-raised" },
+  venue_booking_cancelled: { icon: "close-circle", color: "#DC2626", bg: "bg-danger-light" },
 };
 
 function timeAgo(iso: string): string {
@@ -521,32 +522,26 @@ export function AdminNotificationsPage() {
 
   return (
     <>
-      <AdminPageHeader
+      <AdminPageHeader narrow
         title="Notifications"
         backTo={p.home}
         right={
-          <span className="flex items-center gap-4 text-sm font-semibold">
-            {hasUnread && (
-              <button type="button" onClick={() => markAllRead.mutate()} disabled={markAllRead.isPending} className="text-primary hover:underline">
-                Mark all read
-              </button>
-            )}
+          <>
+            {hasUnread && <FilterPill label="Mark all read" active={false} onPress={() => !markAllRead.isPending && markAllRead.mutate()} />}
             {(notifications?.length ?? 0) > 0 && (
-              <button
-                type="button"
-                disabled={deleteAll.isPending}
-                className="text-danger hover:underline"
-                onClick={() =>
+              <GlassIconButton
+                icon="trash-outline"
+                label="Delete all"
+                onPress={() =>
+                  !deleteAll.isPending &&
                   Alert.alert("Delete All Notifications", "Remove all your notifications? This can't be undone.", [
                     { text: "Cancel", style: "cancel" },
                     { text: "Delete All", style: "destructive", onPress: () => deleteAll.mutate(undefined, { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not delete notifications.")) }) },
                   ])
                 }
-              >
-                Delete all
-              </button>
+              />
             )}
-          </span>
+          </>
         }
       />
       <PageBody narrow>
@@ -555,24 +550,24 @@ export function AdminNotificationsPage() {
         ) : (notifications ?? []).length === 0 ? (
           <div className="mt-16 flex flex-col items-center gap-3 text-center">
             <Ionicon name="notifications-outline" size={48} color={colors.border} />
-            <p className="text-base font-semibold text-ink">No notifications yet</p>
+            <p className="text-[19px] font-black text-ink">No notifications yet</p>
             <p className="px-8 text-sm text-muted">You'll see updates here when your venues get new bookings or cancellations.</p>
           </div>
         ) : (
           notifications!.map((n) => {
-            const meta = TYPE_META[n.type ?? ""] ?? { icon: "notifications", color: colors.muted, bg: "bg-gray-50" };
+            const meta = TYPE_META[n.type ?? ""] ?? { icon: "notifications", color: colors.muted, bg: "bg-surface-raised" };
             const unread = !n.is_read;
             return (
               <div
                 key={n.id}
-                className={`relative mb-3 flex cursor-pointer items-start gap-3 rounded-2xl border px-4 py-3.5 ${unread ? "border-primary bg-primary-light" : "border-border bg-surface"}`}
+                className={`relative mb-2.5 flex cursor-pointer items-start gap-3 rounded-[18px] border px-3.5 py-3 ${unread ? "border-transparent bg-primary-light" : "border-border bg-surface"}`}
               >
                 <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${meta.bg}`}>
                   <Ionicon name={meta.icon} size={19} color={meta.color} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center justify-between gap-2">
-                    <button type="button" onClick={() => open(n)} className="truncate text-left text-sm font-bold text-ink after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-primary after:rounded-2xl">
+                    <button type="button" onClick={() => open(n)} className="truncate text-left text-sm font-bold text-ink after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-primary after:rounded-[18px]">
                       {n.title}
                     </button>
                     {unread && <span className="h-2 w-2 shrink-0 rounded-full bg-brand" />}
@@ -608,7 +603,7 @@ function EmailLookupRow({ email, setEmail, onLookup, isLoading, label }: { email
       <div className="min-w-0 flex-1">
         <FieldInput value={email} onChange={(e) => setEmail(e.target.value)} placeholder="someone@gmail.com" type="email" autoCapitalize="none" aria-label={label} containerClassName="!bg-surface" />
       </div>
-      <button type="submit" disabled={isLoading || !email.trim()} className="press flex shrink-0 items-center rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-cta disabled:opacity-70">
+      <button type="submit" disabled={isLoading || !email.trim()} className="press flex shrink-0 items-center rounded-xl bg-brand px-4 font-sans-only text-sm font-bold text-obsidian shadow-cta disabled:opacity-70">
         {isLoading ? <Spinner size={16} color="white" /> : "Look up"}
       </button>
     </form>
@@ -623,7 +618,7 @@ function LookupResultCard({ result, onConfirm, submitting, confirmLabel }: { res
         <p className="truncate text-sm font-semibold text-ink">{result.full_name || "No name set"}</p>
         <p className="mt-0.5 truncate text-xs text-muted">{result.email}</p>
       </div>
-      <button type="button" onClick={onConfirm} disabled={submitting} className="rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white">
+      <button type="button" onClick={onConfirm} disabled={submitting} className="rounded-full bg-brand px-3 py-2 font-sans-only text-xs font-bold text-obsidian">
         {submitting ? <Spinner size={14} color="white" /> : confirmLabel}
       </button>
     </div>
@@ -691,11 +686,11 @@ export function AssignAdminPage() {
 
   return (
     <>
-      <AdminPageHeader title={`Manage Admins · ${venueName}`} backTo={role === "superadmin" ? p.home : p.venue(venueId)} />
+      <AdminPageHeader narrow title={`Manage Admins · ${venueName}`} backTo={role === "superadmin" ? p.home : p.venue(venueId)} />
       <PageBody narrow>
         {!hideOwnerTransfer && (
           <section className="mb-2">
-            <p className="mb-1 text-base font-bold text-ink">Owner</p>
+            <p className="mb-1 text-[19px] font-black text-ink">Owner</p>
             <p className="mb-3 text-xs text-muted">The primary owner. Only they (or you) can manage this venue's additional admins below.</p>
             {currentAdminEmail ? (
               <div className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
@@ -726,7 +721,7 @@ export function AssignAdminPage() {
           </section>
         )}
         <section className={hideOwnerTransfer ? "" : "mt-2 border-t border-border pt-5"}>
-          <p className="mb-1 text-base font-bold text-ink">Additional Admins</p>
+          <p className="mb-1 text-[19px] font-black text-ink">Additional Admins</p>
           <p className="mb-3 text-xs text-muted">Extra people who can manage this venue (bookings, courts, pricing) alongside the owner. No limit on how many.</p>
           {extraLoading ? (
             <div className="mb-3">

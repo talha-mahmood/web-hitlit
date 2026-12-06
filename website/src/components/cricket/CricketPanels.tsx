@@ -30,11 +30,11 @@ export function FullScreenPanel({ title, onClose, children, footer, zIndex = 95 
     <div className="fixed inset-0 flex items-stretch justify-center sm:items-center sm:p-6" style={{ zIndex }}>
       <div className="absolute inset-0 hidden bg-black/40 sm:block" onClick={onClose} />
       <div role="dialog" aria-modal="true" aria-label={title} className="relative flex h-full w-full flex-col overflow-hidden bg-surface sm:h-[min(820px,90dvh)] sm:max-w-lg sm:rounded-3xl sm:shadow-hero">
-        <div className="flex items-center gap-3 bg-brand px-4 pb-3 pt-[calc(env(safe-area-inset-top)+14px)] sm:pt-4">
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-0.5 hover:bg-white/10">
-            <Ionicon name="close" size={24} color="white" />
+        <div className="brand-banner flex items-center gap-3 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+14px)] sm:pt-4">
+          <button type="button" onClick={onClose} aria-label="Close" className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 transition hover:bg-white/15">
+            <Ionicon name="close" size={20} color="white" />
           </button>
-          <h2 className="flex-1 text-lg font-bold text-white">{title}</h2>
+          <h2 className="flex-1 truncate font-display text-[21px] font-black uppercase italic text-white">{title}</h2>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
         {footer}

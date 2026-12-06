@@ -7,7 +7,7 @@ import { PieChart } from "../charts/Charts";
 
 // Port of PlayerStatCards — shared by the Profile screen (own numbers) and a
 // player's public profile: rating, Games Win + followers, the stat grid,
-// sports pie + activity bars, football goal total, and "Filter By Sports".
+// sports pie, and "Filter By Sports".
 
 function StatCard({ icon, bg, fg, value, label }: { icon: string; bg: string; fg: string; value: string | number; label: string }) {
   return (
@@ -17,26 +17,6 @@ function StatCard({ icon, bg, fg, value, label }: { icon: string; bg: string; fg
       </span>
       <p className="text-xl font-extrabold text-ink">{value}</p>
       <p className="mt-0.5 line-clamp-2 text-[11px] text-muted">{label}</p>
-    </div>
-  );
-}
-
-function ActivityBarRow({ icon, iconBg, label, value, max, color }: { icon: string; iconBg: string; label: string; value: number; max: number; color: string }) {
-  const pct = max > 0 ? Math.round((value / max) * 100) : 0;
-  return (
-    <div className="mb-3">
-      <div className="mb-1.5 flex items-center justify-between">
-        <span className="mr-2 flex min-w-0 flex-1 items-center gap-2">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: iconBg }}>
-            <Ionicon name={icon} size={12} color={color} />
-          </span>
-          <span className="truncate text-sm font-medium text-ink">{label}</span>
-        </span>
-        <span className="text-sm font-bold text-ink">{value}</span>
-      </div>
-      <div className="h-2 overflow-hidden rounded bg-gray-100">
-        <div className="h-2 rounded transition-[width] duration-500" style={{ width: `${pct}%`, backgroundColor: color }} />
-      </div>
     </div>
   );
 }
@@ -54,7 +34,7 @@ export type PlayerStatCardsData = {
   matchesWon: number;
   matchesPlayed: number;
   sportSegments: { label: string; value: number; color: string }[];
-  totals: { runs: number; wickets: number; goals: number } | null;
+  totals: { runs: number; wickets: number; goals: number; assists: number } | null;
 };
 
 export type SportsPlayedEntry = { sportId: string; sportName: string; count: number };
@@ -78,26 +58,25 @@ export default function PlayerStatCards({
   hideSportsFilter?: boolean;
   onOpenSportFilter?: () => void;
 }) {
-  const { rating, gamesPlayed, tournamentsPlayed, gamesHosted, activeSquads, hoursPlayed, participationScore, followerCount, regularGamesPlayed, matchesWon, matchesPlayed, sportSegments, totals } = data;
+  const { rating, gamesPlayed, tournamentsPlayed, gamesHosted, activeSquads, hoursPlayed, participationScore, followerCount, matchesWon, matchesPlayed, sportSegments } = data;
   const tier = getRatingTierInfo(rating);
   const winPct = matchesPlayed > 0 ? Math.min(100, Math.round((matchesWon / matchesPlayed) * 100)) : 0;
   const winTag = matchesPlayed > 0 ? (winPct === 100 ? "Perfect!" : winPct >= 70 ? "Great!" : null) : null;
   const sportTotal = Math.max(1, sportSegments.reduce((sum, s) => sum + s.value, 0));
-  const activityMax = Math.max(regularGamesPlayed, tournamentsPlayed, gamesHosted, 1);
 
   return (
     <>
       <div className="relative mb-6 rounded-2xl bg-surface p-4 shadow-card">
-        <span className="absolute right-3.5 top-4 rounded-full px-3 py-1.5 text-xs font-bold" style={{ backgroundColor: tier.bg, color: tier.color }}>
+        <span className="absolute right-3.5 top-4 rounded-[10px] px-3 py-1.5 font-display text-[13px] font-extrabold uppercase italic tracking-[0.05em]" style={{ backgroundColor: tier.bg, color: tier.color }}>
           {tier.label}
         </span>
-        <p className="mb-2 text-xs font-bold tracking-wide text-muted">Rating</p>
         {onOpenSportFilter && (
           <button type="button" onClick={onOpenSportFilter} className="mb-3 flex items-center gap-[5px] rounded-full bg-brand px-3 py-1 text-xs font-bold text-white">
             {filterSportName ?? "All Sports"}
             <Ionicon name="chevron-down" size={13} color="white" />
           </button>
         )}
+        <p className="mb-2 text-xs font-bold tracking-wide text-muted">Rating</p>
         <div className="mb-2 flex items-center gap-2.5">
           <span className="relative flex h-[52px] w-[52px] items-center justify-center">
             <MCIcon name="hexagon" size={52} color={tier.bg} className="absolute" />
@@ -143,7 +122,7 @@ export default function PlayerStatCards({
             </div>
             <div className="rounded-2xl bg-surface p-3.5 shadow-card">
               <span className="mb-2 flex h-[34px] w-[34px] items-center justify-center rounded-full bg-blue-50">
-                <Ionicon name="people" size={17} color="#2563EB" />
+                <Ionicon name="people" size={17} color="#2F5BFF" />
               </span>
               <p className="text-xl font-extrabold text-ink">{followerCount}</p>
               <p className="mt-0.5 text-xs text-muted">Followers</p>
@@ -151,11 +130,11 @@ export default function PlayerStatCards({
           </div>
 
           <div className="mb-6 grid grid-cols-3 gap-3">
-            <StatCard icon="football-outline" bg="rgb(var(--jz-blue-50))" fg="#2563EB" value={gamesPlayed} label="Games Played" />
+            <StatCard icon="football-outline" bg="rgb(var(--jz-blue-50))" fg="#2F5BFF" value={gamesPlayed} label="Games Played" />
             <StatCard icon="trophy-outline" bg="rgb(var(--jz-amber-50))" fg="#D97706" value={tournamentsPlayed} label="Tournaments Played" />
             <StatCard icon="star-outline" bg="#FFF1F2" fg="#E11D48" value={gamesHosted} label="Games Hosted" />
-            <StatCard icon="people-outline" bg="rgb(var(--jz-primary-light))" fg="#18C66A" value={activeSquads} label="Active Squads" />
-            <StatCard icon="time-outline" bg="rgb(var(--jz-blue-50))" fg="#2563EB" value={hoursPlayed} label="Hours Played" />
+            <StatCard icon="people-outline" bg="rgb(var(--jz-primary-light))" fg="#FF5A1F" value={activeSquads} label="Active Groups" />
+            <StatCard icon="time-outline" bg="rgb(var(--jz-blue-50))" fg="#2F5BFF" value={hoursPlayed} label="Hours Played" />
             <StatCard icon="pulse-outline" bg="#F5F3FF" fg="#7C3AED" value={participationScore} label="Participation Score" />
           </div>
 
@@ -194,18 +173,6 @@ export default function PlayerStatCards({
               )}
             </div>
           </div>
-
-          {totals && filterSportName?.toLowerCase() === "football" && (
-            <div className="mb-4 flex items-center gap-2.5 rounded-2xl bg-surface p-3.5 shadow-card">
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary-light">
-                <MCIcon name="soccer" size={22} color={colors.primary} />
-              </span>
-              <div>
-                <p className="text-xl font-extrabold text-ink">{totals.goals}</p>
-                <p className="mt-0.5 text-xs text-muted">Total Goals</p>
-              </div>
-            </div>
-          )}
 
           {!hideSportsFilter && sportsPlayed.length > 0 && (
             <div className="mb-6">
@@ -250,14 +217,14 @@ export default function PlayerStatCards({
   );
 }
 
-// Port of JerseyNumberCard: "Jersey No." over a giant light-green numeral.
+// Port of JerseyNumberCard: "Jersey No." over a giant light Blaze numeral.
 export function JerseyNumberCard({ number }: { number: number }) {
   return (
     <div className="relative mt-4 flex h-[108px] items-center overflow-hidden">
-      <span className="absolute -top-4 right-2 text-[130px] font-extrabold leading-[130px] text-[#8FD9AE]" aria-hidden>
+      <span className="absolute -top-4 right-2 text-[130px] font-extrabold leading-[130px] text-[#FFCDB6]" aria-hidden>
         {number}
       </span>
-      <span className="relative text-[28px] font-extrabold text-primary-dark">Jersey No.</span>
+      <span className="relative text-[28px] font-extrabold text-blaze">Jersey No.</span>
       <span className="sr-only">{number}</span>
     </div>
   );

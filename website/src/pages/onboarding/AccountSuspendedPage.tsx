@@ -22,8 +22,8 @@ export default function AccountSuspendedPage() {
     }
   };
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-brand px-6">
-      <main className="flex w-full max-w-md flex-col items-center rounded-3xl bg-surface px-6 py-8 shadow-hero">
+    <div className="flex min-h-dvh items-center justify-center bg-obsidian px-6">
+      <main className="flex w-full max-w-md flex-col items-center rounded-3xl border border-white/10 bg-surface px-6 py-8 shadow-hero">
         <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-danger-light">
           <Ionicon name="ban-outline" size={30} color={colors.danger} />
         </span>

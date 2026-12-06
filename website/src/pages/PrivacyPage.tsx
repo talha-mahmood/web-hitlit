@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import policy from "../../shared/PRIVACY_POLICY.md?raw";
+import BrandMark from "@/components/site/BrandMark";
 
 // Renders the app's own PRIVACY_POLICY.md (single source of truth) — public,
 // no sign-in needed. The file only uses headings, paragraphs, bullet lists,
@@ -54,7 +55,7 @@ export default function PrivacyPage() {
       <header className="bg-brand">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-5 sm:px-6">
           <a href="/" className="flex items-center gap-3">
-            <img src="/logo.png" alt="" className="h-9 w-9" />
+            <BrandMark size={36} />
             <span className="text-lg font-bold text-white">HitLit</span>
           </a>
         </div>

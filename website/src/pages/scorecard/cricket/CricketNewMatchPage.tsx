@@ -40,7 +40,7 @@ function TeamCard({ letter, players, name, onNameChange, onPlayersChange, otherT
   return (
     <section className="mb-4 overflow-hidden rounded-2xl bg-surface shadow-card">
       <div className="flex items-center gap-2.5 bg-primary-light px-4 py-3">
-        <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-brand text-sm font-extrabold text-white">{letter}</span>
+        <span className="font-sans-only flex h-[30px] w-[30px] items-center justify-center rounded-full bg-brand text-sm font-extrabold text-white">{letter}</span>
         <Ionicon name="shirt-outline" size={18} color={colors.primaryDark} />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-ink">Team {letter}</p>
@@ -92,7 +92,7 @@ function TeamCard({ letter, players, name, onNameChange, onPlayersChange, otherT
         {addError && <p className="mt-1.5 text-xs text-danger">{addError}</p>}
         <button type="button" onClick={() => setGroupOpen(true)} className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-sm font-semibold text-primary-dark hover:bg-primary-light/50">
           <Ionicon name="people-outline" size={16} color={colors.primaryDark} />
-          Add From a Squad
+          Add From a Team
         </button>
         {players.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-2">

@@ -17,6 +17,9 @@ import {
   type CricketFormat,
 } from "@app/lib/playerCricketStats";
 import { fetchMySquads } from "@app/lib/api/squads";
+import { useImportedCricketStats } from "@app/hooks/useImportedCricketStats";
+import { fetchMemberTournaments, mergeTournamentEntries } from "@app/lib/api/playerTournaments";
+import { combineFormats, hasImportedData, mergeBatting, mergeBowling, mergeFielding, mergeStatisticsByFormat } from "@app/lib/importedCricketStats";
 import type { UserSearchResult } from "@app/lib/api/users";
 import { usePlayerCricketFigures, usePlayerCricketMatches } from "@/hooks/usePlayerSportStats";
 import { fetchTournamentsForMatches } from "@/lib/playerTournaments";
@@ -76,18 +79,25 @@ function FormCircle({ children, accent }: { children: string; accent?: boolean }
 
 const PAGE_SIZE = 5;
 
-export function PlayerCricketOverview({ fullName, sportId }: { fullName: string; sportId?: string | null }) {
-  const { data: figures, isLoading } = usePlayerCricketFigures(fullName, sportId);
+export function PlayerCricketOverview({ fullName, sportId, userId }: { fullName: string; sportId?: string | null; userId?: string | null }) {
+  const { data: matchFigures, isLoading: figuresLoading } = usePlayerCricketFigures(fullName, sportId);
+  // Career stats a superadmin imported from Excel (Super Admin → Import
+  // Profile) — added to the Batting/Bowling/Fielding totals only; Recent
+  // Form, Yearly and Best Against Team stay match-based.
+  const { data: imported, isLoading: importedLoading } = useImportedCricketStats(userId, sportId);
+  const isLoading = figuresLoading || importedLoading;
+  const figures = matchFigures ?? [];
   const [yearlyTab, setYearlyTab] = useState<"Batting" | "Bowling">("Batting");
   const [opponentTab, setOpponentTab] = useState<"Batting" | "Bowling">("Batting");
   const [formPage, setFormPage] = useState(0);
 
   if (isLoading) return <Loading />;
-  if (!figures || figures.length === 0) return null;
+  if (figures.length === 0 && !hasImportedData(imported)) return null;
 
-  const bat = aggregateBatting(figures);
-  const bowl = aggregateBowling(figures);
-  const field = aggregateFielding(figures);
+  const importedAll = combineFormats(imported);
+  const bat = mergeBatting(aggregateBatting(figures), importedAll?.batting);
+  const bowl = mergeBowling(aggregateBowling(figures), importedAll?.bowling);
+  const field = mergeFielding(aggregateFielding(figures), importedAll?.fielding);
   const yearly = yearlyOverview(figures);
   const opponents = bestAgainstTeam(figures);
   const formEntries = recentForm(figures.slice(formPage * PAGE_SIZE, formPage * PAGE_SIZE + PAGE_SIZE), PAGE_SIZE);
@@ -207,12 +217,15 @@ function FormatTable({ rows }: { rows: { label: string; values: (string | number
   );
 }
 
-export function PlayerCricketStatistics({ fullName, sportId }: { fullName: string; sportId?: string | null }) {
-  const { data: figures, isLoading } = usePlayerCricketFigures(fullName, sportId);
+export function PlayerCricketStatistics({ fullName, sportId, userId }: { fullName: string; sportId?: string | null; userId?: string | null }) {
+  const { data: figures, isLoading: figuresLoading } = usePlayerCricketFigures(fullName, sportId);
+  // Career stats a superadmin imported from Excel — added on top of the
+  // scored-match numbers.
+  const { data: imported, isLoading: importedLoading } = useImportedCricketStats(userId, sportId);
   const [subTab, setSubTab] = useState<SubTab>("BAT");
-  if (isLoading) return <Loading />;
-  if (!figures || figures.length === 0) return null;
-  const s = statisticsByFormat(figures);
+  if (figuresLoading || importedLoading) return <Loading />;
+  if ((!figures || figures.length === 0) && !hasImportedData(imported)) return null;
+  const s = mergeStatisticsByFormat(statisticsByFormat(figures ?? []), imported);
   const by = <T,>(fn: (f: CricketFormat) => T) => FORMATS.map(fn) as (string | number)[];
 
   return (
@@ -281,7 +294,7 @@ export function PlayerCricketStatistics({ fullName, sportId }: { fullName: strin
       )}
       {subTab === "MATCH-WISE" && (
         <div className="mt-4">
-          {matchWiseRows(figures).map((row) => {
+          {matchWiseRows(figures ?? []).map((row) => {
             const dateLabel = new Date(row.date).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" });
             const grid = (heads: string[], values: (string | number)[]) => (
               <>
@@ -401,13 +414,21 @@ export function PlayerCricketTeams({ fullName, sportId }: { fullName: string; sp
   );
 }
 
-export function PlayerCricketTournaments({ fullName, sportId }: { fullName: string; sportId?: string | null }) {
+export function PlayerCricketTournaments({ fullName, sportId, userId }: { fullName: string; sportId?: string | null; userId?: string | null }) {
   const navigate = useAppNavigate();
   const { data: matches, isLoading } = usePlayerCricketMatches(fullName, sportId);
   const ids = (matches ?? []).map((m) => m.id);
   const { data: tournaments } = useQuery({
-    queryKey: ["playerTournaments", "cricket_match_id", ids],
-    queryFn: () => fetchTournamentsForMatches("cricket_match_id", ids),
+    queryKey: ["playerTournaments", "cricket_match_id", ids, userId ?? null, sportId ?? null],
+    // Also tournaments the player hosts or is a member of, even when no
+    // scored match links them back yet.
+    queryFn: async () => {
+      const [fromMatches, fromMembership] = await Promise.all([
+        fetchTournamentsForMatches("cricket_match_id", ids),
+        userId ? fetchMemberTournaments(userId, sportId).catch(() => []) : Promise.resolve([]),
+      ]);
+      return mergeTournamentEntries(fromMatches, fromMembership);
+    },
     enabled: !!matches,
   });
   if (isLoading || !tournaments) return <Loading />;
@@ -423,7 +444,7 @@ export function PlayerCricketTournaments({ fullName, sportId }: { fullName: stri
           subtitleIcon="calendar-outline"
           pillLabel="Tournament"
           sportName="cricket"
-          onPress={() => navigate(paths.game(t.gameId))}
+          onPress={() => navigate(paths.tournamentMatches(t.gameId))}
         />
       ))}
     </div>

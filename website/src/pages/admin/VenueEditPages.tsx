@@ -36,7 +36,8 @@ import { Ionicon, MCIcon } from "@/components/icons/Icon";
 import FieldInput from "@/components/ui/FieldInput";
 import Spinner from "@/components/ui/Spinner";
 import { SkeletonBlock, SkeletonCardRows } from "@/components/ui/Skeleton";
-import { AdminPageHeader, EmptyBox, FieldLabel, GradientAction, Loading, PageBody, PhotoGrid, SportIconBadge, SwitchRow, TextArea, useAdminPaths } from "@/components/admin/AdminParts";
+import { AdminPageHeader, EmptyBox, FieldLabel, GradientAction, Loading, PageBody, PhotoGrid, SwitchRow, TextArea, useAdminPaths } from "@/components/admin/AdminParts";
+import { BrandGameTile, BrandPill } from "@/components/home/BrandVisuals";
 import { useAppNavigate, useGoBack } from "@/routes/navigation";
 
 function looksLikeLink(value: string): boolean {
@@ -148,7 +149,7 @@ export function EditVenueDetailsPage() {
 
   return (
     <>
-      <AdminPageHeader title="Edit Venue" backTo={p.venue(venueId)} right={<GradientAction onPress={handleSave} pending={updateVenue.isPending || savingLocation} label="Save" />} />
+      <AdminPageHeader narrow title="Edit Venue" backTo={p.venue(venueId)} right={<GradientAction onPress={handleSave} pending={updateVenue.isPending || savingLocation} label="Save" />} />
       <PageBody narrow>
         <form onSubmit={(e) => (e.preventDefault(), handleSave())}>
           <FieldLabel>Venue Name</FieldLabel>
@@ -304,36 +305,34 @@ export function ManageCourtsPage() {
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
             {courts.map((court) => (
-              <div
-                key={court.id}
-                role="link"
-                tabIndex={0}
-                onClick={() => navigate(p.court(venueId, court.id))}
-                onKeyDown={(e) => e.key === "Enter" && navigate(p.court(venueId, court.id))}
-                className="flex cursor-pointer items-center rounded-2xl border border-border bg-surface p-4 transition hover:shadow-card"
-              >
-                <SportIconBadge sportName={court.sports?.name} size={36} />
-                <div className="mx-3 min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-sm font-bold text-ink">{court.name}</span>
-                    {!court.isactive && <span className="rounded-full bg-app px-2 py-0.5 text-xs font-medium text-muted">Inactive</span>}
+              // Brandbook court card: sport tile, name, sport · price,
+              // Edit / Photos / Slots pills and a delete icon.
+              <div key={court.id} className="rounded-[18px] border border-border bg-surface p-3 shadow-card">
+                <div className="flex items-center gap-3">
+                  <BrandGameTile id={court.id} sport={court.sports?.name} size={56} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[16px] font-black text-ink">{court.name}</p>
+                    <p className="mt-0.5 truncate text-[11.5px] text-muted">
+                      {court.sports?.name ?? "Sport not set"} · Rs {court.price_per_hour.toLocaleString()}/hr
+                    </p>
+                    {!court.isactive && <BrandPill label="Inactive" kind="mute" className="mt-1.5" />}
                   </div>
-                  <p className="mt-0.5 truncate text-xs text-muted">
-                    {court.sports?.name ?? "Sport not set"} · Rs {court.price_per_hour.toLocaleString()}/hr
-                  </p>
                 </div>
-                <span className="flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
-                  <button type="button" title="Court photos" aria-label={`${court.name} photos`} onClick={() => navigate(p.courtPhotos(venueId, court.id))}>
-                    <Ionicon name="images-outline" size={18} color={colors.primary} />
+                <div className="mt-3 flex items-center gap-1.5">
+                  <button type="button" aria-label={`Edit ${court.name}`} onClick={() => navigate(p.court(venueId, court.id))}>
+                    <BrandPill label="Edit" kind="soft" />
                   </button>
-                  <button type="button" title="Manage slots" aria-label={`${court.name} slots`} onClick={() => navigate(p.courtSlots(venueId, court.id))}>
-                    <Ionicon name="calendar-outline" size={18} color={colors.primary} />
+                  <button type="button" aria-label={`${court.name} photos`} onClick={() => navigate(p.courtPhotos(venueId, court.id))}>
+                    <BrandPill label="Photos" kind="mute" />
                   </button>
-                  <button type="button" title="Deactivate court" aria-label={`Deactivate ${court.name}`} onClick={() => handleDeactivate(court.id, court.name)}>
-                    <Ionicon name="trash-outline" size={18} color={colors.danger} />
+                  <button type="button" aria-label={`${court.name} slots`} onClick={() => navigate(p.courtSlots(venueId, court.id))}>
+                    <BrandPill label="Slots" kind="mute" />
                   </button>
-                </span>
-                <Ionicon name="chevron-forward" size={16} color={colors.muted} style={{ marginLeft: 6 }} />
+                  <span className="flex-1" />
+                  <button type="button" title="Deactivate court" aria-label={`Deactivate ${court.name}`} onClick={() => handleDeactivate(court.id, court.name)} className="rounded-full p-1 hover:bg-danger-light">
+                    <Ionicon name="trash-outline" size={17} color="#F43F5E" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -497,7 +496,7 @@ export function EditCourtPage() {
 
   return (
     <>
-      <AdminPageHeader title={isEditing ? "Edit Court" : "Add Court"} backTo={p.courts(venueId)} right={<GradientAction onPress={handleSave} pending={addCourt.isPending || updateCourt.isPending} label="Save" />} />
+      <AdminPageHeader narrow title={isEditing ? "Edit Court" : "Add Court"} backTo={p.courts(venueId)} right={<GradientAction onPress={handleSave} pending={addCourt.isPending || updateCourt.isPending} label="Save" />} />
       <PageBody narrow>
         <FieldLabel>Court Name</FieldLabel>
         {field({ value: name, onChange: setName, placeholder: "e.g. Court 1", maxLength: 60, label: "Court name" })}
@@ -634,10 +633,10 @@ export function AdminSlotsPage() {
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => setSelectedDate(day)}
-                className={`flex h-16 w-14 shrink-0 flex-col items-center justify-center rounded-xl ${isSelected ? "bg-brand text-white" : "border border-border bg-surface"}`}
+                className={`flex h-16 w-14 shrink-0 flex-col items-center justify-center rounded-xl ${isSelected ? "bg-brand" : "border border-border bg-surface"}`}
               >
-                <span className={`text-xs font-medium ${isSelected ? "text-white" : isToday ? "text-primary" : "text-muted"}`}>{label}</span>
-                <span className={`mt-0.5 text-lg font-bold ${isSelected ? "text-white" : "text-ink"}`}>{d.getDate()}</span>
+                <span className={`text-xs font-medium ${isSelected ? "text-obsidian" : isToday ? "text-primary" : "text-muted"}`}>{label}</span>
+                <span className={`mt-0.5 text-lg font-bold ${isSelected ? "font-sans-only text-obsidian" : "text-ink"}`}>{d.getDate()}</span>
               </button>
             );
           })}
@@ -649,7 +648,7 @@ export function AdminSlotsPage() {
           Available
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-blue-100" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[#E5EBFF]" />
           Booked
         </span>
         <span className="flex items-center gap-1.5">
@@ -679,7 +678,7 @@ export function AdminSlotsPage() {
                     type="button"
                     disabled={disabled}
                     onClick={() => handleSlotPress(slot)}
-                    className={`flex flex-col items-center justify-center rounded-xl border px-3 py-3 transition hover:shadow-card ${isBooked ? "border-blue-100 bg-blue-50" : isBlocked ? "border-red-100 bg-red-50" : "border-border bg-surface"}`}
+                    className={`flex flex-col items-center justify-center rounded-xl border px-3 py-3 transition hover:shadow-card ${isBooked ? "border-[#2F5BFF]/20 bg-[#2F5BFF]/10" : isBlocked ? "border-danger/20 bg-danger-light" : "border-border bg-surface"}`}
                   >
                     <span className="text-center text-sm font-medium text-ink">{slot.label}</span>
                     {isBooked && <span className="mt-0.5 text-xs text-blue-600">Booked</span>}

@@ -3,21 +3,37 @@ import { useParams, useSearchParams } from "react-router";
 import { colors } from "@app/constants/theme";
 import { usePlayerPublicProfile } from "@app/hooks/usePlayers";
 import { useFollowState, useToggleFollow } from "@app/hooks/usePlayerFollows";
+import { useBlockUser, useBlockedUserIds, useReportMessage } from "@app/hooks/useModeration";
+import {
+  useFriendStatus,
+  useSendFriendRequest,
+  useCancelFriendRequest,
+  useAcceptFriendRequest,
+  useDeclineFriendRequest,
+  useRemoveFriend,
+} from "@app/hooks/useFriends";
+import { useDirectChatUnreadCount } from "@app/hooks/useDirectMessages";
+import { useImportedCricketTotalsBySport, importedTotalsForFilter, addImportedToBreakdown } from "@app/hooks/useImportedCricketStats";
 import { useSports } from "@app/hooks/useSports";
 import { useAuthStore } from "@app/store/authStore";
 import { computeRating, computeRankingRating, getRatingTierInfo } from "@app/lib/playerRating";
-import { getSportIcon } from "@app/lib/sportIcons";
-import { classifySportKind, type GenericSport } from "@app/lib/genericSportStats";
+import { sportChartColor } from "@app/lib/sportIcons";
+import { classifySportKind, aggregateGeneric, type GenericSport } from "@app/lib/genericSportStats";
+import { computePlayerFigures } from "@app/lib/playerCricketStats";
+import { showReportBlockActions } from "@app/lib/moderationActions";
+import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
+import { Alert } from "@/lib/alert";
 import { Ionicon, MCIcon } from "@/components/icons/Icon";
 import Spinner from "@/components/ui/Spinner";
+import { ChatIcon } from "@/components/ui/Decor";
 import { SkeletonDetailHeader } from "@/components/ui/Skeleton";
 import { SelectSportSheet } from "@/components/filters/FilterSheets";
 import PlayerStatCards, { JerseyNumberCard } from "@/components/players/PlayerStatCards";
+import AddFriendNoteModal from "@/components/players/AddFriendNoteModal";
 import {
   PlayerCricketOverview,
   PlayerCricketStatistics,
   PlayerCricketMatches,
-  PlayerCricketTeams,
   PlayerCricketTournaments,
   PlayerCricketClubs,
   PlayerCricketInsights,
@@ -27,19 +43,16 @@ import {
   PlayerSportOverview,
   PlayerSportStatistics,
   PlayerSportMatches,
-  PlayerSportTeams,
   PlayerSportTournaments,
   PlayerSportClubs,
   PlayerSportInsights,
   PlayerSportCompare,
 } from "@/components/players/PlayerSportTabs";
-import { usePlayerCricketFigures, usePlayerGenericFigures } from "@/hooks/usePlayerSportStats";
-import { useGoBack } from "@/routes/navigation";
-import { useBlockUser, useReportMessage } from "@app/hooks/useModeration";
-import { showReportBlockActions } from "@app/lib/moderationActions";
-import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
-import { Alert } from "@/lib/alert";
 import PlayerTeamSquadsList from "@/components/players/PlayerTeamSquadsList";
+import { usePlayerCricketMatches, usePlayerGenericFigures } from "@/hooks/usePlayerSportStats";
+import { useAppNavigate, useGoBack } from "@/routes/navigation";
+import { paths } from "@/routes/paths";
+import SelectSportPrompt from "@/components/players/SelectSportPrompt";
 
 export type ProfileTab = "profile" | "overview" | "statistics" | "matches" | "teams" | "tournaments" | "clubs" | "insights" | "compare";
 
@@ -55,42 +68,87 @@ const TABS: [ProfileTab, string][] = [
   ["compare", "Compare"],
 ];
 
-// Port of PlayerProfileScreen: hero (avatar + crown tier, ID, tier pill,
-// sport filter pill, Follow/Following), then either the stat cards or —
-// once filtered to a sport the player has scorecard data for — the nine
-// sport tabs (overview, statistics, matches, teams, tournaments, clubs,
-// insights, compare).
+const glassBtn = "flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 transition hover:bg-white/15";
+const pillBase = "press flex h-[30px] items-center gap-[5px] rounded-full px-3 text-xs font-bold";
+
+// Port of PlayerProfileScreen (brandbook): dark header with back, title, the
+// sport filter pill, message (friends) and the options menu; the identity
+// block on the Player Profile tab; friend + follow pills; the nine tabs.
 export default function PlayerProfilePage() {
   const { userId = "" } = useParams();
   const [search] = useSearchParams();
+  const navigate = useAppNavigate();
   const goBack = useGoBack("/community/players");
   const viewerId = useAuthStore((s) => s.session?.user.id);
 
   const [filterSportId, setFilterSportId] = useState<string | undefined>(search.get("sport") ?? undefined);
   const [filterSportName, setFilterSportName] = useState<string | undefined>(search.get("sportName") ?? undefined);
   const { data: player, isLoading } = usePlayerPublicProfile(userId, filterSportId);
+  // "Sports Played" always lists every sport (the filtered profile above
+  // only returns the selected one).
   const { data: allSportsProfile } = usePlayerPublicProfile(userId);
   const { data: followState } = useFollowState(viewerId, userId);
   const toggleFollow = useToggleFollow(userId, viewerId);
   const reportMessage = useReportMessage();
   const blockUser = useBlockUser(viewerId);
+  const { data: blockedIds } = useBlockedUserIds(viewerId);
   const isOwnProfile = viewerId === userId;
-  const { data: cricketFigures } = usePlayerCricketFigures(player?.fullName, filterSportId);
-  const sportKind: "cricket" | GenericSport | null = filterSportName ? classifySportKind(filterSportName) : null;
-  const genericSport: GenericSport | null = sportKind && sportKind !== "cricket" ? sportKind : null;
-  const { data: genericFigures } = usePlayerGenericFigures(genericSport, player?.fullName);
-  const hasSportData = sportKind === "cricket" ? !!cricketFigures?.length : sportKind ? !!genericFigures?.length : false;
-  const [activeTab, setActiveTab] = useState<ProfileTab>("profile");
-  const [sportSheetOpen, setSportSheetOpen] = useState(false);
-  const { data: allSports } = useSports();
 
-  const setSport = (id: string | undefined, name: string | undefined) => {
-    setFilterSportId(id);
-    setFilterSportName(name);
+  const { data: friendStatus } = useFriendStatus(viewerId, userId);
+  const sendFriendRequest = useSendFriendRequest(userId);
+  const cancelFriendRequest = useCancelFriendRequest(userId);
+  const acceptFriendRequest = useAcceptFriendRequest(userId);
+  const declineFriendRequest = useDeclineFriendRequest(userId);
+  const removeFriend = useRemoveFriend(userId);
+  const { data: directChatUnreadCount } = useDirectChatUnreadCount(friendStatus?.state === "friends" ? friendStatus.friendshipId : undefined, viewerId);
+  const [friendNoteModalOpen, setFriendNoteModalOpen] = useState(false);
+  const friendActionPending =
+    sendFriendRequest.isPending || cancelFriendRequest.isPending || acceptFriendRequest.isPending || declineFriendRequest.isPending || removeFriend.isPending;
+  // Add Friend is hidden once the viewer has blocked this player (the
+  // server also rejects it either way).
+  const isBlockedByViewer = !!blockedIds?.has(userId);
+
+  const handleSendFriendRequest = (note: string) =>
+    sendFriendRequest.mutate(note || undefined, {
+      onSuccess: () => setFriendNoteModalOpen(false),
+      onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send friend request.")),
+    });
+
+  const handleFriendPillPress = () => {
+    if (!friendStatus || friendActionPending) return;
+    if (friendStatus.state === "none") {
+      setFriendNoteModalOpen(true);
+    } else if (friendStatus.state === "request_sent") {
+      Alert.alert("Cancel Request", "Cancel this friend request?", [
+        { text: "No", style: "cancel" },
+        {
+          text: "Yes, Cancel",
+          style: "destructive",
+          onPress: () => cancelFriendRequest.mutate(friendStatus.requestId, { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not cancel request.")) }),
+        },
+      ]);
+    } else if (friendStatus.state === "friends") {
+      Alert.alert("Remove Friend", `Remove ${player?.fullName ?? "this player"} as a friend?`, [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: () => removeFriend.mutate(undefined, { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not remove friend.")) }),
+        },
+      ]);
+    }
   };
 
-  const rating = computeRankingRating(player);
-  const tier = getRatingTierInfo(rating);
+  const handleAcceptFriendRequest = () => {
+    if (!friendStatus || friendStatus.state !== "request_received" || friendActionPending) return;
+    acceptFriendRequest.mutate(friendStatus.requestId, { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not accept request.")) });
+  };
+
+  const handleRejectFriendRequest = () => {
+    if (!friendStatus || friendStatus.state !== "request_received" || friendActionPending) return;
+    declineFriendRequest.mutate(friendStatus.requestId, { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not reject request.")) });
+  };
+
   // Report / block from the profile's options menu (App Store guideline 1.2).
   const openProfileMenu = () => {
     if (!viewerId) return;
@@ -104,61 +162,145 @@ export default function PlayerProfilePage() {
       onBlock: () => blockUser.mutate(userId, { onSuccess: goBack, onError: (e) => Alert.alert("Error", getFriendlyErrorMessage(e, "Could not block user.")) }),
     });
   };
-  const tab = hasSportData ? activeTab : "profile";
+
+  // Sport tabs show content only once a specific sport is filtered to.
+  const sportKind: "cricket" | GenericSport | null = filterSportName ? classifySportKind(filterSportName) : null;
+  const genericSport: GenericSport | null = sportKind && sportKind !== "cricket" ? sportKind : null;
+  const [activeTab, setActiveTab] = useState<ProfileTab>("profile");
+  const [sportSheetOpen, setSportSheetOpen] = useState(false);
+  const { data: allSports } = useSports();
+
+  const handleSelectSportCard = (id: string, name: string) => {
+    if (filterSportId === id) {
+      setFilterSportId(undefined);
+      setFilterSportName(undefined);
+    } else {
+      setFilterSportId(id);
+      setFilterSportName(name);
+    }
+  };
+
+  // With a sport filtered, this tab's numbers come from the same per-sport
+  // match queries the Overview tab uses, so the two can't drift apart.
+  const { data: genericFigures } = usePlayerGenericFigures(genericSport, player?.fullName);
+  const genericTotals = genericFigures ? aggregateGeneric(genericFigures) : null;
+  const { data: cricketMatchesForTotals } = usePlayerCricketMatches(sportKind === "cricket" ? player?.fullName : undefined, filterSportId);
+  const cricketFiguresForTotals = sportKind === "cricket" && cricketMatchesForTotals && player?.fullName ? computePlayerFigures(cricketMatchesForTotals, player.fullName) : null;
+  const matchesWon = genericTotals ? genericTotals.wins : cricketFiguresForTotals ? cricketFiguresForTotals.filter((f) => f.won === true).length : (player?.matchesWonTotal ?? 0);
+  const matchesPlayed = genericTotals ? genericTotals.matches : cricketFiguresForTotals ? cricketFiguresForTotals.length : (player?.matchesPlayedTotal ?? 0);
+  // Career stats a super admin imported count towards Games Played, Sports
+  // Played and the cricket totals.
+  const importedBySport = useImportedCricketTotalsBySport(userId);
+  const importedForFilter = importedTotalsForFilter(importedBySport, filterSportId);
+  const rating = computeRankingRating(player);
+  const tier = getRatingTierInfo(rating);
+  const name = player?.fullName ?? "Player";
 
   return (
     <div className="mx-auto max-w-5xl lg:px-8 lg:pt-6">
-      <header className="relative overflow-hidden rounded-b-[32px] bg-primary-light px-3.5 pb-4 pt-[calc(env(safe-area-inset-top)+10px)] sm:px-6 lg:rounded-[32px] lg:px-8 lg:pt-6">
-        <div className="relative flex items-start">
-          <button type="button" onClick={goBack} aria-label="Back" className="mr-3 rounded-full p-1 transition hover:bg-black/5 active:scale-90">
-            <Ionicon name="arrow-back" size={22} color={colors.ink} />
+      <header className="brand-banner rounded-b-[26px] px-4 pt-[calc(env(safe-area-inset-top)+10px)] sm:px-6 lg:rounded-hero lg:px-8 lg:pt-5">
+        <div className="flex min-h-10 items-center gap-2">
+          <button type="button" onClick={goBack} aria-label="Back" className={glassBtn}>
+            <Ionicon name="chevron-back" size={20} color="#FFFFFF" />
           </button>
-          <div className="relative mr-4 shrink-0">
-            {player?.avatar ? (
-              <img src={player.avatar} alt="" className="h-16 w-16 rounded-full border-[3px] border-white object-cover" />
-            ) : (
-              <span className="flex h-16 w-16 items-center justify-center rounded-full border-[3px] border-white bg-brand text-2xl font-bold text-white">{(player?.fullName ?? "?").charAt(0).toUpperCase()}</span>
-            )}
-            <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-surface shadow-card">
-              <MCIcon name="crown" size={13} color={tier.color} />
-            </span>
+          <h1 className="min-w-0 flex-1 truncate font-display text-[23px] font-black uppercase italic text-white">Player Profile</h1>
+          <button type="button" onClick={() => setSportSheetOpen(true)} className={`${pillBase} max-w-[46%] bg-blaze text-obsidian`}>
+            <span className="truncate">{filterSportName ?? "All Sports"}</span>
+            <Ionicon name="chevron-down" size={13} color="#0B0B14" />
+          </button>
+          {!isOwnProfile && friendStatus?.state === "friends" && (
+            <button
+              type="button"
+              aria-label="Message"
+              onClick={() => navigate(paths.directChat(friendStatus.friendshipId, { userId, name: player?.fullName }))}
+              className={glassBtn}
+            >
+              <ChatIcon size={20} unreadCount={directChatUnreadCount} />
+            </button>
+          )}
+          {!isOwnProfile && (
+            <button type="button" aria-label="More options" onClick={openProfileMenu} className={glassBtn}>
+              <Ionicon name="ellipsis-vertical" size={18} color="#FFFFFF" />
+            </button>
+          )}
+        </div>
+
+        {player && activeTab === "profile" && (
+          <div className="mt-[18px] flex items-center">
+            <div className="relative mr-4 shrink-0">
+              {player.avatar ? (
+                <img src={player.avatar} alt="" className="h-[72px] w-[72px] rounded-full border-[3px] border-blaze object-cover shadow-[0_0_14px_rgba(255,90,31,0.55)]" />
+              ) : (
+                <span className="flex h-[72px] w-[72px] items-center justify-center rounded-full border-[3px] border-blaze bg-brand font-display text-[28px] font-black italic text-obsidian shadow-[0_0_14px_rgba(255,90,31,0.55)]">
+                  {(player.fullName ?? "?").charAt(0).toUpperCase()}
+                </span>
+              )}
+              <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#FF7A45] bg-surface shadow-card">
+                <MCIcon name="crown" size={13} color={tier.color} />
+              </span>
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate pt-0.5 font-display text-[26px] font-black uppercase italic leading-tight text-white sm:text-[32px]">{name}</p>
+              <p className="mt-1 text-xs text-white/75">Play Together, Stay Active</p>
+            </div>
           </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-[19px] font-extrabold text-ink">{player?.fullName ?? "Player"}</h1>
-            {player?.userCode ? <p className="mt-1 truncate text-xs text-muted">ID: {player.userCode}</p> : null}
-            <p className="mt-1 text-xs text-muted">Play Together, Stay Active</p>
-          </div>
-          {/* Follow (+ report/block menu) and the sport filter stack on the right. */}
-          <div className="flex flex-col items-end gap-2">
-            {!isOwnProfile && (
-              <div className="flex items-center gap-2">
-                <button type="button" onClick={openProfileMenu} aria-label="Profile options" className="flex h-8 w-8 items-center justify-center rounded-full bg-surface shadow-card">
-                  <Ionicon name="ellipsis-vertical" size={16} color={colors.ink} />
+        )}
+
+        {/* Friend + follow pills, reachable from every tab. */}
+        {!isOwnProfile && (
+          <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
+            {friendStatus?.state === "request_received" && !isBlockedByViewer && (
+              <>
+                <button type="button" onClick={handleRejectFriendRequest} disabled={friendActionPending} className={`${pillBase} border-[1.5px] border-danger bg-surface text-danger`}>
+                  {declineFriendRequest.isPending ? <Spinner size={14} color={colors.danger} /> : <><Ionicon name="close" size={14} color={colors.danger} />Reject</>}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => toggleFollow.mutate(!followState?.isFollowing)}
-                  disabled={toggleFollow.isPending || !viewerId}
-                  aria-pressed={!!followState?.isFollowing}
-                  className={`press flex min-w-[100px] items-center justify-center gap-1.5 rounded-full bg-surface px-4 py-2 text-sm font-bold text-primary-dark ${followState?.isFollowing ? "border border-border" : ""}`}
-                >
-                  {toggleFollow.isPending ? (
-                    <Spinner size={16} color={colors.primary} />
-                  ) : (
-                    <>
-                      <Ionicon name={followState?.isFollowing ? "checkmark" : "add"} size={16} color={colors.primaryDark} />
-                      {followState?.isFollowing ? "Following" : "Follow"}
-                    </>
-                  )}
+                <button type="button" onClick={handleAcceptFriendRequest} disabled={friendActionPending} className={`${pillBase} bg-blaze text-obsidian`}>
+                  {acceptFriendRequest.isPending ? <Spinner size={14} color="#0B0B14" /> : <><Ionicon name="checkmark" size={14} color="#0B0B14" />Accept</>}
                 </button>
-              </div>
+              </>
             )}
-            <button type="button" onClick={() => setSportSheetOpen(true)} className="flex items-center gap-[5px] rounded-full bg-brand px-3 py-1 text-xs font-bold text-white">
-              <span className="max-w-[140px] truncate">{filterSportName ?? "All Sports"}</span>
-              <Ionicon name="chevron-down" size={13} color="white" />
+            {friendStatus && friendStatus.state !== "request_received" && !isBlockedByViewer && (
+              <button type="button" onClick={handleFriendPillPress} disabled={friendActionPending} className={`${pillBase} border-[1.5px] border-primary bg-surface text-primary`}>
+                {friendActionPending ? (
+                  <Spinner size={14} color={colors.primary} />
+                ) : (
+                  <>
+                    <Ionicon name={friendStatus.state === "friends" ? "people" : friendStatus.state === "request_sent" ? "time-outline" : "person-add"} size={14} color={colors.primary} />
+                    {friendStatus.state === "friends" ? "Friends" : friendStatus.state === "request_sent" ? "Request Sent" : "Add Friend"}
+                  </>
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => toggleFollow.mutate(!followState?.isFollowing)}
+              disabled={toggleFollow.isPending || !viewerId}
+              aria-pressed={!!followState?.isFollowing}
+              className={`${pillBase} ${followState?.isFollowing ? "border-[1.5px] border-border bg-surface text-ink" : "font-sans-only bg-brand text-white"}`}
+            >
+              {toggleFollow.isPending ? (
+                <Spinner size={14} color={followState?.isFollowing ? colors.ink : "#FFFFFF"} />
+              ) : followState?.isFollowing ? (
+                <><Ionicon name="checkmark" size={14} color={colors.ink} />Following</>
+              ) : (
+                <><Ionicon name="add" size={14} color="#FFFFFF" />Follow</>
+              )}
             </button>
           </div>
-        </div>
+        )}
+
+        {!isLoading && player ? (
+          <div role="tablist" className="no-scrollbar -mx-4 mt-4 flex gap-[18px] overflow-x-auto border-t border-white/10 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+            {TABS.map(([key, label]) => (
+              <button key={key} type="button" role="tab" aria-selected={activeTab === key} onClick={() => setActiveTab(key)} className="shrink-0 pt-[13px]">
+                <span className={`font-display text-[15px] font-extrabold uppercase italic tracking-[0.09em] ${activeTab === key ? "text-white" : "text-white/50 hover:text-white/80"}`}>{label}</span>
+                <span className={`mt-2.5 block h-[3px] rounded-sm ${activeTab === key ? "bg-blaze" : "bg-transparent"}`} />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="h-4" />
+        )}
       </header>
 
       <SelectSportSheet
@@ -167,9 +309,18 @@ export default function PlayerProfilePage() {
         sports={allSports ?? []}
         selectedSportId={filterSportId}
         onApply={(id) => {
-          setSport(id, id ? (allSports ?? []).find((s) => s.id === id)?.name : undefined);
+          setFilterSportId(id);
+          setFilterSportName(id ? (allSports ?? []).find((s) => s.id === id)?.name : undefined);
           setSportSheetOpen(false);
         }}
+      />
+
+      <AddFriendNoteModal
+        open={friendNoteModalOpen}
+        onClose={() => setFriendNoteModalOpen(false)}
+        onSubmit={handleSendFriendRequest}
+        submitting={sendFriendRequest.isPending}
+        recipientName={player?.fullName ?? undefined}
       />
 
       {isLoading || !player ? (
@@ -177,74 +328,62 @@ export default function PlayerProfilePage() {
           <SkeletonDetailHeader />
         </div>
       ) : (
-        <>
-          {hasSportData ? (
-            <div className="no-scrollbar flex gap-2 overflow-x-auto px-5 py-3.5 lg:px-0" role="tablist">
-              {TABS.map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === key}
-                  onClick={() => setActiveTab(key)}
-                  className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold ${tab === key ? "bg-brand text-white" : "bg-border text-ink-secondary hover:text-ink"}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          ) : null}
-
-          <div className={`px-5 pb-10 lg:px-0 ${hasSportData ? "" : "pt-5"}`}>
-            {tab !== "profile" && sportKind === "cricket" && player.fullName ? (
-              <>
-                {tab === "overview" && <PlayerCricketOverview fullName={player.fullName} sportId={filterSportId} />}
-                {tab === "statistics" && <PlayerCricketStatistics fullName={player.fullName} sportId={filterSportId} />}
-                {tab === "matches" && <PlayerCricketMatches fullName={player.fullName} sportId={filterSportId} />}
-                {tab === "teams" && <PlayerTeamSquadsList userId={userId} sportId={filterSportId} />}
-                {tab === "tournaments" && <PlayerCricketTournaments fullName={player.fullName} sportId={filterSportId} />}
-                {tab === "clubs" && <PlayerCricketClubs userId={userId} />}
-                {tab === "insights" && <PlayerCricketInsights fullName={player.fullName} sportId={filterSportId} />}
-                {tab === "compare" && <PlayerCricketCompare fullName={player.fullName} displayName={player.fullName} sportId={filterSportId} />}
-              </>
-            ) : tab !== "profile" && genericSport && player.fullName ? (
-              <>
-                {tab === "overview" && <PlayerSportOverview sport={genericSport} fullName={player.fullName} />}
-                {tab === "statistics" && <PlayerSportStatistics sport={genericSport} fullName={player.fullName} />}
-                {tab === "matches" && <PlayerSportMatches sport={genericSport} fullName={player.fullName} />}
-                {tab === "teams" && <PlayerTeamSquadsList userId={userId} sportId={filterSportId} />}
-                {tab === "tournaments" && <PlayerSportTournaments sport={genericSport} fullName={player.fullName} />}
-                {tab === "clubs" && <PlayerSportClubs sport={genericSport} userId={userId} />}
-                {tab === "insights" && <PlayerSportInsights sport={genericSport} fullName={player.fullName} />}
-                {tab === "compare" && <PlayerSportCompare sport={genericSport} fullName={player.fullName} displayName={player.fullName} />}
-              </>
-            ) : (
-              <PlayerStatCards
-                data={{
-                  rating,
-                  gamesPlayed: player.gamesPlayedTotal,
-                  tournamentsPlayed: player.tournamentsPlayedTotal,
-                  gamesHosted: player.gamesHostedTotal,
-                  activeSquads: player.activeSquads,
-                  hoursPlayed: player.hoursPlayedTotal,
-                  participationScore: computeRating(player),
-                  followerCount: followState?.followerCount ?? 0,
-                  regularGamesPlayed: player.regularGamesPlayed,
-                  matchesWon: player.matchesWonTotal ?? 0,
-                  matchesPlayed: player.matchesPlayedTotal ?? 0,
-                  sportSegments: player.sportBreakdown.map((sp) => ({ label: sp.sportName, value: sp.count, color: getSportIcon(sp.sportName).fg })),
-                  totals: { runs: player.totalRuns, wickets: player.totalWickets, goals: player.totalGoals },
-                }}
-                filterSportId={filterSportId}
-                filterSportName={filterSportName}
-                sportsPlayed={allSportsProfile?.sportBreakdown ?? []}
-                onSelectSport={(id, name) => (filterSportId === id ? setSport(undefined, undefined) : setSport(id, name))}
-                hideSportsFilter
-              />
-            )}
-            {player.jerseyNumber != null && (tab === "profile" || tab === "overview") && <JerseyNumberCard number={player.jerseyNumber} />}
-          </div>
-        </>
+        <div className="px-5 pb-10 pt-5 lg:px-0">
+          {activeTab !== "profile" && sportKind === "cricket" && player.fullName ? (
+            <>
+              {activeTab === "overview" && <PlayerCricketOverview fullName={player.fullName} sportId={filterSportId} userId={userId} />}
+              {activeTab === "statistics" && <PlayerCricketStatistics fullName={player.fullName} sportId={filterSportId} userId={userId} />}
+              {activeTab === "matches" && <PlayerCricketMatches fullName={player.fullName} sportId={filterSportId} />}
+              {activeTab === "teams" && <PlayerTeamSquadsList userId={userId} sportId={filterSportId} />}
+              {activeTab === "tournaments" && <PlayerCricketTournaments fullName={player.fullName} sportId={filterSportId} userId={userId} />}
+              {activeTab === "clubs" && <PlayerCricketClubs userId={userId} />}
+              {activeTab === "insights" && <PlayerCricketInsights fullName={player.fullName} sportId={filterSportId} />}
+              {activeTab === "compare" && <PlayerCricketCompare fullName={player.fullName} displayName={player.fullName} sportId={filterSportId} />}
+            </>
+          ) : activeTab !== "profile" && genericSport && player.fullName ? (
+            <>
+              {activeTab === "overview" && <PlayerSportOverview sport={genericSport} fullName={player.fullName} />}
+              {activeTab === "statistics" && <PlayerSportStatistics sport={genericSport} fullName={player.fullName} />}
+              {activeTab === "matches" && <PlayerSportMatches sport={genericSport} fullName={player.fullName} />}
+              {activeTab === "teams" && <PlayerTeamSquadsList userId={userId} sportId={filterSportId} />}
+              {activeTab === "tournaments" && <PlayerSportTournaments sport={genericSport} fullName={player.fullName} userId={userId} sportId={filterSportId} />}
+              {activeTab === "clubs" && <PlayerSportClubs sport={genericSport} userId={userId} />}
+              {activeTab === "insights" && <PlayerSportInsights sport={genericSport} fullName={player.fullName} />}
+              {activeTab === "compare" && <PlayerSportCompare sport={genericSport} fullName={player.fullName} displayName={player.fullName} />}
+            </>
+          ) : activeTab !== "profile" ? (
+            <SelectSportPrompt />
+          ) : (
+            <PlayerStatCards
+              data={{
+                rating,
+                gamesPlayed: matchesPlayed + importedForFilter.matches,
+                tournamentsPlayed: player.tournamentsPlayedTotal,
+                gamesHosted: player.gamesHostedTotal,
+                activeSquads: player.activeSquads,
+                hoursPlayed: player.hoursPlayedTotal,
+                participationScore: computeRating(player),
+                followerCount: followState?.followerCount ?? 0,
+                regularGamesPlayed: player.regularGamesPlayed,
+                matchesWon,
+                matchesPlayed,
+                sportSegments: addImportedToBreakdown(player.sportBreakdown, importedBySport, allSports, filterSportId).map((sp, i) => ({ label: sp.sportName, value: sp.count, color: sportChartColor(i) })),
+                totals: {
+                  runs: player.totalRuns + importedForFilter.runs,
+                  wickets: player.totalWickets + importedForFilter.wickets,
+                  goals: genericTotals?.goals ?? player.totalGoals,
+                  assists: genericTotals?.assists ?? player.totalAssists,
+                },
+              }}
+              filterSportId={filterSportId}
+              filterSportName={filterSportName}
+              sportsPlayed={addImportedToBreakdown(allSportsProfile?.sportBreakdown ?? [], importedBySport, allSports)}
+              onSelectSport={handleSelectSportCard}
+              hideSportsFilter
+            />
+          )}
+          {player.jerseyNumber != null && activeTab === "profile" && <JerseyNumberCard number={player.jerseyNumber} />}
+        </div>
       )}
     </div>
   );

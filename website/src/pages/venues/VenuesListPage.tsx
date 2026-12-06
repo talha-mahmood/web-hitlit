@@ -6,15 +6,13 @@ import { useVenues } from "@app/hooks/useVenues";
 import { useDeviceLocation } from "@app/hooks/useDeviceLocation";
 import { distanceKm, formatDistanceKm } from "@app/lib/distance";
 import type { VenueListItem } from "@app/lib/api/venues";
-import { getSportImage } from "@app/lib/sportImages";
-import { getVenuePhoto } from "@app/lib/venuePhotos";
-import { imageUrl } from "@/lib/cn";
 import { useUrlTextParam } from "@/lib/useUrlTextParam";
 import { Ionicon } from "@/components/icons/Icon";
 import FieldInput from "@/components/ui/FieldInput";
 import PlainHeader from "@/components/ui/PlainHeader";
 import { SkeletonCardRows } from "@/components/ui/Skeleton";
 import FilterPill from "@/components/filters/FilterPill";
+import { BrandCourtArt } from "@/components/home/BrandVisuals";
 import {
   SelectDistanceSheet,
   SelectLocationSheet,
@@ -36,52 +34,61 @@ const PRICE_RANGES: readonly PriceRange[] = [
 ];
 const MAX_SPORT_CHIPS = 2;
 
-// The Venues list's own card: banner photo (rating + distance pinned on it),
-// name, address · city, up to two sport chips (+N), and a "View" CTA.
+// The Venues list's own card (the app's brandbook VenueListCard): banner
+// photo — or the court illustration when there's no uploaded photo — with
+// the rating and a sunset distance chip pinned on it, name + "from" price,
+// address · city, up to two sport tags (+N), and a "View" pill.
 function VenueListCard({ venue, onPress, distanceLabel, index }: { venue: VenueListItem; onPress: () => void; distanceLabel?: string; index: number }) {
   const coverImage = [...venue.venue_images].sort((a, b) => a.display_order - b.display_order).at(0)?.image_url;
   const sportNames = Array.from(new Set(venue.court.map((c) => c.sports?.name).filter(Boolean))) as string[];
-  const photo = coverImage ?? imageUrl(getVenuePhoto(venue.id) ?? getSportImage(sportNames[0] ?? ""));
+  const prices = venue.court.map((c) => c.price_per_hour).filter((n): n is number => typeof n === "number" && n > 0);
+  const minPrice = prices.length ? Math.min(...prices) : null;
 
   return (
     <button
       type="button"
       onClick={onPress}
-      className="press block w-full animate-fadeUp overflow-hidden rounded-3xl border border-border bg-surface text-left shadow-card transition-shadow hover:shadow-hero"
+      className="press lift block w-full animate-fadeUp overflow-hidden rounded-card border border-border bg-surface text-left shadow-card"
       style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}
     >
-      <div className="relative aspect-[100/21] w-full bg-primary-light sm:aspect-[16/7]">
-        {photo && <img src={photo} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
-        <span className="absolute bottom-1.5 left-1.5 flex items-center gap-[3px] rounded-full bg-black/60 px-[7px] py-[3px] text-[10px] font-bold text-white sm:text-xs">
-          <Ionicon name="star" size={10} color={colors.warning} />
+      <div className="relative aspect-[2/1] w-full overflow-hidden bg-[#1A6B33] sm:aspect-[5/2]">
+        {coverImage ? <img src={coverImage} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" /> : <BrandCourtArt sport={sportNames[0]} />}
+        <span className="absolute left-2 top-2 flex h-6 items-center gap-1 rounded-lg bg-[rgba(11,11,20,0.72)] px-2 text-xs font-bold text-white">
+          <Ionicon name="star" size={11} color="#FFC21A" />
           {venue.rating > 0 ? venue.rating.toFixed(1) : "New"}
         </span>
         {distanceLabel ? (
-          <span className="absolute bottom-1.5 right-1.5 rounded-full bg-black/60 px-[7px] py-[3px] text-[10px] font-semibold text-white sm:text-xs">
-            {distanceLabel}
-          </span>
+          <span className="absolute bottom-2 right-2 flex h-6 items-center rounded-lg bg-brand px-2 font-display text-[14px] font-extrabold tracking-[0.03em] text-obsidian">{distanceLabel}</span>
         ) : null}
       </div>
-      <div className="px-2.5 pb-1.5 pt-1.5 sm:px-3.5 sm:pb-3 sm:pt-2.5">
-        <p className="mb-0.5 truncate text-sm font-extrabold text-ink sm:text-base">{venue.name}</p>
-        <p className="mb-1 flex items-center gap-1 text-[11.5px] text-muted sm:text-[13px]">
+      <div className="px-3.5 py-3">
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate text-[15px] font-bold text-ink">{venue.name}</p>
+          {minPrice != null && (
+            <p className="shrink-0 text-ink">
+              <span className="font-display text-[18px] font-black">Rs {minPrice.toLocaleString()}</span>
+              <span className="text-[10px] text-muted"> /hr</span>
+            </p>
+          )}
+        </div>
+        <p className="mt-[3px] flex items-center gap-1 text-[11.5px] text-muted sm:text-[12.5px]">
           <Ionicon name="location-outline" size={12} color={colors.muted} />
           <span className="truncate">{[venue.address, venue.city].filter(Boolean).join(" · ") || "Location not set"}</span>
         </p>
-        <div className="flex items-center justify-between">
-          <div className="mr-2 flex min-w-0 flex-1 items-center gap-[5px]">
-            {sportNames.slice(0, MAX_SPORT_CHIPS).map((name) => (
-              <span key={name} className="truncate rounded-full bg-primary-light px-2 py-0.5 text-xs font-bold text-primary">
-                {name}
-              </span>
-            ))}
-            {sportNames.length > MAX_SPORT_CHIPS && (
-              <span className="rounded-full bg-primary-light px-2 py-0.5 text-xs font-bold text-primary">+{sportNames.length - MAX_SPORT_CHIPS}</span>
-            )}
-          </div>
-          <span className="flex shrink-0 items-center gap-[3px] rounded-2xl bg-brand px-2 py-1 text-[11.5px] font-bold text-white shadow-cta sm:px-3 sm:text-xs">
+        <div className="mt-[9px] flex flex-wrap items-center gap-1.5">
+          {sportNames.slice(0, MAX_SPORT_CHIPS).map((name) => (
+            <span key={name} className="flex h-[22px] items-center truncate rounded-tag bg-surface-raised px-2 text-[10.5px] font-bold text-ink">
+              {name}
+            </span>
+          ))}
+          {sportNames.length > MAX_SPORT_CHIPS && (
+            <span className="flex h-[22px] items-center rounded-tag bg-surface-raised px-2 text-[10.5px] font-bold text-ink">+{sportNames.length - MAX_SPORT_CHIPS}</span>
+          )}
+        </div>
+        <div className="mt-2 flex justify-end">
+          <span className="flex h-[30px] items-center gap-[5px] rounded-[10px] bg-primary-light px-[11px] font-display text-[14.5px] font-extrabold tracking-[0.05em] text-primary-dark">
             View
-            <Ionicon name="arrow-forward" size={11} color="white" />
+            <Ionicon name="arrow-forward" size={13} color={colors.primaryDark} />
           </span>
         </div>
       </div>
@@ -148,9 +155,7 @@ export default function VenuesListPage() {
 
   return (
     <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
-      <PlainHeader wide crumbs={[{ label: "Home", to: "/" }]} title="Venues" subtitle="Find and book venues nearby" backFallback="/" />
-
-      <div className="px-3.5 pt-4 sm:px-6 lg:px-0">
+      <PlainHeader wide crumbs={[{ label: "Home", to: "/" }]} title="Venues" subtitle="Find and book venues nearby" backFallback="/">
         <FieldInput
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -159,30 +164,33 @@ export default function VenuesListPage() {
           autoCorrect="off"
           type="search"
           aria-label="Search venues"
-          containerClassName="mb-3 h-[52px] !rounded-[28px] lg:max-w-xl"
-          left={<span className="mr-2"><Ionicon name="search-outline" size={20} color={colors.muted} /></span>}
+          containerClassName="h-[46px] !rounded-btn !border !border-white/15 !bg-white/10 lg:max-w-xl"
+          className="text-[14px] placeholder:!text-white/60"
+          left={<span className="mr-2.5"><Ionicon name="search-outline" size={18} color="rgba(255,255,255,0.6)" /></span>}
         />
 
-        <div className="no-scrollbar -mx-3.5 mb-3 flex gap-2 overflow-x-auto px-3.5 sm:mx-0 sm:px-0">
+        <div className="no-scrollbar -mx-4 mt-3.5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <FilterPill
             icon="location-outline"
             label={locationTags.length === 0 ? "Location" : locationTags.length === 1 ? locationTags[0] : `${locationTags.length} locations`}
             active={locationTags.length > 0}
             onPress={() => setLocationOpen(true)}
           />
-          <FilterPill icon="options-outline" label="Sports" active={!!selectedSportId} onPress={() => setSportOpen(true)} />
+          <FilterPill label="Sports" trailingIcon="chevron-down" active={!!selectedSportId} onPress={() => setSportOpen(true)} />
           <FilterPill
-            icon="navigate-outline"
             label={distanceKmFilter != null ? `${distanceKmFilter} km` : "Distance"}
+            trailingIcon="chevron-down"
             active={distanceKmFilter != null}
             onPress={() => {
               if (locationStatus !== "granted") requestLocation();
               setDistanceOpen(true);
             }}
           />
-          <FilterPill icon="pricetag-outline" label="Price" active={priceRangeFilter != null} onPress={() => setPriceOpen(true)} />
+          <FilterPill label="Price" trailingIcon="chevron-down" active={priceRangeFilter != null} onPress={() => setPriceOpen(true)} />
         </div>
+      </PlainHeader>
 
+      <div className="px-3.5 pt-4 sm:px-6 lg:px-0">
         {isLoading ? (
           <div className="pt-1">
             <SkeletonCardRows />
@@ -196,7 +204,7 @@ export default function VenuesListPage() {
                 : "No venues found. Try a different search, location, or sport."}
           </p>
         ) : (
-          <div className="grid gap-2 pb-5 pt-1 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+          <div className="grid gap-3 pb-5 pt-1 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
             {(venues ?? []).map((v, i) => (
               <VenueListCard
                 key={v.id}
