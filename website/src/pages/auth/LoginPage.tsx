@@ -296,9 +296,9 @@ export default function LoginPage() {
                 Your city's sports community, in one place
               </p>
               <h1 className={`mt-5 text-[40px] font-extrabold leading-[1.05] tracking-tight sm:text-6xl lg:text-[68px] ${hero.title}`}>
-                Book. Play.
+                Find. Play.
                 <br />
-                <span className={hero.accent}>Enjoy.</span>
+                <span className={hero.accent}>Compete.</span>
               </h1>
               <p className={`mt-5 max-w-xl text-base leading-relaxed sm:text-lg ${hero.body}`}>
                 Find players and squads, join games and tournaments, discover courts and turfs near you, and keep live scorecards, all from one account.

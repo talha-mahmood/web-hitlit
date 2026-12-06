@@ -57,7 +57,7 @@ export default function SiteFooter({ signedIn = true }: { signedIn?: boolean }) 
         </div>
         <div className="mt-12 flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-white/50 sm:flex-row sm:items-center sm:justify-between">
           <p>© {year} HitLit. All rights reserved.</p>
-          <p>Book. Play. Enjoy.</p>
+          <p>Find. Play. Compete.</p>
         </div>
       </div>
     </footer>

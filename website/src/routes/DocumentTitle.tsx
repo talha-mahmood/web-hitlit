@@ -3,7 +3,7 @@ import { useLocation } from "react-router";
 import { useAuthStore } from "@app/store/authStore";
 
 const SITE = "HitLit";
-const SIGNED_OUT_TITLE = "HitLit — Book. Play. Enjoy.";
+const SIGNED_OUT_TITLE = "HitLit — Find. Play. Compete.";
 
 // First matching pattern wins: specific paths before their parents.
 const TITLES: [RegExp, string][] = [
