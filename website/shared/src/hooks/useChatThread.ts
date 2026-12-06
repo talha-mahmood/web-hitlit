@@ -10,6 +10,7 @@ const LIST_QUERY_KEY: Record<ChatKind, string> = {
   team: "teamMessages",
   squad: "squadMessages",
   event: "eventMessages",
+  direct: "directMessages",
 };
 
 export function useDeleteChatMessage(kind: ChatKind, contextId: string) {

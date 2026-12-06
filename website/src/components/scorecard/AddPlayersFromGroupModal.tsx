@@ -65,7 +65,7 @@ export default function AddPlayersFromGroupModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Add From a Squad"
+      title="Add From a Team"
       footer={
         selectedSquad && !isLoading && (squads ?? []).length > 0 ? (
           <button
@@ -84,10 +84,10 @@ export default function AddPlayersFromGroupModal({
           <Spinner />
         </div>
       ) : (squads ?? []).length === 0 ? (
-        <p className="mb-2 mt-1 text-sm text-muted">You're not in any groups yet — join or create one to add players from it here.</p>
+        <p className="mb-2 mt-1 text-sm text-muted">You're not in any teams yet — join or create one to add players from it here.</p>
       ) : (
         <>
-          <p className="mb-2 text-xs font-semibold text-muted">Choose a Group</p>
+          <p className="mb-2 text-xs font-semibold text-muted">Choose a Team</p>
           <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
             {(squads ?? []).map((s) => {
               const selected = selectedSquad?.id === s.id;
@@ -111,7 +111,7 @@ export default function AddPlayersFromGroupModal({
                 {maxSelect === Infinity ? `Select players to add (${selectedIds.size} selected)` : `Select up to ${maxSelect} (${selectedIds.size}/${maxSelect} selected)`}
               </p>
               {activeMembers.length === 0 ? (
-                <p className="mb-2 text-sm text-muted">This group has no active members.</p>
+                <p className="mb-2 text-sm text-muted">This team has no active members.</p>
               ) : (
                 <div className="flex flex-col gap-2">
                   {activeMembers.map((m) => {

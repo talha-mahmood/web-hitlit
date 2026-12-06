@@ -8,6 +8,7 @@ import Spinner from "@/components/ui/Spinner";
 import { useAppNavigate } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
 import PlainHeader from "@/components/ui/PlainHeader";
+import { BrandPill } from "@/components/home/BrandVisuals";
 
 // Port of BlockedUsersScreen: everyone you've blocked, tap the avatar for
 // their profile, Unblock (with confirmation).
@@ -34,17 +35,17 @@ export default function BlockedUsersPage() {
       ) : (blocked ?? []).length === 0 ? (
         <p className="px-6 py-20 text-center text-sm text-muted">You haven't blocked anyone.</p>
       ) : (
-        <ul className="p-4 lg:px-0">
-          {(blocked ?? []).map((item) => {
+        <ul className="mx-3.5 mt-5 overflow-hidden rounded-[18px] border border-border lg:mx-0">
+          {(blocked ?? []).map((item, i) => {
             const name = item.profiles?.full_name ?? "Player";
             return (
-              <li key={item.blocked_id} className="mb-2 flex items-center rounded-xl border border-border bg-surface px-4 py-3">
-                <button type="button" onClick={() => navigate(paths.player(item.blocked_id))} aria-label={`View ${name}'s profile`} className="mr-3">
-                  <Avatar url={item.profiles?.avatar} name={name} size={40} />
+              <li key={item.blocked_id} className={`flex items-center gap-[11px] bg-surface px-3.5 py-[11px] ${i > 0 ? "border-t border-border" : ""}`}>
+                <button type="button" onClick={() => navigate(paths.player(item.blocked_id))} aria-label={`View ${name}'s profile`}>
+                  <Avatar url={item.profiles?.avatar} name={name} size={38} />
                 </button>
-                <span className="flex-1 truncate font-medium text-ink">{name}</span>
-                <button type="button" onClick={() => handleUnblock(item)} className="rounded-full border border-border px-3 py-1.5 text-sm font-medium text-ink hover:bg-gray-50">
-                  Unblock
+                <span className="flex-1 truncate text-[13.5px] font-bold text-ink">{name}</span>
+                <button type="button" onClick={() => handleUnblock(item)} className="transition hover:brightness-95">
+                  <BrandPill label="Unblock" kind="soft" />
                 </button>
               </li>
             );

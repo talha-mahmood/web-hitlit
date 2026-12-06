@@ -6,13 +6,17 @@ import { supabase } from "../supabase";
 // this logic. Replies themselves are handled inline in each chat screen
 // (WhatsApp-style quoted reply, same flat message list) via parent_id on
 // the message itself.
-export type ChatKind = "game" | "team" | "squad" | "event";
+export type ChatKind = "game" | "team" | "squad" | "event" | "direct";
 
-const TABLE: Record<ChatKind, "game_messages" | "team_messages" | "squad_messages" | "event_messages"> = {
+const TABLE: Record<
+  ChatKind,
+  "game_messages" | "team_messages" | "squad_messages" | "event_messages" | "direct_messages"
+> = {
   game: "game_messages",
   team: "team_messages",
   squad: "squad_messages",
   event: "event_messages",
+  direct: "direct_messages",
 };
 
 // Soft-deletes the sender's own message (deleted_at) — only that single

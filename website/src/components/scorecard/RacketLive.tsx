@@ -7,7 +7,8 @@ import { getSportImage } from "@app/lib/sportImages";
 import { imageUrl } from "@/lib/cn";
 import { Ionicon } from "../icons/Icon";
 import Spinner from "../ui/Spinner";
-import { GradientActionButton, OfflineScoringBanner, OutlineActionButton, ScoringCodeBadge, TeamCrest, TEAM_A_COLOR, TEAM_B_COLOR, TEAM_B_LIGHT } from "./ScorecardParts";
+import { LiveMark, OfflineScoringBanner, ScoreHeader, ScoringCodeBadge, TeamCrest, TEAM_A_COLOR, TEAM_B_BRAND, TEAM_B_COLOR, TEAM_B_LIGHT } from "./ScorecardParts";
+import { BrandButton } from "../ui/Button";
 
 type Side = "A" | "B";
 
@@ -60,7 +61,7 @@ export function ScorePills({ a, b, gap = 16 }: { a: string | number; b: string |
 
 export function IndicatorPill({ label, forName }: { label: string; forName?: string | null }) {
   return (
-    <span className="mt-3 rounded-full bg-primary-light px-3 py-1 text-xs font-extrabold text-primary-dark">
+    <span className="mt-3 rounded-[10px] bg-primary-light px-3 py-1 font-display text-[13px] font-extrabold uppercase italic tracking-[0.05em] text-primary-dark">
       {label}
       {forName ? ` — ${forName}` : ""}
     </span>
@@ -98,8 +99,8 @@ export function HistoryCard({ title, history, footer }: { title: string; history
         {history.map((h, i) => (
           <span key={i} className="flex shrink-0 flex-col items-center">
             <span
-              className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold"
-              style={{ backgroundColor: h.winner === "A" ? colors.primaryLight : TEAM_B_LIGHT, color: h.winner === "A" ? colors.primaryDark : TEAM_B_COLOR }}
+              className="flex h-[22px] w-[22px] items-center justify-center rounded-md text-xs font-bold"
+              style={{ backgroundColor: h.winner === "A" ? colors.primary : TEAM_B_BRAND, color: h.winner === "A" ? "#0B0B14" : "#FFFFFF" }}
             >
               {h.winner}
             </span>
@@ -118,7 +119,7 @@ export function ServerCard({ label, value, sub, chevron = true }: { label: strin
       <div className="flex items-center gap-2">
         <span className="h-2 w-2 shrink-0 rounded-full bg-brand" />
         <p className="min-w-0 flex-1 truncate text-sm text-ink">
-          <span className="font-bold">{label}: </span>
+          <span className="font-display text-[17.5px] font-extrabold uppercase italic tracking-[0.05em]">{label}: </span>
           {value}
         </p>
         {chevron && <Ionicon name="chevron-forward" size={16} color={colors.muted} />}
@@ -230,26 +231,22 @@ export function RacketLiveView({
 
   return (
     <div className="mx-auto max-w-5xl pb-10 lg:px-8">
-      <header className="sticky top-[var(--header-h)] z-20 flex items-center gap-2 bg-white/95 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+16px)] backdrop-blur lg:px-0 lg:pt-6">
-        <button type="button" onClick={onBack} aria-label="Back" className="rounded-full p-1 hover:bg-gray-100">
-          <Ionicon name="arrow-back" size={22} color={colors.ink} />
-        </button>
-        <span className="inline-flex shrink-0 items-center gap-[5px] rounded-full bg-red-500 px-2.5 py-1 text-xs font-bold text-white">
-          <span className="h-1.5 w-1.5 animate-blink rounded-full bg-surface" />
-          LIVE
-        </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-base font-extrabold text-ink">
-            {aName} vs {bName}
-          </h1>
-          <p className="mt-0.5 truncate text-xs text-muted">
-            {isDoubles ? "Doubles" : "Singles"} · {sportLabel}
-          </p>
-        </div>
-        <ScoringCodeBadge code={scoringCode} />
-      </header>
+      <div className="lg:pt-6">
+        <ScoreHeader
+          sticky
+          title={sportLabel}
+          subtitle={`${aName} vs ${bName} · ${isDoubles ? "Doubles" : "Singles"}`}
+          onBack={onBack}
+          right={
+            <>
+              <ScoringCodeBadge code={scoringCode} variant="dark" />
+              <LiveMark light />
+            </>
+          }
+        />
+      </div>
 
-      <div className="px-5 pt-1 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6 lg:px-0">
+      <div className="px-3.5 pt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6 lg:px-0">
         <div>
           <OfflineScoringBanner isOnline={isOnline} pendingCount={pendingCount} unit={unit} />
 
@@ -273,7 +270,7 @@ export function RacketLiveView({
               <span className="text-lg font-bold text-muted">-</span>
               <span className="text-[30px] font-extrabold text-ink">{wonB}</span>
             </div>
-            <span className="mt-2 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-muted">{firstToText}</span>
+            <span className="mt-2 rounded-[10px] bg-gray-100 px-3 py-1 text-xs font-medium text-muted">{firstToText}</span>
           </div>
 
           <div className="mb-4 overflow-x-auto rounded-2xl bg-surface p-4 shadow-card">
@@ -293,7 +290,7 @@ export function RacketLiveView({
                   <tr key={side}>
                     <td className="pt-2">
                       <span className="flex min-w-0 items-center gap-1.5">
-                        <span className="h-2 w-2 shrink-0 rounded-full" style={side === "A" ? { backgroundImage: "linear-gradient(90deg,#07301D,#1D9254)" } : { backgroundColor: TEAM_B_COLOR }} />
+                        <span className="h-2 w-2 shrink-0 rounded-full" style={side === "A" ? { backgroundColor: TEAM_A_COLOR } : { backgroundColor: TEAM_B_COLOR }} />
                         <span className="truncate font-semibold text-ink">{side === "A" ? aName : bName}</span>
                       </span>
                     </td>
@@ -316,11 +313,25 @@ export function RacketLiveView({
         {isScorer && (
           <aside className="mt-4 flex flex-col gap-2.5 lg:sticky lg:top-[calc(var(--header-h)+96px)] lg:mt-0 lg:self-start">
             <p className="hidden text-xs font-bold tracking-[0.5px] text-muted lg:block">SCORE</p>
-            <div className={`flex flex-col gap-2.5 ${pointPending ? "pointer-events-none" : ""}`}>
-              <GradientActionButton onPress={() => onPoint("A")} from={colors.primary} to={colors.primaryDark} icon="add" label={`${aName} Point`} watermarkIcon={watermarkIcon} shadow={!pointPending} />
-              <GradientActionButton onPress={() => onPoint("B")} from="#2563EB" to={TEAM_B_COLOR} icon="add" label={`${bName} Point`} watermarkIcon={watermarkIcon} shadow={!pointPending} />
+            <div className={`flex gap-2 ${pointPending ? "pointer-events-none" : ""}`}>
+              {(["A", "B"] as const).map((side) => (
+                <button
+                  key={side}
+                  type="button"
+                  onClick={() => onPoint(side)}
+                  className="press flex h-[74px] min-w-0 flex-1 flex-col items-center justify-center rounded-2xl transition hover:brightness-105"
+                  style={{
+                    backgroundColor: side === "A" ? colors.primary : TEAM_B_BRAND,
+                    color: side === "A" ? "#0B0B14" : "#FFFFFF",
+                    boxShadow: pointPending ? undefined : `0 8px 11px -2px ${side === "A" ? "rgba(255,90,31,0.35)" : "rgba(47,91,255,0.35)"}`,
+                  }}
+                >
+                  <span className="font-display text-[22px] font-black italic leading-none">+ POINT</span>
+                  <span className={`mt-1 max-w-full truncate px-2 text-[9.5px] font-bold uppercase tracking-[0.11em] ${side === "A" ? "" : "opacity-85"}`}>{side === "A" ? aName : bName}</span>
+                </button>
+              ))}
             </div>
-            <OutlineActionButton onPress={onUndo} disabled={undoDisabled} icon="arrow-undo-outline" label="Undo Last Point" className="mt-0.5" style={{ opacity: undoDisabled ? 0.5 : 1 }} />
+            <BrandButton kind="out" icon="arrow-undo-outline" label="Undo Last Point" onClick={onUndo} disabled={undoDisabled} className="mt-0.5" />
             <p className="hidden text-center text-xs text-muted lg:block">Shortcuts: A / B to score, Z to undo</p>
           </aside>
         )}
@@ -384,33 +395,33 @@ export function RacketCompleteView({
   const winnerName = winner === "A" ? aName : winner === "B" ? bName : null;
   return (
     <div className="mx-auto max-w-2xl pb-10 lg:px-8">
-      <header className="flex items-center gap-1.5 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+16px)] lg:px-0 lg:pt-6">
-        <button type="button" onClick={onBack} aria-label="Back" className="rounded-full p-1 hover:bg-gray-100">
-          <Ionicon name="arrow-back" size={22} color={colors.ink} />
-        </button>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-base font-extrabold text-ink">Match Complete</h1>
-          <p className="mt-0.5 truncate text-xs text-muted">{sportLabel}</p>
-        </div>
-        <button type="button" onClick={onReport} disabled={generatingReport} className="press flex shrink-0 items-center gap-1.5 rounded-full bg-brand px-4 py-2.5 text-sm font-bold text-white">
-          {generatingReport ? (
-            <Spinner size={18} color="white" />
-          ) : (
-            <>
-              <Ionicon name="document-text-outline" size={18} color="white" />
-              <span className="hidden sm:inline">Generate Match Report</span>
-              <span className="sm:hidden">Report</span>
-            </>
-          )}
-        </button>
-      </header>
+      <div className="lg:pt-6">
+        <ScoreHeader
+          title="Match Complete"
+          subtitle={sportLabel}
+          onBack={onBack}
+          right={
+            <button type="button" onClick={onReport} disabled={generatingReport} className="press flex h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-brand px-4 text-sm font-bold text-obsidian">
+              {generatingReport ? (
+                <Spinner size={18} color="#0B0B14" />
+              ) : (
+                <>
+                  <Ionicon name="document-text-outline" size={18} color="#0B0B14" />
+                  <span className="hidden sm:inline">Generate Match Report</span>
+                  <span className="sm:hidden">Report</span>
+                </>
+              )}
+            </button>
+          }
+        />
+      </div>
 
-      <div className="px-5 pt-1 lg:px-0">
+      <div className="px-3.5 pt-3.5 lg:px-0">
         <div className="relative mb-4 overflow-hidden rounded-2xl bg-surface shadow-card">
           <span className="pointer-events-none absolute left-0 top-0" style={{ borderTop: `56px solid ${TEAM_A_COLOR}`, borderRight: "56px solid transparent" }} />
           <span className="pointer-events-none absolute right-0 top-0" style={{ borderTop: `56px solid ${TEAM_B_COLOR}`, borderLeft: "56px solid transparent" }} />
           <div className="flex flex-col items-center p-5">
-            <span className="mb-4 flex items-center gap-1.5 rounded-full bg-primary-light px-3.5 py-1.5 text-xs font-extrabold tracking-[0.5px] text-primary-dark">
+            <span className="mb-4 flex items-center gap-1.5 rounded-[10px] bg-primary-light px-3.5 py-1.5 font-display text-[14px] font-extrabold italic tracking-[0.05em] text-primary-dark">
               <Ionicon name={winnerName ? "trophy" : "flag-outline"} size={15} color={colors.primaryDark} />
               {winnerName ? `${winnerName.toUpperCase()} WINS` : "MATCH DRAWN"}
             </span>
@@ -425,7 +436,7 @@ export function RacketCompleteView({
                   <span className="text-[22px] font-bold text-muted">-</span>
                   <span className="text-[42px] font-extrabold leading-none text-ink">{wonB}</span>
                 </div>
-                <span className="mt-2 rounded-full bg-gray-100 px-3 py-1 text-xs font-extrabold tracking-[0.5px] text-muted">{tallyLabel}</span>
+                <span className="mt-2 rounded-[10px] bg-gray-100 px-3 py-1 font-display text-[13px] font-extrabold uppercase italic tracking-[0.05em] text-muted">{tallyLabel}</span>
               </div>
               <div className="flex w-[92px] flex-col items-center">
                 <TeamCrest color={TEAM_B_COLOR} icon={crestIcon} />
@@ -449,10 +460,7 @@ export function RacketCompleteView({
 
         {extra}
 
-        <button type="button" onClick={onBack} className="press flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-base font-bold text-white shadow-cta" style={{ backgroundImage: `linear-gradient(90deg, ${colors.primary}, ${colors.primaryDark})` }}>
-          <Ionicon name="arrow-back-circle-outline" size={18} color="white" />
-          Back to Matches
-        </button>
+        <BrandButton label="Back to Matches" icon="arrow-back-circle-outline" onClick={onBack} className="!h-[54px]" />
       </div>
     </div>
   );

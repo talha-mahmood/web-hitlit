@@ -7,6 +7,7 @@ import type { SquadListItem } from "@app/lib/api/squads";
 import type { AddTeamParams } from "@app/navigation/addTeamTypes";
 import { useAuthStore } from "@app/store/authStore";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
+import { supabase } from "@app/lib/supabase";
 import { Alert } from "@/lib/alert";
 import { Ionicon } from "@/components/icons/Icon";
 import { Avatar } from "@/components/ui/Avatar";
@@ -71,9 +72,10 @@ function AddTeamFlow({ params }: { params: AddTeamParams }) {
     squadFillTeam.mutate(
       { teamId: params.teamId, squadId: squad.id, memberUserIds, teamName: squad.name },
       {
-        onSuccess: () => {
+        onSuccess: async () => {
           Alert.alert("Team Added", `"${squad.name}" has been added to this match.`);
-          navigate(paths.game(params.gameId), { replace: true });
+          const { data: gameRow } = await supabase.from("games").select("game_type").eq("id", params.gameId).single();
+          navigate(gameRow?.game_type === "TOURNAMENT" ? paths.tournamentMatches(params.gameId) : paths.game(params.gameId), { replace: true });
         },
         onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not register this team.")),
       }
@@ -97,19 +99,19 @@ function AddTeamFlow({ params }: { params: AddTeamParams }) {
       type="button"
       onClick={() => handleConfirm(ids)}
       disabled={!enabled || squadFillTeam.isPending}
-      className={`mt-4 flex w-full items-center justify-center rounded-xl py-4 text-base font-bold ${enabled ? "press bg-brand text-white shadow-cta" : "bg-gray-200 text-muted"}`}
+      className={`mt-4 flex h-12 w-full items-center justify-center rounded-btn font-display text-[17px] font-extrabold tracking-[0.06em] ${enabled ? "press bg-brand text-obsidian shadow-cta" : "bg-surface-raised text-muted"}`}
     >
-      {squadFillTeam.isPending ? <Spinner size={20} color="white" /> : "Confirm Team"}
+      {squadFillTeam.isPending ? <Spinner size={20} color="#0B0B14" /> : "Confirm Team"}
     </button>
   );
 
   return (
     <div className="bg-app">
-      <header className="relative flex items-center justify-center bg-brand px-4 pb-4 pt-[calc(env(safe-area-inset-top)+12px)] lg:rounded-b-3xl">
-        <button type="button" onClick={handleBack} aria-label="Back" className="absolute left-4 rounded-full p-1 hover:bg-white/15">
-          <Ionicon name={selectedSquadId && !params.squadId ? "arrow-back" : "close"} size={22} color="white" />
+      <header className="brand-banner mx-auto flex max-w-3xl items-center gap-3 rounded-b-[26px] px-4 pb-4 pt-[calc(env(safe-area-inset-top)+14px)] sm:mt-5 sm:rounded-hero sm:px-6 sm:pb-5">
+        <button type="button" onClick={handleBack} aria-label="Back" className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 transition hover:bg-white/15 active:scale-90">
+          <Ionicon name={selectedSquadId && !params.squadId ? "arrow-back" : "close"} size={20} color="#F4F3F0" />
         </button>
-        <h1 className="text-base font-bold text-white">Add Team</h1>
+        <h1 className="font-display text-[27px] font-black leading-none text-[#F4F3F0] sm:text-[32px]">Add Team</h1>
       </header>
       <main className="mx-auto w-full max-w-xl p-5 pb-10">
         {required <= 0 ? (
@@ -125,7 +127,7 @@ function AddTeamFlow({ params }: { params: AddTeamParams }) {
               <div className="flex flex-col items-center rounded-xl border border-dashed border-border p-6">
                 <Ionicon name="people-outline" size={28} color={colors.border} />
                 <p className="mb-4 mt-2 text-center text-sm text-muted">You don't have a team yet.</p>
-                <button type="button" onClick={handleCreateTeam} className="press rounded-xl bg-brand px-5 py-3 text-sm font-bold text-white shadow-cta">
+                <button type="button" onClick={handleCreateTeam} className="press rounded-btn bg-brand px-5 py-3 font-display text-[16px] font-extrabold tracking-[0.05em] text-obsidian shadow-cta">
                   Create Team
                 </button>
               </div>

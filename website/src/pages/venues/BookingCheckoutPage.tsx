@@ -4,6 +4,7 @@ import { useCreateBooking } from "@app/hooks/useBookings";
 import { useLinkGameBooking } from "@app/hooks/useGames";
 import { useAuthStore } from "@app/store/authStore";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
+import { supabase } from "@app/lib/supabase";
 import { Alert } from "@/lib/alert";
 import { Ionicon } from "@/components/icons/Icon";
 import Spinner from "@/components/ui/Spinner";
@@ -44,8 +45,10 @@ export default function BookingCheckoutPage() {
       const bookings = await createBooking.mutateAsync({ courtId, userId: session.user.id, date, slots, gameId: forGameId });
       if (forGameId) {
         await linkGameBooking.mutateAsync({ gameId: forGameId, bookingId: bookings[0].id });
-        Alert.alert("Venue Booked", "Your venue has been booked for this tournament.", [
-          { text: "OK", onPress: () => navigate(paths.game(forGameId)) },
+        const { data: gameRow } = await supabase.from("games").select("game_type").eq("id", forGameId).single();
+        const isTournamentGame = gameRow?.game_type === "TOURNAMENT";
+        Alert.alert("Venue Booked", `Your venue has been booked for this ${isTournamentGame ? "tournament" : "game"}.`, [
+          { text: "OK", onPress: () => navigate(isTournamentGame ? paths.tournamentMatches(forGameId) : paths.game(forGameId)) },
         ]);
         return;
       }
@@ -69,7 +72,7 @@ export default function BookingCheckoutPage() {
       <BookingHero sportName={sportName} onBack={goBack} title="Confirm Booking" subtitle="Review your booking details" />
 
       <div className="px-4 pt-5 lg:px-0">
-        <div className="mb-5 overflow-hidden rounded-2xl bg-surface shadow-card">
+        <div className="mb-5 overflow-hidden rounded-card border border-border bg-surface shadow-card">
           <div className="flex items-center gap-3 bg-primary-light p-4">
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface">
               <Ionicon name="checkmark-done" size={20} color={colors.primaryDark} />
@@ -132,7 +135,7 @@ export default function BookingCheckoutPage() {
           type="button"
           onClick={handleConfirm}
           disabled={busy}
-          className="press flex w-full items-center justify-center gap-2 rounded-2xl bg-brand py-4 text-base font-bold text-white shadow-cta hover:brightness-110 disabled:opacity-80"
+          className="press flex w-full items-center justify-center gap-2 rounded-btn bg-brand py-4 text-[17px] font-extrabold text-white shadow-cta hover:brightness-110 disabled:opacity-80"
         >
           {busy ? (
             <Spinner color="white" />

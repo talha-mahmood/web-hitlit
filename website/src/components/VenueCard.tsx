@@ -4,6 +4,7 @@ import { getSportImage } from "@app/lib/sportImages";
 import { getVenuePhoto } from "@app/lib/venuePhotos";
 import { imageUrl } from "@/lib/cn";
 import { Ionicon } from "./icons/Icon";
+import { BrandCourtArt } from "./home/BrandVisuals";
 
 const SPORT_CHIP_COLORS = ["#0EA5E9", "#F59E0B", "#8B5CF6", "#EC4899", "#16A34A"];
 
@@ -37,6 +38,39 @@ export default function VenueCard({
   const fallback = imageUrl(getVenuePhoto(venue.id) ?? getSportImage(allSportNames[0] ?? ""));
   const photo = coverImage ?? fallback;
   const rating = venue.rating > 0 ? venue.rating.toFixed(1) : "New";
+
+  // Home ("Venues near you"): the app's brandbook tile — a rounded photo (or
+  // the court illustration when there's no uploaded photo) with the rating
+  // and a sunset distance chip pinned on it, and the venue name underneath.
+  if (minimal) {
+    return (
+      <div
+        role="link"
+        tabIndex={0}
+        onClick={onPress}
+        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPress())}
+        className="press group block w-full cursor-pointer text-left"
+      >
+        <div className="relative overflow-hidden rounded-card bg-[#1A6B33] shadow-card transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[0_14px_28px_rgba(11,11,20,0.14)]" style={{ height: imageHeight ?? 112 }}>
+          {coverImage ? (
+            <img src={coverImage} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+          ) : (
+            <BrandCourtArt sport={allSportNames[0]} />
+          )}
+          <span className="absolute left-2 top-2 flex h-6 items-center gap-1 rounded-lg bg-[rgba(11,11,20,0.72)] px-2 text-xs font-extrabold text-white">
+            <Ionicon name="star" size={11} color="#FFC21A" />
+            {rating}
+          </span>
+          {distanceLabel ? (
+            <span className="absolute bottom-2 right-2 flex h-6 items-center rounded-lg bg-brand px-2 font-display text-[14.5px] font-extrabold tracking-[0.03em] text-obsidian">
+              {distanceLabel}
+            </span>
+          ) : null}
+        </div>
+        <p className="mt-2 truncate text-[13.5px] font-bold text-ink">{venue.name}</p>
+      </div>
+    );
+  }
 
   return (
     <div

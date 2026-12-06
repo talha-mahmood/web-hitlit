@@ -4,12 +4,8 @@ import { colors } from "@app/constants/theme";
 import { useVenueDetail } from "@app/hooks/useVenueDetail";
 import { useMarkGameVenueContacted } from "@app/hooks/useGames";
 import { getAmenityIcon } from "@app/lib/amenities";
-import { getSportImage } from "@app/lib/sportImages";
-import { getSportIcon } from "@app/lib/sportIcons";
-import { getVenuePhoto } from "@app/lib/venuePhotos";
-import { imageUrl } from "@/lib/cn";
 import { ONLINE_BOOKING_ENABLED } from "@/lib/features";
-import { getSportImageLarge } from "@/lib/sportImageLarge";
+import { BrandCourtArt, BrandGameTile } from "@/components/home/BrandVisuals";
 import { Ionicon, MCIcon } from "@/components/icons/Icon";
 import ImageGallery from "@/components/ImageGallery";
 import { SkeletonDetailHeader } from "@/components/ui/Skeleton";
@@ -24,28 +20,36 @@ function toWhatsAppUrl(raw: string): string {
   return `https://wa.me/${international}`;
 }
 
-function ContactRow({ icon, label, href, onClick }: { icon: string; label: string; href: string; onClick?: () => void }) {
+// The app's contact button: surface, light border, soft shadow, icon + label.
+function ContactButton({ icon, label, href, title, onClick }: { icon: string; label: string; href: string; title: string; onClick?: () => void }) {
   return (
     <a
       href={href}
       target={href.startsWith("http") ? "_blank" : undefined}
       rel="noopener noreferrer"
       onClick={onClick}
-      className="press flex items-center gap-2.5 rounded-2xl bg-primary-light px-4 py-3 transition hover:brightness-[0.97]"
+      title={title}
+      className="press flex h-[46px] flex-1 items-center justify-center gap-2 rounded-btn border border-border bg-surface text-[13px] font-bold text-ink shadow-card transition hover:border-primary/50"
     >
-      <span className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-surface">
-        <Ionicon name={icon} size={20} color={colors.primaryDark} />
-      </span>
-      <span className="flex-1 text-[15.5px] font-bold text-primary-dark">{label}</span>
-      <Ionicon name="chevron-forward" size={18} color={colors.primaryDark} />
+      <Ionicon name={icon} size={17} color={colors.primaryDark} />
+      {label}
     </a>
+  );
+}
+
+// Icon chip used by the address / hours rows.
+function InfoIcon({ name }: { name: string }) {
+  return (
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-primary-light">
+      <Ionicon name={name} size={17} color={colors.primaryDark} />
+    </span>
   );
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-6">
-      <h2 className="mb-3 text-base font-bold text-ink">{title}</h2>
+    <section className="mt-[26px]">
+      <h2 className="section-title mb-3">{title}</h2>
       {children}
     </section>
   );
@@ -89,7 +93,6 @@ export default function VenueDetailPage() {
   }
 
   const images = [...venue.venue_images].sort((a, b) => a.display_order - b.display_order).map((i) => ({ id: i.id, url: i.image_url }));
-  const fallback = imageUrl(getVenuePhoto(venue.id)) ?? getSportImageLarge(venue.court[0]?.sports?.name ?? "");
   const amenities = Array.from(new Set(venue.court.flatMap((c) => c.amenities ?? [])));
   const locationText = venue.address ? `${venue.address}, ${venue.city}` : venue.city;
   const activeCourts = venue.court.filter((c) => c.isactive);
@@ -100,86 +103,97 @@ export default function VenueDetailPage() {
     if (forGameId) markVenueContacted.mutate(forGameId);
   };
 
-  const bookCard =
+  const contactButtons =
     venue.whatsapp_number || venue.contact_phone ? (
-      <div>
-        <h2 className="mb-2 text-base font-bold text-ink">Book Venue Here</h2>
-        <div className="flex flex-col gap-2.5">
-          {venue.whatsapp_number && (
-            <ContactRow icon="logo-whatsapp" label={venue.whatsapp_number} href={toWhatsAppUrl(venue.whatsapp_number)} onClick={onWhatsApp} />
-          )}
-          {venue.contact_phone && <ContactRow icon="call-outline" label={venue.contact_phone} href={`tel:${venue.contact_phone.replace(/\D/g, "")}`} />}
-        </div>
+      <div className="flex gap-2.5">
+        {venue.whatsapp_number && (
+          <ContactButton icon="logo-whatsapp" label="WhatsApp" title={venue.whatsapp_number} href={toWhatsAppUrl(venue.whatsapp_number)} onClick={onWhatsApp} />
+        )}
+        {venue.contact_phone && <ContactButton icon="call-outline" label="Call" title={venue.contact_phone} href={`tel:${venue.contact_phone.replace(/\D/g, "")}`} />}
       </div>
     ) : null;
 
+  const infoCard = (
+    <div className="overflow-hidden rounded-card border border-border bg-surface shadow-card">
+      {venue.maps_link ? (
+        <a href={venue.maps_link} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-3.5 py-3 transition-colors hover:bg-surface-raised/60">
+          <InfoIcon name="location-outline" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[13.5px] font-bold text-ink">{locationText}</span>
+            <span className="mt-px block text-[11.5px] text-muted">Open in Maps</span>
+          </span>
+          <Ionicon name="open-outline" size={16} color={colors.muted} />
+        </a>
+      ) : (
+        <div className="flex items-center gap-3 px-3.5 py-3">
+          <InfoIcon name="location-outline" />
+          <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-ink">{locationText}</span>
+        </div>
+      )}
+      {(venue.start_time || venue.end_time) && (
+        <div className="flex items-center gap-3 border-t border-border px-3.5 py-3">
+          <InfoIcon name="time-outline" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13.5px] font-bold text-ink">Open hours</span>
+            <span className="mt-px block text-[11.5px] text-muted">
+              {venue.start_time} – {venue.end_time}
+            </span>
+          </span>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
-      <div className="relative">
+      {/* Brandbook hero: photos (or the court illustration), glass back
+          button, rating + city chips and the condensed venue name on top. */}
+      <div className="relative h-[270px] overflow-hidden rounded-b-[26px] bg-obsidian sm:h-[340px] lg:h-[420px] lg:rounded-hero">
         {images.length > 0 ? (
-          <ImageGallery images={images} className="h-[260px] sm:h-[340px] lg:h-[420px] lg:rounded-[28px]" />
-        ) : fallback ? (
-          <img src={fallback} alt="" className="h-[260px] w-full object-cover sm:h-[340px] lg:h-[420px] lg:rounded-[28px]" />
+          <ImageGallery images={images} className="h-full" />
         ) : (
-          <div className="h-[260px] bg-primary-light sm:h-[340px] lg:h-[420px] lg:rounded-[28px]" />
+          <BrandCourtArt sport={venue.court[0]?.sports?.name} />
         )}
+        <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,11,20,0.15) 0%, rgba(11,11,20,0) 35%, rgba(11,11,20,0.9) 100%)" }} />
         <button
           type="button"
           onClick={goBack}
           aria-label="Back"
-          className="absolute left-4 top-[calc(env(safe-area-inset-top)+16px)] flex h-10 w-10 items-center justify-center rounded-full bg-white/90 shadow-card transition hover:bg-surface lg:top-4"
+          className="absolute left-4 top-[calc(env(safe-area-inset-top)+16px)] flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-white/[0.12] bg-[rgba(11,11,20,0.55)] backdrop-blur-sm transition hover:bg-[rgba(11,11,20,0.75)] lg:left-6 lg:top-6"
         >
-          <Ionicon name="arrow-back" size={20} color={colors.ink} />
+          <Ionicon name="chevron-back" size={19} color="#FFFFFF" />
         </button>
-      </div>
-
-      <div className="relative -mt-5 rounded-t-[26px] bg-surface px-3.5 pb-8 pt-5 sm:px-6 lg:mt-0 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 lg:px-0 lg:pt-7">
-        <div className="min-w-0">
-          <div className="flex items-start justify-between">
-            <h1 className="mr-3 flex-1 text-xl font-extrabold text-ink lg:text-[28px] lg:leading-tight">{venue.name}</h1>
-            <span className="flex shrink-0 items-center gap-1 rounded-full bg-warning-light px-2.5 py-1 text-sm font-bold text-ink">
-              <Ionicon name="star" size={14} color={colors.warning} />
+        <div className="pointer-events-none absolute inset-x-4 bottom-5 sm:inset-x-6 lg:inset-x-8 lg:bottom-8">
+          <div className="mb-2 flex items-center gap-1.5">
+            <span className="flex h-[22px] items-center gap-1 rounded-[7px] bg-[rgba(11,11,20,0.72)] px-[7px] text-xs font-extrabold text-white">
+              <Ionicon name="star" size={11} color="#FFC21A" />
               {venue.rating > 0 ? venue.rating.toFixed(1) : "New"}
             </span>
+            {!!venue.city && (
+              <span className="flex h-[22px] items-center rounded-[7px] bg-brand px-[7px] font-display text-[13.5px] font-extrabold tracking-[0.03em] text-obsidian">{venue.city}</span>
+            )}
           </div>
+          <h1 className="line-clamp-2 pt-1 font-display text-[34px] font-black leading-[0.95] text-[#F4F3F0] sm:text-[44px] lg:text-[56px]">{venue.name}</h1>
+        </div>
+      </div>
 
-          {venue.maps_link ? (
-            <a
-              href={venue.maps_link}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-2.5 flex items-center gap-1.5 font-medium text-primary hover:underline"
-            >
-              <Ionicon name="location-outline" size={15} color={colors.primary} />
-              <span className="truncate">{locationText}</span>
-              <Ionicon name="open-outline" size={15} color={colors.primary} />
-            </a>
-          ) : (
-            <p className="mt-2.5 flex items-center gap-1.5 text-muted">
-              <Ionicon name="location-outline" size={15} color={colors.muted} />
-              <span className="truncate">{locationText}</span>
-            </p>
-          )}
+      <div className="px-3.5 pb-10 pt-5 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 lg:px-0 lg:pt-8">
+        <div className="min-w-0">
+          <div className="lg:hidden">{infoCard}</div>
+          {contactButtons && <div className="mt-3 lg:hidden">{contactButtons}</div>}
 
-          {(venue.start_time || venue.end_time) && (
-            <p className="mt-1.5 flex items-center gap-1.5 text-muted">
-              <Ionicon name="time-outline" size={15} color={colors.muted} />
-              {venue.start_time} - {venue.end_time}
-            </p>
-          )}
-
-          {bookCard && <div className="mt-4 lg:hidden">{bookCard}</div>}
-
-          {venue.description && <p className="mt-4 whitespace-pre-line leading-5 text-ink">{venue.description}</p>}
+          {venue.description && <p className="mt-3.5 whitespace-pre-line text-[13px] leading-[19px] text-ink lg:mt-0 lg:text-[15px] lg:leading-6">{venue.description}</p>}
 
           {venue.venue_facilities.length > 0 && (
             <Section title="Facilities">
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-4 gap-y-3 sm:grid-cols-6 lg:grid-cols-8">
                 {venue.venue_facilities.map((f) => (
-                  <span key={f.id} className="flex items-center gap-1.5 rounded-full bg-primary-light px-3 py-1.5 text-sm font-semibold text-primary-dark">
-                    <MCIcon name={getAmenityIcon(f.name)} size={15} color={colors.primaryDark} />
-                    {f.name}
-                  </span>
+                  <div key={f.id} className="flex flex-col items-center">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-[14px] bg-primary-light">
+                      <MCIcon name={getAmenityIcon(f.name)} size={21} color={colors.primaryDark} />
+                    </span>
+                    <span className="mt-1.5 line-clamp-2 px-1 text-center text-[11px] font-semibold text-ink">{f.name}</span>
+                  </div>
                 ))}
               </div>
             </Section>
@@ -187,14 +201,11 @@ export default function VenueDetailPage() {
 
           {amenities.length > 0 && (
             <Section title="Amenities">
-              <div className="flex flex-wrap gap-x-2.5 gap-y-3">
+              <div className="flex flex-wrap gap-2">
                 {amenities.map((label) => (
-                  <div key={label} className="flex min-w-[47%] items-center gap-2.5 rounded-2xl border border-border px-3.5 py-3 sm:min-w-[31%]">
-                    <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-primary-light">
-                      <MCIcon name={getAmenityIcon(label)} size={17} color={colors.primaryDark} />
-                    </span>
-                    <span className="text-sm font-medium text-ink">{label}</span>
-                  </div>
+                  <span key={label} className="flex h-8 items-center rounded-[10px] bg-surface-raised px-3 text-[12.5px] font-semibold text-ink">
+                    {label}
+                  </span>
                 ))}
               </div>
             </Section>
@@ -205,25 +216,20 @@ export default function VenueDetailPage() {
               {activeCourts.map((court) => {
                 const sportName = court.sports?.name ?? "";
                 const courtPhoto = [...(court.court_images ?? [])].sort((a, b) => a.display_order - b.display_order)[0]?.image_url;
-                const photo = courtPhoto ?? imageUrl(getSportImage(sportName));
-                const { icon, bg, fg } = getSportIcon(sportName);
                 const content = (
                   <>
-                    {photo ? (
-                      <img src={photo} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-[14px] object-cover" />
-                    ) : (
-                      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: bg }}>
-                        <MCIcon name={icon} size={24} color={fg} />
-                      </span>
-                    )}
-                    <span className="ml-3 mr-2 min-w-0 flex-1">
-                      <span className="block truncate font-bold text-ink">{court.name}</span>
-                      <span className="mt-0.5 block truncate text-sm text-muted">
+                    <BrandGameTile id={court.id} sport={sportName} imageUrl={courtPhoto} size={60} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-display text-[16px] font-black text-ink">{court.name}</span>
+                      <span className="mt-0.5 block truncate text-[11.5px] text-muted">
                         {sportName}
                         {court.surface_type ? ` · ${court.surface_type}` : ""}
                       </span>
                     </span>
-                    <span className="shrink-0 text-sm font-extrabold text-primary-dark">Rs {court.price_per_hour}/hr</span>
+                    <span className="flex shrink-0 flex-col items-end">
+                      <span className="font-display text-[18px] font-black text-ink">Rs {court.price_per_hour.toLocaleString()}</span>
+                      <span className="text-[10px] text-muted">per hour</span>
+                    </span>
                   </>
                 );
                 return ONLINE_BOOKING_ENABLED ? (
@@ -231,12 +237,12 @@ export default function VenueDetailPage() {
                     key={court.id}
                     type="button"
                     onClick={() => navigate(paths.slotPicker(venue.id, court.id, { forGameId }))}
-                    className="press flex items-center rounded-2xl border border-border bg-surface px-3 py-3 text-left transition hover:border-primary/40 hover:shadow-card"
+                    className="press lift flex items-center gap-3 rounded-card border border-border bg-surface p-3 text-left shadow-card transition hover:border-primary/40"
                   >
                     {content}
                   </button>
                 ) : (
-                  <div key={court.id} className="flex items-center rounded-2xl border border-border bg-surface px-3 py-3">
+                  <div key={court.id} className="flex items-center gap-3 rounded-card border border-border bg-surface p-3 shadow-card">
                     {content}
                   </div>
                 );
@@ -245,11 +251,17 @@ export default function VenueDetailPage() {
           </Section>
         </div>
 
-        {bookCard && (
-          <aside className="hidden lg:block">
-            <div className="card sticky top-[calc(var(--header-h)+24px)] p-5">{bookCard}</div>
-          </aside>
-        )}
+        <aside className="hidden lg:block">
+          <div className="sticky top-[calc(var(--header-h)+24px)] flex flex-col gap-3">
+            {infoCard}
+            {contactButtons && (
+              <div className="card p-4">
+                <h2 className="mb-3 font-display text-lg font-black text-ink">Book Venue Here</h2>
+                {contactButtons}
+              </div>
+            )}
+          </div>
+        </aside>
       </div>
     </div>
   );

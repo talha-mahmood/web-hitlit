@@ -1,11 +1,5 @@
 import { Platform, Share } from "react-native";
-
-// A real https:// link (Universal Links on iOS, App Links on Android) —
-// unlike the app's own playoye:// scheme, this is what lets WhatsApp/SMS/etc
-// actually render it as a tappable link, and it opens the app directly on a
-// device that has it installed (see app.json's associatedDomains/
-// intentFilters, and deep-link-setup/ for the hosting side of this).
-const SHARE_LINK_DOMAIN = "https://hitlit.pk";
+import { SHARE_LINK_DOMAIN } from "./shareLinks";
 
 // Deep-links straight to a comment: a shared post/root comment opens plain,
 // a shared reply opens with its id in `highlight` so the receiving screen

@@ -1,7 +1,7 @@
 import { colors } from "@app/constants/theme";
 import { Ionicon } from "./icons/Icon";
 
-// The app's NotificationBell: bell glyph with a red unread badge ("9+" cap).
+// The app's NotificationBell: bell glyph with a Blaze unread badge ("9+" cap).
 export default function NotificationBell({
   onPress,
   size = 24,
@@ -25,7 +25,7 @@ export default function NotificationBell({
       <Ionicon name="notifications" size={size} color={color} />
       {hasUnread && (
         <span
-          className="absolute right-[-2px] top-0 flex h-[17px] min-w-[17px] items-center justify-center rounded-full border-[1.5px] border-white bg-danger text-[10px] font-bold leading-3 text-white"
+          className="absolute right-[-2px] top-0 flex h-[17px] min-w-[17px] items-center justify-center rounded-full border-[1.5px] border-white bg-blaze text-[10px] font-bold leading-3 text-obsidian"
           style={{ paddingInline: label.length > 1 ? 4 : 0 }}
         >
           {label}

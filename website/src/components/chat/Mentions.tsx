@@ -11,7 +11,7 @@ import {
   type MentionCandidate,
   type MentionEntityType,
 } from "@app/lib/mentionParser";
-import type { MentionSuggestion } from "@app/lib/api/mentions";
+import type { MentionFilterType, MentionSuggestion } from "@app/lib/api/mentions";
 import { Alert } from "@/lib/alert";
 import { useAppNavigate } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
@@ -20,19 +20,25 @@ import Spinner from "../ui/Spinner";
 import { Ionicon, MCIcon } from "../icons/Icon";
 import EmojiPickerSheet from "./EmojiPickerSheet";
 
-const TYPE_FILTERS: { type: MentionEntityType | undefined; label: string; icon: string }[] = [
+// Same pills as the app's MentionSuggestionsList: every squad kind gets its own.
+const TYPE_FILTERS: { type: MentionFilterType | undefined; label: string; icon: string }[] = [
   { type: undefined, label: "All", icon: "apps-outline" },
   { type: "player", label: "Players", icon: "person-outline" },
   { type: "game", label: "Games", icon: "game-controller-outline" },
   { type: "tournament", label: "Tournaments", icon: "trophy-outline" },
-  { type: "squad", label: "Squads", icon: "people-outline" },
+  { type: "team", label: "Team", icon: "shirt-outline" },
+  { type: "club", label: "Club", icon: "people-outline" },
+  { type: "training_camp", label: "Training Camp", icon: "barbell-outline" },
+  { type: "group", label: "Group", icon: "person-circle-outline" },
+  { type: "event", label: "Events", icon: "calendar-outline" },
 ];
 
 const TYPE_META: Record<MentionEntityType, { icon: string; bg: string; fg: string; label: string }> = {
   player: { icon: "account", bg: "rgb(var(--jz-blue-50))", fg: "#2563EB", label: "Player" },
-  game: { icon: "calendar-star", bg: "rgb(var(--jz-green-50))", fg: colors.primaryDark, label: "Game" },
+  game: { icon: "calendar-star", bg: colors.primaryLight, fg: colors.primaryDark, label: "Game" },
   tournament: { icon: "trophy", bg: "rgb(var(--jz-amber-50))", fg: "#D97706", label: "Tournament" },
-  squad: { icon: "account-group", bg: "#FDF2F8", fg: "#DB2777", label: "Squad" },
+  squad: { icon: "account-group", bg: "#FDF2F8", fg: "#DB2777", label: "Group" },
+  event: { icon: "calendar-star", bg: "#ECFDF5", fg: "#059669", label: "Event" },
 };
 
 // Port of MentionSuggestionsList — type filter pills + result rows, anchored
@@ -50,8 +56,8 @@ function MentionSuggestionsList({
 }: {
   position: "above" | "below";
   query: string;
-  activeType: MentionEntityType | undefined;
-  onChangeType: (type: MentionEntityType | undefined) => void;
+  activeType: MentionFilterType | undefined;
+  onChangeType: (type: MentionFilterType | undefined) => void;
   suggestions: MentionSuggestion[];
   isLoading: boolean;
   isError: boolean;
@@ -75,7 +81,7 @@ function MentionSuggestionsList({
               key={f.label}
               type="button"
               onClick={() => onChangeType(f.type)}
-              className={`flex shrink-0 items-center gap-[5px] rounded-full px-3 py-[7px] text-xs font-semibold ${active ? "bg-primary text-white" : "bg-gray-100 text-muted"}`}
+              className={`flex shrink-0 items-center gap-[5px] rounded-full px-3 py-[7px] text-xs font-semibold ${active ? "bg-brand text-white" : "bg-gray-100 text-muted"}`}
             >
               <Ionicon name={f.icon} size={13} color={active ? "white" : colors.muted} />
               {f.label}
@@ -173,7 +179,7 @@ export function MentionComposer({
   const [text, setText] = useState("");
   const [cursor, setCursor] = useState(0);
   const [confirmedTokens, setConfirmedTokens] = useState<MentionCandidate[]>([]);
-  const [activeType, setActiveType] = useState<MentionEntityType | undefined>(undefined);
+  const [activeType, setActiveType] = useState<MentionFilterType | undefined>(undefined);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(0);
   const pendingCursor = useRef<number | null>(null);
@@ -371,7 +377,7 @@ export function MentionComposer({
   );
 }
 
-const ENTITY_LABEL: Record<Mention["entityType"], string> = { player: "player", game: "game", tournament: "tournament", squad: "squad" };
+const ENTITY_LABEL: Record<Mention["entityType"], string> = { player: "player", game: "game", tournament: "tournament", squad: "squad", event: "event" };
 
 // Port of MentionText — plain text stays plain, each stored mention is a
 // highlighted link that first checks the entity still exists.
@@ -391,6 +397,8 @@ export function MentionText({ body, mentions, className }: { body: string; menti
       }
       if (mention.entityType === "player") navigate(paths.player(mention.entityId));
       else if (mention.entityType === "squad") navigate(paths.squad(mention.entityId));
+      else if (mention.entityType === "event") navigate(paths.event(mention.entityId));
+      else if (mention.entityType === "tournament") navigate(paths.tournamentMatches(mention.entityId));
       else navigate(paths.game(mention.entityId));
     } finally {
       setCheckingKey(null);

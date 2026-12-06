@@ -19,6 +19,7 @@ import { colors } from "@app/constants/theme";
 import { getResolvedTheme, useThemeStore } from "@app/store/themeStore";
 import heroCommunity from "@/assets/web/slide-venues.webp";
 import heroChallenge from "@/assets/web/slide-fourth.webp";
+import BrandMark from "@/components/site/BrandMark";
 
 const APPLE_ENABLED = import.meta.env.VITE_ENABLE_APPLE_SIGNIN === "true";
 
@@ -32,15 +33,15 @@ const HERO_PHOTO_MS = 7000;
 // white with the app's ink and green in light. `base` is the fade colour.
 const HERO_THEME = {
   dark: {
-    base: "6,42,25",
-    pill: "bg-white/10 text-[#86EFAC] ring-white/15",
-    pillIcon: "#86EFAC",
+    base: "11,11,20",
+    pill: "bg-white/10 text-[#FF7A45] ring-white/15",
+    pillIcon: "#FF7A45",
     title: "text-white",
-    accent: "text-[#4ADE80]",
+    accent: "text-[#FF7A45]",
     body: "text-white/80",
     item: "text-white/90",
     itemIcon: "bg-white/15",
-    itemIconColor: "#6EE7B0",
+    itemIconColor: "#FF7A45",
     sports: "text-white/70",
   },
   light: {
@@ -156,7 +157,7 @@ export default function LoginPage() {
 
   const signInCard = (
     <div id="sign-in" className="flex w-full max-w-[420px] scroll-mt-24 flex-col items-center rounded-3xl border-[1.5px] border-[rgba(15,23,42,0.12)] bg-surface/90 px-6 py-8 shadow-[0_24px_60px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:px-8 sm:py-10">
-      <img src="/logo.png" alt="HitLit" className="h-[68px] w-[68px]" />
+      <BrandMark size={68} title="HitLit" />
       <h2 className="mt-4 text-center text-2xl font-extrabold text-ink">Welcome to HitLit</h2>
       <p className="mt-1.5 px-2 text-center text-sm text-muted">Find players, book courts, and get in the game.</p>
 
@@ -236,9 +237,9 @@ export default function LoginPage() {
       <header className="sticky top-0 z-40 border-b border-border/70 bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div className="site-container flex h-16 items-center gap-4">
           <a href="/" className="flex items-center gap-2.5" aria-label="HitLit home">
-            <img src="/logo.png" alt="" className="h-9 w-9" />
-            <span className="text-[21px] font-extrabold tracking-tight text-ink">
-              Hit<span className="text-primary">Lit</span>
+            <BrandMark size={36} />
+            <span className="text-[26px] font-display font-black leading-none text-ink">
+              Hit<span className="text-blaze">Lit</span>
             </span>
           </a>
           <nav aria-label="Main" className="ml-6 hidden items-center gap-1 md:flex">
@@ -367,7 +368,7 @@ export default function LoginPage() {
               type="button"
               onClick={() => (googleButtonShown ? headerSignIn() : handleSignIn("google"))}
               disabled={!!isSigningIn}
-              className="press relative mt-8 inline-flex items-center gap-3 rounded-xl bg-white px-6 py-3.5 text-base font-bold text-primary-deep shadow-hero transition hover:bg-[#ECFDF3] disabled:opacity-70"
+              className="press relative mt-8 inline-flex items-center gap-3 rounded-xl bg-white px-6 py-3.5 text-base font-bold text-primary-deep shadow-hero transition hover:bg-[#FFE8DE] disabled:opacity-70"
             >
               <GoogleIcon size={18} />
               Get started with Google

@@ -49,6 +49,22 @@ export type GameDetail = GameRow & {
   })[];
 };
 
+// Builds a GameDetail-shaped stand-in from a list row already in memory
+// (a card the host tapped), so a detail/hub screen can render its header
+// immediately off this instead of a loading spinner — the real fetch
+// (same ["game", gameId] query key) still runs in the background and
+// replaces it moments later. Only used for the one-time seed right before
+// navigating; `game_players`/`hosts` aren't populated (the screens that
+// seed this don't show them before the real fetch lands anyway).
+export function toPlaceholderGameDetail(item: GameListItem): GameDetail {
+  const { tournament_teams: _tournamentTeams, ...gameRow } = item;
+  return {
+    ...gameRow,
+    hosts: item.profiles ? [item.profiles] : [],
+    game_players: [],
+  };
+}
+
 export type CreateGameParams = {
   creatorId: string;
   title: string;
@@ -83,6 +99,10 @@ export type CreateGameParams = {
   // 2, uniform across all groups) — read back by PoolPlayoffPanel once the
   // group stage finishes.
   poolQualifiersPerGroup: number | null;
+  // Tournament-only free-text season/year label (e.g. "2026") — purely
+  // informational, not tied to game_date's actual year. Optional/tri-state
+  // like iconUrl on UpdateGameParams — omitted callers just leave it null.
+  season?: string | null;
 };
 
 // Sport is intentionally excluded — changing it post-creation would strand
@@ -96,6 +116,10 @@ export type UpdateGameParams = {
   title: string;
   venueId: string | null;
   customVenueName: string | null;
+  // Optional/tri-state like iconUrl — undefined leaves the pin untouched
+  // (existing callers that don't manage the map pin don't need to pass it).
+  customVenueLat?: number | null;
+  customVenueLng?: number | null;
   gameDate: string;
   startTime: string;
   endTime: string;
@@ -108,6 +132,10 @@ export type UpdateGameParams = {
   numberOfTeams: number | null;
   playersPerTeam: number | null;
   endDate: string | null;
+  // Optional/tri-state like iconUrl — undefined leaves the season untouched.
+  season?: string | null;
+  // Optional/tri-state like iconUrl — undefined leaves daily hours untouched.
+  dailyHours?: number | null;
 };
 
 const LIST_SELECT =
@@ -299,6 +327,7 @@ export async function createGame(params: CreateGameParams): Promise<GameRow> {
       tournament_format: params.tournamentFormat,
       daily_hours: params.dailyHours,
       pool_qualifiers_per_group: params.poolQualifiersPerGroup,
+      season: params.season ?? null,
       bring_equipment: false,
       cost_shared: false,
       pay_and_join: params.entryFee > 0,
@@ -330,6 +359,8 @@ export async function updateGame(params: UpdateGameParams): Promise<GameRow> {
       title: params.title,
       venue_id: params.venueId,
       custom_venue_name: params.customVenueName,
+      custom_venue_lat: params.customVenueLat,
+      custom_venue_lng: params.customVenueLng,
       game_date: params.gameDate,
       end_date: params.endDate,
       start_time: params.startTime,
@@ -343,6 +374,8 @@ export async function updateGame(params: UpdateGameParams): Promise<GameRow> {
       number_of_teams: params.numberOfTeams,
       players_per_team: params.playersPerTeam,
       pay_and_join: params.entryFee > 0,
+      season: params.season,
+      daily_hours: params.dailyHours,
     })
     .eq("id", params.gameId)
     .select()

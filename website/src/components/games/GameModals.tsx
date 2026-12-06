@@ -34,15 +34,15 @@ function SheetHeader({ title, onClose }: { title: string; onClose: () => void })
   );
 }
 
-function PrimaryButton({ enabled, busy, onClick, children, className = "mt-6 rounded-xl" }: { enabled: boolean; busy?: boolean; onClick: () => void; children: ReactNode; className?: string }) {
+function PrimaryButton({ enabled, busy, onClick, children, className = "mt-6 rounded-btn" }: { enabled: boolean; busy?: boolean; onClick: () => void; children: ReactNode; className?: string }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={!enabled || busy}
-      className={`flex w-full items-center justify-center py-4 text-base font-semibold ${className} ${enabled ? "press bg-brand text-white shadow-cta" : "cursor-not-allowed bg-gray-200 text-muted"}`}
+      className={`flex h-12 w-full items-center justify-center font-display text-[17px] font-extrabold tracking-[0.06em] ${className} ${enabled ? "press bg-brand text-obsidian shadow-cta" : "cursor-not-allowed bg-surface-raised text-muted"}`}
     >
-      {busy ? <Spinner color="white" /> : children}
+      {busy ? <Spinner color="#0B0B14" /> : children}
     </button>
   );
 }
@@ -360,7 +360,7 @@ export function AddManualMemberModal({
           type="button"
           onClick={save}
           disabled={trimmed.length === 0 || submitting}
-          className={`flex w-full items-center justify-center rounded-xl py-4 text-base font-semibold ${trimmed.length > 0 ? "press bg-brand text-white shadow-cta" : "bg-gray-200 text-muted"}`}
+          className={`flex h-12 w-full items-center justify-center rounded-btn font-display text-[17px] font-extrabold tracking-[0.06em] ${trimmed.length > 0 ? "press bg-brand text-obsidian shadow-cta" : "bg-surface-raised text-muted"}`}
         >
           {submitting ? <Spinner size={20} color="white" /> : trimmed.length > 1 ? `Add ${trimmed.length} Players` : "Add Player"}
         </button>
@@ -476,7 +476,7 @@ export function InviteSquadModal({
                   type="button"
                   onClick={() => onInvite(s.id, s.name)}
                   disabled={submitting || invited}
-                  className={`rounded-lg px-3 py-2 text-xs font-semibold ${invited ? "bg-gray-100 text-muted" : "bg-brand text-white shadow-cta"}`}
+                  className={`rounded-lg px-3 py-2 text-xs font-semibold ${invited ? "bg-surface-raised text-muted" : "bg-brand text-obsidian shadow-cta"}`}
                 >
                   {invited ? "Invited" : "Invite"}
                 </button>
@@ -502,12 +502,12 @@ function FullScreenPanel({ open, onClose, title, children }: { open: boolean; on
   return createPortal(
     <div className="fixed inset-0 z-[90] flex justify-center sm:items-center sm:p-6">
       <div className="absolute inset-0 hidden bg-black/40 sm:block" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label={title} className="relative flex h-full w-full animate-fadeUp flex-col overflow-hidden bg-surface sm:h-auto sm:max-h-[88dvh] sm:max-w-[560px] sm:rounded-3xl sm:shadow-hero">
-        <div className="relative flex items-center justify-center bg-brand px-4 pb-4 pt-[calc(env(safe-area-inset-top)+16px)] sm:pt-4">
-          <button type="button" aria-label="Close" onClick={onClose} className="absolute left-4">
-            <Ionicon name="close" size={24} color="white" />
+      <div role="dialog" aria-modal="true" aria-label={title} className="relative flex h-full w-full animate-fadeUp flex-col overflow-hidden bg-surface sm:h-auto sm:max-h-[88dvh] sm:max-w-[560px] sm:rounded-card sm:shadow-hero">
+        <div className="brand-banner flex items-center gap-3 px-4 pb-4 pt-[calc(env(safe-area-inset-top)+16px)] sm:pt-4">
+          <button type="button" aria-label="Close" onClick={onClose} className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 transition hover:bg-white/15">
+            <Ionicon name="close" size={20} color="#F4F3F0" />
           </button>
-          <span className="text-base font-bold text-white">{title}</span>
+          <span className="font-display text-[22px] font-black leading-none text-[#F4F3F0]">{title}</span>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-10 pt-5">{children}</div>
       </div>

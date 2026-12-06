@@ -25,6 +25,7 @@ const AllGroupsListPage = lazy(() => import("@/pages/admin/SuperAdminPages").the
 const AllUsersListPage = lazy(() => import("@/pages/admin/SuperAdminPages").then((m) => ({ default: m.AllUsersListPage })));
 const AllVenuesListPage = lazy(() => import("@/pages/admin/SuperAdminPages").then((m) => ({ default: m.AllVenuesListPage })));
 const CreateVenuePage = lazy(() => import("@/pages/admin/SuperAdminPages").then((m) => ({ default: m.CreateVenuePage })));
+const ImportPlayerProfilePage = lazy(() => import("@/pages/admin/ImportPlayerProfilePage"));
 const ModerationPage = lazy(() => import("@/pages/admin/SuperAdminPages").then((m) => ({ default: m.ModerationPage })));
 
 // Unknown sub-pages of a venue fall back to its dashboard.
@@ -81,6 +82,7 @@ export default function AdminRoutes({ role }: { role: AdminRole }) {
               <Route path="events" element={<AllEventsListPage />} />
               <Route path="reports" element={<ModerationPage />} />
               <Route path="users" element={<AllUsersListPage />} />
+              <Route path="import" element={<ImportPlayerProfilePage />} />
               <Route path="notifications" element={<AdminNotificationsPage />} />
             </Route>
             {venueRoutes("superadmin")}

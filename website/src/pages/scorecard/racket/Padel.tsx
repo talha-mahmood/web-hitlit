@@ -388,7 +388,7 @@ export function PadelLivePage() {
                     type="button"
                     aria-pressed={receivingSide === side}
                     onClick={() => setReceivingSide(side)}
-                    className={`rounded-full px-4 py-1.5 text-xs font-bold ${receivingSide === side ? "bg-brand text-white" : "bg-gray-100 text-ink"}`}
+                    className={`rounded-full px-4 py-1.5 text-xs font-bold ${receivingSide === side ? "bg-brand text-obsidian" : "bg-gray-100 text-ink"}`}
                   >
                     {side}
                   </button>

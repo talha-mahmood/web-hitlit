@@ -10,7 +10,7 @@ import { MentionText } from "../chat/Mentions";
 function GradientAvatar({ name, avatar, size }: { name: string | null; avatar: string | null; size: number }) {
   if (avatar) return <img src={avatar} alt="" className="shrink-0 rounded-full bg-primary-light object-cover" style={{ width: size, height: size }} />;
   return (
-    <span className="flex shrink-0 items-center justify-center rounded-full bg-brand font-bold text-white" style={{ width: size, height: size, fontSize: size * 0.4 }}>
+    <span className="flex shrink-0 items-center justify-center rounded-full bg-brand font-sans-only font-bold text-white" style={{ width: size, height: size, fontSize: size * 0.4 }}>
       {(name ?? "?").charAt(0).toUpperCase()}
     </span>
   );

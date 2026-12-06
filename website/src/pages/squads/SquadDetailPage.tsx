@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { colors } from "@app/constants/theme";
 import {
   useSquadDetail,
@@ -11,6 +11,7 @@ import {
   useRemoveMember,
   useSetSquadJoinBlocked,
   useSetMemberHost,
+  useUpdateSquad,
 } from "@app/hooks/useSquads";
 import { useSquadChatUnreadCount } from "@app/hooks/useSquadMessages";
 import { usePendingSquadInvites, useRespondToSquadInvite } from "@app/hooks/useSquadTeamFill";
@@ -18,23 +19,31 @@ import { useMyPendingSquadInvite, useCreateSquadInvite, useAcceptSquadInvite, us
 import { useDismissedInvites } from "@app/lib/useDismissedInvites";
 import { useAuthStore } from "@app/store/authStore";
 import { useProfileStore } from "@app/store/profileStore";
-import { SQUAD_SKILL_COLORS } from "@app/lib/badgeColors";
-import { getSportIcon } from "@app/lib/sportIcons";
+import { hasSquadEnded } from "@app/lib/api/squads";
+import { addMinutesWithOverflow, addDays, diffHours } from "@app/lib/gameFormHelpers";
+import { reverseGeocodeViaNominatim } from "@app/lib/locationPicker";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
+import { classifySportKind } from "@app/lib/genericSportStats";
+import type { Database } from "@app/types/database.types";
 import { Alert } from "@/lib/alert";
-import { Ionicon, MCIcon } from "@/components/icons/Icon";
-import { Avatar } from "@/components/ui/Avatar";
+import { Ionicon } from "@/components/icons/Icon";
 import Spinner from "@/components/ui/Spinner";
+import Modal from "@/components/ui/Modal";
+import Switch from "@/components/ui/Switch";
 import { SkeletonDetailHeader } from "@/components/ui/Skeleton";
-import { BlinkingEyeIcon, ChatIcon, WaveDivider } from "@/components/ui/Decor";
+import { ChatIcon } from "@/components/ui/Decor";
+import { BrandButton } from "@/components/ui/Button";
+import { BrandCourtArt, BrandPill } from "@/components/home/BrandVisuals";
 import { StickyActionBar } from "@/components/booking/BookingParts";
 import { JoinRequestModal } from "@/components/games/JoinSheets";
 import { InviteUsersModal } from "@/components/games/GameModals";
-import { InfoRow, InviteBanner } from "@/components/games/DetailParts";
+import { InviteBanner } from "@/components/games/DetailParts";
+import { OptionPickerModal, SelectTimeRangeModal } from "@/components/games/HubModals";
+import LocationMapPicker from "@/components/maps/LocationMapPicker";
+import { AddMemberByIdModal } from "@/components/squads/AddMemberById";
+import { InfoCardRow, ManageActionRow, ManageMemberAvatar, MemberListRow, PendingRequestRow } from "@/components/squads/SquadManageParts";
 import { useAppNavigate, useGoBack } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
-import { classifySportKind } from "@app/lib/genericSportStats";
-import { AddMemberByIdModal } from "@/components/squads/AddMemberById";
 import {
   SquadTeamTabBar,
   SquadTeamOverview,
@@ -46,74 +55,44 @@ import {
   type SquadTeamTab,
 } from "@/components/squads/SquadTeamTabs";
 
+type SkillLevel = Database["public"]["Enums"]["skill_level_type"];
+type Gender = Database["public"]["Enums"]["game_gender_type"];
+
 function skillLabel(skill: string | null): string {
   if (!skill) return "Any Level";
   return skill.charAt(0).toUpperCase() + skill.slice(1);
 }
-
-function MemberAvatar({ name, avatar, isOwner, isHost, onOpenMenu, onPressAvatar }: { name: string | null; avatar: string | null; isOwner: boolean; isHost?: boolean; onOpenMenu?: () => void; onPressAvatar?: () => void }) {
-  return (
-    <div className="flex w-16 flex-col items-center">
-      <div className="relative">
-        <button type="button" onClick={onPressAvatar} disabled={!onPressAvatar} aria-label={name ?? "Member"}>
-          <Avatar url={avatar} name={name} size={48} />
-        </button>
-        {onOpenMenu && (
-          <button
-            type="button"
-            onClick={onOpenMenu}
-            aria-label={`Manage ${name ?? "member"}`}
-            className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-surface shadow-[0_2px_3px_rgba(15,23,42,0.12)] hover:bg-gray-50"
-          >
-            <Ionicon name="ellipsis-vertical" size={11} color={colors.ink} />
-          </button>
-        )}
-      </div>
-      {isOwner ? (
-        <span className="mt-1 rounded-full bg-brand px-1.5 py-0.5 text-xs font-medium text-white">Captain</span>
-      ) : isHost ? (
-        <span className="mt-1 rounded-full bg-brand px-1.5 py-0.5 text-xs font-medium text-white">Host</span>
-      ) : null}
-      <span className="mt-1 w-full truncate text-center text-xs text-muted">{(name ?? "Member").split(" ")[0]}</span>
-    </div>
-  );
+const formatDateOnly = (iso: string) => new Date(iso).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" });
+const formatTime = (date: string, time: string) => new Date(`${date}T${time}+05:00`).toLocaleTimeString("en-PK", { hour: "numeric", minute: "2-digit", hour12: true });
+function todayIso() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-// The owner/host's "Block New Users" toggle glyph: a person with a small
-// ban badge (red while open, green once blocked).
-function BlockGlyph({ blocked }: { blocked: boolean }) {
-  const tone = blocked ? colors.primary : colors.danger;
-  return (
-    <span className="relative inline-block h-[13px] w-[13px]">
-      <Ionicon name="person" size={13} color={tone} />
-      <span className={`absolute -bottom-[3px] -right-[3px] flex h-[9px] w-[9px] items-center justify-center rounded-full border border-white ${blocked ? "bg-brand" : "bg-danger"}`}>
-        <Ionicon name="ban" size={6} color="white" />
-      </span>
-    </span>
-  );
-}
-
-// Port of SquadDetailScreen: hero (sport pill, Block/Unblock New Users,
-// Full, chat), invite banner, collapsible Group Details, About, members
-// (Captain/Host badges, manage menu, open slots), game invites and join
-// requests for the captain/hosts, Captained by, Delete / Leave, and the
-// non-member's Request to Join / Cancel Request bar.
+// Port of SquadDetailScreen (brandbook): a court-art hero with status chips,
+// the condensed name, location and the tab bar; HOME has the members / spots
+// stat cards, Invite, the info rows (level · open to, training time, ID),
+// About and the member list; MANAGE (captain/hosts) has the block toggle,
+// delete, game invites, join requests and member management. A 'team' squad
+// adds the Overview…Compare tabs.
 export default function SquadDetailPage() {
   const { squadId = "" } = useParams();
+  const initialTab = useSearchParams()[0].get("tab");
   const navigate = useAppNavigate();
   const goBack = useGoBack(paths.squads);
   const userId = useAuthStore((s) => s.session?.user.id);
   const myGender = useProfileStore((s) => s.profile?.gender);
   const [codeCopied, setCodeCopied] = useState(false);
-  const [modal, setModal] = useState<null | "join" | "invite" | "addById">(null);
-  const [teamTab, setTeamTab] = useState<SquadTeamTab>("detail");
-  const [detailsExpanded, setDetailsExpanded] = useState(false);
+  const [modal, setModal] = useState<null | "join" | "invite" | "addById" | "location" | "level" | "gender" | "time">(null);
+  const [teamTab, setTeamTab] = useState<SquadTeamTab>(initialTab === "manage" ? "manage" : "detail");
+  const [confirmingLocation, setConfirmingLocation] = useState(false);
 
   const { data: squad, isLoading, error } = useSquadDetail(squadId);
   const { data: chatUnreadCount } = useSquadChatUnreadCount(squad?.id, userId);
   const joinSquad = useJoinSquad();
   const leaveSquad = useLeaveSquad();
   const disbandSquad = useDisbandSquad();
+  const updateSquad = useUpdateSquad();
   const approveMember = useApproveMember(squadId);
   const rejectMember = useRejectMember(squadId);
   const removeMember = useRemoveMember(squadId);
@@ -137,7 +116,7 @@ export default function SquadDetailPage() {
   if (error || !squad) {
     return (
       <div className="flex flex-col items-center px-6 pt-32 text-center">
-        <p className="mb-2 text-base font-semibold text-ink">Squad not found</p>
+        <p className="mb-2 font-display text-[22px] font-black text-ink">Not found</p>
         <button type="button" onClick={goBack} className="font-medium text-primary hover:underline">
           Go back
         </button>
@@ -145,6 +124,8 @@ export default function SquadDetailPage() {
     );
   }
 
+  const screenLabel = squad.group_type === "team" ? "Team" : squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Squad";
+  const nounLower = screenLabel.toLowerCase();
   const activeMembers = squad.squad_members.filter((m) => m.status === "ACTIVE");
   const emptySlots = squad.max_players ? Math.max(0, squad.max_players - activeMembers.length) : 0;
   const isFull = !!squad.max_players && activeMembers.length >= squad.max_players;
@@ -153,19 +134,29 @@ export default function SquadDetailPage() {
   const myMemberRecord = userId ? squad.squad_members.find((m) => m.user_id === userId && m.status === "ACTIVE") : null;
   const isHost = myMemberRecord?.role === "host";
   const canManage = isOwner || isHost;
+  const effectiveTab: SquadTeamTab = teamTab === "manage" && !canManage ? "detail" : teamTab;
   const hasJoined = !!myMemberRecord;
   const hasRequested = !!userId && squad.squad_members.some((m) => m.user_id === userId && m.status === "PENDING");
   const isGenderRestricted = squad.gender !== "mixed" && (!myGender || myGender !== squad.gender) && !hasJoined && !hasRequested;
   const pendingRequests = squad.squad_members.filter((m) => m.status === "PENDING");
   const isBusy = joinSquad.isPending || leaveSquad.isPending || disbandSquad.isPending;
   const isApprovingOrRejecting = approveMember.isPending || rejectMember.isPending || removeMember.isPending;
-  const squadSkillColor = squad.skill_level ? SQUAD_SKILL_COLORS[squad.skill_level] : colors.muted;
-  const genderLabel = squad.gender === "male" ? "Male Only" : squad.gender === "female" ? "Female Only" : "Everyone";
-  const genderPillColor = squad.gender === "male" ? "#2563EB" : squad.gender === "female" ? "#EC4899" : colors.primary;
-  const sportIcon = squad.sports?.name ? getSportIcon(squad.sports.name) : null;
-  // A team-type squad gains the tab suite; other types render as before.
   const isTeamGroup = squad.group_type === "team";
   const teamSportKind = isTeamGroup ? classifySportKind(squad.sports?.name) : null;
+
+  const isTrainingCamp = squad.group_type === "training_camp";
+  const hasEnded = isTrainingCamp && hasSquadEnded(squad.start_date, squad.end_date, squad.end_time);
+  const timeNotSet = isTrainingCamp && squad.daily_hours == null;
+  const dateRange =
+    squad.start_date && squad.end_date && squad.end_date !== squad.start_date
+      ? `${formatDateOnly(squad.start_date)} – ${formatDateOnly(squad.end_date)}`
+      : squad.start_date
+        ? formatDateOnly(squad.start_date)
+        : null;
+  const timeLine = squad.start_date && squad.start_time && squad.end_time ? `${formatTime(squad.start_date, squad.start_time)} – ${formatTime(squad.start_date, squad.end_time)}` : null;
+  const squadSkillLabel = squad.skill_level ? skillLabel(squad.skill_level) : "Select Level";
+  const genderLabel = squad.gender === "male" ? "Male Only" : squad.gender === "female" ? "Female Only" : "Select Gender";
+
   const err = (fallback: string) => (e: unknown) => Alert.alert("Error", getFriendlyErrorMessage(e, fallback));
   const confirm = (title: string, message: string, cancel: string, ok: string, run: () => void, destructive = true) =>
     Alert.alert(title, message, [
@@ -173,23 +164,59 @@ export default function SquadDetailPage() {
       { text: ok, style: destructive ? "destructive" : "default", onPress: run },
     ]);
 
+  const buildUpdateBase = () => ({
+    squadId: squad.id,
+    name: squad.name,
+    skillLevel: squad.skill_level,
+    location: squad.location ?? "",
+    description: squad.description ?? "",
+    gender: squad.gender,
+  });
+  const confirmMapLocation = async (lat: number, lng: number) => {
+    setConfirmingLocation(true);
+    try {
+      const label = await reverseGeocodeViaNominatim(lat, lng);
+      updateSquad.mutate({ ...buildUpdateBase(), location: label });
+      setModal(null);
+    } catch (e) {
+      Alert.alert("Error", getFriendlyErrorMessage(e, "Could not look up an address for this location."));
+    } finally {
+      setConfirmingLocation(false);
+    }
+  };
+  const saveLevel = (level: SkillLevel) => {
+    updateSquad.mutate({ ...buildUpdateBase(), skillLevel: level });
+    setModal(null);
+  };
+  const saveGender = (gender: Gender) => {
+    updateSquad.mutate({ ...buildUpdateBase(), gender });
+    setModal(null);
+  };
+  const saveTime = (startTime: string, endTime: string) => {
+    const baseDate = squad.start_date ?? todayIso();
+    const dailyHours = diffHours(startTime, endTime);
+    const dayEnd = addMinutesWithOverflow(startTime, dailyHours * 60);
+    const isMultiDay = !!squad.end_date && squad.end_date !== baseDate;
+    const endDateValue = isMultiDay ? squad.end_date : dayEnd.daysOverflow > 0 ? addDays(baseDate, dayEnd.daysOverflow) : null;
+    updateSquad.mutate({ ...buildUpdateBase(), startDate: baseDate, startTime: `${startTime}:00`, endTime: `${endTime}:00`, endDate: endDateValue, dailyHours }, { onError: err("Could not save the time.") });
+    setModal(null);
+  };
+
   const toggleJoinBlocked = () => {
     const next = !squad.join_requests_blocked;
     confirm(
       next ? "Block New Join Requests?" : "Unblock New Join Requests?",
-      next ? "No one will be able to request to join this squad until you unblock it." : "Players will be able to request to join this squad again.",
+      next ? `No one will be able to request to join this ${nounLower} until you unblock it.` : `Players will be able to request to join this ${nounLower} again.`,
       "Cancel",
       next ? "Block" : "Unblock",
       () => setJoinBlocked.mutate({ squadId: squad.id, blocked: next }, { onError: err("Could not update this setting. Try again.") }),
       next
     );
   };
-
   const remove = (id: string, name: string | null) =>
     confirm("Remove Member", `Remove ${name ?? "this member"} from the squad? They won't be able to rejoin without sending a new request.`, "Cancel", "Remove", () =>
       removeMember.mutate(id, { onError: err("Could not remove member.") })
     );
-
   const manageHost = (id: string, name: string | null, currentlyHost: boolean) => {
     const label = name ?? "this member";
     confirm(
@@ -201,14 +228,16 @@ export default function SquadDetailPage() {
       currentlyHost
     );
   };
-
   const openMemberMenu = (id: string, name: string | null, currentlyHost: boolean) =>
     Alert.alert(name ?? "Member", undefined, [
       { text: "Cancel", style: "cancel" },
       { text: currentlyHost ? "Remove as Host" : "Make Squad Host", onPress: () => manageHost(id, name, currentlyHost) },
       { text: "Remove Member", style: "destructive", onPress: () => remove(id, name) },
     ]);
-
+  const disband = () =>
+    confirm(`Disband ${screenLabel}`, `This will permanently disband the ${nounLower} for everyone. This cannot be undone.`, "Keep", "Disband", () =>
+      disbandSquad.mutate(squad.id, { onSuccess: goBack, onError: err("Could not disband.") })
+    );
   const copyCode = async () => {
     try {
       await navigator.clipboard.writeText(squad.squad_code);
@@ -219,354 +248,310 @@ export default function SquadDetailPage() {
     }
   };
 
+  const heroChips = [
+    hasEnded ? { label: "Ended", bg: "#5E5E73" } : isClosedToJoins ? { label: "Full", bg: "#B45309" } : { label: "Open", bg: "#15803D" },
+    { label: [screenLabel, squad.sports?.name, squad.training_camp_type].filter(Boolean).join(" · "), bg: "rgba(11,11,20,0.7)", outline: true },
+  ];
+
   return (
     <div className="mx-auto max-w-5xl lg:px-8 lg:pt-6">
-      <div className="relative">
-        <header className="relative overflow-hidden bg-brand px-4 pb-7 pt-[calc(env(safe-area-inset-top)+10px)] lg:rounded-t-[28px] lg:px-10 lg:pb-12 lg:pt-8">
-          {sportIcon && <MCIcon name={sportIcon.icon} size={84} color="white" className="pointer-events-none absolute -bottom-2.5 -right-3.5 opacity-[0.14]" style={{ transform: "rotate(-10deg)" }} />}
-          <div className="flex items-center">
-            <button type="button" onClick={goBack} aria-label="Back" className="mr-3 flex h-[38px] w-[38px] items-center justify-center rounded-full border border-white/30 bg-white/[0.16] hover:bg-white/25">
-              <Ionicon name="arrow-back" size={20} color="white" />
+      <header className="relative overflow-hidden rounded-b-[26px] bg-obsidian lg:rounded-hero">
+        <BrandCourtArt sport={squad.sports?.name} />
+        <div aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,11,20,0.3) 0%, rgba(11,11,20,0.45) 40%, rgba(11,11,20,0.94) 100%)" }} />
+        <div className="relative px-4 pt-[calc(env(safe-area-inset-top)+10px)] lg:px-8 lg:pt-6">
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={goBack} aria-label="Back" className="flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-white/[0.12] bg-[rgba(11,11,20,0.55)] backdrop-blur-sm transition hover:bg-[rgba(11,11,20,0.75)]">
+              <Ionicon name="chevron-back" size={20} color="#F4F3F0" />
             </button>
-            <h1 className="min-w-0 flex-1 truncate text-[19px] font-extrabold text-white sm:text-2xl lg:text-[32px] lg:tracking-tight">{squad.name}</h1>
+            <span className="flex-1" />
             {(isOwner || hasJoined) && (
               <button
                 type="button"
-                aria-label="Open squad chat"
+                aria-label="Open chat"
                 onClick={() => navigate(paths.squadChat(squad.id), { state: { squadName: squad.name } })}
-                className="ml-3 flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-surface shadow-card"
+                className="flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-white/[0.12] bg-[rgba(11,11,20,0.55)] backdrop-blur-sm transition hover:bg-[rgba(11,11,20,0.75)]"
               >
-                <ChatIcon size={23} unreadCount={chatUnreadCount} />
+                <ChatIcon size={20} unreadCount={chatUnreadCount} />
               </button>
             )}
           </div>
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            {sportIcon && squad.sports?.name && (
-              <span className="flex items-center gap-[5px] rounded-full bg-surface px-2.5 py-[5px] text-xs font-bold" style={{ color: sportIcon.fg }}>
-                <MCIcon name={sportIcon.icon} size={13} color={sportIcon.fg} />
-                {squad.sports.name}
-              </span>
-            )}
-            {canManage && (
-              <button
-                type="button"
-                onClick={toggleJoinBlocked}
-                disabled={setJoinBlocked.isPending}
-                className="flex items-center gap-[5px] rounded-full bg-surface px-2.5 py-[5px] text-xs font-bold hover:bg-gray-50"
-                style={{ color: squad.join_requests_blocked ? colors.primary : colors.danger }}
-              >
-                {setJoinBlocked.isPending ? (
-                  <Spinner size={14} color={squad.join_requests_blocked ? colors.primary : colors.danger} />
-                ) : (
-                  <>
-                    <BlockGlyph blocked={squad.join_requests_blocked} />
-                    {squad.join_requests_blocked ? "Unblock New Users" : "Block New Users"}
-                  </>
-                )}
-              </button>
-            )}
-            {isClosedToJoins && <span className="rounded-lg bg-surface px-2 py-1 text-xs font-semibold text-orange-600">Full</span>}
-          </div>
-        </header>
-        <WaveDivider color={colors.background} height={22} />
-      </div>
-
-      {isTeamGroup && <SquadTeamTabBar value={teamTab} onChange={setTeamTab} showStatistics={teamSportKind === "cricket"} />}
-
-      {isTeamGroup && teamTab !== "detail" && (
-        <div className="px-5 pb-12 lg:px-0">
-          {teamTab === "overview" && <SquadTeamOverview squad={squad} />}
-          {teamTab === "players" && <SquadTeamPlayers squad={squad} isCricket={teamSportKind === "cricket"} />}
-          {teamTab === "matches" && <SquadTeamMatches squad={squad} />}
-          {teamTab === "tournaments" && <SquadTeamTournaments squad={squad} />}
-          {teamTab === "statistics" && teamSportKind === "cricket" && <SquadTeamStatistics squad={squad} />}
-          {teamTab === "compare" && <SquadTeamCompare squad={squad} />}
-        </div>
-      )}
-
-      {(!isTeamGroup || teamTab === "detail") && (
-      <>
-      <div className={hasJoined ? "pb-10" : "pb-4"}>
-        {mySquadInvite && !isDismissed(mySquadInvite.id) && (
-          <InviteBanner
-            text={`${mySquadInvite.profiles?.full_name ?? "The owner"} invited you to this squad`}
-            sub="Accept to join instantly — no approval needed."
-            onDismiss={() => dismiss(mySquadInvite.id)}
-            busy={declineInvite.isPending || acceptInvite.isPending}
-            accepting={acceptInvite.isPending}
-            onAccept={() => acceptInvite.mutate(mySquadInvite.id, { onError: err("Could not accept invite.") })}
-            onDecline={() => confirm("Decline Invite", `Decline the invite to "${squad.name}"?`, "Cancel", "Decline", () => declineInvite.mutate(mySquadInvite.id, { onError: err("Could not decline invite.") }))}
-          />
-        )}
-
-        <div className="mt-5 grid gap-6 px-3.5 lg:grid-cols-2 lg:px-0">
-          <div className="self-start rounded-2xl bg-surface px-4 shadow-card">
-            <button type="button" onClick={() => setDetailsExpanded((v) => !v)} aria-expanded={detailsExpanded} className="flex w-full items-center gap-3 py-4 text-left">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-light">
-                <Ionicon name="document-text-outline" size={19} color={colors.primaryDark} />
-              </span>
-              <span className="flex-1">
-                <span className="flex items-center gap-1.5 text-base font-bold text-ink">
-                  Squad Details
-                  <BlinkingEyeIcon size={16} />
+          <div className="mt-11 lg:mt-20">
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {heroChips.map((c) => (
+                <span key={c.label} className={`flex h-5 items-center rounded-tag px-[7px] font-display text-[12px] font-extrabold uppercase tracking-[0.09em] text-white ${c.outline ? "border border-white/25" : ""}`} style={{ backgroundColor: c.bg }}>
+                  {c.label}
                 </span>
-                <span className="mt-0.5 block text-xs text-muted">View complete squad information</span>
-              </span>
-              <Ionicon name={detailsExpanded ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
-            </button>
-            {detailsExpanded && (
-              <div className="border-t border-border pb-1">
-                {(isOwner || hasJoined) && (
-                  <InfoRow
-                    icon="pricetag-outline"
-                    label="Squad ID"
-                    value={squad.squad_code}
-                    action={
-                      <button type="button" onClick={copyCode} className={`flex items-center gap-1 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-medium ${codeCopied ? "text-primary" : "text-muted"}`}>
-                        <Ionicon name={codeCopied ? "checkmark" : "copy-outline"} size={14} color={codeCopied ? colors.primary : colors.muted} />
-                        {codeCopied ? "Copied" : "Copy"}
-                      </button>
+              ))}
+            </div>
+            <h1 className="line-clamp-2 pt-1 font-display text-[36px] font-black uppercase leading-[0.95] text-white lg:text-[48px]">{squad.name}</h1>
+            {(squad.location || canManage) && (
+              <button type="button" disabled={!canManage} onClick={() => setModal("location")} className="mt-1.5 flex max-w-full items-center gap-[5px] text-left enabled:hover:underline">
+                <Ionicon name="location-outline" size={12} color="rgba(255,255,255,0.7)" />
+                <span className="truncate text-[11.5px]" style={{ color: squad.location ? "rgba(255,255,255,0.7)" : "#FF7A45" }}>
+                  {squad.location || "Set Location"}
+                </span>
+              </button>
+            )}
+          </div>
+          <SquadTeamTabBar value={effectiveTab} onChange={setTeamTab} showStatistics={teamSportKind === "cricket"} showManage={canManage} fullTeamTabs={isTeamGroup} />
+        </div>
+      </header>
+
+      {effectiveTab === "detail" && (
+        <>
+          <div className={hasJoined ? "pb-10" : "pb-4"}>
+            {mySquadInvite && !isDismissed(mySquadInvite.id) && (
+              <InviteBanner
+                text={`${mySquadInvite.profiles?.full_name ?? "The owner"} invited you to this squad`}
+                sub="Accept to join instantly — no approval needed."
+                onDismiss={() => dismiss(mySquadInvite.id)}
+                busy={declineInvite.isPending || acceptInvite.isPending}
+                accepting={acceptInvite.isPending}
+                onAccept={() => acceptInvite.mutate(mySquadInvite.id, { onError: err("Could not accept invite.") })}
+                onDecline={() => confirm("Decline Invite", `Decline the invite to "${squad.name}"?`, "Cancel", "Decline", () => declineInvite.mutate(mySquadInvite.id, { onError: err("Could not decline invite.") }))}
+              />
+            )}
+
+            <div className="grid gap-6 px-3.5 pt-5 lg:grid-cols-2 lg:px-0">
+              <div>
+                <div className="flex gap-2.5">
+                  <div className="flex-1 rounded-[18px] border border-border bg-surface p-3 shadow-card">
+                    <p className="font-display text-[28px] font-black leading-none text-ink">
+                      {activeMembers.length}
+                      {squad.max_players ? <span className="font-sans text-[11px] font-normal not-italic text-muted">/{squad.max_players}</span> : null}
+                    </p>
+                    <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted">Members</p>
+                  </div>
+                  {!!squad.max_players && (
+                    <div className="flex-1 rounded-[18px] border border-border bg-surface p-3 shadow-card">
+                      <p className="font-display text-[28px] font-black leading-none" style={{ color: emptySlots > 0 ? colors.primaryDark : colors.muted }}>
+                        {emptySlots}
+                      </p>
+                      <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted">Spots Left</p>
+                    </div>
+                  )}
+                </div>
+
+                {(isOwner || hasJoined) && !hasEnded && <BrandButton label="Invite" kind="out" icon="person-add-outline" onClick={() => setModal("invite")} className="mt-3" />}
+
+                <div className="mt-3 overflow-hidden rounded-[18px] border border-border bg-surface shadow-card">
+                  <InfoCardRow
+                    first
+                    icon="flash"
+                    title="Skill Level · Open To"
+                    sub={`${squadSkillLabel} · ${genderLabel}`}
+                    onClick={canManage ? () => setModal("level") : undefined}
+                    right={
+                      canManage ? (
+                        <button type="button" onClick={() => setModal("gender")} aria-label="Set who it's open to">
+                          <BrandPill label="Open To" kind="soft" />
+                        </button>
+                      ) : null
                     }
                   />
+                  {isTrainingCamp && (!timeNotSet || canManage) && (
+                    <InfoCardRow icon="calendar-outline" title="Training time" sub={timeNotSet ? "Select Time" : (timeLine ?? "")} subColor={timeNotSet ? colors.primaryDark : undefined} onClick={canManage ? () => setModal("time") : undefined} />
+                  )}
+                  {(isOwner || hasJoined) && (
+                    <InfoCardRow
+                      icon="copy-outline"
+                      title={`${screenLabel} ID`}
+                      sub={squad.squad_code}
+                      right={
+                        <button type="button" onClick={copyCode} aria-label={`Copy ${nounLower} ID`}>
+                          <BrandPill label={codeCopied ? "Copied" : "Copy"} kind="soft" />
+                        </button>
+                      }
+                    />
+                  )}
+                </div>
+                {!!dateRange && <p className="mt-2 text-[11.5px] text-muted">{dateRange}</p>}
+
+                {!!squad.description && (
+                  <div className="mt-6 rounded-[18px] border border-border bg-surface p-3.5 shadow-card">
+                    <p className="text-[17px] font-black text-ink">About this {nounLower}</p>
+                    <p className="mt-1.5 whitespace-pre-line text-[13px] leading-[19px] text-ink">{squad.description}</p>
+                  </div>
                 )}
-                {squad.sports && <InfoRow icon="football-outline" label="Sport" value={squad.sports.name} />}
-                <InfoRow icon="speedometer-outline" label="Skill Level" value={skillLabel(squad.skill_level)} pillColor={squadSkillColor} />
-                <InfoRow icon="location-outline" label="Location" value={squad.location ?? "Not set"} />
-                <InfoRow icon="people-outline" label="Open To" value={genderLabel} pillColor={genderPillColor} divider={false} />
               </div>
-            )}
-          </div>
 
-          {!!squad.description && (
-            <div className="flex items-center gap-3 self-start rounded-2xl bg-surface p-4 shadow-card">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-light">
-                <Ionicon name="megaphone-outline" size={19} color={colors.primaryDark} />
-              </span>
-              <div className="flex-1">
-                <p className="mb-1 text-base font-bold text-ink">About this squad</p>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-muted">{squad.description}</p>
-              </div>
+              <section>
+                <div className="mb-3 flex items-center gap-[7px]">
+                  <Ionicon name="people" size={17} color={colors.primaryDark} />
+                  <h2 className="flex-1 text-[18.5px] font-black text-ink">
+                    Members · {activeMembers.length}
+                    {squad.max_players ? `/${squad.max_players}` : ""}
+                  </h2>
+                  {!!squad.max_players && (emptySlots > 0 ? <BrandPill label={`${emptySlots} spot${emptySlots !== 1 ? "s" : ""} left`} kind="soft" /> : <BrandPill label="Full" kind="mute" />)}
+                </div>
+                <div className="overflow-hidden rounded-[18px] border border-border bg-surface shadow-card">
+                  {activeMembers.map((m, i) => {
+                    const isCap = m.user_id === squad.squad_owner_id;
+                    const isHostRole = m.role === "host";
+                    return (
+                      <MemberListRow
+                        key={m.id}
+                        first={i === 0}
+                        name={m.profiles?.full_name ?? "Member"}
+                        avatar={m.profiles?.avatar ?? null}
+                        role={isCap ? "Captain" : isHostRole ? "Host" : "Member"}
+                        pill={isCap ? <BrandPill label="Captain" kind="soft" /> : isHostRole ? <BrandPill label="Host" kind="line" /> : null}
+                        onPress={() => navigate(paths.player(m.user_id))}
+                      />
+                    );
+                  })}
+                </div>
+
+                {hasJoined && !isOwner && (
+                  <div className="mt-6">
+                    {leaveSquad.isPending ? (
+                      <div className="flex justify-center">
+                        <Spinner />
+                      </div>
+                    ) : (
+                      <BrandButton
+                        label={`Leave ${screenLabel}`}
+                        kind="dan"
+                        onClick={() => userId && confirm(`Leave ${screenLabel}`, "Are you sure you want to leave?", "Stay", "Leave", () => leaveSquad.mutate({ squadId: squad.id, userId }, { onError: err("Could not leave. Try again.") }))}
+                      />
+                    )}
+                  </div>
+                )}
+              </section>
             </div>
-          )}
-        </div>
-
-        <section className="mt-6 px-3.5 lg:px-0">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-ink">
-              Members ({activeMembers.length}
-              {squad.max_players ? `/${squad.max_players}` : ""})
-            </h2>
-            {!!squad.max_players &&
-              (emptySlots > 0 ? (
-                <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-primary">
-                  {emptySlots} spot{emptySlots !== 1 ? "s" : ""} left
-                </span>
-              ) : (
-                <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-600">Full</span>
-              ))}
           </div>
-          {(canManage || isOwner || hasJoined) && (
-            <div className="mb-3 flex items-center justify-end gap-2">
-              {canManage && (
+
+          {!hasJoined && (
+            <StickyActionBar>
+              {isBusy ? (
+                <div className="flex justify-center py-2">
+                  <Spinner />
+                </div>
+              ) : hasRequested ? (
+                <div className="flex flex-col gap-2">
+                  <BrandButton label="Request Sent — Awaiting Captain Approval" kind="soft" disabled />
+                  <BrandButton
+                    label="Cancel Request"
+                    kind="dan"
+                    onClick={() =>
+                      userId &&
+                      confirm("Cancel Request", `Withdraw your request to join this ${nounLower}?`, "Keep Request", "Withdraw", () =>
+                        leaveSquad.mutate({ squadId: squad.id, userId }, { onError: err("Could not withdraw. Try again.") })
+                      )
+                    }
+                  />
+                </div>
+              ) : hasEnded ? (
+                <BrandButton label={`This ${screenLabel} Has Ended`} kind="mute" disabled />
+              ) : isClosedToJoins ? (
+                <BrandButton label={`${screenLabel} is Full`} kind="mute" disabled />
+              ) : isGenderRestricted ? (
+                <p className="rounded-xl bg-surface-raised px-6 py-4 text-center font-semibold text-muted">
+                  This {nounLower} is open to {squad.gender === "male" ? "male" : "female"} players only, so you can't request to join.
+                </p>
+              ) : (
+                <BrandButton label="Request to Join" kind="soft" onClick={() => userId && setModal("join")} />
+              )}
+            </StickyActionBar>
+          )}
+        </>
+      )}
+
+      {effectiveTab === "manage" && canManage && (
+        <div className="flex flex-col gap-4 px-4 pb-10 pt-4 lg:px-0">
+          <ManageActionRow
+            icon="person-remove-outline"
+            title="Block New Join Requests"
+            subtitle="Prevent new users from requesting to join"
+            right={setJoinBlocked.isPending ? <Spinner size={18} color={colors.danger} /> : <Switch checked={squad.join_requests_blocked} onChange={toggleJoinBlocked} label="Block new join requests" />}
+          />
+          {disbandSquad.isPending ? (
+            <div className="flex justify-center">
+              <Spinner />
+            </div>
+          ) : (
+            <ManageActionRow icon="trash-outline" title={`Delete This ${screenLabel}`} subtitle={`Permanently delete this ${nounLower}`} onPress={disband} right={<Ionicon name="chevron-forward" size={18} color={colors.muted} />} />
+          )}
+
+          {(gameInvites?.length ?? 0) > 0 && (
+            <section>
+              <h2 className="mb-1 text-sm font-semibold text-ink">Game Invites ({gameInvites!.length})</h2>
+              <p className="mb-2 text-xs text-muted">A host invited your {nounLower} to join their game or tournament.</p>
+              {gameInvites!.map((invite) => (
+                <div key={invite.id} className="mb-2 flex items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-ink">{invite.games?.title ?? "Game"}</p>
+                    <p className="mt-0.5 text-xs text-muted">{invite.games?.game_type === "TOURNAMENT" ? "Tournament" : "Game"}</p>
+                  </div>
+                  <BrandButton small kind="mute" label="Decline" disabled={respondToGameInvite.isPending} onClick={() => respondToGameInvite.mutate({ inviteId: invite.id, accept: false }, { onError: err("Could not respond to invite.") })} className="!w-auto" />
+                  <BrandButton small label="Accept" disabled={respondToGameInvite.isPending} onClick={() => respondToGameInvite.mutate({ inviteId: invite.id, accept: true }, { onError: err("Could not respond to invite.") })} className="!w-auto" />
+                </div>
+              ))}
+            </section>
+          )}
+
+          {pendingRequests.length > 0 && (
+            <section>
+              <h2 className="mb-1 text-sm font-semibold text-ink">Join Requests ({pendingRequests.length})</h2>
+              <p className="mb-2 text-xs text-muted">Approve members before they're added to the {nounLower}.</p>
+              {pendingRequests.map((m) => {
+                const name = m.profiles?.full_name ?? null;
+                return (
+                  <PendingRequestRow
+                    key={m.id}
+                    name={name}
+                    avatar={m.profiles?.avatar ?? null}
+                    detail={`${skillLabel(m.skill_level ?? m.profiles?.skill_level ?? null)} · ${m.location ?? m.profiles?.city ?? "Location not set"}`}
+                    disabled={isApprovingOrRejecting || isFull}
+                    onApprove={() => approveMember.mutate(m.id, { onError: err(`Could not approve ${name ?? "member"}.`) })}
+                    onReject={() => confirm("Reject Request", `Reject ${name ?? "this player"}'s request to join?`, "Cancel", "Reject", () => rejectMember.mutate(m.id, { onError: err("Could not reject request.") }))}
+                    onPressAvatar={() => navigate(paths.player(m.user_id))}
+                  />
+                );
+              })}
+              {isFull && <p className="mt-2 text-xs text-orange-600">{screenLabel} is full — reject remaining requests or remove a member to approve more.</p>}
+            </section>
+          )}
+
+          <section>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-ink">Manage Members</h2>
+              {!hasEnded && (
                 <button type="button" onClick={() => setModal("addById")} className="flex items-center gap-[5px] rounded-full border border-primary px-3 py-[9px] text-xs font-bold text-primary hover:bg-primary-light">
                   <Ionicon name="key-outline" size={14} color={colors.primary} />
                   Add by ID
                 </button>
               )}
-              {(isOwner || hasJoined) && (
-                <button type="button" onClick={() => setModal("invite")} className="press flex items-center gap-1.5 rounded-full bg-brand px-4 py-2.5 text-sm font-bold text-white shadow-cta">
-                  <Ionicon name="person-add-outline" size={16} color="white" />
-                  Invite Players
-                </button>
-              )}
             </div>
-          )}
-          <div className="flex flex-wrap gap-3">
-            {activeMembers.map((m) => {
-              const rowIsOwner = m.user_id === squad.squad_owner_id;
-              const name = m.profiles?.full_name ?? null;
-              return (
-                <MemberAvatar
-                  key={m.id}
-                  name={name}
-                  avatar={m.profiles?.avatar ?? null}
-                  isOwner={rowIsOwner}
-                  isHost={m.role === "host"}
-                  onOpenMenu={canManage && !rowIsOwner && !isApprovingOrRejecting ? () => openMemberMenu(m.id, name, m.role === "host") : undefined}
-                  onPressAvatar={() => navigate(paths.player(m.user_id))}
-                />
-              );
-            })}
-            {Array.from({ length: Math.min(emptySlots, 8) }).map((_, i) => (
-              <div key={`e${i}`} className="flex w-16 flex-col items-center">
-                <span className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-dashed border-border">
-                  <Ionicon name="add" size={20} color={colors.border} />
-                </span>
-                <span className="mt-1 text-xs text-border">Open</span>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {canManage && (gameInvites?.length ?? 0) > 0 && (
-          <section className="mt-6 px-3.5 lg:px-0">
-            <h2 className="mb-1 text-sm font-semibold text-ink">Game Invites ({gameInvites!.length})</h2>
-            <p className="mb-2 text-xs text-muted">A host invited your squad to join their game or tournament.</p>
-            {gameInvites!.map((invite) => (
-              <div key={invite.id} className="mb-2 flex items-center gap-2.5 rounded-xl border border-border px-3 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-ink">{invite.games?.title ?? "Game"}</p>
-                  <p className="mt-0.5 text-xs text-muted">{invite.games?.game_type === "TOURNAMENT" ? "Tournament" : "Game"}</p>
-                </div>
-                <button
-                  type="button"
-                  disabled={respondToGameInvite.isPending}
-                  onClick={() => respondToGameInvite.mutate({ inviteId: invite.id, accept: false }, { onError: err("Could not respond to invite.") })}
-                  className="rounded-lg bg-gray-100 px-3 py-2 text-xs font-semibold text-muted hover:bg-gray-200"
-                >
-                  Decline
-                </button>
-                <button
-                  type="button"
-                  disabled={respondToGameInvite.isPending}
-                  onClick={() => respondToGameInvite.mutate({ inviteId: invite.id, accept: true }, { onError: err("Could not respond to invite.") })}
-                  className="rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white shadow-cta"
-                >
-                  Accept
-                </button>
-              </div>
-            ))}
+            <div className="flex flex-wrap gap-3">
+              {activeMembers.map((m) => {
+                const rowIsOwner = m.user_id === squad.squad_owner_id;
+                const name = m.profiles?.full_name ?? null;
+                return (
+                  <ManageMemberAvatar
+                    key={m.id}
+                    name={name}
+                    avatar={m.profiles?.avatar ?? null}
+                    badge={rowIsOwner ? "Captain" : m.role === "host" ? "Host" : null}
+                    onOpenMenu={!rowIsOwner && !isApprovingOrRejecting ? () => openMemberMenu(m.id, name, m.role === "host") : undefined}
+                    onPressAvatar={() => navigate(paths.player(m.user_id))}
+                  />
+                );
+              })}
+            </div>
           </section>
-        )}
-
-        {canManage && pendingRequests.length > 0 && (
-          <section className="mt-6 px-3.5 lg:px-0">
-            <h2 className="mb-1 text-sm font-semibold text-ink">Join Requests ({pendingRequests.length})</h2>
-            <p className="mb-2 text-xs text-muted">Approve members before they're added to the squad.</p>
-            {pendingRequests.map((m) => {
-              const name = m.profiles?.full_name ?? null;
-              const disabled = isApprovingOrRejecting || isFull;
-              return (
-                <div key={m.id} className="flex items-center gap-3 border-b border-border py-3">
-                  <button type="button" onClick={() => navigate(paths.player(m.user_id))} aria-label={name ?? "Player"}>
-                    <Avatar url={m.profiles?.avatar} name={name} size={40} />
-                  </button>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-ink">{name ?? "Player"}</p>
-                    <p className="mt-0.5 truncate text-xs text-muted">
-                      {skillLabel(m.skill_level ?? m.profiles?.skill_level ?? null)} · {m.location ?? m.profiles?.city ?? "Location not set"}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => confirm("Reject Request", `Reject ${name ?? "this player"}'s request to join?`, "Cancel", "Reject", () => rejectMember.mutate(m.id, { onError: err("Could not reject request.") }))}
-                    className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-muted hover:bg-gray-50 disabled:opacity-50"
-                  >
-                    Reject
-                  </button>
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => approveMember.mutate(m.id, { onError: err(`Could not approve ${name ?? "member"}.`) })}
-                    className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
-                  >
-                    Approve
-                  </button>
-                </div>
-              );
-            })}
-            {isFull && <p className="mt-2 text-xs text-orange-600">Squad is full — reject remaining requests or remove a member to approve more.</p>}
-          </section>
-        )}
-
-        <div className="mt-6 flex items-center gap-3 px-3.5 lg:px-0">
-          <button type="button" onClick={() => squad.profiles?.id && navigate(paths.player(squad.profiles.id))} disabled={!squad.profiles?.id} aria-label={squad.profiles?.full_name ?? "Captain"}>
-            <Avatar url={squad.profiles?.avatar} name={squad.profiles?.full_name} size={40} />
-          </button>
-          <div>
-            <p className="text-xs text-muted">Captained by</p>
-            <p className="text-sm font-semibold text-ink">{squad.profiles?.full_name ?? "Unknown"}</p>
-          </div>
         </div>
-
-        {(canManage || (hasJoined && !isOwner)) && (
-          <div className="mt-4 flex flex-col gap-2 px-3.5 lg:max-w-md lg:px-0">
-            {canManage &&
-              (disbandSquad.isPending ? (
-                <div className="flex justify-center">
-                  <Spinner />
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() =>
-                    confirm("Disband Squad", "This will permanently disband the squad for everyone. This cannot be undone.", "Keep", "Disband", () =>
-                      disbandSquad.mutate(squad.id, { onSuccess: goBack, onError: err("Could not disband.") })
-                    )
-                  }
-                  className="w-full rounded-xl border border-danger py-4 font-semibold text-danger hover:bg-red-50"
-                >
-                  Delete This Squad
-                </button>
-              ))}
-            {hasJoined &&
-              !isOwner &&
-              (leaveSquad.isPending ? (
-                <div className="flex justify-center">
-                  <Spinner />
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() =>
-                    userId && confirm("Leave Squad", "Are you sure you want to leave?", "Stay", "Leave", () => leaveSquad.mutate({ squadId: squad.id, userId }, { onError: err("Could not leave. Try again.") }))
-                  }
-                  className="w-full rounded-xl border border-danger py-4 font-semibold text-danger hover:bg-red-50"
-                >
-                  Leave Squad
-                </button>
-              ))}
-          </div>
-        )}
-      </div>
-
-      {!hasJoined && (
-        <StickyActionBar>
-          {isBusy ? (
-            <div className="flex justify-center py-2">
-              <Spinner />
-            </div>
-          ) : hasRequested ? (
-            <div className="flex flex-col gap-2">
-              <p className="rounded-xl bg-orange-50 py-3 text-center font-semibold text-orange-600">Request Sent — Awaiting Captain Approval</p>
-              <button
-                type="button"
-                onClick={() =>
-                  userId &&
-                  confirm("Cancel Request", "Withdraw your request to join this squad?", "Keep Request", "Withdraw", () =>
-                    leaveSquad.mutate({ squadId: squad.id, userId }, { onError: err("Could not withdraw. Try again.") })
-                  )
-                }
-                className="w-full rounded-xl border border-danger py-3 font-semibold text-danger hover:bg-red-50"
-              >
-                Cancel Request
-              </button>
-            </div>
-          ) : isClosedToJoins ? (
-            <p className="rounded-xl bg-gray-100 py-4 text-center font-semibold text-muted">Squad is Full</p>
-          ) : isGenderRestricted ? (
-            <p className="rounded-xl bg-gray-100 px-6 py-4 text-center font-semibold text-muted">
-              This squad is open to {squad.gender === "male" ? "male" : "female"} players only, so you can't request to join.
-            </p>
-          ) : (
-            <button type="button" onClick={() => userId && setModal("join")} className="press w-full rounded-xl bg-brand py-4 text-base font-semibold text-white shadow-cta">
-              Request to Join
-            </button>
-          )}
-        </StickyActionBar>
       )}
-      </>
+
+      {isTeamGroup && effectiveTab !== "detail" && effectiveTab !== "manage" && (
+        <div className="px-5 pb-12 pt-5 lg:px-0">
+          {effectiveTab === "overview" && <SquadTeamOverview squad={squad} />}
+          {effectiveTab === "players" && <SquadTeamPlayers squad={squad} isCricket={teamSportKind === "cricket"} />}
+          {effectiveTab === "matches" && <SquadTeamMatches squad={squad} />}
+          {effectiveTab === "tournaments" && <SquadTeamTournaments squad={squad} />}
+          {effectiveTab === "statistics" && teamSportKind === "cricket" && <SquadTeamStatistics squad={squad} />}
+          {effectiveTab === "compare" && <SquadTeamCompare squad={squad} />}
+        </div>
       )}
 
       <JoinRequestModal
@@ -584,7 +569,7 @@ export default function SquadDetailPage() {
         onClose={() => setModal(null)}
         squadId={squad.id}
         excludeUserIds={[squad.squad_owner_id, ...squad.squad_members.map((m) => m.user_id)]}
-        disabledReason={isFull ? "This squad is full." : undefined}
+        disabledReason={isFull ? `This ${nounLower} is full.` : undefined}
       />
       <InviteUsersModal
         open={modal === "invite"}
@@ -596,6 +581,48 @@ export default function SquadDetailPage() {
           await createInvite.mutateAsync({ invitedUserId: user.id, invitedBy: userId });
         }}
       />
+      {canManage && (
+        <>
+          <Modal open={modal === "location"} onClose={() => setModal(null)} title="Set Location" maxWidth={420}>
+            <LocationMapPicker onConfirm={confirmMapLocation} confirming={confirmingLocation} selectedLabel={squad.location} />
+          </Modal>
+          <OptionPickerModal<SkillLevel>
+            open={modal === "level"}
+            onClose={() => setModal(null)}
+            title="Select Level"
+            options={[
+              { label: "Beginner", value: "beginner" },
+              { label: "Intermediate", value: "intermediate" },
+              { label: "Expert", value: "expert" },
+            ]}
+            value={squad.skill_level}
+            onChange={saveLevel}
+          />
+          <OptionPickerModal<Gender>
+            open={modal === "gender"}
+            onClose={() => setModal(null)}
+            title="Select Gender"
+            options={[
+              { label: "Everyone", value: "mixed" },
+              { label: "Male Only", value: "male" },
+              { label: "Female Only", value: "female" },
+            ]}
+            value={squad.gender}
+            onChange={saveGender}
+          />
+          {isTrainingCamp && (
+            <SelectTimeRangeModal
+              open={modal === "time"}
+              onClose={() => setModal(null)}
+              initialStartTime={squad.start_time ?? "09:00"}
+              initialEndTime={squad.end_time ?? "11:00"}
+              description="Set your training start time and end time."
+              submitting={updateSquad.isPending}
+              onConfirm={saveTime}
+            />
+          )}
+        </>
+      )}
     </div>
   );
 }

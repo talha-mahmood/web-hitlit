@@ -14,7 +14,7 @@ export default function EmojiPickerSheet({ open, onClose, onPick }: { open: bool
             key={cat.label}
             type="button"
             onClick={() => setCategory(i)}
-            className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold ${category === i ? "bg-primary text-white" : "bg-gray-100 text-muted hover:text-ink"}`}
+            className={`shrink-0 rounded-[10px] px-3.5 py-1.5 font-display text-[13px] font-extrabold uppercase italic tracking-[0.05em] ${category === i ? "bg-brand text-white" : "bg-gray-100 text-muted hover:text-ink"}`}
           >
             {cat.label}
           </button>

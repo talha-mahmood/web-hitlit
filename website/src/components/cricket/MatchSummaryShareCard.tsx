@@ -6,8 +6,8 @@ import { Ionicon } from "../icons/Icon";
 const CARD_W = 1080;
 const NAVY_DARK = "#0E2229";
 const NAVY = "#123036";
-const TEAL = "#3FD0BE";
-const TEAL_SOFT = "#9FD9CE";
+const TEAL = "#FF7A45";
+const TEAL_SOFT = "#FFCDB6";
 const MUTED = "#8FA7AE";
 
 export type ShareCardStat = { name: string; statLabel: string };
@@ -71,7 +71,7 @@ const MatchSummaryShareCard = forwardRef<HTMLDivElement, { scoringCode: string; 
         </div>
       </div>
 
-      <div style={{ marginTop: 28, padding: "26px 40px", textAlign: "center", background: "linear-gradient(90deg, #2FB8A6, #1C6E66)", color: "#0B2420", fontSize: 26, fontWeight: 800 }}>{resultSummary}</div>
+      <div style={{ marginTop: 28, padding: "26px 40px", textAlign: "center", background: "linear-gradient(90deg, #FF5A1F, #C2370A)", color: "#0B2420", fontSize: 26, fontWeight: 800 }}>{resultSummary}</div>
 
       <div style={{ background: NAVY, padding: "24px 40px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <span style={{ color: MUTED, fontSize: 15 }}>{dateLabel}</span>

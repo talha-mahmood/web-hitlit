@@ -56,7 +56,7 @@ export default function BookingConfirmationPage() {
           </p>
         </div>
 
-        <div className="w-full rounded-2xl bg-surface p-3 shadow-hero">
+        <div className="w-full rounded-card border border-border bg-surface p-3 shadow-hero">
           <div className="mb-1 flex items-center gap-2.5 rounded-2xl bg-primary-light px-3 py-3">
             <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-surface">
               <Ionicon name="document-text-outline" size={17} color={colors.primaryDark} />
@@ -120,7 +120,7 @@ export default function BookingConfirmationPage() {
           <button
             type="button"
             onClick={() => navigate(paths.myBookings, { state: { tab: "profile" } })}
-            className="press flex w-full items-center justify-center gap-2 rounded-2xl bg-brand py-4 text-base font-bold text-white shadow-cta hover:brightness-110"
+            className="press flex w-full items-center justify-center gap-2 rounded-btn bg-brand py-4 text-[17px] font-extrabold text-white shadow-cta hover:brightness-110"
           >
             <Ionicon name="calendar-outline" size={18} color="white" />
             View My Bookings

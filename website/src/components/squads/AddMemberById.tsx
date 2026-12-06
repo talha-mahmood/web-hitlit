@@ -65,8 +65,8 @@ export function AddMemberByIdField({
             aria-label="Player ID"
           />
         </div>
-        <button type="submit" disabled={lookup.isPending || !code.trim()} className="press flex shrink-0 items-center justify-center rounded-2xl bg-brand px-5 py-3 text-sm font-bold text-white shadow-cta disabled:opacity-70">
-          {lookup.isPending ? <Spinner size={16} color="white" /> : "Find"}
+        <button type="submit" disabled={lookup.isPending || !code.trim()} className="press flex shrink-0 items-center justify-center rounded-2xl bg-brand px-5 py-3 text-sm font-bold text-obsidian shadow-cta disabled:opacity-70">
+          {lookup.isPending ? <Spinner size={16} color="#0B0B14" /> : "Find"}
         </button>
       </form>
       {result && result !== "not_searched" && (
@@ -76,12 +76,12 @@ export function AddMemberByIdField({
             <p className="truncate text-sm font-semibold text-ink">{result.full_name || "No name set"}</p>
             <p className="mt-0.5 text-xs text-muted">ID: {result.user_code}</p>
           </div>
-          <button type="button" onClick={handleAdd} disabled={addDirect.isPending} className="rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white">
-            {addDirect.isPending ? <Spinner size={14} color="white" /> : "Add"}
+          <button type="button" onClick={handleAdd} disabled={addDirect.isPending} className="rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-obsidian">
+            {addDirect.isPending ? <Spinner size={14} color="#0B0B14" /> : "Add"}
           </button>
         </div>
       )}
-      {result === null && <p className="mt-3 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-700">No player found with that ID. Double check and try again.</p>}
+      {result === null && <p className="mt-3 rounded-xl border border-[rgba(255,90,31,0.35)] bg-[rgba(255,90,31,0.10)] px-4 py-3 text-sm text-primary-dark">No player found with that ID. Double check and try again.</p>}
     </div>
   );
 }

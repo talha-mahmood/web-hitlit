@@ -19,12 +19,17 @@ export function notificationPath(payload: unknown, options: { isAdmin?: boolean 
       return paths.squadChat(target.params.squadId);
     case "EventChat":
       return paths.eventChat(target.params.eventId);
+    case "DirectChat":
+      return paths.directChat(target.params.friendshipId);
+    case "PlayerProfile":
+      return paths.player(target.params.userId);
     case "GameDetail":
       return paths.game(target.params.gameId);
     case "TournamentMatches":
       return paths.tournamentMatches(target.params.gameId);
     case "SquadDetail":
-      return paths.squad(target.params.squadId);
+      // A join request opens the captain's Manage tab, as in the app.
+      return target.params.initialTab === "manage" ? `${paths.squad(target.params.squadId)}?tab=manage` : paths.squad(target.params.squadId);
     case "EventDetail":
       return paths.event(target.params.eventId);
     case "VenueDetail":

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useParams } from "react-router";
 import { colors } from "@app/constants/theme";
-import { useGameDetail, useJoinGame, useLeaveGame, useCancelGame, useApprovePlayer, useRejectPlayer, useRemovePlayer, useAddManualGamePlayer } from "@app/hooks/useGames";
+import { useGameDetail, useUpdateGame, useJoinGame, useLeaveGame, useCancelGame, useApprovePlayer, useRejectPlayer, useRemovePlayer, useAddManualGamePlayer } from "@app/hooks/useGames";
 import { useGameChatUnreadCount } from "@app/hooks/useGameMessages";
 import { useTournamentTeams } from "@app/hooks/useTournamentTeams";
 import { useMyPendingGameInvite, useCreateGameInvite, useAcceptGameInvite, useDeclineGameInvite, useMyPendingTeamInvite, useAcceptTeamInvite, useDeclineTeamInvite } from "@app/hooks/useInvites";
@@ -14,15 +14,20 @@ import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import { addMinutesWithOverflow } from "@app/lib/gameFormHelpers";
 import { Alert } from "@/lib/alert";
 import manualAvatar from "@/assets/web/avatar.webp";
-import { Ionicon, MCIcon } from "@/components/icons/Icon";
+import { Ionicon } from "@/components/icons/Icon";
 import { Avatar } from "@/components/ui/Avatar";
 import Spinner from "@/components/ui/Spinner";
 import { SkeletonDetailHeader } from "@/components/ui/Skeleton";
-import { BlinkingEyeIcon, ChatIcon, WaveDivider } from "@/components/ui/Decor";
+import { BlinkingEyeIcon, ChatIcon } from "@/components/ui/Decor";
+import { BrandButton } from "@/components/ui/Button";
+import { BrandCourtArt, BrandPill } from "@/components/home/BrandVisuals";
 import { StickyActionBar } from "@/components/booking/BookingParts";
 import { JoinRequestModal } from "@/components/games/JoinSheets";
 import { AddManualMemberModal, InviteSquadModal, InviteUsersModal, SquadFillModal } from "@/components/games/GameModals";
 import TournamentTeamsSection from "@/components/games/TournamentTeamsSection";
+import { LocationChoiceModal, type LocationChoiceResult } from "@/components/games/HubModals";
+import Modal from "@/components/ui/Modal";
+import FieldInput from "@/components/ui/FieldInput";
 import { InfoRow, InviteBanner } from "@/components/games/DetailParts";
 import { useAppNavigate, useGoBack } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
@@ -61,6 +66,21 @@ function PlayerAvatar({ name, avatar, isCreator, isManual, onRemove, onPressAvat
   );
 }
 
+// 38px glass button over the hero (the app's BrandIconButton on a photo).
+function HeroButton({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-white/[0.12] bg-[rgba(11,11,20,0.55)] backdrop-blur-sm transition hover:bg-[rgba(11,11,20,0.75)]"
+    >
+      <Ionicon name={icon} size={19} color="#FFFFFF" />
+    </button>
+  );
+}
+
 // Port of GameDetailScreen: hero (sport + tournament badges, status,
 // invite shortcuts, chat), host/team invite banners, collapsible details,
 // description, players (flat games) or teams (team-based games and
@@ -75,6 +95,10 @@ export default function GameDetailPage() {
   const [modal, setModal] = useState<null | "join" | "invite" | "squadFill" | "manual" | "inviteSquad">(null);
   const [addingManual, setAddingManual] = useState(false);
   const [detailsExpanded, setDetailsExpanded] = useState(false);
+  const [locationOpen, setLocationOpen] = useState(false);
+  const [seasonOpen, setSeasonOpen] = useState(false);
+  const [seasonDraft, setSeasonDraft] = useState("");
+  const updateGame = useUpdateGame();
 
   const squadFillSlots = useSquadFillGameSlots(gameId);
   const sendSquadInvite = useSendGameSquadInvite(gameId);
@@ -149,6 +173,41 @@ export default function GameDetailPage() {
   const noun = isTournament ? "tournament" : "game";
   const Noun = isTournament ? "Tournament" : "Game";
   const err = (fallback: string) => (e: unknown) => Alert.alert("Error", getFriendlyErrorMessage(e, fallback));
+  // Shared base for a "Set Location"/"Set Season" edit — UpdateGameParams
+  // requires every field, so only the one being set changes.
+  const buildUpdateBase = () => ({
+    gameId: game.id,
+    title: game.title,
+    venueId: game.venue_id,
+    customVenueName: game.custom_venue_name,
+    gameDate: game.game_date,
+    startTime: game.start_time,
+    endTime: game.end_time,
+    maxPlayers: game.max_players,
+    skillLevel: game.skill_level,
+    visibility: game.visibility,
+    gender: game.gender,
+    description: game.description ?? "",
+    entryFee: game.entry_fee,
+    numberOfTeams: game.number_of_teams,
+    playersPerTeam: game.players_per_team,
+    endDate: game.end_date,
+  });
+  const saveLocation = (r: LocationChoiceResult) =>
+    updateGame.mutate(
+      {
+        ...buildUpdateBase(),
+        venueId: r.kind === "venue" ? r.venueId : null,
+        customVenueName: r.kind === "manual" ? r.name : null,
+        customVenueLat: r.kind === "manual" ? r.lat : null,
+        customVenueLng: r.kind === "manual" ? r.lng : null,
+      },
+      { onError: err("Could not set the location.") }
+    );
+  const saveSeason = () => {
+    updateGame.mutate({ ...buildUpdateBase(), season: seasonDraft.trim() || null }, { onError: err("Could not set the season.") });
+    setSeasonOpen(false);
+  };
   const joinSubtitle = game.entry_fee > 0 ? `Entry fee: Rs ${game.entry_fee.toLocaleString()} (pay at the venue). The host must approve your request before you're added.` : "The host must approve your request before you're added.";
 
   const copyCode = async () => {
@@ -167,57 +226,65 @@ export default function GameDetailPage() {
       { text: ok, style: "destructive", onPress: run },
     ]);
 
+  const statusTag = isCancelled
+    ? { label: "Cancelled", bg: "#E11D48" }
+    : hasEnded
+      ? { label: "Ended", bg: "#5E5E73" }
+      : isFull
+        ? { label: "Full", bg: "#B45309" }
+        : { label: "Open", bg: "#15803D" };
+  const heroChips: { label: string; bg?: string; blaze?: boolean; outline?: boolean }[] = [
+    { label: dayLabel(game.game_date), bg: timeBadgeColor(game.start_time) },
+    statusTag,
+    ...(game.sports?.name ? [{ label: game.sports.name, bg: "rgba(11,11,20,0.7)", outline: true }] : []),
+    ...(isTournament ? [{ label: "Tournament", blaze: true }] : []),
+  ];
+
   return (
     <div className="mx-auto max-w-5xl lg:px-8 lg:pt-6">
-      <div className="relative">
-        <header className="relative overflow-hidden bg-brand px-4 pb-7 pt-[calc(env(safe-area-inset-top)+10px)] lg:rounded-t-[28px] lg:px-10 lg:pb-12 lg:pt-8">
-          {sportIcon && <MCIcon name={sportIcon.icon} size={84} color="white" className="pointer-events-none absolute -bottom-2.5 -right-3.5 opacity-[0.14]" style={{ transform: "rotate(-10deg)" }} />}
-          <div className="flex items-center">
-            <button type="button" onClick={goBack} aria-label="Back" className="mr-3 flex h-[38px] w-[38px] items-center justify-center rounded-full border border-white/30 bg-white/[0.16] hover:bg-white/25">
-              <Ionicon name="arrow-back" size={20} color="white" />
-            </button>
-            <h1 className="min-w-0 flex-1 truncate text-[19px] font-extrabold text-white sm:text-2xl lg:text-[32px] lg:tracking-tight">{game.title}</h1>
+      {/* Hero (brandbook): court illustration with the sport cut-out, glass
+          buttons, tag chips and the condensed title. */}
+      <header className="relative overflow-hidden rounded-b-[26px] bg-obsidian lg:rounded-hero">
+        <BrandCourtArt sport={game.sports?.name} />
+        <div aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,11,20,0.25) 0%, rgba(11,11,20,0.35) 45%, rgba(11,11,20,0.92) 100%)" }} />
+        <div className="relative flex min-h-[calc(env(safe-area-inset-top)+250px)] flex-col justify-between px-4 pb-5 pt-[calc(env(safe-area-inset-top)+10px)] sm:min-h-[300px] lg:min-h-[340px] lg:px-8 lg:pb-8 lg:pt-6">
+          <div className="flex items-center gap-2">
+            <HeroButton icon="chevron-back" label="Back" onClick={goBack} />
+            <span className="flex-1" />
+            {isCreator && !isTeamBased && !isCancelled && !hasEnded && (
+              <>
+                <HeroButton icon="person-add-outline" label="Invite players" onClick={() => setModal("invite")} />
+                <HeroButton icon="people-outline" label="Invite a group" onClick={() => setModal("inviteSquad")} />
+              </>
+            )}
             {(isCreator || hasJoined || isApprovedParticipant) && (
               <button
                 type="button"
                 aria-label="Open chat"
                 onClick={() => navigate(paths.gameChat(game.id), { state: { gameTitle: game.title, isTournament, sportName: game.sports?.name } })}
-                className="ml-3 flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-surface shadow-card"
+                className="flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-white/[0.12] bg-[rgba(11,11,20,0.55)] backdrop-blur-sm transition hover:bg-[rgba(11,11,20,0.75)]"
               >
-                <ChatIcon size={23} unreadCount={chatUnread} />
+                <ChatIcon size={20} unreadCount={chatUnread} />
               </button>
             )}
           </div>
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            {sportIcon && game.sports?.name && (
-              <span className="flex items-center gap-[5px] rounded-full bg-surface px-2.5 py-[5px] text-xs font-bold" style={{ color: sportIcon.fg }}>
-                <MCIcon name={sportIcon.icon} size={13} color={sportIcon.fg} />
-                {game.sports.name}
-              </span>
-            )}
-            {isTournament && (
-              <span className="flex items-center gap-[5px] rounded-full bg-black/[0.22] px-2.5 py-[5px] text-xs font-semibold text-white">
-                <Ionicon name="trophy" size={12} color="white" />
-                Tournament
-              </span>
-            )}
-            {isCreator && !isTeamBased && !isCancelled && !hasEnded && (
-              <>
-                <button type="button" title="Invite players" aria-label="Invite players" onClick={() => setModal("invite")} className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.16] hover:bg-white/25">
-                  <Ionicon name="person-add-outline" size={14} color="white" />
-                </button>
-                <button type="button" title="Invite a group" aria-label="Invite a group" onClick={() => setModal("inviteSquad")} className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.16] hover:bg-white/25">
-                  <Ionicon name="people-outline" size={14} color="white" />
-                </button>
-              </>
-            )}
-            {isCancelled && <span className="rounded-lg bg-surface px-2 py-1 text-xs font-semibold text-red-600">Cancelled</span>}
-            {!isCancelled && hasEnded && <span className="rounded-lg bg-surface px-2 py-1 text-xs font-semibold text-muted">Ended</span>}
-            {!isCancelled && !hasEnded && isFull && <span className="rounded-lg bg-surface px-2 py-1 text-xs font-semibold text-orange-600">Full</span>}
+
+          <div>
+            <div className="mb-2 flex flex-wrap items-center gap-1.5">
+              {heroChips.map((c) => (
+                <span
+                  key={c.label}
+                  className={`flex h-5 items-center rounded-tag px-[7px] font-display text-[12px] font-extrabold tracking-[0.09em] ${c.blaze ? "bg-brand text-obsidian" : "text-white"} ${c.outline ? "border border-white/25" : ""}`}
+                  style={c.blaze ? undefined : { backgroundColor: c.bg }}
+                >
+                  {c.label}
+                </span>
+              ))}
+            </div>
+            <h1 className="line-clamp-2 pt-1 font-display text-[36px] font-black leading-[0.95] text-[#F4F3F0] sm:text-[46px] lg:text-[58px]">{game.title}</h1>
           </div>
-        </header>
-        <WaveDivider color={colors.background} height={22} />
-      </div>
+        </div>
+      </header>
 
       <div className="pb-10">
         {myGameInvite && !isDismissed(myGameInvite.id) && (
@@ -248,7 +315,7 @@ export default function GameDetailPage() {
         )}
 
         <div className="mt-5 grid gap-6 px-3.5 lg:grid-cols-2 lg:px-0">
-          <div className="rounded-2xl bg-surface px-4 shadow-card">
+          <div className="self-start rounded-card border border-border bg-surface px-4 shadow-card">
             <button type="button" onClick={() => setDetailsExpanded((v) => !v)} aria-expanded={detailsExpanded} className="flex w-full items-center gap-3 py-4 text-left">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-light">
                 <Ionicon name="document-text-outline" size={19} color={colors.primaryDark} />
@@ -270,9 +337,8 @@ export default function GameDetailPage() {
                     label={`${Noun} ID`}
                     value={game.game_code}
                     action={
-                      <button type="button" onClick={copyCode} className={`flex items-center gap-1 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-medium ${codeCopied ? "text-primary" : "text-muted"}`}>
-                        <Ionicon name={codeCopied ? "checkmark" : "copy-outline"} size={14} color={codeCopied ? colors.primary : colors.muted} />
-                        {codeCopied ? "Copied" : "Copy"}
+                      <button type="button" onClick={copyCode} className="rounded-[10px]">
+                        <BrandPill label={codeCopied ? "Copied" : "Copy"} kind="soft" />
                       </button>
                     }
                   />
@@ -296,8 +362,26 @@ export default function GameDetailPage() {
                     <InfoRow icon="time-outline" label="Time" value={`${formatTime(game.game_date, game.start_time)} – ${formatTime(game.game_date, game.end_time)}`} />
                   </>
                 )}
-                {(game.venues || game.custom_venue_name) && (
-                  <InfoRow icon="location-outline" label="Venue" value={game.venues ? `${game.venues.name}${game.venues.city ? `, ${game.venues.city}` : ""}` : (game.custom_venue_name as string)} />
+                {game.venues || game.custom_venue_name ? (
+                  <InfoRow
+                    icon="location-outline"
+                    label="Venue"
+                    value={game.venues ? `${game.venues.name}${game.venues.city ? `, ${game.venues.city}` : ""}` : (game.custom_venue_name as string)}
+                    onPress={isTournament && isCreator ? () => setLocationOpen(true) : undefined}
+                  />
+                ) : (
+                  isTournament && (
+                    <InfoRow icon="location-outline" label="Venue" value="Set Location" valueColor={isCreator ? colors.primary : colors.muted} onPress={isCreator ? () => setLocationOpen(true) : undefined} />
+                  )
+                )}
+                {isTournament && (
+                  <InfoRow
+                    icon="calendar-number-outline"
+                    label="Season"
+                    value={game.season ? `Season ${game.season}` : "Set Season"}
+                    valueColor={game.season ? undefined : isCreator ? colors.primary : colors.muted}
+                    onPress={isCreator ? () => (setSeasonDraft(game.season ?? String(new Date().getFullYear())), setSeasonOpen(true)) : undefined}
+                  />
                 )}
                 <InfoRow icon="speedometer-outline" label="Skill Level" value={skillLabel} pillColor={skillColor} />
                 <InfoRow icon="people-outline" label="Open To" value={genderLabel} pillColor={genderColor} />
@@ -314,14 +398,9 @@ export default function GameDetailPage() {
           </div>
 
           {!!game.description && (
-            <div className="flex items-center gap-3 self-start rounded-2xl bg-surface p-4 shadow-card">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-light">
-                <Ionicon name="megaphone-outline" size={19} color={colors.primaryDark} />
-              </span>
-              <div className="flex-1">
-                <p className="mb-1 text-base font-bold text-ink">About this {noun}</p>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-muted">{game.description}</p>
-              </div>
+            <div className="self-start rounded-card border border-border bg-surface p-3.5 shadow-card">
+              <p className="font-display text-[17px] font-black text-ink">About</p>
+              <p className="mt-1.5 whitespace-pre-line text-[13px] leading-[19px] text-ink">{game.description}</p>
             </div>
           )}
         </div>
@@ -333,31 +412,21 @@ export default function GameDetailPage() {
         ) : (
           <>
             <section className="mt-6 px-3.5 lg:px-0">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-ink">
-                  Players ({joined.length}/{game.max_players})
-                </h2>
-                {emptySlots > 0 ? (
-                  <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-primary">
-                    {emptySlots} spot{emptySlots !== 1 ? "s" : ""} left
-                  </span>
-                ) : (
-                  <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-600">Full</span>
-                )}
+              <h2 className="mb-3 flex items-center gap-[7px]">
+                <Ionicon name="people" size={18} color={colors.primaryDark} />
+                <span className="section-title">Players</span>
+              </h2>
+              <div className="mb-3 rounded-card border border-border bg-surface p-3.5 shadow-card">
+              <div className="flex items-center justify-between">
+                <span className="font-display text-[26px] font-black text-ink">
+                  {joined.length} / {game.max_players}
+                </span>
+                {emptySlots > 0 ? <BrandPill label={`${emptySlots} spot${emptySlots !== 1 ? "s" : ""} left`} kind="soft" /> : <BrandPill label="Full" kind="mute" />}
               </div>
-              <div className="flex flex-col gap-3 sm:flex-row">
-                {emptySlots > 0 && !isCancelled && !hasEnded && (
-                  <button type="button" onClick={() => setModal("squadFill")} className="flex-1 rounded-lg border border-primary py-2 text-xs font-semibold text-primary hover:bg-primary-light">
-                    Fill Open Spots With My Squad
-                  </button>
-                )}
-                {isCreator && emptySlots > 0 && !isCancelled && !hasEnded && (
-                  <button type="button" onClick={() => setModal("manual")} className="flex-1 rounded-lg border border-border py-2 text-xs font-semibold text-muted hover:bg-gray-50">
-                    Add Player Manually
-                  </button>
-                )}
+              <div className="mb-3.5 mt-2.5 h-1.5 overflow-hidden rounded-[3px] bg-surface-raised">
+                <div className="h-full bg-brand" style={{ width: `${Math.min(100, Math.round((joined.length / Math.max(1, game.max_players)) * 100))}%` }} />
               </div>
-              <div className="mt-3 flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-3">
                 {joined.map((p) => (
                   <PlayerAvatar
                     key={p.id}
@@ -389,6 +458,15 @@ export default function GameDetailPage() {
                   </div>
                 ))}
               </div>
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                {emptySlots > 0 && !isCancelled && !hasEnded && (
+                  <BrandButton small kind="out" icon="people-outline" label="Fill Open Spots With My Group" onClick={() => setModal("squadFill")} className="sm:flex-1" />
+                )}
+                {isCreator && emptySlots > 0 && !isCancelled && !hasEnded && (
+                  <BrandButton small kind="out" icon="add" label="Add Player Manually" onClick={() => setModal("manual")} className="sm:flex-1" />
+                )}
+              </div>
             </section>
 
             {isCreator && pending.length > 0 && (
@@ -413,7 +491,7 @@ export default function GameDetailPage() {
                         type="button"
                         disabled={approving}
                         onClick={() => confirm("Reject Request", `Reject ${name ?? "this player"}'s request to join?`, "Cancel", "Reject", () => rejectPlayer.mutate(p.id, { onError: err("Could not reject request.") }))}
-                        className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-muted hover:bg-gray-50"
+                        className="rounded-[10px] border-2 border-border px-3 py-1.5 font-display text-[13px] font-extrabold tracking-[0.05em] text-muted hover:border-danger/50"
                       >
                         Reject
                       </button>
@@ -421,7 +499,7 @@ export default function GameDetailPage() {
                         type="button"
                         disabled={approving || isFull || isCancelled || hasEnded}
                         onClick={() => approvePlayer.mutate(p.id, { onError: err(`Could not approve ${name ?? "player"}.`) })}
-                        className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                        className="rounded-[10px] bg-brand px-3 py-1.5 font-display text-[13px] font-extrabold tracking-[0.05em] text-obsidian disabled:opacity-50"
                       >
                         Approve
                       </button>
@@ -458,14 +536,14 @@ export default function GameDetailPage() {
             ) : (
               <>
                 {showBookVenue && (
-                  <button
-                    type="button"
+                  <BrandButton
+                    kind={isVenueBooked ? "mute" : "soft"}
+                    icon={isVenueBooked ? undefined : "calendar-outline"}
+                    label={isVenueBooked ? "Venue Booked" : "Book Venue"}
                     disabled={isVenueBooked}
                     onClick={() => !isVenueBooked && navigate(paths.venue(game.venue_id!, { forGameId: game.id }))}
-                    className={`mb-3 w-full rounded-xl py-4 text-base font-semibold ${isVenueBooked ? "bg-gray-100 text-muted" : "press bg-brand text-white shadow-cta"}`}
-                  >
-                    {isVenueBooked ? "Venue Booked" : "Book Venue"}
-                  </button>
+                    className="mb-3"
+                  />
                 )}
                 {!isVenueBooked && (
                   <button
@@ -475,7 +553,7 @@ export default function GameDetailPage() {
                         cancelGame.mutate(game.id, { onSuccess: goBack, onError: err("Could not cancel.") })
                       )
                     }
-                    className="w-full rounded-xl border border-danger py-4 font-semibold text-danger hover:bg-red-50"
+                    className="press flex h-12 w-full items-center justify-center rounded-btn border-2 border-[rgba(225,29,72,0.5)] font-display text-[17px] font-extrabold tracking-[0.06em] text-[#F43F5E] hover:bg-[rgba(225,29,72,0.08)]"
                   >
                     Cancel This {Noun}
                   </button>
@@ -496,13 +574,13 @@ export default function GameDetailPage() {
             <button
               type="button"
               onClick={() => userId && confirm("Leave Game", "Are you sure you want to leave?", "Stay", "Leave", () => leaveGame.mutate({ gameId: game.id, userId }, { onError: err("Could not leave. Try again.") }))}
-              className="w-full rounded-xl border border-danger py-4 font-semibold text-danger hover:bg-red-50"
+              className="press flex h-12 w-full items-center justify-center rounded-btn border-2 border-[rgba(225,29,72,0.5)] font-display text-[17px] font-extrabold tracking-[0.06em] text-[#F43F5E] hover:bg-[rgba(225,29,72,0.08)]"
             >
               Leave Game
             </button>
           ) : hasRequested ? (
             <div className="flex flex-col gap-2">
-              <p className="rounded-xl bg-orange-50 py-3 text-center font-semibold text-orange-600">Request Sent — Awaiting Host Approval</p>
+              <BrandButton kind="soft" label="Request Sent — Awaiting Host Approval" disabled />
               <button
                 type="button"
                 onClick={() =>
@@ -511,19 +589,41 @@ export default function GameDetailPage() {
                     leaveGame.mutate({ gameId: game.id, userId }, { onError: err("Could not withdraw. Try again.") })
                   )
                 }
-                className="w-full rounded-xl border border-danger py-3 font-semibold text-danger hover:bg-red-50"
+                className="press flex h-12 w-full items-center justify-center rounded-btn border-2 border-[rgba(225,29,72,0.5)] font-display text-[17px] font-extrabold tracking-[0.06em] text-[#F43F5E] hover:bg-[rgba(225,29,72,0.08)]"
               >
                 Cancel Request
               </button>
             </div>
           ) : isFull ? (
-            <p className="rounded-xl bg-gray-100 py-4 text-center font-semibold text-muted">Game is Full</p>
+            <BrandButton kind="mute" label="Game is Full" disabled />
           ) : (
-            <button type="button" onClick={() => setModal("join")} className="press w-full rounded-xl bg-brand py-4 text-base font-semibold text-white shadow-cta">
-              {game.entry_fee > 0 ? `Request to Join · Rs ${game.entry_fee.toLocaleString()}` : "Request to Join"}
-            </button>
+            <BrandButton icon="flash" label={game.entry_fee > 0 ? `Request to Join · Rs ${game.entry_fee.toLocaleString()}` : "Request to Join"} onClick={() => setModal("join")} />
           )}
         </StickyActionBar>
+      )}
+
+      {isTournament && isCreator && (
+        <>
+          <LocationChoiceModal open={locationOpen} onClose={() => setLocationOpen(false)} sportId={game.sport_id} onConfirm={saveLocation} />
+          <Modal
+            open={seasonOpen}
+            onClose={() => setSeasonOpen(false)}
+            title="Season / Year"
+            maxWidth={380}
+            footer={
+              <div className="flex justify-end gap-5">
+                <button type="button" onClick={() => setSeasonOpen(false)} className="text-sm font-bold text-muted hover:text-ink">
+                  Cancel
+                </button>
+                <button type="button" onClick={saveSeason} className="text-sm font-bold text-primary hover:underline">
+                  Save
+                </button>
+              </div>
+            }
+          >
+            <FieldInput value={seasonDraft} onChange={(e) => setSeasonDraft(e.target.value)} placeholder="e.g. 2026" maxLength={20} aria-label="Season / Year" autoFocus />
+          </Modal>
+        </>
       )}
 
       <JoinRequestModal

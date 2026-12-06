@@ -37,7 +37,7 @@ export type HeroSlide = { key: string; title: string; image: string };
 const SLIDE_MS = 6000;
 
 // The signed-in home's hero. The app's promo slides crossfade behind it as
-// full-bleed artwork: a deep-green fade covers each slide's own text on the
+// full-bleed artwork: an Obsidian fade covers each slide's own text on the
 // left (where the headline and search sit) and lets the photo show on the
 // right, with the slide's title and dots in the corner. In front: a personal
 // headline, a search box that sends you to the right list page (venues,
@@ -75,7 +75,7 @@ export default function HomeHero({
   };
 
   return (
-    <section className="relative isolate overflow-hidden bg-[#062A19]" aria-label="Welcome">
+    <section className="relative isolate overflow-hidden bg-[#0B0B14]" aria-label="Welcome">
       {/* Background: the highlight slides, crossfading. */}
       <div aria-hidden className="absolute inset-0 -z-10">
         {slides.map((s, i) => (
@@ -90,7 +90,7 @@ export default function HomeHero({
           />
         ))}
         {/* Phones/tablets: text spans the width, so the whole image is dimmed. */}
-        <div className="absolute inset-0 bg-[#062A19]/90 lg:hidden" />
+        <div className="absolute inset-0 bg-[#0B0B14]/90 lg:hidden" />
         {/* Desktop: solid behind the content column (covers the slide's own
             text), fading to the photo on the right. Stops follow the centred
             content column on wide screens. */}
@@ -98,22 +98,26 @@ export default function HomeHero({
           className="absolute inset-0 hidden lg:block"
           style={{
             backgroundImage:
-              "linear-gradient(90deg, #062A19 0%, #062A19 max(38%, calc(50% - 38rem + 480px)), rgba(6,42,25,0.9) max(50%, calc(50% - 38rem + 660px)), rgba(6,42,25,0.45) max(66%, calc(50% - 38rem + 920px)), rgba(6,42,25,0.12) max(84%, calc(50% - 38rem + 1180px)), rgba(6,42,25,0.05) 100%)",
+              "linear-gradient(90deg, #0B0B14 0%, #0B0B14 max(38%, calc(50% - 38rem + 480px)), rgba(11,11,20,0.9) max(50%, calc(50% - 38rem + 660px)), rgba(11,11,20,0.45) max(66%, calc(50% - 38rem + 920px)), rgba(11,11,20,0.12) max(84%, calc(50% - 38rem + 1180px)), rgba(11,11,20,0.05) 100%)",
           }}
         />
-        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#062A19]/80 to-transparent" />
-        <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-[#062A19]/50 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#0B0B14]/80 to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-[#0B0B14]/50 to-transparent" />
+        {/* Brand devices: speed trails over the dark side and a Blaze
+            floodlight glow behind the headline. */}
+        <div className="speed-trails absolute inset-0" />
+        <div className="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-[radial-gradient(circle,rgba(255,90,31,0.22),rgba(255,90,31,0)_65%)]" />
       </div>
 
       <div className="site-container relative flex min-h-[520px] flex-col justify-center pb-20 pt-10 sm:py-14 lg:min-h-[600px] lg:py-16">
         <div className="min-w-0 max-w-[640px] animate-fadeUp">
-          <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm font-semibold text-white ring-1 ring-white/15 backdrop-blur-sm">
+          <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm font-semibold text-[#F4F3F0] ring-1 ring-white/15 backdrop-blur-sm">
             <span aria-hidden>👋</span>
             {greeting()}
             {firstName ? `, ${firstName}` : ""}
           </p>
-          <h1 className="mt-4 text-[32px] font-extrabold leading-[1.1] tracking-tight text-white sm:text-[44px] lg:text-[52px]">
-            What do you want to <span className="text-[#4ADE80]">play</span> today?
+          <h1 className="mt-4 text-[34px] font-black leading-[1.02] text-[#F4F3F0] sm:text-[48px] lg:text-[58px]">
+            What do you want to <span className="text-blaze">play</span> today?
           </h1>
           <p className="mt-3 max-w-xl text-base text-white/85 sm:text-lg">Search venues, games, squads and events near you.</p>
 
@@ -129,36 +133,36 @@ export default function HomeHero({
                     aria-selected={on}
                     onClick={() => setCategory(c.key)}
                     className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors ${
-                      on ? "bg-white text-[#062A19]" : "text-white/85 hover:bg-white/10 hover:text-white"
+                      on ? "bg-white text-[#0B0B14]" : "text-white/85 hover:bg-white/10 hover:text-white"
                     }`}
                   >
-                    <Ionicon name={c.icon} size={16} color={on ? "#0B7A45" : "rgba(255,255,255,0.85)"} />
+                    <Ionicon name={c.icon} size={16} color={on ? "#C2370A" : "rgba(255,255,255,0.85)"} />
                     {c.label}
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex flex-col gap-2 rounded-2xl bg-white p-2 shadow-[0_20px_50px_rgba(0,0,0,0.35)] sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-2 rounded-card bg-white p-2 shadow-[0_20px_50px_rgba(0,0,0,0.35)] sm:flex-row sm:items-center">
               <label className="flex min-w-0 flex-1 items-center gap-2.5 px-3">
-                <Ionicon name="search-outline" size={20} color="#64748B" />
+                <Ionicon name="search-outline" size={20} color="#8A8AA3" />
                 <input
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={current.placeholder}
                   aria-label={current.placeholder.replace("…", "")}
-                  className="h-12 w-full min-w-0 bg-transparent text-[15px] text-[#0F172A] outline-none placeholder:text-[#64748B]"
+                  className="h-12 w-full min-w-0 bg-transparent text-[15px] text-[#0B0B14] outline-none placeholder:text-[#8A8AA3]"
                 />
               </label>
               {current.sport && (
-                <label className="flex items-center gap-2 border-t border-[#E2E8F0] px-3 pt-2 sm:border-l sm:border-t-0 sm:pt-0">
-                  <Ionicon name="football-outline" size={18} color="#64748B" />
+                <label className="flex items-center gap-2 border-t border-[#E6E4DF] px-3 pt-2 sm:border-l sm:border-t-0 sm:pt-0">
+                  <Ionicon name="football-outline" size={18} color="#8A8AA3" />
                   <select
                     value={sportId}
                     onChange={(e) => setSportId(e.target.value)}
                     aria-label="Sport"
-                    className="h-11 w-full cursor-pointer bg-transparent pr-1 text-[15px] font-medium text-[#0F172A] outline-none sm:w-36"
+                    className="h-11 w-full cursor-pointer bg-transparent pr-1 text-[15px] font-medium text-[#0B0B14] outline-none sm:w-36"
                   >
                     <option value="">All sports</option>
                     {sports.map((s) => (
@@ -169,8 +173,8 @@ export default function HomeHero({
                   </select>
                 </label>
               )}
-              <button type="submit" className="press flex h-12 items-center justify-center gap-2 rounded-xl bg-brand px-6 text-[15px] font-bold text-white shadow-cta transition hover:brightness-110">
-                <Ionicon name="search" size={17} color="white" />
+              <button type="submit" className="press flex h-12 items-center justify-center gap-2 rounded-btn bg-brand px-6 text-[17px] font-extrabold text-obsidian shadow-cta transition hover:brightness-105">
+                <Ionicon name="search" size={17} color="#0B0B14" />
                 Search
               </button>
             </div>
@@ -184,7 +188,7 @@ export default function HomeHero({
                   key={s.id}
                   type="button"
                   onClick={() => go(searchUrl(category, "", s.id))}
-                  className="rounded-full border border-white/25 bg-[#062A19]/40 px-3 py-1 text-[13px] font-medium text-white/90 backdrop-blur-sm transition-colors hover:border-white/50 hover:bg-white/10 hover:text-white"
+                  className="rounded-full border border-white/25 bg-[#0B0B14]/40 px-3 py-1 text-[13px] font-medium text-white/90 backdrop-blur-sm transition-colors hover:border-white/50 hover:bg-white/10 hover:text-white"
                 >
                   {s.name}
                 </button>
@@ -194,7 +198,7 @@ export default function HomeHero({
 
           <div className="mt-8 border-t border-white/15 pt-6">
             <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-white/80">
-              <span className="h-2 w-2 animate-skeleton rounded-full bg-[#4ADE80]" />
+              <span className="h-2 w-2 animate-skeleton rounded-full bg-blaze" />
               Near you right now
             </p>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -203,13 +207,13 @@ export default function HomeHero({
                   key={s.label}
                   type="button"
                   onClick={() => navigate(s.to)}
-                  className="group flex items-center gap-3 rounded-2xl bg-white/[0.08] px-3 py-2.5 text-left ring-1 ring-white/10 backdrop-blur-sm transition hover:bg-white/[0.14] hover:ring-white/25"
+                  className="group flex items-center gap-3 rounded-card bg-white/[0.07] px-3 py-2.5 text-left ring-1 ring-white/10 backdrop-blur-sm transition hover:bg-white/[0.12] hover:ring-blaze/50"
                 >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#4ADE80]/15">
-                    <Ionicon name={s.icon} size={17} color="#4ADE80" />
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blaze/15">
+                    <Ionicon name={s.icon} size={17} color="#FF7A45" />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-lg font-extrabold leading-tight text-white">{s.loading ? "–" : s.value}</span>
+                    <span className="block font-display text-[26px] font-black leading-none text-[#F4F3F0]">{s.loading ? "–" : s.value}</span>
                     <span className="block truncate text-xs text-white/80">{s.label}</span>
                   </span>
                 </button>
@@ -222,11 +226,11 @@ export default function HomeHero({
       {/* Current highlight: title + dots (pauses while hovered). */}
       {slides.length > 0 && (
         <div
-          className="absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-full sm:left-auto sm:translate-x-0 bg-[#062A19]/70 py-2 pl-3.5 pr-3 ring-1 ring-white/15 backdrop-blur-md sm:right-6 lg:bottom-8 lg:right-[max(2rem,calc((100vw-80rem)/2+2rem))]"
+          className="absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-full sm:left-auto sm:translate-x-0 bg-[#0B0B14]/70 py-2 pl-3.5 pr-3 ring-1 ring-white/15 backdrop-blur-md sm:right-6 lg:bottom-8 lg:right-[max(2rem,calc((100vw-80rem)/2+2rem))]"
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
         >
-          <Ionicon name="sparkles" size={14} color="#4ADE80" />
+          <Ionicon name="sparkles" size={14} color="#FF7A45" />
           <span className="hidden max-w-[220px] truncate text-[13px] font-semibold text-white sm:block" aria-live="polite">
             {slides[active]?.title}
           </span>
@@ -238,7 +242,7 @@ export default function HomeHero({
                 aria-label={`Show highlight ${i + 1}: ${s.title}`}
                 aria-current={i === active ? "true" : undefined}
                 onClick={() => setActive(i)}
-                className={`h-1.5 rounded-full transition-all ${i === active ? "w-5 bg-[#4ADE80]" : "w-1.5 bg-white/45 hover:bg-white/70"}`}
+                className={`h-1.5 rounded-full transition-all ${i === active ? "w-5 bg-blaze" : "w-1.5 bg-white/45 hover:bg-white/70"}`}
               />
             ))}
           </span>

@@ -52,25 +52,25 @@ function withDistance<T>(
     });
 }
 
-function SectionHeader({ title, icon, subtitle, onSeeAll, seeAllLabel = "View all" }: { title: string; icon: string; subtitle?: string; onSeeAll: () => void; seeAllLabel?: string }) {
+// The app's NearbySection header: Blaze-deep icon, Barlow Condensed Black
+// Italic title, "See all" on the right.
+function SectionHeader({ title, icon, subtitle, onSeeAll, seeAllLabel = "See all" }: { title: string; icon: string; subtitle?: string; onSeeAll: () => void; seeAllLabel?: string }) {
   return (
     <div className="mb-4 flex items-end justify-between gap-4">
       <div className="min-w-0">
         <h2 className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-light">
-            <Ionicon name={icon} size={17} color={colors.primary} />
-          </span>
-          <span className="section-title">{title}</span>
+          <Ionicon name={icon} size={20} color={colors.primaryDark} />
+          <span className="section-title truncate">{title}</span>
         </h2>
         {subtitle && <p className="mt-1 hidden text-sm text-ink-secondary sm:block">{subtitle}</p>}
       </div>
       <button
         type="button"
         onClick={onSeeAll}
-        className="group flex shrink-0 items-center gap-0.5 rounded-lg px-2 py-1 text-sm font-semibold text-primary-dark transition-colors hover:bg-primary-light"
+        className="group flex shrink-0 items-center gap-0.5 rounded-lg px-2 py-1 text-[13px] font-bold text-primary-dark transition-colors hover:bg-primary-light"
       >
         {seeAllLabel}
-        <Ionicon name="arrow-forward" size={15} color={colors.primary} style={{ transition: "transform .15s" }} />
+        <Ionicon name="chevron-forward" size={15} color={colors.primaryDark} className="transition-transform group-hover:translate-x-0.5" />
       </button>
     </div>
   );
@@ -114,10 +114,10 @@ function NearbySection<T>({
       {isLoading ? (
         horizontal ? (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            <SkeletonBlock height={150} radius={16} />
-            <SkeletonBlock height={150} radius={16} />
-            <SkeletonBlock height={150} radius={16} className="hidden sm:block" />
-            <SkeletonBlock height={150} radius={16} className="hidden lg:block" />
+            <SkeletonBlock height={140} radius={18} />
+            <SkeletonBlock height={140} radius={18} />
+            <SkeletonBlock height={140} radius={18} className="hidden sm:block" />
+            <SkeletonBlock height={140} radius={18} className="hidden lg:block" />
           </div>
         ) : (
           <SkeletonCardRows count={2} />
@@ -135,10 +135,10 @@ function NearbySection<T>({
             <button
               type="button"
               onClick={onSeeAll}
-              className="lift flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-2xl border-[1.5px] border-dashed border-primary/40 bg-primary-light/60 text-sm font-semibold text-primary-dark"
+              className="lift flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-card border-[1.5px] border-dashed border-primary/40 bg-primary-light/60 text-sm font-semibold text-primary-dark"
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary">
-                <Ionicon name="arrow-forward" size={20} color="white" />
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand">
+                <Ionicon name="arrow-forward" size={20} color="#0B0B14" />
               </span>
               View all {data.length}
             </button>
@@ -219,7 +219,10 @@ export default function HomePage() {
       ),
     [nearbySquads, userId]
   );
-  const nearbyGroups = useMemo(() => nearbySquads.filter(({ item }) => item.group_type !== "team" || challengeFormatsForSport(item.sports?.name).length === 0), [nearbySquads]);
+  // The app's "Teams near you" (every team, not just challengeable ones)
+  // and "Clubs near you" sections.
+  const nearbyTeams = useMemo(() => nearbySquads.filter(({ item }) => item.group_type === "team"), [nearbySquads]);
+  const nearbyClubs = useMemo(() => nearbySquads.filter(({ item }) => item.group_type === "club"), [nearbySquads]);
   const nearbyEvents = useMemo(
     () => withDistance(events ?? [], coords, (e: EventListItem) => ({ lat: e.profiles?.latitude ?? null, lng: e.profiles?.longitude ?? null })),
     [events, coords]
@@ -268,10 +271,8 @@ export default function HomePage() {
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 id="sport-filter-title" className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-light">
-                  <Ionicon name="football" size={17} color={colors.primary} />
-                </span>
-                <span className="section-title">Browse by sport</span>
+                <Ionicon name="filter" size={20} color={colors.primaryDark} />
+                <span className="section-title">Filter by sport</span>
               </h2>
               <p className="mt-1 text-sm text-ink-secondary">
                 {selectedSport ? (
@@ -322,7 +323,7 @@ export default function HomePage() {
         <NearbySection
           title="Challenge a Team"
           subtitle="Teams near you that are up for a match"
-          icon="football"
+          icon="flash"
           data={nearbyChallengeTeams}
           isLoading={squadsLoading}
           emptyIcon="football-outline"
@@ -343,16 +344,29 @@ export default function HomePage() {
         />
 
         <NearbySection
-          title="Squads near you"
-          subtitle="Groups and squads you can join"
+          title="Teams near you"
+          subtitle="Teams playing your sports nearby"
           icon="people"
-          data={nearbyGroups}
+          data={nearbyTeams}
           isLoading={squadsLoading}
           emptyIcon="people-outline"
-          emptyLabel="No squads near you yet"
+          emptyLabel="No teams near you yet"
           keyOf={(s: SquadListItem) => s.id}
           render={({ item }) => <HomeSquadCard squad={item} currentUserId={userId} myGender={profile?.gender} onPress={() => navigate(paths.squad(item.id))} />}
-          onSeeAll={() => navigate(paths.squads)}
+          onSeeAll={() => navigate(paths.exploreTeams)}
+        />
+
+        <NearbySection
+          title="Clubs near you"
+          subtitle="Clubs you can join"
+          icon="people"
+          data={nearbyClubs}
+          isLoading={squadsLoading}
+          emptyIcon="people-outline"
+          emptyLabel="No clubs near you yet"
+          keyOf={(s: SquadListItem) => s.id}
+          render={({ item }) => <HomeSquadCard squad={item} currentUserId={userId} myGender={profile?.gender} onPress={() => navigate(paths.squad(item.id))} />}
+          onSeeAll={() => navigate(paths.exploreClubs)}
         />
 
         <div className="grid gap-x-10 lg:grid-cols-2">
@@ -365,7 +379,7 @@ export default function HomePage() {
             emptyIcon="tennisball-outline"
             emptyLabel="No games near you yet"
             keyOf={(g: GameListItem) => g.id}
-            render={({ item, km }) => <HomeGameRowCard game={item} distanceKm={km} onPress={() => navigate(paths.game(item.id))} />}
+            render={({ item, km }) => <HomeGameRowCard game={item} distanceKm={km} onPress={() => navigate(item.number_of_teams != null ? paths.tournamentMatches(item.id) : paths.game(item.id))} />}
             onSeeAll={() => navigate(paths.games())}
           />
           <NearbySection
@@ -377,7 +391,7 @@ export default function HomePage() {
             emptyIcon="trophy-outline"
             emptyLabel="No tournaments near you yet"
             keyOf={(g: GameListItem) => g.id}
-            render={({ item, km }) => <HomeGameRowCard game={item} distanceKm={km} onPress={() => navigate(paths.game(item.id))} />}
+            render={({ item, km }) => <HomeGameRowCard game={item} distanceKm={km} onPress={() => navigate(paths.tournamentMatches(item.id))} />}
             onSeeAll={() => navigate(paths.games({ gameType: "TOURNAMENT" }))}
           />
         </div>
@@ -395,27 +409,27 @@ export default function HomePage() {
           onSeeAll={() => navigate(paths.events())}
         />
 
-        <section className="relative overflow-hidden rounded-3xl bg-brand px-6 py-9 shadow-hero sm:px-10 lg:flex lg:items-center lg:justify-between lg:gap-10 lg:py-12">
-          <span aria-hidden className="pointer-events-none absolute -right-20 -top-28 h-72 w-72 rounded-full border-[36px] border-white/[0.06]" />
+        <section className="speed-trails-dark relative overflow-hidden rounded-hero px-6 py-9 shadow-cta sm:px-10 lg:flex lg:items-center lg:justify-between lg:gap-10 lg:py-12">
+          <span aria-hidden className="pointer-events-none absolute -right-20 -top-28 h-72 w-72 rounded-full border-[36px] border-white/[0.08]" />
           <div className="relative max-w-xl">
-            <h2 className="text-2xl font-extrabold text-white sm:text-3xl">Bring your people together</h2>
-            <p className="mt-2 text-white/90">Start a squad for your regulars, host an event, or set up a tournament. Everyone gets notified.</p>
+            <h2 className="text-2xl font-black text-obsidian sm:text-3xl">Bring your people together</h2>
+            <p className="mt-2 font-medium text-obsidian/80">Start a squad for your regulars, host an event, or set up a tournament. Everyone gets notified.</p>
           </div>
           <div className="relative mt-6 flex flex-wrap gap-3 lg:mt-0 lg:shrink-0">
             <button
               type="button"
               onClick={() => navigate(paths.createSquad)}
-              className="press inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-[15px] font-bold text-primary-deep shadow-hero transition hover:bg-[#ECFDF3]"
+              className="press inline-flex h-[52px] items-center gap-2 rounded-btn bg-obsidian px-5 font-display text-[17px] font-extrabold tracking-[0.03em] text-[#F4F3F0] shadow-hero transition hover:bg-[#1E1E2C]"
             >
-              <Ionicon name="people" size={18} color="#0B7A45" />
+              <Ionicon name="people" size={18} color="#FF7A45" />
               Create a squad
             </button>
             <button
               type="button"
               onClick={() => navigate(paths.hostEvent)}
-              className="press inline-flex items-center gap-2 rounded-xl border-[1.5px] border-white/40 px-5 py-3 text-[15px] font-semibold text-white transition hover:bg-white/10"
+              className="press inline-flex h-[52px] items-center gap-2 rounded-btn border-2 border-obsidian/80 px-5 font-display text-[17px] font-extrabold tracking-[0.03em] text-obsidian transition hover:bg-obsidian/10"
             >
-              <Ionicon name="calendar" size={18} color="white" />
+              <Ionicon name="calendar" size={18} color="#0B0B14" />
               Host an event
             </button>
           </div>

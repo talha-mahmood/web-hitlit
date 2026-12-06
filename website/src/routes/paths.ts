@@ -46,6 +46,10 @@ export const paths = {
   event: (eventId: string) => `/events/${eventId}`,
   eventChat: (eventId: string) => `/events/${eventId}/chat`,
   trainingCamps: "/training-camps",
+  // Home's "Teams near you" / "Clubs near you" See all (the app's
+  // ExploreTeams / ExploreClubs: the squads list locked to one type).
+  exploreTeams: "/teams",
+  exploreClubs: "/clubs",
   // Team challenges (squads of type "team").
   challengeTeams: (opts?: { sportId?: string; opponentId?: string }) => {
     const q = new URLSearchParams();
@@ -67,8 +71,11 @@ export const paths = {
   newMatch: (sport: MatchSport) => `/scorecard/${sport}/new`,
   manualScore: "/scorecard/manual",
   tournamentMatches: (gameId: string) => `/games/${gameId}/matches`,
+  tournamentTeam: (gameId: string, teamId: string) => `/games/${gameId}/teams/${teamId}`,
   gameChat: (gameId: string) => `/games/${gameId}/chat`,
   teamChat: (teamId: string) => `/teams/${teamId}/chat`,
+  directChat: (friendshipId: string, other?: { userId: string; name?: string | null }) =>
+    `/messages/${friendshipId}${other ? `?user=${other.userId}${other.name ? `&name=${encodeURIComponent(other.name)}` : ""}` : ""}`,
   venues: (opts?: { sportId?: string }) => `/venues${opts?.sportId ? `?sport=${opts.sportId}` : ""}`,
   venue: (venueId: string, opts?: { forGameId?: string }) =>
     `/venues/${venueId}${opts?.forGameId ? `?forGame=${opts.forGameId}` : ""}`,
@@ -81,6 +88,7 @@ export const paths = {
   myBookings: "/profile/bookings",
   accountSettings: "/profile/settings",
   blockedUsers: "/profile/blocked",
+  friends: "/profile/friends",
   helpGuide: "/profile/help",
   authCallback: "/auth/callback",
   admin: "/admin",
@@ -95,13 +103,15 @@ export function tabForPath(pathname: string): TabKey {
     pathname.startsWith("/comment") ||
     pathname.startsWith("/squads") ||
     pathname.startsWith("/events") ||
-    pathname.startsWith("/training-camps")
+    pathname.startsWith("/training-camps") ||
+    pathname === "/teams" ||
+    pathname === "/clubs"
   ) {
     return "community";
   }
   if (pathname.startsWith("/scorecard") || pathname.startsWith("/matches")) return "scorecard";
   if (pathname.startsWith("/venues") || pathname.startsWith("/bookings")) return "venues";
   if (pathname.startsWith("/profile")) return "profile";
-  if (pathname.startsWith("/games") || pathname.startsWith("/players") || pathname.startsWith("/teams")) return "community";
+  if (pathname.startsWith("/games") || pathname.startsWith("/players") || pathname.startsWith("/teams") || pathname.startsWith("/messages")) return "community";
   return "home";
 }

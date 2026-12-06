@@ -107,7 +107,7 @@ function Chip({ selected, onPress, children, className = "px-4 py-2.5" }: { sele
       type="button"
       onClick={onPress}
       aria-pressed={selected}
-      className={`shrink-0 rounded-2xl border-[1.5px] text-sm font-medium transition active:scale-95 ${className} ${
+      className={`shrink-0 rounded-card border-[1.5px] text-sm font-medium transition active:scale-95 ${className} ${
         selected ? "border-primary bg-brand text-white shadow-cta" : "border-border bg-surface text-ink hover:border-primary/40"
       }`}
     >
@@ -118,7 +118,7 @@ function Chip({ selected, onPress, children, className = "px-4 py-2.5" }: { sele
 
 function InfoBox({ text }: { text: string }) {
   return (
-    <p className="mt-2 flex items-start gap-2 rounded-2xl bg-primary-light px-3.5 py-3 text-xs text-primary-dark">
+    <p className="mt-2 flex items-start gap-2 rounded-card bg-primary-light px-3.5 py-3 text-xs text-primary-dark">
       <Ionicon name="information-circle" size={16} color={colors.primaryDark} style={{ marginTop: 1 }} />
       <span className="flex-1">{text}</span>
     </p>
@@ -350,7 +350,7 @@ export default function CreateGamePage() {
       });
       // Open the detail page as soon as the core row exists: teams, matches
       // and the icon finish in the background while it fills in live.
-      navigate(paths.game(game.id), { replace: true });
+      navigate(paths.tournamentMatches(game.id), { replace: true });
       navigatedAway = true;
       if (isTournament) {
         if (tournamentFormat === "POOL") {
@@ -415,31 +415,31 @@ export default function CreateGamePage() {
 
   return (
     <div className="mx-auto max-w-3xl lg:px-8">
-      <div className="sticky top-[var(--header-h)] z-30 border-b border-border bg-white/95 pt-[calc(env(safe-area-inset-top)+16px)] backdrop-blur lg:pt-6">
-        <div className="flex items-center px-4 pb-4 lg:px-0">
-          <button type="button" onClick={goBack} aria-label="Back" className="mr-3 rounded-full p-1 transition hover:bg-gray-100 active:scale-90">
-            <Ionicon name="arrow-back" size={22} color={colors.ink} />
+      <div className="brand-banner sticky top-[var(--header-h)] z-30 rounded-b-[26px] pt-[calc(env(safe-area-inset-top)+16px)] lg:mt-5 lg:rounded-hero lg:pt-5">
+        <div className="flex items-center gap-3 px-4 pb-4 lg:px-6">
+          <button type="button" onClick={goBack} aria-label="Back" className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 transition hover:bg-white/15 active:scale-90">
+            <Ionicon name="arrow-back" size={20} color="#F4F3F0" />
           </button>
-          <div className="flex-1">
-            <h1 className="text-xl font-bold text-ink">{isTournament ? "Create Tournament" : "Host a Game"}</h1>
-            <p className="mt-0.5 text-xs text-muted">{isTournament ? "Bring players together and compete" : "Invite players to your game"}</p>
+          <div className="min-w-0 flex-1">
+            <h1 className="font-display text-[27px] font-black leading-none text-[#F4F3F0] sm:text-[32px]">{isTournament ? "Create Tournament" : "Host a Game"}</h1>
+            <p className="mt-1 text-xs text-white/60">{isTournament ? "Bring players together and compete" : "Invite players to your game"}</p>
           </div>
-          <button type="button" onClick={handleCreate} disabled={createGame.isPending} className="press flex min-w-16 items-center justify-center rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white shadow-cta">
-            {createGame.isPending ? <Spinner size={16} color="white" /> : "Post"}
+          <button type="button" onClick={handleCreate} disabled={createGame.isPending} className="press flex h-10 min-w-[72px] items-center justify-center rounded-btn bg-brand px-4 font-display text-[16px] font-extrabold tracking-[0.05em] text-obsidian shadow-cta">
+            {createGame.isPending ? <Spinner size={16} color="#0B0B14" /> : "Post"}
           </button>
         </div>
         {isTournament && (
-          <div className="flex gap-1 px-4 pb-3 lg:px-0">
+          <div className="flex gap-1 px-4 pb-3 lg:px-6">
             {STEPS.map((s) => {
               const done = activeStep > s.n;
               const current = activeStep === s.n;
               return (
                 <button key={s.key} type="button" onClick={() => scrollToStep(s.key)} className="flex flex-1 flex-col items-center">
                   <span className="flex items-center gap-[5px]">
-                    <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${done || current ? "bg-brand text-white" : "bg-border text-muted"}`}>
-                      {done ? <Ionicon name="checkmark" size={12} color="white" /> : s.n}
+                    <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${done || current ? "bg-brand text-obsidian" : "bg-white/10 text-white/60"}`}>
+                      {done ? <Ionicon name="checkmark" size={12} color="#0B0B14" /> : s.n}
                     </span>
-                    <span className={`truncate text-xs ${current ? "font-bold text-ink" : done ? "text-ink" : "text-muted"}`}>{s.label}</span>
+                    <span className={`truncate text-xs ${current ? "font-bold text-[#F4F3F0]" : done ? "text-white/85" : "text-white/55"}`}>{s.label}</span>
                   </span>
                   <span className={`mt-1.5 h-[3px] w-full rounded-sm ${current ? "bg-brand" : "bg-transparent"}`} />
                 </button>
@@ -457,7 +457,7 @@ export default function CreateGamePage() {
             const assets = await pickImages({});
             if (assets[0]) setIcon(assets[0]);
           }}
-          className="press relative mb-1 mt-3 flex min-h-28 w-full items-center overflow-hidden rounded-2xl bg-brand text-left shadow-card"
+          className="press relative mb-1 mt-3 flex min-h-28 w-full items-center overflow-hidden rounded-card bg-brand text-left shadow-card"
         >
           <Ionicon name="ribbon" size={90} color="white" style={{ position: "absolute", right: -6, top: 4, opacity: 0.15, transform: "rotate(18deg)" }} />
           <Ionicon name="trophy" size={54} color="#F5B400" style={{ position: "absolute", right: 34, top: 18, transform: "rotate(-6deg)" }} />
@@ -531,7 +531,7 @@ export default function CreateGamePage() {
                   onChange={(e) => setCustomVenueName(e.target.value)}
                   placeholder="Enter the exact address"
                   rows={2}
-                  className="w-full resize-none rounded-2xl border-[1.5px] border-border px-4 py-3 text-ink outline-none focus:border-primary focus:bg-primary-light"
+                  className="w-full resize-none rounded-card border-[1.5px] border-border px-4 py-3 text-ink outline-none focus:border-primary focus:bg-primary-light"
                 />
               </div>
             )}
@@ -617,7 +617,7 @@ export default function CreateGamePage() {
                     type="button"
                     aria-pressed={selected}
                     onClick={() => handleFormat(f.value)}
-                    className={`flex items-center gap-3 rounded-2xl border-[1.5px] px-4 py-3.5 text-left transition ${selected ? "border-primary bg-primary-light" : "border-border bg-surface hover:border-primary/40"}`}
+                    className={`flex items-center gap-3 rounded-card border-[1.5px] px-4 py-3.5 text-left transition ${selected ? "border-primary bg-primary-light" : "border-border bg-surface hover:border-primary/40"}`}
                   >
                     <span className={`flex h-10 w-10 items-center justify-center rounded-full ${selected ? "bg-surface" : "bg-gray-100"}`}>
                       <Ionicon name={f.icon} size={19} color={selected ? colors.primaryDark : colors.muted} />
@@ -731,14 +731,14 @@ export default function CreateGamePage() {
             placeholder="Add any additional details (meeting point, rules, prizes, etc.)"
             maxLength={500}
             rows={3}
-            className="h-[88px] w-full resize-none rounded-2xl border-[1.5px] border-border px-4 pb-5 pt-3 text-ink outline-none placeholder:text-muted focus:border-primary focus:bg-primary-light"
+            className="h-[88px] w-full resize-none rounded-card border-[1.5px] border-border px-4 pb-5 pt-3 text-ink outline-none placeholder:text-muted focus:border-primary focus:bg-primary-light"
           />
           <span className="absolute bottom-2 right-3 text-xs text-muted">{description.length}/500</span>
         </div>
         <p className="mt-1 text-xs text-muted">Add any additional details (meeting point, rules, prizes, etc.).</p>
 
         {isTournament && (
-          <div className="mt-6 rounded-2xl bg-primary-light p-4">
+          <div className="mt-6 rounded-card bg-primary-light p-4">
             <p className="mb-3 flex items-center gap-2 text-sm font-bold text-primary-dark">
               <Ionicon name="clipboard-outline" size={17} color={colors.primaryDark} />
               Review
@@ -796,7 +796,7 @@ export default function CreateGamePage() {
           </div>
         )}
 
-        <button type="submit" disabled={createGame.isPending} className="press mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-brand py-4 text-base font-bold text-white shadow-cta">
+        <button type="submit" disabled={createGame.isPending} className="press mt-6 flex w-full items-center justify-center gap-2 rounded-card bg-brand py-4 text-base font-bold text-white shadow-cta">
           {createGame.isPending ? (
             <Spinner color="white" />
           ) : (

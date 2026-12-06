@@ -23,9 +23,9 @@ import { useMyCricketMatches, useDeleteCricketMatch } from "@app/hooks/useCricke
 import { ballRowToEvent, findCricketMatchByCode, friendlyCricketError } from "@app/lib/api/cricket";
 import { replayInnings, formatOvers } from "@app/lib/cricketScoring";
 import { Alert } from "@/lib/alert";
-import { Ionicon, MCIcon } from "@/components/icons/Icon";
-import Spinner from "@/components/ui/Spinner";
-import { CornerAccents, LiveBadge, TeamCrest, TEAM_A_COLOR, TEAM_B_COLOR, ViewScoringPanel } from "@/components/scorecard/ScorecardParts";
+import { Ionicon } from "@/components/icons/Icon";
+import { BrandCrest, LiveBadge, ScoreHeader, ViewScoringPanel } from "@/components/scorecard/ScorecardParts";
+import { BrandButton } from "@/components/ui/Button";
 import { SkeletonCardRows } from "@/components/ui/Skeleton";
 import { useAppNavigate, useGoBack } from "@/routes/navigation";
 import { paths, type MatchSport } from "@/routes/paths";
@@ -57,7 +57,9 @@ type CardModel = {
   venue: string | null;
 };
 
-function MatchCard({ m, crestIcon, onPress, onDelete }: { m: CardModel; crestIcon: string; onPress: () => void; onDelete: () => void }) {
+// Brandbook match card: status + meta row, crests either side of the
+// condensed score, result line, then date / venue.
+function MatchCard({ m, onPress, onDelete }: { m: CardModel; onPress: () => void; onDelete: () => void }) {
   const dateLabel = new Date(m.createdAt).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" });
   return (
     <div
@@ -66,30 +68,40 @@ function MatchCard({ m, crestIcon, onPress, onDelete }: { m: CardModel; crestIco
       onClick={onPress}
       onKeyDown={(e) => e.key === "Enter" && onPress()}
       onContextMenu={(e) => (e.preventDefault(), onDelete())}
-      className="press group relative cursor-pointer overflow-hidden rounded-[20px] bg-surface shadow-card transition-shadow hover:shadow-hero"
+      className="press group relative cursor-pointer overflow-hidden rounded-[18px] border border-border bg-surface shadow-card transition-shadow hover:shadow-hero"
     >
-      <CornerAccents size={26} />
       <div className="flex items-center justify-between px-4 pb-2 pt-3">
         <LiveBadge live={m.live} />
-        {(m.tag || m.tagChevron) && (
-          <span className="flex items-center gap-1 text-sm text-muted">
-            {m.tag}
-            {m.tagChevron && <Ionicon name="chevron-forward" size={16} color={colors.muted} />}
-          </span>
-        )}
+        <span className="flex items-center gap-2.5">
+          {(m.tag || m.tagChevron) && (
+            <span className="flex items-center gap-1 text-sm text-muted">
+              {m.tag}
+              {m.tagChevron && <Ionicon name="chevron-forward" size={16} color={colors.muted} />}
+            </span>
+          )}
+          <button
+            type="button"
+            aria-label={`Delete ${m.aName} vs ${m.bName}`}
+            title="Delete match"
+            onClick={(e) => (e.stopPropagation(), onDelete())}
+            className="rounded-full p-1 transition hover:bg-gray-100"
+          >
+            <Ionicon name="trash-outline" size={15} color={colors.muted} />
+          </button>
+        </span>
       </div>
       <div className="flex items-center justify-between px-6 pb-2">
         <div className="flex w-[76px] flex-col items-center">
-          <TeamCrest color={TEAM_A_COLOR} size={42} icon={crestIcon} />
+          <BrandCrest name={m.aName} size={34} />
           <p className="mt-1 w-full truncate text-center text-sm font-bold text-ink">{m.aName}</p>
         </div>
         <div className="flex flex-1 flex-col items-center">
-          <p className="text-[25px] font-extrabold text-ink">{m.tally}</p>
+          <p className="font-display text-[24px] font-black italic leading-tight text-primary-dark">{m.tally}</p>
           {m.breakdown !== undefined && <p className="mt-0.5 text-center text-xs text-muted">{m.breakdown}</p>}
-          {m.formatPill && <span className="mt-1.5 rounded-full bg-primary-light px-2.5 py-0.5 text-xs font-bold text-primary-dark">{m.formatPill}</span>}
+          {m.formatPill && <span className="mt-1 rounded-[10px] bg-primary-light px-2.5 py-0.5 font-display text-[13px] font-extrabold uppercase italic tracking-[0.05em] text-primary-dark">{m.formatPill}</span>}
         </div>
         <div className="flex w-[76px] flex-col items-center">
-          <TeamCrest color={TEAM_B_COLOR} size={42} icon={crestIcon} />
+          <BrandCrest name={m.bName} size={34} />
           <p className="mt-1 w-full truncate text-center text-sm font-bold text-ink">{m.bName}</p>
         </div>
       </div>
@@ -105,21 +117,12 @@ function MatchCard({ m, crestIcon, onPress, onDelete }: { m: CardModel; crestIco
             <span className="flex-1 truncate">{m.venue}</span>
           </>
         ) : null}
-        <button
-          type="button"
-          aria-label={`Delete ${m.aName} vs ${m.bName}`}
-          title="Delete match"
-          onClick={(e) => (e.stopPropagation(), onDelete())}
-          className="ml-auto rounded-full p-1 opacity-60 transition hover:bg-red-50 hover:opacity-100 lg:opacity-0 lg:group-hover:opacity-100"
-        >
-          <Ionicon name="trash-outline" size={16} color={colors.danger} />
-        </button>
       </div>
     </div>
   );
 }
 
-type HomeMeta = { title: string; crestIcon: string; emptyIcon: string };
+type HomeMeta = { title: string };
 
 // Port of the {Sport}HomeScreen lists (five racket sports + football): All /
 // Live / Completed / View Scoring tabs, match cards (tap to open, delete),
@@ -147,45 +150,36 @@ function RacketHomeView({
   const newMatch = () => navigate(paths.newMatch(sport));
 
   return (
-    <div className="mx-auto max-w-5xl pb-8 lg:px-8">
-      <div className="mb-4 flex items-center gap-2 px-3.5 pt-[calc(env(safe-area-inset-top)+16px)] lg:px-0 lg:pt-6">
-        <button type="button" onClick={goBack} aria-label="Back" className="rounded-full p-1 hover:bg-gray-100">
-          <Ionicon name="arrow-back" size={22} color={colors.ink} />
-        </button>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold text-ink">{meta.title}</h1>
-          <p className="mt-0.5 text-sm text-muted">Track and manage matches</p>
-        </div>
-        <button type="button" onClick={newMatch} className="press flex shrink-0 items-center gap-1.5 rounded-full bg-brand px-4 py-2.5 text-sm font-bold text-white shadow-cta">
-          <Ionicon name="add" size={18} color="white" />
-          New Match
-        </button>
-      </div>
-
-      <div className="mb-4 px-3.5 lg:px-0">
-        <div role="tablist" className="flex items-center rounded-2xl bg-surface p-1.5 shadow-card lg:max-w-xl">
+    <div className="mx-auto max-w-5xl pb-8 lg:px-8 lg:pt-6">
+      <ScoreHeader
+        title={meta.title}
+        subtitle="Track and manage matches"
+        onBack={goBack}
+        right={
+          <button type="button" onClick={newMatch} className="press flex h-[34px] shrink-0 items-center gap-1 rounded-full bg-blaze px-3.5 font-display text-[15px] font-extrabold italic tracking-[0.04em] text-obsidian">
+            <Ionicon name="add" size={16} color="#0B0B14" />
+            New Match
+          </button>
+        }
+      >
+        <div role="tablist" className="no-scrollbar -mx-4 mt-4 flex gap-[18px] overflow-x-auto border-t border-white/10 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
           {TABS.map((t) => {
             const selected = tab === t.key;
             return (
-              <button
-                key={t.key}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => setTab(t.key)}
-                className={`flex flex-1 items-center justify-center gap-[5px] truncate rounded-xl py-2 text-xs border-b-[3px] ${selected ? "border-primary font-bold text-primary-dark" : "border-transparent font-medium text-muted hover:text-ink"}`}
-              >
-                {t.key === "live" && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" />}
-                <span className="truncate">{t.label}</span>
-                {t.key === "all" && matches.length > 0 && (
-                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-[3px] text-[10px] font-bold text-white">{matches.length}</span>
-                )}
+              <button key={t.key} type="button" role="tab" aria-selected={selected} onClick={() => setTab(t.key)} className="shrink-0 pt-[13px]">
+                <span className="flex items-center gap-[5px]">
+                  {t.key === "live" && <span className="h-1.5 w-1.5 rounded-full bg-blaze" />}
+                  <span className={`font-display text-[15px] font-extrabold uppercase italic tracking-[0.09em] ${selected ? "text-white" : "text-white/50 hover:text-white/80"}`}>{t.label}</span>
+                  {t.key === "all" && matches.length > 0 && <span className="rounded-full bg-white/10 px-1.5 text-[10px] font-bold text-white/80">{matches.length}</span>}
+                </span>
+                <span className={`mt-2.5 block h-[3px] rounded-sm ${selected ? "bg-blaze" : "bg-transparent"}`} />
               </button>
             );
           })}
         </div>
-      </div>
+      </ScoreHeader>
 
+      <div className="h-5" />
       {tab === "view" ? (
         <ViewScoringPanel
           onLookup={async (code) => {
@@ -199,28 +193,19 @@ function RacketHomeView({
           <SkeletonCardRows />
         </div>
       ) : (
-        <div className="px-5 lg:px-0">
-          <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="px-3.5 lg:px-0">
+          <div className="grid gap-2.5 md:grid-cols-2 md:gap-3.5 xl:grid-cols-3">
             {filtered.map((m) => (
-              <MatchCard key={`${m.id}:${m.live}`} m={m} crestIcon={meta.crestIcon} onPress={() => navigate(paths.match(sport, m.id))} onDelete={() => onDelete(m)} />
+              <MatchCard key={`${m.id}:${m.live}`} m={m} onPress={() => navigate(paths.match(sport, m.id))} onDelete={() => onDelete(m)} />
             ))}
           </div>
-          <div className={`flex flex-col items-center gap-1 text-center ${filtered.length > 0 ? "mt-6" : "mt-16"}`}>
-            <span className="relative flex h-[200px] w-[200px] items-center justify-center rounded-full bg-primary-light/50">
-              <span className="absolute left-[46px] top-[34px] opacity-70">
-                <Ionicon name="sparkles" size={16} color={colors.primaryDark} />
-              </span>
-              <span className="absolute bottom-[46px] right-10 opacity-60">
-                <Ionicon name="sparkles" size={12} color={colors.primaryDark} />
-              </span>
-              <MCIcon name={meta.emptyIcon} size={110} color={colors.primaryDark} style={{ opacity: 0.85, transform: "rotate(-12deg)" }} />
+          <div className={`mx-auto flex max-w-xl flex-col items-center rounded-[18px] border-[1.5px] border-dashed border-border px-[18px] py-[26px] text-center ${filtered.length > 0 ? "mt-4" : "mt-2"}`}>
+            <span className="mb-2.5 flex h-[52px] w-[52px] items-center justify-center rounded-2xl bg-primary-light">
+              <Ionicon name="trophy-outline" size={24} color={colors.primaryDark} />
             </span>
-            <p className="mt-2 text-lg font-bold text-ink">No more matches yet</p>
-            <p className="whitespace-pre-line px-10 text-sm text-muted">{"Create a new match to start keeping score\nand track your games here."}</p>
-            <button type="button" onClick={newMatch} className="press mt-3 flex items-center gap-2 rounded-full bg-brand px-6 py-3.5 text-sm font-bold text-white shadow-cta">
-              <Ionicon name="add" size={18} color="white" />
-              New Match
-            </button>
+            <p className="font-display text-[21px] font-black uppercase italic text-ink">No more matches yet</p>
+            <p className="mt-1.5 text-xs leading-[17px] text-muted">Create a new match to start keeping score and track your games here.</p>
+            <BrandButton label="New Match" icon="add" small onClick={newMatch} className="mt-3.5 !w-auto px-[18px]" />
           </div>
         </div>
       )}
@@ -375,7 +360,7 @@ export function FootballHomePage() {
   return (
     <RacketHomeView
       sport="football"
-      meta={{ title: "Football", crestIcon: "soccer", emptyIcon: "soccer" }}
+      meta={{ title: "Football" }}
       matches={matches}
       isLoading={isLoading}
       findByCode={findFootballMatchByCode}
@@ -419,7 +404,7 @@ export function CricketHomePage() {
   return (
     <RacketHomeView
       sport="cricket"
-      meta={{ title: "Cricket", crestIcon: "cricket", emptyIcon: "cricket" }}
+      meta={{ title: "Cricket" }}
       matches={matches}
       isLoading={isLoading}
       findByCode={findCricketMatchByCode}

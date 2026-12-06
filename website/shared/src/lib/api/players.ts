@@ -81,6 +81,7 @@ export type PlayerPublicProfile = {
   // get_player_public_stats's name-matching caveat.
   totalRuns: number;
   totalGoals: number;
+  totalAssists: number;
   totalWickets: number;
   // From get_player_extra_stats — the two numbers the Profile-style cards need
   // that the main stats RPC doesn't return.
@@ -131,6 +132,7 @@ export async function fetchPlayerPublicProfile(userId: string, sportId?: string)
     sportBreakdown: sportBreakdown.sort((a, b) => b.count - a.count),
     totalRuns: stats.total_runs ?? 0,
     totalGoals: stats.total_goals ?? 0,
+    totalAssists: stats.total_assists ?? 0,
     totalWickets: stats.total_wickets ?? 0,
     activeSquads: extraRes.data.active_squads,
     regularGamesPlayed: extraRes.data.regular_games_played,

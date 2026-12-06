@@ -12,8 +12,8 @@ import { useProfileStore } from "@app/store/profileStore";
 import { Alert } from "@/lib/alert";
 import { useUrlTextParam } from "@/lib/useUrlTextParam";
 import { Ionicon } from "@/components/icons/Icon";
-import FieldInput from "@/components/ui/FieldInput";
-import PlainHeader from "@/components/ui/PlainHeader";
+import PlainHeader, { BannerCreateButton, BannerPillRow, BannerSearch } from "@/components/ui/PlainHeader";
+import { BrandButton } from "@/components/ui/Button";
 import { SkeletonCardRows } from "@/components/ui/Skeleton";
 import FilterPill from "@/components/filters/FilterPill";
 import { SelectDistanceSheet, SelectLocationSheet, SelectSportSheet } from "@/components/filters/FilterSheets";
@@ -84,28 +84,10 @@ export default function SquadsListPage({ lockedGroupType }: { lockedGroupType?: 
         title={kindPlural}
         subtitle={`Find and join ${kindPluralLower} nearby`}
         backFallback={paths.community}
-        right={
-          <button type="button" onClick={createLink} className="press flex items-center gap-1 rounded-full bg-surface px-3.5 py-2 text-[13px] font-bold text-primary-dark shadow-card hover:bg-gray-50">
-            <Ionicon name="add" size={16} color={colors.primaryDark} />
-            Create
-          </button>
-        }
-      />
-
-      <div className="px-3.5 pt-4 sm:px-6 lg:px-0">
-        <FieldInput
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          placeholder={`Search ${kindPluralLower}...`}
-          type="search"
-          aria-label={`Search ${kindPluralLower}`}
-          autoCapitalize="none"
-          autoCorrect="off"
-          containerClassName="mb-3 h-[52px] !rounded-[28px] lg:max-w-xl"
-          left={<span className="mr-2"><Ionicon name="search-outline" size={20} color={colors.muted} /></span>}
-        />
-
-        <div className="no-scrollbar -mx-3.5 mb-3 flex gap-2 overflow-x-auto px-3.5 sm:mx-0 sm:flex-wrap sm:px-0">
+        right={<BannerCreateButton onClick={createLink} />}
+      >
+        <BannerSearch value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder={`Search ${kindPluralLower}...`} aria-label={`Search ${kindPluralLower}`} />
+        <BannerPillRow className="mt-3.5">
           {(
             [
               ["all", "All"],
@@ -113,42 +95,36 @@ export default function SquadsListPage({ lockedGroupType }: { lockedGroupType?: 
             ] as const
           ).map(([key, label]) => {
             const active = listFilter === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setListFilter(active && key !== "all" ? "all" : key)}
-                className={`shrink-0 rounded-full border px-[9px] py-[5px] text-[11.5px] font-medium sm:px-3 sm:py-1.5 sm:text-[13px] ${active ? "border-primary bg-brand text-white" : "border-border bg-surface text-muted hover:text-ink"}`}
-              >
-                {label}
-              </button>
-            );
+            return <FilterPill key={key} label={label} active={active} onPress={() => setListFilter(active && key !== "all" ? "all" : key)} />;
           })}
-          {!lockedGroupType && <FilterPill
-            trailingIcon="chevron-down"
-            label={groupTypeFilters.length === 0 ? "Squad Type" : groupTypeFilters.length === 1 ? GROUP_TYPE_LABELS[groupTypeFilters[0]] : `${groupTypeFilters.length} types`}
-            active={groupTypeFilters.length > 0}
-            onPress={() => setSheet("groupType")}
-          />}
+          {!lockedGroupType && (
+            <FilterPill
+              trailingIcon="chevron-down"
+              label={groupTypeFilters.length === 0 ? "Group Type" : groupTypeFilters.length === 1 ? GROUP_TYPE_LABELS[groupTypeFilters[0]] : `${groupTypeFilters.length} types`}
+              active={groupTypeFilters.length > 0}
+              onPress={() => setSheet("groupType")}
+            />
+          )}
           <FilterPill
             icon="location-outline"
             label={locationTags.length === 0 ? "Location" : locationTags.length === 1 ? locationTags[0] : `${locationTags.length} locations`}
             active={locationTags.length > 0}
             onPress={() => setSheet("location")}
           />
-          {lockedGroupType !== "training_camp" && <FilterPill icon="options-outline" label="Sports" active={!!selectedSportId} onPress={() => setSheet("sport")} />}
+          {lockedGroupType !== "training_camp" && <FilterPill label="Sports" trailingIcon="chevron-down" active={!!selectedSportId} onPress={() => setSheet("sport")} />}
           <FilterPill
-            icon="navigate-outline"
             label={distanceKmFilter != null ? `${distanceKmFilter} km` : "Distance"}
+            trailingIcon="chevron-down"
             active={distanceKmFilter != null}
             onPress={() => {
               if (locationStatus !== "granted") requestLocation();
               setSheet("distance");
             }}
           />
-        </div>
+        </BannerPillRow>
+      </PlainHeader>
 
+      <div className="px-3.5 pt-4 sm:px-6 lg:px-0">
         {isLoading ? (
           <div className="pt-1">
             <SkeletonCardRows />
@@ -157,7 +133,7 @@ export default function SquadsListPage({ lockedGroupType }: { lockedGroupType?: 
           hasFilters ? (
             <div className="mt-16 flex flex-col items-center gap-3 text-center">
               <Ionicon name="search-outline" size={48} color={colors.border} />
-              <p className="text-base font-semibold text-ink">No {kindPluralLower} found</p>
+              <p className="font-display text-[22px] font-black text-ink">No {kindPluralLower} found</p>
               <p className="px-8 text-sm text-muted">
                 {debouncedSearch && locationTags.length > 0
                   ? `No ${kindPluralLower} match "${debouncedSearch}" near "${locationTags.join(", ")}".`
@@ -175,11 +151,9 @@ export default function SquadsListPage({ lockedGroupType }: { lockedGroupType?: 
           ) : (
             <div className="mt-16 flex flex-col items-center gap-3 text-center">
               <Ionicon name="people-outline" size={48} color={colors.border} />
-              <p className="text-base font-semibold text-ink">No {kindPluralLower} yet</p>
+              <p className="font-display text-[22px] font-black text-ink">No {kindPluralLower} yet</p>
               <p className="px-8 text-sm text-muted">Create a {kindLabel.toLowerCase()} to find regular playmates near you!</p>
-              <button type="button" onClick={createLink} className="press mt-2 rounded-xl bg-brand px-6 py-3 font-semibold text-white">
-                Create a {kindLabel}
-              </button>
+              <BrandButton label={`Create a ${kindLabel}`} onClick={createLink} className="mt-2 !w-auto px-6" />
             </div>
           )
         ) : (

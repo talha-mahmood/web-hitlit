@@ -8,21 +8,50 @@ import { computeInningsForNRR, aggregateNRR, type NRRMatchEntry } from "../netRu
 type MatchRow = Database["public"]["Tables"]["tournament_matches"]["Row"];
 type TournamentFormat = Database["public"]["Enums"]["tournament_format_type"];
 
+// Exactly the fields SquadsListScreen passes to GeneratedEntityVisual for a
+// squad's own card — carried through here so a squad-filled team's icon
+// renders the identical image (real uploaded icon_url included, not just a
+// visually-similar generated one) rather than reconstructing it.
+export type SquadVisual = {
+  id: string;
+  name: string;
+  sport: string | null;
+  kind: "team" | "squad";
+  imageUrl: string | null;
+};
+
 export type TournamentMatch = MatchRow & {
-  team_a: { id: string; name: string } | null;
-  team_b: { id: string; name: string } | null;
-  winner_team: { id: string; name: string } | null;
+  team_a: { id: string; name: string; squad: SquadVisual | null } | null;
+  team_b: { id: string; name: string; squad: SquadVisual | null } | null;
+  winner_team: { id: string; name: string; squad: SquadVisual | null } | null;
 };
 
 // Each team also pulls its joined members so a team with just one player
-// can be shown by that player's name (see soloAwareTeamName).
-const TEAM_FIELDS = "id, name, tournament_team_members(status, profiles(full_name))";
+// can be shown by that player's name (see soloAwareTeamName), and the squad
+// it was filled by (if any — see "Add Team"/squad_fill_tournament_team) so
+// its icon can show that squad's real visual and link to its detail page.
+const TEAM_FIELDS =
+  "id, name, tournament_team_members(status, profiles(full_name)), " +
+  "filled_by_squad:squads!tournament_teams_filled_by_squad_id_fkey(id, name, icon_url, group_type, sports(name))";
 const MATCH_SELECT = `*, team_a:tournament_teams!tournament_matches_team_a_id_fkey(${TEAM_FIELDS}), team_b:tournament_teams!tournament_matches_team_b_id_fkey(${TEAM_FIELDS}), winner_team:tournament_teams!tournament_matches_winner_team_id_fkey(${TEAM_FIELDS})`;
+
+// The exact shape of a squads(...) join via tournament_teams.filled_by_squad_id
+// — shared with tournamentTeams.ts's own team-card fetch (fetchTeamsForTournament)
+// so both the team card and its match cards resolve the same squad visual
+// the same way, see toSquadVisual below.
+export type JoinedSquad = {
+  id: string;
+  name: string;
+  icon_url: string | null;
+  group_type: string;
+  sports: { name: string | null } | null;
+} | null;
 
 type TeamWithMembers = {
   id: string;
   name: string;
   tournament_team_members?: { status: string; profiles: { full_name: string | null } | null }[] | null;
+  filled_by_squad: JoinedSquad;
 };
 
 // A team with exactly one joined player is really just that player — show
@@ -35,10 +64,21 @@ export function soloAwareTeamName(
   return joined.length === 1 && joined[0].full_name ? joined[0].full_name : name;
 }
 
-function toDisplayTeam(team: TeamWithMembers | null): { id: string; name: string } | null {
+export function toSquadVisual(squad: JoinedSquad): SquadVisual | null {
+  if (!squad) return null;
+  return {
+    id: squad.id,
+    name: squad.name,
+    sport: squad.sports?.name ?? null,
+    kind: squad.group_type === "team" ? "team" : "squad",
+    imageUrl: squad.icon_url,
+  };
+}
+
+function toDisplayTeam(team: TeamWithMembers | null): { id: string; name: string; squad: SquadVisual | null } | null {
   if (!team) return null;
   const members = (team.tournament_team_members ?? []).map((m) => ({ status: m.status, full_name: m.profiles?.full_name }));
-  return { id: team.id, name: soloAwareTeamName(team.name, members) };
+  return { id: team.id, name: soloAwareTeamName(team.name, members), squad: toSquadVisual(team.filled_by_squad) };
 }
 
 export async function fetchMatchesForTournament(gameId: string): Promise<TournamentMatch[]> {
@@ -142,12 +182,19 @@ export async function addManualMatch(
   stageName: string,
   sortOrder: number,
   teamAId: string,
-  teamBId: string
+  teamBId: string,
+  // Which group this match counts toward, when the host has set groups up
+  // (ManualGroupsPanel) and picked one for this match — null for a stage
+  // that isn't a group-stage one (e.g. a Semi-Final/Final). Lets the Points
+  // tab's group-wise standings (computePointsSections) key off this match's
+  // own pool_id directly, same as Pool format already does, instead of only
+  // ever inferring it from both teams' own group assignment.
+  poolId: string | null = null
 ): Promise<void> {
   const { error } = await supabase.from("tournament_matches").insert({
     game_id: gameId,
     round,
-    pool_id: null,
+    pool_id: poolId,
     manual_stage_name: stageName,
     team_a_id: teamAId,
     team_b_id: teamBId,
@@ -218,14 +265,20 @@ export async function setMatchScorer(matchId: string, scorerUserId: string | nul
   if (error) throw new Error(error.message);
 }
 
-// Host picks a date/time for a specific match by hand — there's no
-// automatic conflict-checking against venue slot/pitch availability, this
-// is just "when did you plan to play this one" shown on its match card.
-export async function updateMatchSchedule(matchId: string, scheduledAt: string | null): Promise<void> {
-  const { error } = await supabase
-    .from("tournament_matches")
-    .update({ scheduled_at: scheduledAt })
-    .eq("id", matchId);
+// Host picks a date/time (and, optionally, a freehand venue name) for a
+// specific match by hand — there's no automatic conflict-checking against
+// venue slot/pitch availability or the app's own venues list, this is just
+// "when and where did you plan to play this one" shown on its match card.
+// venueName is only written when explicitly passed (undefined leaves it
+// untouched) so a plain time-only update doesn't blank out one already set.
+export async function updateMatchSchedule(
+  matchId: string,
+  scheduledAt: string | null,
+  venueName?: string | null
+): Promise<void> {
+  const update: { scheduled_at: string | null; venue_name?: string | null } = { scheduled_at: scheduledAt };
+  if (venueName !== undefined) update.venue_name = venueName;
+  const { error } = await supabase.from("tournament_matches").update(update).eq("id", matchId);
   if (error) throw new Error(error.message);
 }
 

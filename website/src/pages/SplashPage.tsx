@@ -1,4 +1,5 @@
 import { getResolvedTheme, useThemeStore } from "@app/store/themeStore";
+import BrandMark from "@/components/site/BrandMark";
 
 // The app's splash artwork for the active theme (dark is the default).
 export function splashImage(theme = getResolvedTheme()) {
@@ -42,10 +43,10 @@ export default function SplashPage() {
         <div className="relative flex h-full flex-col items-center justify-center px-6 text-center">
           <div className="relative flex items-center justify-center">
             <span aria-hidden className="absolute h-36 w-36 animate-skeleton rounded-full bg-primary/15" />
-            <img src="/logo.png" alt="" className="relative h-24 w-24 drop-shadow-[0_10px_24px_rgba(18,155,83,0.35)]" />
+            <BrandMark size={96} className="relative drop-shadow-[0_10px_24px_rgba(255,90,31,0.4)]" />
           </div>
-          <p className="mt-8 text-5xl font-extrabold tracking-tight text-ink">
-            Hit<span className="text-primary">Lit</span>
+          <p className="mt-8 text-6xl font-display font-black leading-none text-ink">
+            Hit<span className="text-blaze">Lit</span>
           </p>
           <p className="mt-3 text-lg font-medium text-ink-secondary">Find. Play. Compete.</p>
           <div className="mt-10">

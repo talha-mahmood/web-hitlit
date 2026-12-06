@@ -1,11 +1,64 @@
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { colors } from "@app/constants/theme";
 import { Ionicon, MCIcon } from "../icons/Icon";
-import Spinner from "../ui/Spinner";
+import { BrandButton } from "../ui/Button";
+import { BrandPill } from "../home/BrandVisuals";
 
 export const TEAM_A_COLOR = colors.primary;
 export const TEAM_B_COLOR = "rgb(var(--jz-blue-700))";
 export const TEAM_B_LIGHT = "rgb(var(--jz-blue-100))";
+// The app's brandbook Team B blue (point buttons, history chips).
+export const TEAM_B_BRAND = "#2F5BFF";
+
+// Port of BrandCrest: a coloured rounded square with the team's condensed
+// initials (the sunset one carries Obsidian text, as on any Blaze fill).
+const CREST_PALETTE = ["#FF5A1F", "#2F5BFF", "#6D28D9", "#C2370A", "#15803D", "#0369A1", "#B45309"];
+export function BrandCrest({ name, size = 32 }: { name?: string | null; size?: number }) {
+  const n = (name ?? "").trim();
+  const initials = n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
+  const bg = CREST_PALETTE[n.length % CREST_PALETTE.length];
+  const sunset = bg === "#FF5A1F";
+  return (
+    <span
+      aria-hidden
+      className={`flex shrink-0 items-center justify-center font-display font-black uppercase italic ${sunset ? "bg-brand" : ""}`}
+      style={{ width: size, height: size, borderRadius: Math.round(size * 0.31), backgroundColor: sunset ? undefined : bg, fontSize: Math.round(size * 0.4), color: sunset ? "#0B0B14" : "#FFFFFF" }}
+    >
+      {initials}
+    </span>
+  );
+}
+
+// Brandbook header for the scorecard screens: Obsidian band, glass back
+// button, condensed title + subtitle, an actions slot and optional content
+// (tabs) below. `sticky` pins it under the site header while scoring.
+export function ScoreHeader({ title, subtitle, onBack, right, children, sticky }: { title: ReactNode; subtitle?: ReactNode; onBack: () => void; right?: ReactNode; children?: ReactNode; sticky?: boolean }) {
+  return (
+    <header className={`brand-banner rounded-b-[26px] px-4 pb-[18px] pt-[calc(env(safe-area-inset-top)+10px)] sm:px-6 lg:rounded-hero lg:px-8 lg:pt-5 ${sticky ? "sticky top-[var(--header-h)] z-20" : ""} ${children ? "!pb-0" : ""}`}>
+      <div className="flex min-h-10 items-center gap-2.5">
+        <button type="button" onClick={onBack} aria-label="Back" className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 transition hover:bg-white/15 active:scale-90">
+          <Ionicon name="chevron-back" size={20} color="#FFFFFF" />
+        </button>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate font-display text-[23px] font-black uppercase italic leading-tight text-white sm:text-[27px]">{title}</h1>
+          {subtitle ? <p className="mt-0.5 truncate text-xs text-white/65">{subtitle}</p> : null}
+        </div>
+        {right}
+      </div>
+      {children}
+    </header>
+  );
+}
+
+// Brandbook "LIVE" mark: Blaze dot + condensed caps.
+export function LiveMark({ light }: { light?: boolean }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-[5px]">
+      <span className="h-[7px] w-[7px] animate-pulse rounded-full bg-blaze" />
+      <span className={`font-display text-[14px] font-extrabold italic tracking-[0.09em] ${light ? "text-[#FF7A45]" : "text-primary-dark"}`}>LIVE</span>
+    </span>
+  );
+}
 
 // Port of TeamCrest: a drawn shield (sport glyph + star) standing in for a
 // team badge, colored per side.
@@ -49,28 +102,30 @@ export function GradientActionButton({
   showChevron?: boolean;
   shadow?: boolean;
 }) {
+  // On a Blaze fill the brand uses Obsidian text and icons, never white.
+  const fg = from === colors.primary ? "#0B0B14" : "#FFFFFF";
   return (
     <button
       type="button"
       onClick={onPress}
       disabled={disabled}
-      className={`press relative flex w-full items-center overflow-hidden rounded-2xl px-3.5 py-3.5 text-left transition hover:brightness-105 disabled:cursor-not-allowed ${shadow ? "shadow-cta" : ""}`}
-      style={{ backgroundImage: `linear-gradient(90deg, ${from}, ${to})` }}
+      className={`press relative flex w-full items-center overflow-hidden rounded-[14px] px-3.5 py-3.5 text-left transition hover:brightness-105 disabled:cursor-not-allowed ${shadow ? "shadow-cta" : ""}`}
+      style={{ backgroundImage: `linear-gradient(90deg, ${from}, ${to})`, color: fg }}
     >
       <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-white/25">
-        <Ionicon name={icon} size={17} color="white" />
+        <Ionicon name={icon} size={17} color={fg} />
       </span>
       <span className="mx-3.5 h-[26px] w-px bg-white/35" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-base font-bold text-white">{label}</span>
-        {sublabel && <span className="mt-0.5 block truncate text-xs text-white/85">{sublabel}</span>}
+        <span className="block truncate text-base font-extrabold">{label}</span>
+        {sublabel && <span className="mt-0.5 block truncate text-xs opacity-85">{sublabel}</span>}
       </span>
       {watermarkIcon && (
         <span className="pointer-events-none absolute opacity-20" style={{ right: showChevron ? 38 : 16 }}>
-          <Ionicon name={watermarkIcon} size={40} color="white" />
+          <Ionicon name={watermarkIcon} size={40} color={fg} />
         </span>
       )}
-      {showChevron && <Ionicon name="chevron-forward" size={20} color="white" />}
+      {showChevron && <Ionicon name="chevron-forward" size={20} color={fg} />}
     </button>
   );
 }
@@ -165,47 +220,33 @@ export function ViewScoringPanel({ onLookup }: { onLookup: (code: string) => Pro
   };
 
   return (
-    <form className="mx-auto mt-6 flex max-w-md flex-col gap-4 px-5" onSubmit={(e) => (e.preventDefault(), submit())}>
-      <div className="flex flex-col items-center gap-2 text-center">
-        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-primary-light">
-          <Ionicon name="eye-outline" size={28} color={colors.primaryDark} />
-        </span>
-        <p className="text-base font-bold text-ink">View a Match's Scoring</p>
-        <p className="px-4 text-sm text-muted">Enter the scoring ID shared by the host to watch this match's scorecard — you don't need to be a player.</p>
+    <form className="mx-auto max-w-xl px-3.5 lg:px-0" onSubmit={(e) => (e.preventDefault(), submit())}>
+      <div className="rounded-[18px] border border-border bg-surface p-3.5 shadow-card">
+        <p className="font-display text-[21px] font-black uppercase italic text-ink">View a Match's Scoring</p>
+        <p className="mt-1 text-xs leading-[17px] text-muted">Enter the scoring ID shared by the host to watch this match's scorecard — you don't need to be a player.</p>
+        <div className="mt-3 flex items-center gap-2">
+          <input
+            value={code}
+            onChange={(e) => (setCode(e.target.value.toUpperCase()), setError(null))}
+            placeholder="e.g. 7K2M9P"
+            aria-label="Scoring ID"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={6}
+            className="h-[46px] min-w-0 flex-1 rounded-[13px] border border-border bg-surface px-[13px] text-sm tracking-[1.5px] text-ink outline-none placeholder:text-muted focus:border-primary"
+          />
+          <BrandButton type="submit" small label="View Scorecard" disabled={!code.trim()} loading={loading} className="!h-[46px] !w-auto !rounded-[13px] px-4" />
+        </div>
+        {error && <p className="mt-2.5 text-sm text-danger">{error}</p>}
       </div>
-      <div className="rounded-2xl border border-border bg-surface px-4 py-2 shadow-card focus-within:border-primary">
-        <input
-          value={code}
-          onChange={(e) => (setCode(e.target.value.toUpperCase()), setError(null))}
-          placeholder="e.g. 7K2M9P"
-          aria-label="Scoring ID"
-          autoCapitalize="characters"
-          autoCorrect="off"
-          spellCheck={false}
-          maxLength={6}
-          className="w-full bg-transparent py-2.5 text-center text-[22px] font-semibold tracking-[4px] text-ink outline-none placeholder:text-muted"
-        />
-      </div>
-      {error && <p className="px-2 text-center text-sm text-danger">{error}</p>}
-      <button
-        type="submit"
-        disabled={loading || !code.trim()}
-        className={`press flex items-center justify-center rounded-xl bg-brand py-4 text-base font-bold text-white shadow-cta ${loading || !code.trim() ? "opacity-60" : ""}`}
-      >
-        {loading ? <Spinner size={20} color="white" /> : "View Scorecard"}
-      </button>
     </form>
   );
 }
 
-// "LIVE" pill (red, white dot) / "COMPLETED" pill used on match cards and headers.
-export function LiveBadge({ live, completedLabel = "COMPLETED" }: { live: boolean; completedLabel?: string }) {
-  return (
-    <span className={`inline-flex items-center gap-[5px] rounded-full px-2.5 py-1 text-xs font-bold ${live ? "bg-red-500 text-white" : "bg-green-50 text-green-700"}`}>
-      {live && <span className="h-1.5 w-1.5 rounded-full bg-surface" />}
-      {live ? "LIVE" : completedLabel}
-    </span>
-  );
+// Match-card status: the brandbook LIVE mark, or a "Completed" line pill.
+export function LiveBadge({ live, completedLabel = "Completed" }: { live: boolean; completedLabel?: string }) {
+  return live ? <LiveMark /> : <BrandPill label={completedLabel} kind="line" />;
 }
 
 // The point/rally sports' offline banner: amber while offline, green while

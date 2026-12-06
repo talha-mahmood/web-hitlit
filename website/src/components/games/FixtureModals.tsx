@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { colors } from "@app/constants/theme";
 import { DAYS, TIME_SLOTS, isTimeSlotPast } from "@app/lib/gameFormHelpers";
 import { Ionicon } from "../icons/Icon";
+import FieldInput from "../ui/FieldInput";
 import Modal from "../ui/Modal";
 import Spinner from "../ui/Spinner";
 
@@ -43,7 +44,7 @@ export function SelectScorerModal({
               type="button"
               disabled={submitting}
               onClick={() => (setPickingId(m.id), onSelect(m.id))}
-              className={`mb-2 flex w-full items-center gap-2.5 rounded-2xl border-[1.5px] px-4 py-3 text-left transition ${isCurrent ? "border-primary bg-primary-light" : "border-border bg-surface hover:border-primary/40"}`}
+              className={`mb-2 flex w-full items-center gap-2.5 rounded-card border-[1.5px] px-4 py-3 text-left transition ${isCurrent ? "border-primary bg-primary-light" : "border-border bg-surface hover:border-primary/40"}`}
             >
               <span className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold ${isCurrent ? "bg-brand text-white" : "bg-gray-100 text-muted"}`}>
                 {m.name.charAt(0).toUpperCase()}
@@ -61,10 +62,26 @@ export function SelectScorerModal({
   );
 }
 
-// Port of SetMatchTimeModal: date + time chips (past slots hidden).
-export function SetMatchTimeModal({ open, onClose, initialIso, onConfirm, submitting }: { open: boolean; onClose: () => void; initialIso: string | null; onConfirm: (iso: string) => void; submitting?: boolean }) {
+// Port of SetMatchTimeModal: date + time chips (past slots hidden), plus an
+// optional free-text venue name shown on the match card.
+export function SetMatchTimeModal({
+  open,
+  onClose,
+  initialIso,
+  initialVenueName,
+  onConfirm,
+  submitting,
+}: {
+  open: boolean;
+  onClose: () => void;
+  initialIso: string | null;
+  initialVenueName?: string | null;
+  onConfirm: (iso: string, venueName: string | null) => void;
+  submitting?: boolean;
+}) {
   const [dateIso, setDateIso] = useState(DAYS[0].iso);
   const [timeValue, setTimeValue] = useState<string | null>(null);
+  const [venueName, setVenueName] = useState("");
 
   useEffect(() => {
     if (!open) return;
@@ -76,7 +93,8 @@ export function SetMatchTimeModal({ open, onClose, initialIso, onConfirm, submit
       setDateIso(DAYS[0].iso);
       setTimeValue(null);
     }
-  }, [open, initialIso]);
+    setVenueName(initialVenueName ?? "");
+  }, [open, initialIso, initialVenueName]);
 
   const times = TIME_SLOTS.filter((t) => !isTimeSlotPast(dateIso, t.value));
   const canConfirm = !!timeValue && times.some((t) => t.value === timeValue);
@@ -85,16 +103,16 @@ export function SetMatchTimeModal({ open, onClose, initialIso, onConfirm, submit
     <Modal
       open={open}
       onClose={onClose}
-      title="Set Match Time"
+      title="Set Match Time & Venue"
       subtitle="Shown on the match card — doesn't book the venue"
       footer={
         <button
           type="button"
           disabled={!canConfirm || submitting}
-          onClick={() => canConfirm && onConfirm(`${dateIso}T${timeValue}:00+05:00`)}
-          className={`w-full rounded-2xl py-4 text-base font-bold ${canConfirm ? "press bg-brand text-white shadow-cta" : "cursor-not-allowed bg-gray-200 text-muted"}`}
+          onClick={() => canConfirm && onConfirm(`${dateIso}T${timeValue}:00+05:00`, venueName.trim() || null)}
+          className={`flex h-12 w-full items-center justify-center rounded-btn font-display text-[17px] font-extrabold tracking-[0.06em] ${canConfirm ? "press bg-brand text-obsidian shadow-cta" : "cursor-not-allowed bg-surface-raised text-muted"}`}
         >
-          {submitting ? "Saving…" : "Save Time"}
+          {submitting ? "Saving…" : "Save"}
         </button>
       }
     >
@@ -110,7 +128,7 @@ export function SetMatchTimeModal({ open, onClose, initialIso, onConfirm, submit
                 setDateIso(d.iso);
                 if (timeValue && isTimeSlotPast(d.iso, timeValue)) setTimeValue(null);
               }}
-              className={`flex shrink-0 flex-col items-center rounded-2xl border-[1.5px] px-3 py-2.5 ${selected ? "border-transparent bg-brand text-white" : "border-border text-ink"}`}
+              className={`flex shrink-0 flex-col items-center rounded-card border-[1.5px] px-3 py-2.5 ${selected ? "border-transparent bg-brand text-white" : "border-border text-ink"}`}
             >
               <span className={`text-xs ${selected ? "text-white" : "text-muted"}`}>{d.day}</span>
               <span className="mt-0.5 text-base font-bold">{d.label}</span>
@@ -125,12 +143,14 @@ export function SetMatchTimeModal({ open, onClose, initialIso, onConfirm, submit
             key={t.value}
             type="button"
             onClick={() => setTimeValue(t.value)}
-            className={`rounded-2xl border-[1.5px] px-3.5 py-2.5 text-sm font-medium ${timeValue === t.value ? "border-transparent bg-brand text-white" : "border-border text-ink hover:border-primary/40"}`}
+            className={`rounded-card border-[1.5px] px-3.5 py-2.5 text-sm font-medium ${timeValue === t.value ? "border-transparent bg-brand text-white" : "border-border text-ink hover:border-primary/40"}`}
           >
             {t.label}
           </button>
         ))}
       </div>
+      <p className="mb-2 mt-4 text-xs font-bold text-ink">Venue (optional)</p>
+      <FieldInput value={venueName} onChange={(e) => setVenueName(e.target.value)} placeholder="e.g. Liberty Ground, Court 2" maxLength={80} aria-label="Venue (optional)" />
     </Modal>
   );
 }

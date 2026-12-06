@@ -25,7 +25,8 @@ export type ChatMessage = {
   message: string;
   created_at: string;
   parent_id: string | null;
-  poll_id: string | null;
+  /** Absent for direct messages (no polls in a 1:1 DM). */
+  poll_id?: string | null;
   deleted_at: string | null;
   profiles: { full_name: string | null; avatar: string | null } | null;
 };
@@ -173,8 +174,10 @@ export default function ChatRoom({
   markRead,
   unreadKey,
   backFallback,
+  titleContent,
+  allowPolls = true,
 }: {
-  kind: "game" | "team" | "squad" | "event";
+  kind: "game" | "team" | "squad" | "event" | "direct";
   contextId: string;
   title: string;
   subtitle?: string;
@@ -183,12 +186,16 @@ export default function ChatRoom({
   placeholder: string;
   emptyText: string;
   fallbackName: string;
-  reportSource: "game_message" | "team_message" | "squad_message" | "event_message";
+  reportSource: "game_message" | "team_message" | "squad_message" | "event_message" | "direct_message";
   messagesQuery: UseQueryResult<ChatMessage[]>;
   send: UseMutationResult<unknown, Error, SendVars>;
   markRead: (contextId: string, userId: string) => Promise<void>;
   unreadKey: string;
   backFallback: string;
+  /** Replaces the title / subtitle block (the direct chat's avatar + name). */
+  titleContent?: ReactNode;
+  /** Direct messages have no polls. */
+  allowPolls?: boolean;
 }) {
   const navigate = useAppNavigate();
   const goBack = useGoBack(backFallback);
@@ -310,20 +317,23 @@ export default function ChatRoom({
   return (
     <div className="relative mx-auto flex h-[calc(100dvh-var(--header-h))] max-w-4xl flex-col overflow-hidden bg-surface lg:px-8 lg:pt-6">
       {watermarkIcon}
-      <div className="relative flex items-center px-4 pb-4 pt-[calc(env(safe-area-inset-top)+16px)] lg:px-0 lg:pt-0">
-        <button type="button" onClick={goBack} aria-label="Back" className="mr-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface shadow-card hover:bg-gray-50">
-          <Ionicon name="arrow-back" size={20} color={colors.ink} />
+      {/* Brandbook header: Obsidian band with the glass back button. */}
+      <header className="brand-banner relative flex items-center gap-3 rounded-b-[26px] px-4 pb-4 pt-[calc(env(safe-area-inset-top)+16px)] sm:rounded-hero sm:px-6 sm:pt-4">
+        <button type="button" onClick={goBack} aria-label="Back" className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 transition hover:bg-white/15 active:scale-90">
+          <Ionicon name="chevron-back" size={20} color="#FFFFFF" />
         </button>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[21px] font-extrabold text-ink">{title}</h1>
-          {subtitle ? (
-            <p className="mt-1 flex items-center gap-[5px] truncate text-sm font-semibold text-ink">
-              {subtitleIcon}
-              <span className="truncate">{subtitle}</span>
-            </p>
-          ) : null}
-        </div>
-      </div>
+        {titleContent ?? (
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate font-display text-[25px] font-black uppercase italic leading-[1.1] text-white">{title}</h1>
+            {subtitle ? (
+              <p className="mt-0.5 flex items-center gap-[5px] truncate text-sm font-semibold text-white/75">
+                {subtitleIcon}
+                <span className="truncate">{subtitle}</span>
+              </p>
+            ) : null}
+          </div>
+        )}
+      </header>
 
       <div className="relative min-h-0 flex-1 overflow-y-auto py-3">
         {isLoading ? (
@@ -384,9 +394,11 @@ export default function ChatRoom({
       )}
 
       <div className="relative flex items-end gap-2 rounded-t-[22px] bg-surface px-3 py-2.5 shadow-card lg:mb-4 lg:rounded-[22px] lg:border lg:border-border">
-        <button type="button" onClick={() => setPollOpen(true)} aria-label="Create poll" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-light hover:brightness-95">
-          <Ionicon name="bar-chart-outline" size={19} color={colors.primary} />
-        </button>
+        {allowPolls && (
+          <button type="button" onClick={() => setPollOpen(true)} aria-label="Create poll" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-light hover:brightness-95">
+            <Ionicon name="bar-chart-outline" size={19} color={colors.primary} />
+          </button>
+        )}
         <textarea
           ref={inputRef}
           value={draft}

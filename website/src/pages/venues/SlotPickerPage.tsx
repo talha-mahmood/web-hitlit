@@ -171,9 +171,9 @@ export default function SlotPickerPage() {
                       isSelected
                         ? "border-primary bg-brand"
                         : booked
-                          ? "cursor-not-allowed border-border bg-[#FAFAFA]"
+                          ? "cursor-not-allowed border-border bg-surface-overlay"
                           : isSpecial
-                            ? "border-amber-200 bg-amber-50 hover:border-[#F59E0B]"
+                            ? "border-[#F59E0B]/40 bg-warning-light hover:border-[#F59E0B]"
                             : "border-border bg-surface hover:border-primary/40"
                     }`}
                   >
@@ -206,8 +206,8 @@ export default function SlotPickerPage() {
           type="button"
           onClick={goToCheckout}
           disabled={selectedSlots.length === 0}
-          className={`w-full rounded-2xl py-4 text-base font-bold transition ${
-            selectedSlots.length > 0 ? "press bg-brand text-white shadow-cta hover:brightness-110" : "cursor-not-allowed bg-gray-200 text-muted"
+          className={`w-full rounded-btn py-4 text-[17px] font-extrabold transition ${
+            selectedSlots.length > 0 ? "press bg-brand text-white shadow-cta hover:brightness-110" : "cursor-not-allowed bg-surface-overlay text-muted"
           }`}
         >
           {selectedSlots.length > 0 ? "Continue to Checkout" : "Select a time slot to continue"}

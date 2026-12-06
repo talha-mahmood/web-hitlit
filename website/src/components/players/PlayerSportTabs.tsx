@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { fetchMemberTournaments, mergeTournamentEntries } from "@app/lib/api/playerTournaments";
 import { useQuery } from "@tanstack/react-query";
 import { colors } from "@app/constants/theme";
 import {
@@ -57,6 +58,7 @@ export function PlayerSportOverview({ sport, fullName }: { sport: GenericSport; 
       <div className="mt-3 flex gap-2.5">
         <Panel value={`${t.winPercent.toFixed(0)}%`} label="Win Rate" color={colors.primary} />
         {goals ? <Panel value={String(t.goals)} label="Goals" color="#2563EB" /> : null}
+        {goals ? <Panel value={String(t.assists)} label="Assists" color="#7C3AED" /> : null}
       </div>
 
       <h3 className="mb-3 mt-6 text-base font-bold text-ink">Recent Form</h3>
@@ -78,8 +80,8 @@ export function PlayerSportOverview({ sport, fullName }: { sport: GenericSport; 
       <SectionCard title="Yearly Overview">
         <MiniTable
           colWidth={56}
-          cols={goals ? ["M", "W", "L", "Gls"] : ["M", "W", "L"]}
-          rows={[yearly.thisYear, yearly.lastYear].map((r) => ({ label: r.label, values: goals ? [r.matches, r.wins, r.losses, r.goals] : [r.matches, r.wins, r.losses] }))}
+          cols={goals ? ["M", "W", "L", "Gls", "Ast"] : ["M", "W", "L"]}
+          rows={[yearly.thisYear, yearly.lastYear].map((r) => ({ label: r.label, values: goals ? [r.matches, r.wins, r.losses, r.goals, r.assists] : [r.matches, r.wins, r.losses] }))}
         />
       </SectionCard>
 
@@ -106,7 +108,14 @@ export function PlayerSportStatistics({ sport, fullName }: { sport: GenericSport
     { label: "Losses", value: t.losses },
     ...(cfg.hasDraw ? [{ label: "Draws", value: t.draws }] : []),
     { label: "Win %", value: `${t.winPercent.toFixed(1)}%` },
-    ...(cfg.headline === "goals" ? [{ label: "Goals", value: t.goals }, { label: "Goals per Match", value: (t.goals / t.matches).toFixed(2) }] : []),
+    ...(cfg.headline === "goals"
+      ? [
+          { label: "Goals", value: t.goals },
+          { label: "Goals per Match", value: (t.goals / t.matches).toFixed(2) },
+          { label: "Assists", value: t.assists },
+          { label: "Assists per Match", value: (t.assists / t.matches).toFixed(2) },
+        ]
+      : []),
   ];
   return (
     <div className="mt-4 rounded-2xl bg-surface p-4 shadow-card">
@@ -169,14 +178,22 @@ export function PlayerSportTeams({ sport, fullName }: { sport: GenericSport; ful
   );
 }
 
-export function PlayerSportTournaments({ sport, fullName }: { sport: GenericSport; fullName: string }) {
+export function PlayerSportTournaments({ sport, fullName, userId, sportId }: { sport: GenericSport; fullName: string; userId?: string | null; sportId?: string | null }) {
   const navigate = useAppNavigate();
   const cfg = SPORT_CONFIGS[sport];
   const { data: matches, isLoading } = usePlayerGenericMatches(sport, fullName);
   const ids = (matches ?? []).map((m) => m.id);
   const { data: tournaments } = useQuery({
-    queryKey: ["playerTournaments", cfg.tournamentMatchIdCol, ids],
-    queryFn: () => fetchTournamentsForMatches(cfg.tournamentMatchIdCol, ids),
+    queryKey: ["playerTournaments", cfg.tournamentMatchIdCol, ids, userId ?? null, sportId ?? null],
+    // Also tournaments the player hosts or is a member of, even when no
+    // scored match links them back yet.
+    queryFn: async () => {
+      const [fromMatches, fromMembership] = await Promise.all([
+        fetchTournamentsForMatches(cfg.tournamentMatchIdCol, ids),
+        userId ? fetchMemberTournaments(userId, sportId).catch(() => []) : Promise.resolve([]),
+      ]);
+      return mergeTournamentEntries(fromMatches, fromMembership);
+    },
     enabled: !!matches,
   });
   if (isLoading || !tournaments) return <Loading />;
@@ -192,7 +209,7 @@ export function PlayerSportTournaments({ sport, fullName }: { sport: GenericSpor
           subtitleIcon="calendar-outline"
           pillLabel="Tournament"
           sportName={cfg.dbSportNames[0]}
-          onPress={() => navigate(paths.game(t.gameId))}
+          onPress={() => navigate(paths.tournamentMatches(t.gameId))}
         />
       ))}
     </div>
@@ -257,6 +274,7 @@ function SportComparePanel({ sport, fullNameA, nameA, fullNameB, nameB }: { spor
       {cfg.hasDraw ? <CompareBar label="Draws" leftValue={a.draws} rightValue={b.draws} leftDisplay={String(a.draws)} rightDisplay={String(b.draws)} /> : null}
       <CompareBar label="Win %" leftValue={a.winPercent} rightValue={b.winPercent} leftDisplay={`${a.winPercent.toFixed(0)}%`} rightDisplay={`${b.winPercent.toFixed(0)}%`} />
       {cfg.headline === "goals" ? <CompareBar label="Goals" leftValue={a.goals} rightValue={b.goals} leftDisplay={String(a.goals)} rightDisplay={String(b.goals)} /> : null}
+      {cfg.headline === "goals" ? <CompareBar label="Assists" leftValue={a.assists} rightValue={b.assists} leftDisplay={String(a.assists)} rightDisplay={String(b.assists)} /> : null}
     </div>
   );
 }

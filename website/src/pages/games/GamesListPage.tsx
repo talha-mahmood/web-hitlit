@@ -14,8 +14,7 @@ import { useAuthStore } from "@app/store/authStore";
 import { Alert } from "@/lib/alert";
 import { useUrlTextParam } from "@/lib/useUrlTextParam";
 import { Ionicon } from "@/components/icons/Icon";
-import FieldInput from "@/components/ui/FieldInput";
-import PlainHeader from "@/components/ui/PlainHeader";
+import PlainHeader, { BannerCreateButton, BannerPillRow, BannerSearch } from "@/components/ui/PlainHeader";
 import { SkeletonCardRows } from "@/components/ui/Skeleton";
 import FilterPill from "@/components/filters/FilterPill";
 import { SelectDistanceSheet, SelectLocationSheet, SelectSportSheet } from "@/components/filters/FilterSheets";
@@ -133,26 +132,17 @@ export default function GamesListPage() {
         title={gameType === "TOURNAMENT" ? "Tournaments" : "Games"}
         subtitle={isTournamentList ? "Find and join tournaments nearby" : "Find and join games nearby"}
         backFallback={paths.home}
-        right={
-          <button type="button" onClick={createLink} className="press flex items-center gap-1 rounded-full bg-surface px-3.5 py-2 text-[13px] font-bold text-primary-dark shadow-card hover:bg-gray-50">
-            <Ionicon name="add" size={16} color={colors.primaryDark} />
-            Create
-          </button>
-        }
-      />
-
-      <div className="px-3.5 pt-4 sm:px-6 lg:px-0">
-        <FieldInput
+        right={<BannerCreateButton onClick={createLink} />}
+      >
+        <BannerSearch
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder={isTournamentList ? "Search tournaments..." : "Search games, tournaments..."}
-          type="search"
           aria-label="Search games"
-          containerClassName="mb-3 h-[52px] !rounded-[28px] lg:max-w-xl"
-          left={<span className="mr-2"><Ionicon name="search-outline" size={20} color={colors.muted} /></span>}
         />
 
-        <div className="no-scrollbar -mx-3.5 mb-3 flex gap-2 overflow-x-auto px-3.5 sm:mx-0 sm:flex-wrap sm:px-0">
+        {/* Status row: All / Upcoming / Live / Completed / My Games. */}
+        <BannerPillRow className="mt-3.5">
           {(
             [
               ["all", "All"],
@@ -163,24 +153,27 @@ export default function GamesListPage() {
             ] as const
           ).map(([key, label]) => {
             const active = listFilter === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setListFilter(active && key !== "all" ? "all" : key)}
-                className={`shrink-0 rounded-full border px-[9px] py-[5px] text-[11.5px] font-medium sm:px-3 sm:py-1.5 sm:text-[13px] ${active ? "border-primary bg-brand text-white" : "border-border bg-surface text-muted hover:text-ink"}`}
-              >
-                {label}
-              </button>
-            );
+            return <FilterPill key={key} label={label} active={active} onPress={() => setListFilter(active && key !== "all" ? "all" : key)} />;
           })}
-          <FilterPill icon="options-outline" label="Sports" active={!!selectedSportId} onPress={() => setSheet("sport")} />
+        </BannerPillRow>
+
+        {/* Filter row: Location / Sports / Distance / Date. */}
+        <BannerPillRow className="mt-2.5">
           <FilterPill
             icon="location-outline"
             label={locationTags.length === 0 ? "Location" : locationTags.length === 1 ? locationTags[0] : `${locationTags.length} locations`}
             active={locationTags.length > 0}
             onPress={() => setSheet("location")}
+          />
+          <FilterPill label="Sports" trailingIcon="chevron-down" active={!!selectedSportId} onPress={() => setSheet("sport")} />
+          <FilterPill
+            label={distanceKmFilter != null ? `${distanceKmFilter} km` : "Distance"}
+            trailingIcon="chevron-down"
+            active={distanceKmFilter != null}
+            onPress={() => {
+              if (locationStatus !== "granted") requestLocation();
+              setSheet("distance");
+            }}
           />
           <FilterPill
             icon="calendar-outline"
@@ -190,20 +183,13 @@ export default function GamesListPage() {
           />
           {timeRange && (
             <button type="button" aria-label="Clear date filter" onClick={() => setTimeRange(null)} className="-ml-1 shrink-0">
-              <Ionicon name="close-circle" size={18} color={colors.primary} />
+              <Ionicon name="close-circle" size={18} color="#FF7A45" />
             </button>
           )}
-          <FilterPill
-            icon="navigate-outline"
-            label={distanceKmFilter != null ? `${distanceKmFilter} km` : "Distance"}
-            active={distanceKmFilter != null}
-            onPress={() => {
-              if (locationStatus !== "granted") requestLocation();
-              setSheet("distance");
-            }}
-          />
-        </div>
+        </BannerPillRow>
+      </PlainHeader>
 
+      <div className="px-3.5 pt-4 sm:px-6 lg:px-0">
         {isLoading ? (
           <div className="pt-1">
             <SkeletonCardRows />
@@ -228,20 +214,20 @@ export default function GamesListPage() {
               <Ionicon name="tennisball-outline" size={48} color={colors.border} />
               <p className="text-base font-semibold text-ink">No {noun} yet</p>
               <p className="px-8 text-sm text-muted">Be the first to create a {isTournamentList ? "tournament" : "game"} and invite players to join!</p>
-              <button type="button" onClick={createLink} className="press mt-2 rounded-xl bg-brand px-6 py-3 font-semibold text-white">
+              <button type="button" onClick={createLink} className="press mt-2 rounded-btn bg-brand px-6 py-3 text-[17px] font-extrabold text-obsidian shadow-cta">
                 Create a {isTournamentList ? "Tournament" : "Game"}
               </button>
             </div>
           )
         ) : (
-          <div className="grid gap-2 pb-5 pt-1 md:grid-cols-2 md:gap-3 xl:grid-cols-3">
+          <div className="grid gap-2.5 pb-5 pt-1 md:grid-cols-2 md:gap-3 xl:grid-cols-3">
             {games.map((g, i) => (
               <GameCard
                 key={g.id}
                 game={g}
                 index={i}
                 currentUserId={userId}
-                onPress={() => navigate(paths.game(g.id))}
+                onPress={() => navigate(g.number_of_teams != null ? paths.tournamentMatches(g.id) : paths.game(g.id))}
                 onJoinPress={() => setJoinTarget(g)}
                 onTeamJoinPress={() => setTeamJoinTarget(g)}
               />

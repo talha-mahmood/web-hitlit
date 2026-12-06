@@ -32,7 +32,7 @@ import { EntityCard, TeamCrest } from "@/components/players/PlayerTabParts";
 import { useAppNavigate } from "@/routes/navigation";
 import { paths, type MatchSport } from "@/routes/paths";
 
-export type SquadTeamTab = "detail" | "overview" | "players" | "matches" | "tournaments" | "statistics" | "compare";
+export type SquadTeamTab = "detail" | "manage" | "overview" | "players" | "matches" | "tournaments" | "statistics" | "compare";
 
 // A gradient pill when selected, a muted pill otherwise (the app's tab-bar look).
 function Pill({ selected, onPress, children, className = "rounded-full px-4 py-2" }: { selected: boolean; onPress: () => void; children: ReactNode; className?: string }) {
@@ -41,31 +41,42 @@ function Pill({ selected, onPress, children, className = "rounded-full px-4 py-2
       type="button"
       aria-pressed={selected}
       onClick={onPress}
-      className={`shrink-0 text-xs font-bold ${selected ? "bg-brand text-white" : "bg-border text-ink-secondary hover:brightness-95"} ${className}`}
+      className={`shrink-0 text-xs font-bold ${selected ? "bg-brand text-obsidian" : "bg-border text-ink-secondary hover:brightness-95"} ${className}`}
     >
       {children}
     </button>
   );
 }
 
-// Port of SquadTeamTabBar.
-export function SquadTeamTabBar({ value, onChange, showStatistics }: { value: SquadTeamTab; onChange: (v: SquadTeamTab) => void; showStatistics: boolean }) {
-  const tabs: [SquadTeamTab, string][] = [
-    ["detail", "Squad Detail"],
-    ["overview", "Team Overview"],
-    ["players", "Players"],
-    ["matches", "Matches"],
-    ["tournaments", "Tournaments"],
-    ...(showStatistics ? ([["statistics", "Statistics"]] as [SquadTeamTab, string][]) : []),
-    ["compare", "Compare"],
-  ];
+// Port of SquadTeamTabBar: the Tournament Hub's underlined condensed-caps
+// tabs, drawn inside the dark hero (faded white labels, the active one white
+// with a Blaze underline). A 'team' squad gets the full suite; every other
+// group type gets Home (+ Manage for its captain/hosts), like an event.
+export function SquadTeamTabBar({ value, onChange, showStatistics, showManage, fullTeamTabs = true }: { value: SquadTeamTab; onChange: (v: SquadTeamTab) => void; showStatistics: boolean; showManage: boolean; fullTeamTabs?: boolean }) {
+  const manageTab: [SquadTeamTab, string][] = showManage ? [["manage", "Manage"]] : [];
+  const tabs: [SquadTeamTab, string][] = fullTeamTabs
+    ? [
+        ["detail", "Home"],
+        ...manageTab,
+        ["overview", "Overview"],
+        ["players", "Players"],
+        ["matches", "Matches"],
+        ["tournaments", "Tournaments"],
+        ...(showStatistics ? ([["statistics", "Statistics"]] as [SquadTeamTab, string][]) : []),
+        ["compare", "Compare"],
+      ]
+    : [["detail", "Home"], ...manageTab];
   return (
-    <div role="group" aria-label="Squad sections" className="no-scrollbar flex gap-2 overflow-x-auto px-5 py-3.5 lg:px-0">
-      {tabs.map(([key, label]) => (
-        <Pill key={key} selected={value === key} onPress={() => onChange(key)}>
-          {label}
-        </Pill>
-      ))}
+    <div role="tablist" aria-label="Sections" className="no-scrollbar -mx-4 mt-4 flex gap-5 overflow-x-auto border-t border-white/10 px-4 lg:-mx-8 lg:gap-7 lg:px-8">
+      {tabs.map(([key, label]) => {
+        const sel = value === key;
+        return (
+          <button key={key} type="button" role="tab" aria-selected={sel} onClick={() => onChange(key)} className={`shrink-0 pt-3 font-display text-[15px] font-extrabold tracking-[0.09em] transition-colors ${sel ? "text-white" : "text-white/50 hover:text-white/80"}`}>
+            {label.toUpperCase()}
+            <span className={`mt-2.5 block h-[3px] rounded-sm ${sel ? "bg-blaze" : "bg-transparent"}`} />
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -74,7 +85,7 @@ function SegmentBar<T extends string>({ value, options, onChange, labels }: { va
   return (
     <div className="flex overflow-hidden rounded-xl bg-surface-overlay">
       {options.map((o) => (
-        <button key={o} type="button" aria-pressed={value === o} onClick={() => onChange(o)} className={`flex-1 py-2.5 text-xs font-bold ${value === o ? "bg-brand text-white" : "text-muted"}`}>
+        <button key={o} type="button" aria-pressed={value === o} onClick={() => onChange(o)} className={`flex-1 py-2.5 text-xs font-bold ${value === o ? "bg-brand text-obsidian" : "text-muted"}`}>
           {labels?.[o] ?? o}
         </button>
       ))}
@@ -419,7 +430,7 @@ export function SquadTeamTournaments({ squad }: { squad: SquadDetail }) {
           subtitleIcon="calendar-outline"
           pillLabel="Tournament"
           sportName={squad.sports?.name ?? "cricket"}
-          onPress={() => navigate(paths.game(t.gameId))}
+          onPress={() => navigate(paths.tournamentMatches(t.gameId))}
         />
       ))}
     </div>
