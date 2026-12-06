@@ -528,6 +528,19 @@ export default function BadmintonLiveScoringScreen() {
                 </Text>
               </View>
             )}
+            {/* BWF 3×15 (15-point matches only): interval at 8, and a
+                change of ends at 8 in the deciding game. */}
+            {state.intervalNotice && (
+              <View className="flex-row items-center rounded-[10px] px-3 py-1 mt-2" style={{ gap: 6, backgroundColor: colors.infoLight }}>
+                <Ionicons name={state.intervalNotice === "INTERVAL_CHANGE_ENDS" ? "swap-horizontal" : "pause-circle-outline"} size={14} color={colors.court} />
+                <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase", color: colors.court }}>
+                  {state.intervalNotice === "INTERVAL_CHANGE_ENDS" ? "Interval — change ends" : "Interval"}
+                </Text>
+              </View>
+            )}
+            {state.ruleSet === "BWF_3X15" && (
+              <Text className="text-muted mt-2" style={{ fontSize: 11 }}>BWF 3×15 scoring</Text>
+            )}
           </View>
         </View>
 

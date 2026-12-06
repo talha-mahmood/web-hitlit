@@ -6,6 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors, cardShadow, primaryButtonShadow } from "../constants/theme";
 import { getDeviceCoordsForMapCenter, reverseGeocodeViaNominatim, PAKISTAN_DEFAULT_CENTER } from "../lib/locationPicker";
 import GradientFill from "./GradientFill";
+import { fetchWithTimeout } from "../lib/network/requestTimeout";
 
 // A small, self-contained Leaflet + OpenStreetMap page, loaded straight
 // into the WebView as an HTML string (no separate asset file, no API key —
@@ -192,9 +193,9 @@ export default function LocationMapPicker({
     const requestId = ++searchRequestId.current;
     setSearching(true);
     try {
-      const res = await fetch(
+      const res = await fetchWithTimeout(
         `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(trimmed)}&format=json&limit=5&countrycodes=pk`,
-        { headers: { "User-Agent": "HitLit-App/1.0", "Accept-Language": "en" } }
+        { headers: { "User-Agent": "HitLit-App/1.0", "Accept-Language": "en" }, timeoutMs: 15_000 }
       );
       const data = (await res.json()) as { display_name: string; lat: string; lon: string }[];
       if (requestId !== searchRequestId.current) return;

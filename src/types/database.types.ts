@@ -3388,6 +3388,7 @@ export type Database = {
           responded_at: string | null
           responded_by: string | null
           scheduled_at: string
+          scheduled_end_at: string | null
           sender_squad_id: string
           sport_id: string
           status: string
@@ -3405,6 +3406,7 @@ export type Database = {
           responded_at?: string | null
           responded_by?: string | null
           scheduled_at: string
+          scheduled_end_at?: string | null
           sender_squad_id: string
           sport_id: string
           status?: string
@@ -3422,6 +3424,7 @@ export type Database = {
           responded_at?: string | null
           responded_by?: string | null
           scheduled_at?: string
+          scheduled_end_at?: string | null
           sender_squad_id?: string
           sport_id?: string
           status?: string
@@ -3498,6 +3501,7 @@ export type Database = {
           match_format: string
           result: string | null
           scheduled_at: string
+          scheduled_end_at: string | null
           scorecard_match_id: string | null
           scorecard_table: string | null
           sport_id: string
@@ -3517,6 +3521,7 @@ export type Database = {
           match_format: string
           result?: string | null
           scheduled_at: string
+          scheduled_end_at?: string | null
           scorecard_match_id?: string | null
           scorecard_table?: string | null
           sport_id: string
@@ -3536,6 +3541,7 @@ export type Database = {
           match_format?: string
           result?: string | null
           scheduled_at?: string
+          scheduled_end_at?: string | null
           scorecard_match_id?: string | null
           scorecard_table?: string | null
           sport_id?: string
@@ -4694,6 +4700,7 @@ export type Database = {
               p_receiver_squad_id: string
               p_scheduled_at: string
               p_sender_squad_id: string
+              p_scheduled_end_at?: string | null
               p_sport_id: string
               p_total_players: number
               p_venue: string

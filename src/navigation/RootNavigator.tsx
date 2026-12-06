@@ -25,6 +25,7 @@ import { getResolvedTheme, hydrateThemePreference, useThemeStore } from "../stor
 import InAppNotificationBanner from "../components/InAppNotificationBanner";
 import { fetchNotificationById } from "../lib/api/notifications";
 import { fetchGameDetail } from "../lib/api/games";
+import { playerCodeFromSlug, resolvePlayerIdByCode } from "../lib/playerShare/playerLinks";
 import { resolveNotificationRecordId, resolveNotificationTarget } from "../lib/notificationTarget";
 import { fetchShortTeamInviteGameId } from "../lib/api/squadTeamFill";
 
@@ -398,6 +399,31 @@ export default function RootNavigator() {
       const eventMatch = path?.match(/^event\/([^/?]+)/);
       if (eventMatch) {
         openWithRetry(() => navigateIntoTab("Home", "EventDetail", { eventId: eventMatch[1] }));
+        return;
+      }
+
+      // A shared player profile: /player/<name>-<PLAYERID> (or just
+      // /player/<PLAYERID>) — only the player ID after the last "-" is
+      // used, so an old link still opens after a name change. Also accepts
+      // playoye://player/<slug>, the public web page's "Open in App" button.
+      const playerMatch =
+        path?.match(/^player\/([^/?#]+)/) ?? url.match(/^playoye:\/\/player\/([^/?#]+)/i);
+      if (playerMatch) {
+        const code = playerCodeFromSlug(playerMatch[1]);
+        let userId: string | null = null;
+        if (code) {
+          try {
+            userId = await resolvePlayerIdByCode(code);
+          } catch {
+            userId = null;
+          }
+        }
+        if (userId) {
+          const id = userId;
+          openWithRetry(() => navigateIntoTab("Home", "PlayerProfile", { userId: id }));
+        } else {
+          Alert.alert("Player not found", "This player profile link is no longer available.");
+        }
         return;
       }
 

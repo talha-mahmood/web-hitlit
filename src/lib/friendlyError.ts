@@ -1,3 +1,5 @@
+import { isTimeoutError, TIMEOUT_USER_MESSAGE } from "./network/requestTimeout";
+
 // Postgres/PostgREST error text ("duplicate key value violates unique
 // constraint ...", "violates row-level security policy", etc.) is never
 // something a user should see — this maps the telltale raw-database
@@ -31,6 +33,10 @@ export function getFriendlyErrorMessage(err: unknown, fallback: string): string 
   const message = err instanceof Error ? err.message : typeof err === "string" ? err : "";
   const name = err instanceof Error ? err.name : "";
   if (!message && !name) return fallback;
+
+  // Our own request time limit ran out (lib/network/requestTimeout.ts) —
+  // its own message, checked before the offline one below.
+  if (isTimeoutError(err) || isTimeoutError(message)) return TIMEOUT_USER_MESSAGE;
 
   if (OFFLINE_PATTERN.test(message) || OFFLINE_PATTERN.test(name)) {
     return "You're offline — please check your internet connection and try again.";

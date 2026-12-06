@@ -16,7 +16,7 @@ import AddPlayersFromGroupModal from "../../components/AddPlayersFromGroupModal"
 import AddPlayersFromFriendsModal from "../../components/AddPlayersFromFriendsModal";
 import GradientFill from "../../components/GradientFill";
 import { namesClash, entryCollides, hasBlockingDuplicateNames, disambiguateRoster, type NamedEntry } from "../../lib/matchNameValidation";
-import type { PlayMode, Team } from "../../lib/badmintonScoring";
+import { badmintonRulesDescription, type PlayMode, type Team } from "../../lib/badmintonScoring";
 
 // See NewMatchScreen.tsx (cricket) for why this carries a sourceId.
 type PlayerEntry = NamedEntry;
@@ -465,7 +465,7 @@ export default function BadmintonNewMatchScreen() {
           <InfoBox
             text={
               isPointsToWinValid
-                ? `First to ${pointsToWinNumber} points, win by 2 clear (capped at ${pointsToWinNumber + 9}), wins the game.`
+                ? badmintonRulesDescription(pointsToWinNumber)
                 : "Enter how many points win a game."
             }
           />

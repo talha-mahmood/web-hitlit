@@ -236,6 +236,125 @@ export function HomeSquadCard({
   );
 }
 
+// "Teams near you" card — team crest with its name underneath on the left;
+// distance, a filled Challenge button and an outlined Join button stacked on
+// the right. Same join/challenge rules as HomeSquadCard.
+export function HomeTeamNearbyCard({
+  squad,
+  currentUserId,
+  myGender,
+  onPress,
+  distanceLabel,
+  onJoin,
+  onChallenge,
+  challengePending = false,
+  onCancelChallenge,
+}: {
+  squad: SquadListItem;
+  currentUserId?: string;
+  myGender?: string | null;
+  onPress: () => void;
+  distanceLabel?: string;
+  onJoin?: () => void;
+  onChallenge?: () => void;
+  challengePending?: boolean;
+  onCancelChallenge?: () => void;
+}) {
+  const active = squad.squad_members.filter((m) => m.status === "ACTIVE");
+  const isFull = !!squad.max_players && active.length >= squad.max_players;
+  const isClosedToJoins = isFull || squad.join_requests_blocked;
+  const hasJoined = squad.squad_members.some((m) => m.user_id === currentUserId && m.status === "ACTIVE");
+  const hasRequested = squad.squad_members.some((m) => m.user_id === currentUserId && m.status === "PENDING");
+  const isGenderRestricted =
+    squad.gender !== "mixed" && (!myGender || myGender !== squad.gender) && !hasJoined && !hasRequested;
+  const joinLabel = isClosedToJoins
+    ? "Full"
+    : isGenderRestricted
+      ? squad.gender === "male"
+        ? "Male Only"
+        : "Female Only"
+      : hasJoined
+        ? "Joined"
+        : hasRequested
+          ? "Requested"
+          : "Join";
+  const canJoin = !!onJoin && joinLabel === "Join";
+
+  const btnBase = { height: 34, borderRadius: 999, alignItems: "center" as const, justifyContent: "center" as const, flexDirection: "row" as const, gap: 6, paddingHorizontal: 10 };
+
+  return (
+    <Bouncy
+      onPress={onPress}
+      style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 22, flex: 1 }}
+      scaleTo={0.98}
+    >
+      <View className="border border-border bg-surface flex-row items-center" style={{ borderRadius: 22, paddingVertical: 16, paddingHorizontal: 12, gap: 10, minHeight: 148 }}>
+        <View className="items-center" style={{ width: "42%", gap: 9 }}>
+          <BrandSquadTile id={squad.id} sport={squad.sports?.name} imageUrl={squad.icon_url} size={60} />
+          <Text className="text-ink font-bold text-center" style={{ fontSize: 14 }} numberOfLines={2}>
+            {squad.name}
+          </Text>
+        </View>
+        <View className="flex-1" style={{ gap: 8 }}>
+          <View className="flex-row items-center justify-center" style={{ gap: 5 }}>
+            <Ionicons name="navigate-outline" size={13} color={colors.primaryDark} />
+            <Text className="text-muted" style={{ fontSize: 12.5 }} numberOfLines={1}>
+              {distanceLabel ? `${distanceLabel} away` : `${active.length}${squad.max_players ? `/${squad.max_players}` : ""} ${active.length === 1 && !squad.max_players ? "member" : "members"}`}
+            </Text>
+          </View>
+          {onChallenge ? (
+            challengePending ? (
+              <Pressable
+                onPress={(event) => { event.stopPropagation(); onCancelChallenge?.(); }}
+                disabled={!onCancelChallenge}
+                accessibilityRole="button"
+                accessibilityLabel={`Cancel challenge to ${squad.name}`}
+                style={{ ...btnBase, backgroundColor: colors.surfaceRaised }}
+              >
+                <Ionicons name="time-outline" size={14} color={colors.muted} />
+                <Text className="font-extrabold" style={{ fontSize: 13, color: colors.muted }} numberOfLines={1}>
+                  {onCancelChallenge ? "Pending · Cancel" : "Pending"}
+                </Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={(event) => { event.stopPropagation(); onChallenge(); }}
+                accessibilityRole="button"
+                accessibilityLabel={`Challenge ${squad.name}`}
+                style={{ ...btnBase, backgroundColor: colors.primary, overflow: "hidden" }}
+              >
+                <SunsetBackdrop radius={999} />
+                <Text className="font-extrabold" style={{ fontSize: 13.5, color: colors.onPrimary }} numberOfLines={1}>Challenge</Text>
+              </Pressable>
+            )
+          ) : null}
+          <Pressable
+            onPress={(event) => { event.stopPropagation(); if (canJoin) onJoin?.(); }}
+            disabled={!canJoin}
+            accessibilityRole="button"
+            accessibilityLabel={`${joinLabel} ${squad.name}`}
+            style={{
+              ...btnBase,
+              borderWidth: 1.5,
+              borderColor: canJoin ? colors.primary : colors.border,
+              backgroundColor: canJoin ? "transparent" : colors.surfaceRaised,
+            }}
+          >
+            <Ionicons
+              name={hasJoined ? "checkmark-circle-outline" : hasRequested ? "time-outline" : "person-add-outline"}
+              size={14}
+              color={canJoin ? colors.primaryDark : colors.muted}
+            />
+            <Text className="font-extrabold" style={{ fontSize: 13, color: canJoin ? colors.primaryDark : colors.muted }} numberOfLines={1}>
+              {joinLabel}
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </Bouncy>
+  );
+}
+
 // Wide event card — same shell as HomeSquadCard, minus the sport photo
 // (events aren't tied to a sport) and the max_players capacity (events have
 // no capacity field) — a generic calendar icon stands in for the photo.

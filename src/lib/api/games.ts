@@ -159,6 +159,16 @@ export function hasGameEnded(gameDate: string, endDate: string | null, endTime: 
   return new Date(`${endDate ?? gameDate}T${endTime}+05:00`).getTime() < Date.now();
 }
 
+// A game/tournament is over once it's marked COMPLETED (end time passed or
+// every match scored — see 20261207_complete_game_when_all_matches_scored.sql)
+// or, before the server's 10-minute check has caught up, once its end time
+// has passed. A cancelled game is never "completed".
+export function isGameCompleted(game: { status: string; game_date: string; end_date: string | null; end_time: string }): boolean {
+  if (game.status === "COMPLETED") return true;
+  if (game.status === "CANCELLED") return false;
+  return hasGameEnded(game.game_date, game.end_date, game.end_time);
+}
+
 // "Live" = already started and not yet ended — there's no separate status
 // value the app actually sets for this (games only ever move OPEN/FULL ->
 // COMPLETED or -> CANCELLED), so it's derived purely from game_date/

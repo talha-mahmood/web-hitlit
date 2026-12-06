@@ -85,7 +85,7 @@ export type HomeStackParamList = {
   AddTeam: AddTeamParams;
   PlayersDashboard: undefined;
   // sportId/sportName: set when opened from Top Players with a sport filter on.
-  PlayerProfile: { userId: string; sportId?: string; sportName?: string };
+  PlayerProfile: { userId: string; sportId?: string; sportName?: string; openShare?: boolean };
   FollowingList: { userId: string; name?: string };
   DirectChat: { friendshipId: string; otherUserId?: string; otherUserName?: string };
   ManualScore: ManualScoreParams;

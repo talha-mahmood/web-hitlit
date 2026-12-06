@@ -435,6 +435,19 @@ export default function ProfileScreen() {
                     <Ionicons name="chevron-forward" size={10} color="rgba(255,255,255,0.75)" />
                   </Pressable>
                 )}
+                {!!userId && !!profile?.user_code && (
+                  <Pressable
+                    onPress={() => navigation.navigate("Home", { screen: "PlayerProfile", params: { userId, openShare: true } })}
+                    className="flex-row items-center self-start rounded-full mt-2"
+                    style={{ gap: 5, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: colors.blaze }}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel="Share my player profile"
+                  >
+                    <Ionicons name="share-social" size={12} color={colors.onPrimary} />
+                    <Text className="font-extrabold" style={{ fontSize: 11, color: colors.onPrimary }}>Share Profile</Text>
+                  </Pressable>
+                )}
               </View>
             </View>
             </View>

@@ -39,6 +39,8 @@ export type CreateTeamChallengeInput = {
   receiverSquadId: string;
   venue: string;
   scheduledAt: string;
+  // Optional end of the match (Start Time / End Time picker).
+  scheduledEndAt?: string | null;
   matchFormat: TeamChallengeFormat;
   sportId: string;
   idempotencyKey: string;
@@ -142,7 +144,7 @@ export async function fetchTeamFixture(fixtureId: string): Promise<TeamFixture> 
 }
 
 export async function createTeamChallenge(input: CreateTeamChallengeInput): Promise<string> {
-  const { data, error } = await supabase.rpc("send_team_challenge", {
+  const base = {
     p_sender_squad_id: input.senderSquadId,
     p_receiver_squad_id: input.receiverSquadId,
     p_venue: input.venue.trim(),
@@ -151,9 +153,16 @@ export async function createTeamChallenge(input: CreateTeamChallengeInput): Prom
     p_sport_id: input.sportId,
     p_idempotency_key: input.idempotencyKey,
     p_total_players: input.totalPlayers,
-  });
+  };
+  const withEnd = input.scheduledEndAt ? { ...base, p_scheduled_end_at: input.scheduledEndAt } : base;
+  let { data, error } = await supabase.rpc("send_team_challenge", withEnd);
+  // The end-time parameter needs 20261207_team_challenge_end_time.sql; until
+  // that has run, send the challenge without it rather than failing.
+  if (error && withEnd !== base && (error.code === "PGRST202" || /p_scheduled_end_at|could not find the function/i.test(error.message))) {
+    ({ data, error } = await supabase.rpc("send_team_challenge", base));
+  }
   if (error) throw new Error(error.message);
-  return data;
+  return data as string;
 }
 
 export async function respondToTeamChallenge(challengeId: string, accept: boolean): Promise<string | null> {

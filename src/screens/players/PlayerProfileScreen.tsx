@@ -60,6 +60,9 @@ import {
 } from "../../hooks/useImportedCricketStats";
 import type { HomeStackParamList } from "../../navigation/HomeStackNavigator";
 import { OnDarkBannerContext } from "../../lib/fontPolyfill";
+import { useQuery } from "@tanstack/react-query";
+import PlayerShareModal from "../../components/playerShare/PlayerShareModal";
+import { fetchProfileVisibility, primarySportOf } from "../../lib/playerShare/playerShareData";
 
 export type ProfileTab = "profile" | "overview" | "statistics" | "matches" | "teams" | "tournaments" | "clubs" | "insights" | "compare";
 
@@ -311,6 +314,18 @@ export default function PlayerProfileScreen() {
   // number the Top Players list ranks by.
   const rating = computeRankingRating(player);
   const tier = getRatingTierInfo(rating);
+
+  // Share Profile: anyone can share a public profile; a private profile can
+  // only be shared by its owner (the link then shows a private notice).
+  const [shareOpen, setShareOpen] = useState(!!route.params.openShare);
+  const { data: profileVisibility } = useQuery({
+    queryKey: ["profileVisibility", route.params.userId],
+    queryFn: () => fetchProfileVisibility(route.params.userId),
+    staleTime: 60_000,
+  });
+  const canShareProfile = !!player?.userCode && (isOwnProfile || profileVisibility === "public");
+  const shareBreakdown = addImportedToBreakdown(allSportsProfile?.sportBreakdown ?? [], importedBySport, allSports);
+  const shareSport = primarySportOf(filterSportId, filterSportName, shareBreakdown);
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
@@ -588,6 +603,28 @@ export default function PlayerProfileScreen() {
                 <SelectSportPrompt onPickSport={() => setSportSheetOpen(true)} />
               ) : (
                 // "Player Profile" tab (the default).
+                <>
+                {canShareProfile ? (
+                  <Pressable
+                    onPress={() => setShareOpen(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Share player profile"
+                    style={{ marginBottom: 14 }}
+                  >
+                    <GradientFill className="flex-row items-center rounded-2xl" style={{ paddingHorizontal: 14, paddingVertical: 12, gap: 12 }}>
+                      <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "rgba(11,11,20,0.14)", alignItems: "center", justifyContent: "center" }}>
+                        <Ionicons name="share-social" size={20} color={colors.onPrimary} />
+                      </View>
+                      <View className="flex-1">
+                        <Text className="font-extrabold" style={{ color: colors.onPrimary, fontSize: 15 }}>Share Profile</Text>
+                        <Text style={{ color: colors.onPrimary, opacity: 0.75, fontSize: 12, marginTop: 1 }} numberOfLines={1}>
+                          Player card, stats & QR code
+                        </Text>
+                      </View>
+                      <Ionicons name="chevron-forward" size={18} color={colors.onPrimary} />
+                    </GradientFill>
+                  </Pressable>
+                ) : null}
                 <PlayerStatCards
                   data={{
                     rating,
@@ -619,6 +656,7 @@ export default function PlayerProfileScreen() {
                   onSelectSport={handleSelectSportCard}
                   hideSportsFilter
                 />
+                </>
               )}
 
               {player.jerseyNumber != null && activeTab === "profile" && (
@@ -626,6 +664,18 @@ export default function PlayerProfileScreen() {
               )}
             </View>
           </ScrollView>
+          {canShareProfile ? (
+            <PlayerShareModal
+              visible={shareOpen}
+              onClose={() => setShareOpen(false)}
+              userId={route.params.userId}
+              player={player}
+              sportId={shareSport.sportId}
+              sportName={shareSport.sportName}
+              breakdown={shareBreakdown}
+              isPrivateOwnProfile={isOwnProfile && profileVisibility === "private"}
+            />
+          ) : null}
         </>
       )}
     </View>

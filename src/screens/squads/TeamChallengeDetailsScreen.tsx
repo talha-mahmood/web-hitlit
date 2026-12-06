@@ -18,6 +18,7 @@ import { challengeFormatsForSport } from "../../lib/teamChallengeFormats";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 
 const dateTime = (value: string) => new Intl.DateTimeFormat("en-PK", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Karachi" }).format(new Date(value));
+const endTime = (value: string) => new Intl.DateTimeFormat("en-PK", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Karachi" }).format(new Date(value));
 
 export default function TeamChallengeDetailsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
@@ -139,7 +140,7 @@ export default function TeamChallengeDetailsScreen() {
             <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, marginTop: 12, overflow: "hidden" }}>
               {([
                 { icon: "location-outline", label: "Venue", value: challenge.venue },
-                { icon: "calendar-outline", label: "Date and time", value: dateTime(challenge.scheduled_at) },
+                { icon: "calendar-outline", label: "Date and time", value: challenge.scheduled_end_at ? `${dateTime(challenge.scheduled_at)} – ${endTime(challenge.scheduled_end_at)}` : dateTime(challenge.scheduled_at) },
                 { icon: "trophy-outline", label: "Sport and format", value: `${challenge.sender.sports?.name ?? "Sport"} · ${challenge.match_format}` },
                 { icon: "time-outline", label: "Sent", value: dateTime(challenge.created_at) },
                 { icon: "flag-outline", label: "Status", value: challenge.status.charAt(0).toUpperCase() + challenge.status.slice(1) },

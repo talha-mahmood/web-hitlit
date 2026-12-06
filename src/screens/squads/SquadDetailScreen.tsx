@@ -69,6 +69,7 @@ import { getSportIcon } from "../../lib/sportIcons";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { useDismissedInvites } from "../../lib/useDismissedInvites";
 import { hasSquadEnded } from "../../lib/api/squads";
+import { challengeFormatsForSport } from "../../lib/teamChallengeFormats";
 import { addMinutesWithOverflow, addDays, diffMinutes, dailyHoursForWindow } from "../../lib/gameFormHelpers";
 import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
 import EditDescriptionModal from "../../components/EditDescriptionModal";
@@ -353,9 +354,9 @@ export default function SquadDetailScreen() {
   );
   const respondToGameInvite = useRespondToSquadInvite(params.squadId);
   const [openingInvite, setOpeningInvite] = useState(false);
-  const { data: myManagedTeams = [], refetch: refetchMyManagedTeams } = useMyOwnedSquads(params.showChallengeCta ? userId : undefined);
+  const { data: myManagedTeams = [], refetch: refetchMyManagedTeams } = useMyOwnedSquads(userId);
   const myManagedTeamIds = useMemo(() => myManagedTeams.map((t) => t.id).sort(), [myManagedTeams]);
-  const { data: myChallenges = [] } = useTeamChallenges(params.showChallengeCta ? myManagedTeamIds : []);
+  const { data: myChallenges = [] } = useTeamChallenges(myManagedTeamIds);
   // Withdraw a challenge my team already sent to this team (still waiting).
   const confirmCancelChallenge = useConfirmCancelChallengeTo(myManagedTeamIds, myChallenges);
 
@@ -363,9 +364,9 @@ export default function SquadDetailScreen() {
   // just created a matching team via TeamManagerRequiredModal's "Create
   // Team" button — same pattern ChallengeTeamsScreen uses for its own list.
   useEffect(() => {
-    if (!params.showChallengeCta || !focused) return;
+    if (!focused) return;
     void refetchMyManagedTeams();
-  }, [focused, params.showChallengeCta, refetchMyManagedTeams]);
+  }, [focused, refetchMyManagedTeams]);
 
   useEffect(() => {
     if (!focused || !pendingChallengeAfterTeamCreate.current || !squad) return;
@@ -595,7 +596,15 @@ export default function SquadDetailScreen() {
   // TeamChallengeComposerModal's SquadListItem shape, just missing the
   // profile/member fields this detail screen's lighter DETAIL_SELECT never
   // fetched (and the modal never reads).
-  const challengeOpponent: SquadListItem | null = params.showChallengeCta
+  // Any team (in a sport with challenge formats) that isn't mine can be
+  // challenged from its page — shown next to Join.
+  const canChallenge =
+    squad.group_type === "team" &&
+    challengeFormatsForSport(squad.sports?.name).length > 0 &&
+    !isOwner &&
+    !hasJoined &&
+    !myManagedTeamIds.includes(squad.id);
+  const challengeOpponent: SquadListItem | null = canChallenge
     ? {
         ...squad,
         profiles: squad.profiles ? { ...squad.profiles, latitude: null, longitude: null, city: null } : null,
@@ -1139,15 +1148,36 @@ export default function SquadDetailScreen() {
           inline above, under "Captained by"). */}
       {!hasJoined && (
       <View className="absolute bottom-0 left-0 right-0 bg-app px-3.5 pt-3 pb-3">
-        {params.showChallengeCta ? (
-          challengePending ? (
-            <View style={{ gap: 8 }}>
-              <BrandButton label="Challenge Pending" kind="mute" disabled />
-              <BrandButton label="Cancel Challenge" kind="dan" onPress={() => confirmCancelChallenge(squad.id, squad.name)} />
+        {canChallenge ? (
+          // Join (shorter) with Challenge to its right.
+          <View className="flex-row" style={{ gap: 8 }}>
+            <View style={{ flex: 1, gap: 8 }}>
+              {isBusy ? (
+                <View style={{ height: 48, justifyContent: "center" }}><ActivityIndicator color={colors.primary} /></View>
+              ) : hasRequested ? (
+                <>
+                  <BrandButton label="Requested" kind="soft" icon="time-outline" disabled />
+                  <BrandButton label="Cancel Request" kind="dan" onPress={handleCancelRequest} />
+                </>
+              ) : isClosedToJoins ? (
+                <BrandButton label="Full" kind="mute" disabled />
+              ) : isGenderRestricted ? (
+                <BrandButton label={squad.gender === "male" ? "Male Only" : "Female Only"} kind="mute" disabled />
+              ) : (
+                <BrandButton label="Join" icon="person-add-outline" kind="out" onPress={handleJoin} />
+              )}
             </View>
-          ) : (
-            <BrandButton label="Challenge" icon="flash" onPress={handleChallenge} />
-          )
+            <View style={{ flex: 1, gap: 8 }}>
+              {challengePending ? (
+                <>
+                  <BrandButton label="Pending" kind="mute" icon="time-outline" disabled />
+                  <BrandButton label="Cancel Challenge" kind="dan" onPress={() => confirmCancelChallenge(squad.id, squad.name)} />
+                </>
+              ) : (
+                <BrandButton label="Challenge" icon="flash" onPress={handleChallenge} />
+              )}
+            </View>
+          </View>
         ) : isBusy ? (
           <ActivityIndicator color={colors.primary} />
         ) : hasRequested ? (
@@ -1351,11 +1381,13 @@ export default function SquadDetailScreen() {
         onClose={() => setChallengeComposerVisible(false)}
         onSent={() => {
           setChallengeComposerVisible(false);
-          // showChallengeCta is only ever set from ChallengeTeamsScreen,
-          // which lives in HomeStackNavigator — "TeamChallenges" is a real
-          // screen there even though it isn't part of SquadsStackParamList
-          // (the type this file's own Nav is declared against).
-          (navigation.navigate as (screen: string, params?: unknown) => void)("TeamChallenges", undefined);
+          // "TeamChallenges" only exists in the Home stack — open it when
+          // this page sits there, otherwise just confirm the challenge.
+          if (navigation.getState()?.routeNames?.includes("TeamChallenges" as never)) {
+            (navigation.navigate as (screen: string, params?: unknown) => void)("TeamChallenges", undefined);
+          } else {
+            Alert.alert("Challenge sent", "The other team’s managers have been notified.");
+          }
         }}
       />
 

@@ -1,4 +1,5 @@
 import * as Location from "expo-location";
+import { fetchWithTimeout } from "./network/requestTimeout";
 
 // This app is Pakistan-only — a sensible, central default map center (used
 // when location permission is denied/unavailable) beats blocking any map
@@ -121,9 +122,9 @@ export async function getDeviceCoordsForMapCenter(): Promise<{ latitude: number;
 // something rather than leaving the host with a blank result.
 export async function reverseGeocodeViaNominatim(latitude: number, longitude: number): Promise<string> {
   try {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json&zoom=18`,
-      { headers: { "User-Agent": "HitLit-App/1.0", "Accept-Language": "en" } }
+      { headers: { "User-Agent": "HitLit-App/1.0", "Accept-Language": "en" }, timeoutMs: 15_000 }
     );
     const data = (await res.json()) as { display_name?: string };
     if (data.display_name) return data.display_name;

@@ -159,7 +159,7 @@ export default function TeamChallengesScreen() {
       <BrandVsRow home={item.home.name} away={item.away.name} />
       <View className="flex-row items-center" style={{ gap: 5, marginTop: 10 }}>
         <Ionicons name="calendar-outline" size={12} color={colors.muted} />
-        <Text className="text-muted flex-1" numberOfLines={1} style={{ fontSize: 11.5 }}>{formatDate(item.scheduled_at)} · {formatTime(item.scheduled_at)} · {item.venue}</Text>
+        <Text className="text-muted flex-1" numberOfLines={1} style={{ fontSize: 11.5 }}>{formatDate(item.scheduled_at)} · {formatTime(item.scheduled_at)}{item.scheduled_end_at ? `–${formatTime(item.scheduled_end_at)}` : ""} · {item.venue}</Text>
       </View>
       {item.result ? <Text className="text-ink font-bold" style={{ fontSize: 13, marginTop: 8 }}>{item.result}</Text> : null}
     </Pressable>
@@ -179,7 +179,7 @@ export default function TeamChallengesScreen() {
         <BrandVsRow home={item.sender.name} away={item.receiver.name} />
         <View className="flex-row items-center" style={{ gap: 5, marginTop: 10 }}>
           <Ionicons name="calendar-outline" size={12} color={colors.muted} />
-          <Text className="text-muted flex-1" numberOfLines={1} style={{ fontSize: 11.5 }}>{formatDate(item.scheduled_at)} · {formatTime(item.scheduled_at)} · {item.venue}</Text>
+          <Text className="text-muted flex-1" numberOfLines={1} style={{ fontSize: 11.5 }}>{formatDate(item.scheduled_at)} · {formatTime(item.scheduled_at)}{item.scheduled_end_at ? `–${formatTime(item.scheduled_end_at)}` : ""} · {item.venue}</Text>
         </View>
         {item.fixture ? <Text className="font-semibold" style={{ fontSize: 11, marginTop: 4, color: colors.primaryDark }}>Confirmed fixture · {item.fixture.id.slice(0, 8).toUpperCase()}</Text> : null}
         {item.status === "pending" ? (

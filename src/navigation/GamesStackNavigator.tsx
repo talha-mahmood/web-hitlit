@@ -76,7 +76,7 @@ export type GamesStackParamList = {
   TableTennisLiveScoring: { matchId: string };
   FootballNewMatch: { prefill?: ScorecardPrefill } | undefined;
   FootballLiveScoring: { matchId: string };
-  PlayerProfile: { userId: string; sportId?: string; sportName?: string };
+  PlayerProfile: { userId: string; sportId?: string; sportName?: string; openShare?: boolean };
   FollowingList: { userId: string; name?: string };
   DirectChat: { friendshipId: string; otherUserId?: string; otherUserName?: string };
 };

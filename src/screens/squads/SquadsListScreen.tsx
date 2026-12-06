@@ -11,9 +11,13 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useSquads, useJoinSquad, useLeaveSquad } from "../../hooks/useSquads";
+import { useSquads, useJoinSquad, useLeaveSquad, useTeamChallenges, useConfirmCancelChallengeTo } from "../../hooks/useSquads";
+import { useMyOwnedSquads } from "../../hooks/useSquadTeamFill";
+import { challengeFormatsForSport } from "../../lib/teamChallengeFormats";
+import TeamManagerRequiredModal from "../../components/challenges/TeamManagerRequiredModal";
+import TeamChallengeComposerModal from "../../components/challenges/TeamChallengeComposerModal";
 import { useSports } from "../../hooks/useSports";
 import { useDeviceLocation } from "../../hooks/useDeviceLocation";
 import { distanceKm } from "../../lib/distance";
@@ -54,6 +58,9 @@ function SquadCard({
   onPress,
   onJoinPress,
   onCancelRequestPress,
+  onChallengePress,
+  challengePending = false,
+  onCancelChallengePress,
   currentUserId,
   myGender,
   index,
@@ -63,6 +70,10 @@ function SquadCard({
   onJoinPress: () => void;
   // Withdraws the user's own pending join request.
   onCancelRequestPress: () => void;
+  // Teams list only: challenge this team (shown next to Join).
+  onChallengePress?: () => void;
+  challengePending?: boolean;
+  onCancelChallengePress?: () => void;
   currentUserId?: string;
   myGender?: string | null;
   index: number;
@@ -118,7 +129,7 @@ function SquadCard({
             <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
               {squad.group_type === "team" ? "Team" : squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Squad"}{squad.sports ? ` · ${squad.sports.name}` : squad.custom_sport_name ? ` · ${squad.custom_sport_name}` : ""} · {active.length}{!!squad.max_players ? `/${squad.max_players}` : ""} {active.length === 1 && !squad.max_players ? "member" : "members"}
             </Text>
-            <View className="flex-row" style={{ marginTop: 8 }}>
+            <View className="flex-row flex-wrap" style={{ marginTop: 8, gap: 6 }}>
               {hasEnded ? (
                 <BrandPill label="Ended" kind="mute" />
               ) : isClosedToJoins && !hasJoined ? (
@@ -138,11 +149,27 @@ function SquadCard({
                     {hasJoined || isMySquad ? (
                       <BrandPill label="Joined" kind="soft" />
                     ) : (
-                      <BrandPill label="Join" kind="pri" />
+                      <BrandPill label="Join" kind={onChallengePress ? "line" : "pri"} />
                     )}
                   </Bouncy>
                 )
               )}
+              {onChallengePress ? (
+                challengePending ? (
+                  <View className="flex-row" style={{ gap: 6 }}>
+                    <BrandPill label="Pending" kind="mute" />
+                    {onCancelChallengePress ? (
+                      <Bouncy onPress={onCancelChallengePress} scaleTo={0.94}>
+                        <BrandPill label="Cancel" kind="line" />
+                      </Bouncy>
+                    ) : null}
+                  </View>
+                ) : (
+                  <Bouncy onPress={onChallengePress} scaleTo={0.94}>
+                    <BrandPill label="Challenge" kind="pri" />
+                  </Bouncy>
+                )
+              ) : null}
             </View>
           </View>
         </View>
@@ -265,6 +292,56 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
     );
   };
 
+  // Teams list: Challenge sits next to Join on every team I could challenge,
+  // same flow as the Challenge a Team screen.
+  const isTeamsList = lockedGroupType === "team";
+  const { data: ownedSquads = [], refetch: refetchOwnedSquads } = useMyOwnedSquads(isTeamsList ? userId : undefined);
+  const managedTeams = useMemo(
+    () => ownedSquads.filter((t) => t.group_type === "team" && challengeFormatsForSport(t.sports?.name).length > 0),
+    [ownedSquads]
+  );
+  const managerIds = useMemo(() => managedTeams.map((t) => t.id).sort(), [managedTeams]);
+  const { data: myChallenges = [] } = useTeamChallenges(isTeamsList ? managerIds : []);
+  const confirmCancelChallenge = useConfirmCancelChallengeTo(managerIds, myChallenges);
+  const pendingReceiverIds = useMemo(
+    () => new Set(myChallenges.filter((c) => c.status === "pending" && managerIds.includes(c.sender_squad_id)).map((c) => c.receiver_squad_id)),
+    [myChallenges, managerIds]
+  );
+  // Challenges other teams sent mine that still need an answer.
+  const incomingPendingCount = useMemo(
+    () => myChallenges.filter((c) => c.status === "pending" && managerIds.includes(c.receiver_squad_id)).length,
+    [myChallenges, managerIds]
+  );
+  const [challengeOpponent, setChallengeOpponent] = useState<SquadListItem | null>(null);
+  const [managerRequiredVisible, setManagerRequiredVisible] = useState(false);
+  const [composerVisible, setComposerVisible] = useState(false);
+  const pendingCreateOpponentId = useRef<string | null>(null);
+  const canChallengeTeam = (team: SquadListItem) =>
+    isTeamsList &&
+    challengeFormatsForSport(team.sports?.name).length > 0 &&
+    team.squad_owner_id !== userId &&
+    !team.squad_members.some((m) => m.status === "ACTIVE" && m.user_id === userId) &&
+    !managerIds.includes(team.id);
+  const startChallenge = (team: SquadListItem) => {
+    setChallengeOpponent(team);
+    if (managedTeams.some((t) => t.sport_id === team.sport_id)) setComposerVisible(true);
+    else setManagerRequiredVisible(true);
+  };
+  useEffect(() => {
+    if (!isTeamsList || !isFocused) return;
+    void refetchOwnedSquads();
+  }, [isTeamsList, isFocused, refetchOwnedSquads]);
+  // Back from "Create Team" — carry on with the challenge that started it.
+  useEffect(() => {
+    if (!isFocused || !pendingCreateOpponentId.current) return;
+    const target = (squadsData ?? []).find((t) => t.id === pendingCreateOpponentId.current);
+    if (target && managedTeams.some((t) => t.sport_id === target.sport_id)) {
+      pendingCreateOpponentId.current = null;
+      setChallengeOpponent(target);
+      setComposerVisible(true);
+    }
+  }, [isFocused, managedTeams, squadsData]);
+
   const listPage = useIncrementalList(squads ?? []);
 
   return (
@@ -296,6 +373,31 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
             left={<Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.6)" style={{ marginRight: 10 }} />}
           />
         </View>
+
+        {isTeamsList && (
+          // "My Challenges" — prominent Blaze bar, opens the challenges
+          // sent and received by the teams I manage.
+          <Bouncy
+            onPress={() => (navigation.navigate as (screen: string, params?: unknown) => void)("TeamChallenges", undefined)}
+            scaleTo={0.98}
+            style={{ marginTop: 12, borderRadius: 14, ...primaryButtonShadow }}
+          >
+            <GradientFill className="flex-row items-center" style={{ borderRadius: 14, paddingHorizontal: 14, height: 46, gap: 10 }}>
+              <View className="items-center justify-center" style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: "rgba(11,11,20,0.16)" }}>
+                <Ionicons name="flash" size={16} color={colors.onPrimary} />
+              </View>
+              <Text className="flex-1 font-black" style={{ fontSize: 15, color: colors.onPrimary }} numberOfLines={1}>
+                My Challenges
+              </Text>
+              {incomingPendingCount > 0 ? (
+                <View className="items-center justify-center" style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: colors.obsidian }}>
+                  <Text style={{ color: "#FFFFFF", fontSize: 11.5 }} className="font-extrabold">{incomingPendingCount}</Text>
+                </View>
+              ) : null}
+              <Ionicons name="chevron-forward" size={18} color={colors.onPrimary} />
+            </GradientFill>
+          </Bouncy>
+        )}
 
         <ScrollView
           horizontal
@@ -417,6 +519,36 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
         }}
       />
 
+      {isTeamsList && (
+        <>
+          <TeamManagerRequiredModal
+            visible={managerRequiredVisible}
+            onClose={() => { setManagerRequiredVisible(false); setChallengeOpponent(null); }}
+            onCreateTeam={() => {
+              if (challengeOpponent) pendingCreateOpponentId.current = challengeOpponent.id;
+              setManagerRequiredVisible(false);
+              navigation.navigate("CreateSquad", {
+                presetType: "team",
+                lockType: true,
+                presetSportId: challengeOpponent?.sport_id ?? undefined,
+                lockSport: Boolean(challengeOpponent?.sport_id),
+              });
+            }}
+          />
+          <TeamChallengeComposerModal
+            visible={composerVisible}
+            senderTeams={managedTeams}
+            opponent={challengeOpponent}
+            onClose={() => { setComposerVisible(false); setChallengeOpponent(null); }}
+            onSent={() => {
+              setComposerVisible(false);
+              setChallengeOpponent(null);
+              Alert.alert("Challenge sent", "The other team’s managers have been notified.");
+            }}
+          />
+        </>
+      )}
+
       {/* Squads list */}
       {isLoading ? (
         <View className="px-3.5 pt-1">
@@ -475,6 +607,9 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
               onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
               onJoinPress={() => handleSubmitJoinRequest(item)}
               onCancelRequestPress={() => handleCancelRequest(item)}
+              onChallengePress={canChallengeTeam(item) ? () => startChallenge(item) : undefined}
+              challengePending={pendingReceiverIds.has(item.id)}
+              onCancelChallengePress={() => confirmCancelChallenge(item.id, item.name)}
             />
           )}
         />

@@ -28,7 +28,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { hasSquadEnded, type SquadListItem } from "../../lib/api/squads";
 import { hasEventEnded, type EventListItem } from "../../lib/api/events";
 import VenueCard from "../../components/VenueCard";
-import { HomeSportTile, HomeSquadCard, HomeEventCard, HomeGameRowCard } from "../../components/HomeWideCards";
+import { HomeSportTile, HomeSquadCard, HomeTeamNearbyCard, HomeEventCard, HomeGameRowCard } from "../../components/HomeWideCards";
 import { NearbyEmptyRow } from "../../components/NearbyCards";
 import PromoCarousel, { type PromoSlide } from "../../components/PromoCarousel";
 import NotificationBell from "../../components/NotificationBell";
@@ -49,6 +49,8 @@ import { SquadIcon, FindPlayersIcon, ChallengeIcon, TrophyIcon, TurfIcon } from 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const VENUE_CARD_WIDTH = Math.min(176, Math.round((SCREEN_WIDTH - 14 - 10) * 0.44));
 const SQUAD_CARD_WIDTH = VENUE_CARD_WIDTH + 4;
+// "Teams near you" uses the wider crest + Challenge/Join card.
+const TEAM_CARD_WIDTH = Math.min(320, Math.round(SCREEN_WIDTH * 0.74));
 const SPORT_TILE_WIDTH = 56;
 // Home's "near you" rows show this many cards at most; "See all" has the rest.
 const NEARBY_MAX_CARDS = 7;
@@ -275,15 +277,6 @@ export default function HomeScreen() {
         lng: s.profiles?.longitude ?? null,
       })),
     [squads, coords]
-  );
-  const nearbyChallengeTeams = useMemo(
-    () => nearbySquads.filter(({ item }) =>
-      item.group_type === "team" &&
-      challengeFormatsForSport(item.sports?.name).length > 0 &&
-      item.squad_owner_id !== userId &&
-      !item.squad_members.some((member) => member.status === "ACTIVE" && member.user_id === userId)
-    ),
-    [nearbySquads, userId]
   );
   const nearbyClubs = useMemo(
     () => nearbySquads.filter(({ item }) => item.group_type === "club"),
@@ -569,32 +562,6 @@ export default function HomeScreen() {
         />
 
         <NearbySection
-          title="Challenge a Team"
-          titleIcon="flash"
-          data={nearbyChallengeTeams}
-          isLoading={squadsLoading}
-          emptyIcon="football-outline"
-          emptyLabel="No teams for these sports near you yet"
-          keyExtractor={(s: SquadListItem) => s.id}
-          renderItem={({ item, km }) => (
-            <View style={{ width: SQUAD_CARD_WIDTH }}>
-              <HomeSquadCard
-                squad={item}
-                currentUserId={userId}
-                myGender={profile?.gender}
-                distanceLabel={km !== null ? formatDistanceKm(km) : undefined}
-                onChallenge={managedTeams.some((team) => team.id === item.id) ? undefined : () => beginChallenge(item)}
-                challengePending={pendingChallengeReceiverIds.has(item.id)}
-                onCancelChallenge={() => confirmCancelChallenge(item.id, item.name)}
-                onPress={() => navigation.navigate("SquadDetail", { squadId: item.id, showChallengeCta: true })}
-              />
-            </View>
-          )}
-          onSeeAll={() => navigation.navigate("ChallengeTeams", { sportId: selectedSportId ?? undefined })}
-          seeAllLabel="See all"
-        />
-
-        <NearbySection
           title="Teams near you"
           titleIcon="people"
           data={nearbyTeams}
@@ -602,40 +569,31 @@ export default function HomeScreen() {
           emptyIcon="people-outline"
           emptyLabel="No teams near you yet"
           keyExtractor={(s: SquadListItem) => s.id}
-          renderItem={({ item }) => (
-            <View style={{ width: SQUAD_CARD_WIDTH }}>
-              <HomeSquadCard
-                squad={item}
-                currentUserId={userId}
-                myGender={profile?.gender}
-                onJoin={() => handleJoinSquad(item)}
-                onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
-              />
-            </View>
-          )}
+          renderItem={({ item, km }) => {
+            // Challenge shows on teams I could challenge (a sport with
+            // challenge formats, not my own team or one I play in).
+            const canChallenge =
+              challengeFormatsForSport(item.sports?.name).length > 0 &&
+              item.squad_owner_id !== userId &&
+              !managedTeams.some((team) => team.id === item.id) &&
+              !item.squad_members.some((member) => member.status === "ACTIVE" && member.user_id === userId);
+            return (
+              <View style={{ width: TEAM_CARD_WIDTH }}>
+                <HomeTeamNearbyCard
+                  squad={item}
+                  currentUserId={userId}
+                  myGender={profile?.gender}
+                  distanceLabel={km !== null ? formatDistanceKm(km) : undefined}
+                  onJoin={() => handleJoinSquad(item)}
+                  onChallenge={canChallenge ? () => beginChallenge(item) : undefined}
+                  challengePending={pendingChallengeReceiverIds.has(item.id)}
+                  onCancelChallenge={() => confirmCancelChallenge(item.id, item.name)}
+                  onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
+                />
+              </View>
+            );
+          }}
           onSeeAll={() => navigation.navigate("ExploreTeams", undefined)}
-        />
-
-        <NearbySection
-          title="Clubs near you"
-          titleIcon="people"
-          data={nearbyClubs}
-          isLoading={squadsLoading}
-          emptyIcon="people-outline"
-          emptyLabel="No clubs near you yet"
-          keyExtractor={(s: SquadListItem) => s.id}
-          renderItem={({ item }) => (
-            <View style={{ width: SQUAD_CARD_WIDTH }}>
-              <HomeSquadCard
-                squad={item}
-                currentUserId={userId}
-                myGender={profile?.gender}
-                onJoin={() => handleJoinSquad(item)}
-                onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
-              />
-            </View>
-          )}
-          onSeeAll={() => navigation.navigate("ExploreClubs", undefined)}
         />
 
         <NearbySection
@@ -704,6 +662,28 @@ export default function HomeScreen() {
             />
           )}
           onSeeAll={() => navigation.navigate("GamesList", { gameType: "TOURNAMENT" })}
+        />
+
+        <NearbySection
+          title="Clubs near you"
+          titleIcon="people"
+          data={nearbyClubs}
+          isLoading={squadsLoading}
+          emptyIcon="people-outline"
+          emptyLabel="No clubs near you yet"
+          keyExtractor={(s: SquadListItem) => s.id}
+          renderItem={({ item }) => (
+            <View style={{ width: SQUAD_CARD_WIDTH }}>
+              <HomeSquadCard
+                squad={item}
+                currentUserId={userId}
+                myGender={profile?.gender}
+                onJoin={() => handleJoinSquad(item)}
+                onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
+              />
+            </View>
+          )}
+          onSeeAll={() => navigation.navigate("ExploreClubs", undefined)}
         />
 
         <NearbySection

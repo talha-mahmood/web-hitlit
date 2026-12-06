@@ -7,7 +7,7 @@ import LocationChoiceModal from "../LocationChoiceModal";
 import { BrandButton, BrandInputBox, BrandLabel, BrandSeg, BrandSegRow, BrandSheet } from "../BrandForm";
 import { OnPrimaryContext } from "../../lib/fontPolyfill";
 import { colors } from "../../constants/theme";
-import { DAYS, isTimeSlotPast, formatTime12 } from "../../lib/gameFormHelpers";
+import { DAYS, isTimeSlotPast, formatTime12, addMinutesWithOverflow, diffMinutes, addDays } from "../../lib/gameFormHelpers";
 import CalendarPickerModal from "../CalendarPickerModal";
 import SelectTimeRangeModal from "../SelectTimeRangeModal";
 import { useSendTeamChallenge } from "../../hooks/useSquads";
@@ -66,6 +66,7 @@ export default function TeamChallengeComposerModal({
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [date, setDate] = useState(DAYS[0]?.iso ?? "");
   const [time, setTime] = useState("");
+  const [endTime, setEndTime] = useState("");
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   const [timePickerVisible, setTimePickerVisible] = useState(false);
   const [format, setFormat] = useState<TeamChallengeFormat>("5v5");
@@ -86,6 +87,7 @@ export default function TeamChallengeComposerModal({
     setLocationModalVisible(false);
     setDate(DAYS[0]?.iso ?? "");
     setTime("");
+    setEndTime("");
     setDatePickerVisible(false);
     setTimePickerVisible(false);
     setFormat(initialFormat && formats.some((option) => option.value === initialFormat) ? initialFormat : formats[0]?.value ?? "5v5");
@@ -98,7 +100,7 @@ export default function TeamChallengeComposerModal({
   const totalPlayersValid = totalPlayers.length > 0 && Number.isInteger(totalPlayersValue) && totalPlayersValue >= 1 && totalPlayersValue <= 20;
   const valid = Boolean(
     opponent && matchingSenderTeams.some((team) => team.id === senderSquadId) && senderSquadId !== opponent.id && formats.some((option) => option.value === format) && venue.trim().length >= 2 &&
-    date && time && !isTimeSlotPast(date, time) && totalPlayersValid
+    date && time && endTime && endTime !== time && !isTimeSlotPast(date, time) && totalPlayersValid
   );
   const timeIsPast = !!date && !!time && isTimeSlotPast(date, time);
 
@@ -110,6 +112,13 @@ export default function TeamChallengeComposerModal({
         receiverSquadId: opponent.id,
         venue: venue.trim(),
         scheduledAt: new Date(`${date}T${time}:00+05:00`).toISOString(),
+        // Same rule as Create Game: the match only runs into the next day
+        // when the Start→End window itself crosses midnight.
+        scheduledEndAt: (() => {
+          const overflow = addMinutesWithOverflow(time, diffMinutes(time, endTime)).daysOverflow;
+          const endDate = overflow > 0 ? addDays(date, overflow) : date;
+          return new Date(`${endDate}T${endTime}:00+05:00`).toISOString();
+        })(),
         matchFormat: format,
         sportId: opponent.sport_id!,
         idempotencyKey,
@@ -214,11 +223,13 @@ export default function TeamChallengeComposerModal({
       <BrandLabel style={{ marginTop: 14 }}>Time</BrandLabel>
       <BrandInputBox icon="time-outline" onPress={() => { Keyboard.dismiss(); setTimePickerVisible(true); }} active={timeIsPast}>
         <Text numberOfLines={1} style={{ fontSize: 13.5, color: time ? colors.ink : colors.muted }}>
-          {time ? formatTime12(time) : "Select Time"}
+          {time && endTime ? `${formatTime12(time)} – ${formatTime12(endTime)}` : "Select Time"}
         </Text>
       </BrandInputBox>
       {timeIsPast ? (
         <Text className="mt-1.5 text-xs" style={{ color: colors.danger }}>That time has already passed. Pick a later time.</Text>
+      ) : time && endTime && time === endTime ? (
+        <Text className="mt-1.5 text-xs" style={{ color: colors.danger }}>End time must be different from the start time.</Text>
       ) : null}
 
       <BrandLabel style={{ marginTop: 14 }}>{`${sportName} format`}</BrandLabel>
@@ -267,11 +278,11 @@ export default function TeamChallengeComposerModal({
       visible={timePickerVisible}
       onClose={() => setTimePickerVisible(false)}
       initialStartTime={time || "17:00"}
-      initialEndTime={time || "17:00"}
-      startOnly
-      description="Set the start time of the challenge match."
-      onConfirm={(start) => {
+      initialEndTime={endTime || (time ? addMinutesWithOverflow(time, 120).time : "19:00")}
+      description="Set the challenge match's start time and end time."
+      onConfirm={(start, end) => {
         setTime(start);
+        setEndTime(end);
         setTimePickerVisible(false);
       }}
     />

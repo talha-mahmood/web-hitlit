@@ -10,13 +10,25 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import RootNavigator from "./src/navigation/RootNavigator";
 import CustomAlertHost from "./src/components/CustomAlertHost";
+import AppUpdatePrompt from "./src/components/AppUpdatePrompt";
+import RequestErrorBanner from "./src/components/RequestErrorBanner";
+import { classifyRequestError } from "./src/lib/network/requestTimeout";
 import { getResolvedTheme, useThemeStore } from "./src/store/themeStore";
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
-      retry: 1,
+      // One automatic retry for a dropped connection / server hiccup, as
+      // before. A request that already hit the 30 s time limit (or was
+      // cancelled) isn't retried automatically — the loading state ends
+      // right away and RequestErrorBanner offers Retry instead, so a screen
+      // never sits loading for minutes.
+      retry: (failureCount, error) => {
+        const kind = classifyRequestError(error);
+        if (kind === "timeout" || kind === "cancelled") return false;
+        return failureCount < 1;
+      },
     },
   },
 });
@@ -40,6 +52,8 @@ export default function App() {
         <QueryClientProvider client={queryClient}>
           <RootNavigator />
           <CustomAlertHost />
+          <RequestErrorBanner />
+          <AppUpdatePrompt />
           <StatusBar style={isLight ? "dark" : "light"} />
         </QueryClientProvider>
       </SafeAreaProvider>

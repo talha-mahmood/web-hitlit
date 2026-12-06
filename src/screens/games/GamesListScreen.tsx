@@ -14,7 +14,7 @@ import { useState, useEffect, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useGames, useJoinGame } from "../../hooks/useGames";
-import { hasGameEnded, isGameLive, toPlaceholderGameDetail } from "../../lib/api/games";
+import { hasGameEnded, isGameLive, isGameCompleted, toPlaceholderGameDetail } from "../../lib/api/games";
 import { useRequestToJoinTeam } from "../../hooks/useTournamentTeams";
 import { useSports } from "../../hooks/useSports";
 import FieldInput from "../../components/FieldInput";
@@ -168,7 +168,7 @@ function GameCard({
   const spotsLeft = game.max_players - joined.length;
   const teamsLeft = requiredTeams - approvedTeams.length;
   const isFull = game.status === "FULL" || (isTeamBased ? teamsLeft <= 0 : spotsLeft <= 0);
-  const isCompleted = game.status === "COMPLETED";
+  const isCompleted = isGameCompleted(game);
   const isMyGame = game.creator_id === currentUserId || (!!currentUserId && (game.co_host_ids ?? []).includes(currentUserId));
   const skill = game.skill_level;
   const skillColor = skill ? GAME_SKILL_COLORS[skill] : null;
@@ -387,7 +387,7 @@ export default function GamesListScreen() {
     : liveOnlyFilter
     ? (locationFiltered ?? []).filter((g) => isGameLive(g.game_date, g.start_time, g.end_date, g.end_time))
     : completedOnlyFilter
-    ? (locationFiltered ?? []).filter((g) => g.status === "COMPLETED")
+    ? (locationFiltered ?? []).filter((g) => isGameCompleted(g))
     : locationFiltered;
   // "Time": only games whose date falls inside the picked range (a
   // multi-day tournament counts if any of its days overlap the range).

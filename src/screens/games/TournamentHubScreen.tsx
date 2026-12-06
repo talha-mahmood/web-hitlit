@@ -32,6 +32,7 @@ import PaymentSection from "../../components/PaymentSection";
 import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandGameTile } from "../../components/BrandSportVisual";
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal, TextInput, Alert } from "react-native";
 import { buildGameShareUrl, shareWithLink } from "../../lib/shareLinks";
 import * as Clipboard from "expo-clipboard";
@@ -64,6 +65,7 @@ import { useGameChatUnreadCount } from "../../hooks/useGameMessages";
 import { useTournamentTeams } from "../../hooks/useTournamentTeams";
 import { useTournamentMatches, useTournamentNRR, useTournamentMatchNRREntries, useLiveCricketMatches } from "../../hooks/useTournamentMatches";
 import { aggregateNRRForMatches } from "../../lib/api/tournamentMatches";
+import { isGameCompleted } from "../../lib/api/games";
 import { useTournamentPools } from "../../hooks/useTournamentPools";
 import { useTournamentCricketStats } from "../../hooks/useTournamentCricketStats";
 import type { TournamentPlayerRow } from "../../lib/tournamentCricketStats";
@@ -1244,7 +1246,7 @@ function GameManageTab({ gameId }: { gameId: string }) {
   const isFull = game.status === "FULL" || joinedPlayers.length >= game.max_players;
   const hasEnded = new Date(`${game.end_date ?? game.game_date}T${game.end_time}+05:00`).getTime() < Date.now();
   const isCancelled = game.status === "CANCELLED";
-  const isCompleted = game.status === "COMPLETED";
+  const isCompleted = isGameCompleted(game);
   const isApprovingOrRejecting = approvePlayer.isPending || rejectPlayer.isPending;
 
   // Same Book Venue / Cancel logic GameDetailScreen's own details page used
@@ -1455,6 +1457,23 @@ export default function TournamentHubScreen() {
   const userId = useAuthStore((s) => s.session?.user.id);
   const { data: game } = useGameDetail(gameId);
   const { data: teamsData } = useTournamentTeams(gameId);
+  // The server marks the game COMPLETED the moment its last match is scored
+  // (or the final is decided) — reload it then so this page and the lists
+  // show "Completed" straight away instead of on the next refresh.
+  const queryClient = useQueryClient();
+  const { data: hubMatches } = useTournamentMatches(gameId);
+  const hubAllScoredKey = (hubMatches ?? []).length > 0 && (hubMatches ?? []).every((m) => m.status === "COMPLETED")
+    ? (hubMatches ?? []).map((m) => m.id).join(",")
+    : "";
+  useEffect(() => {
+    if (!hubAllScoredKey || !game || game.status === "COMPLETED" || game.status === "CANCELLED") return;
+    const t = setTimeout(() => {
+      queryClient.invalidateQueries({ queryKey: ["game", gameId] });
+      queryClient.invalidateQueries({ queryKey: ["games"] });
+    }, 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hubAllScoredKey, game?.status, gameId]);
   const { data: chatUnreadCount } = useGameChatUnreadCount(gameId, userId);
   // Same gating GameDetailScreen's own chat icon uses — the host/co-host,
   // or a player actually seated (JOINED) on an approved team, not just
