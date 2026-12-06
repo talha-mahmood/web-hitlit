@@ -4,13 +4,19 @@
  *   the site opens offline (live scoring already queues its writes offline).
  * - Page loads go to the network first; offline they get the cached shell
  *   of this same build (so the shell always matches its cached chunks).
- * - Images and other same-origin files: cache first, kept to a fixed count.
+ * - Hashed build files (/assets/…, name changes with content): cache first,
+ *   kept to a fixed count.
+ * - Fixed-name public files (favicon, logo, icons, manifest…): network first,
+ *   cached copy only offline — so a new logo shows up on the next visit.
  * - Anything cross-origin (Supabase, maps, fonts CDN…) is never touched.
  */
 const BUILD = "__BUILD_ID__";
 const PRECACHE = __PRECACHE__;
 const SHELL_CACHE = `hitlit-shell-${BUILD}`;
-const MEDIA_CACHE = "hitlit-media";
+// v2: the v1 cache ("hitlit-media") served fixed-name files cache-first, so
+// visitors kept the old favicon/logo after they changed; it's deleted on
+// activate.
+const MEDIA_CACHE = "hitlit-media-v2";
 const MEDIA_LIMIT = 150;
 
 self.addEventListener("install", (event) => {
@@ -26,7 +32,13 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("hitlit-shell-") && k !== SHELL_CACHE).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => (k.startsWith("hitlit-shell-") && k !== SHELL_CACHE) || (k.startsWith("hitlit-media") && k !== MEDIA_CACHE))
+            .map((k) => caches.delete(k))
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
@@ -48,20 +60,21 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  event.respondWith(
-    caches.match(request).then(
-      (hit) =>
-        hit ||
-        fetch(request).then((response) => {
-          // A file that no longer exists (an old build's chunk) comes back as
-          // the SPA's index.html with a 200: never store that under its URL.
-          const isHtml = (response.headers.get("content-type") || "").includes("text/html");
-          if (response.ok && response.type === "basic" && !isHtml && !url.pathname.endsWith(".map")) {
-            const copy = response.clone();
-            caches.open(MEDIA_CACHE).then((cache) => cache.put(request, copy).then(() => trim(cache)));
-          }
-          return response;
-        })
-    )
-  );
+  // A file that no longer exists (an old build's chunk) comes back as the
+  // SPA's index.html with a 200: never store that under its URL.
+  const store = (response) => {
+    const isHtml = (response.headers.get("content-type") || "").includes("text/html");
+    if (response.ok && response.type === "basic" && !isHtml && !url.pathname.endsWith(".map")) {
+      const copy = response.clone();
+      caches.open(MEDIA_CACHE).then((cache) => cache.put(request, copy).then(() => trim(cache)));
+    }
+    return response;
+  };
+
+  if (url.pathname.startsWith("/assets/")) {
+    event.respondWith(caches.match(request).then((hit) => hit || fetch(request).then(store)));
+    return;
+  }
+
+  event.respondWith(fetch(request).then(store).catch(() => caches.match(request).then((hit) => hit || Response.error())));
 });
