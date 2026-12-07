@@ -1,5 +1,4 @@
 import PullToRefresh from "../../components/PullToRefresh";
-import { useSportFilterStore } from "../../store/sportFilterStore";
 import { useMemo, useState } from "react";
 import { View, Text, FlatList, Pressable } from "react-native";
 import Image from "../../components/images/OptimizedImage";
@@ -76,9 +75,7 @@ export default function PlayersDashboardContent({
 }: {
   onPressPlayer: (userId: string, sport?: { id: string; name: string }) => void;
 }) {
-  // App-wide, saved sport filter (sportFilterStore.ts).
-  const sportId = useSportFilterStore((s) => s.sportId);
-  const setSportId = useSportFilterStore((s) => s.setSportId);
+  const [sportId, setSportId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [sportSheetOpen, setSportSheetOpen] = useState(false);
   const { data: sports } = useSports();

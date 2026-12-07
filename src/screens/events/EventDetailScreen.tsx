@@ -1,6 +1,4 @@
 // Event Hub — same tabbed-hub pattern as Game/Tournament's own details
-import ShareButton from "../../components/ShareButton";
-import { buildEventShareUrl, shareWithLink } from "../../lib/shareLinks";
 // screens (HOME everyone, MANAGE host-only, omitted entirely for non-hosts
 // rather than relabeled, since there's no non-host alternative content for
 // that slot). Route name/params are unchanged ("EventDetail", { eventId }).
@@ -69,13 +67,13 @@ type HubTab = (typeof HUB_TABS)[number];
 function HubTabBar({ tabs, active, onChange }: { tabs: readonly HubTab[]; active: HubTab; onChange: (t: HubTab) => void }) {
   // Brandbook: tabs inside the dark header.
   return (
-    <View className="flex-row" style={{ marginTop: 8, marginHorizontal: -16, paddingHorizontal: 16, gap: 18, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
+    <View className="flex-row" style={{ marginTop: 16, marginHorizontal: -16, paddingHorizontal: 16, gap: 18, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
       {tabs.map((t) => {
         const isActive = t === active;
         return (
-          <Pressable key={t} onPress={() => onChange(t)} style={{ paddingTop: 10 }}>
+          <Pressable key={t} onPress={() => onChange(t)} style={{ paddingTop: 13 }}>
             <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15, color: isActive ? "#FFFFFF" : "rgba(255,255,255,0.5)", letterSpacing: 1.4, textTransform: "uppercase" }}>{t}</Text>
-            <View style={{ height: 3, marginTop: 8, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
+            <View style={{ height: 3, marginTop: 10, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
           </Pressable>
         );
       })}
@@ -904,35 +902,10 @@ export default function EventDetailScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      {/* Compact header (max ~20% of the screen): back, the event's tile,
-          name and one info line, share, chat — then the tabs. */}
-      <BrandHeader style={{ paddingTop: insets.top + 6, paddingHorizontal: 16 }} coverImageUrl={event?.cover_url}>
-        <View className="flex-row items-center" style={{ gap: 10, minHeight: 44 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }} coverImageUrl={event?.cover_url}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
-          {event ? <BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={40} /> : null}
-          <View className="flex-1">
-            <Text numberOfLines={1} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 21, lineHeight: 23, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 2 }}>
-              {event?.name ?? "Event"}
-            </Text>
-            {event ? (
-              <Text numberOfLines={1} style={{ fontSize: 11.5, color: "rgba(255,255,255,0.72)", marginTop: 1 }}>
-                {[
-                  hasEventEnded(event.event_date, event.end_date, event.end_time) ? "Ended" : event.join_requests_blocked ? "Closed" : "Open",
-                  event.gender === "male" ? "Male Only" : event.gender === "female" ? "Female Only" : "Everyone",
-                  formatDateOnly(event.event_date),
-                  event.location,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </Text>
-            ) : null}
-          </View>
-          {event ? (
-            <ShareButton
-              style={{ height: 34, paddingHorizontal: 11 }}
-              onPress={() => shareWithLink(buildEventShareUrl(event.id), `${event.name}${event.event_code ? ` · Event ID: ${event.event_code}` : ""}`)}
-            />
-          ) : null}
+          <BrandHeaderTitle title="Event" />
           {canOpenChat && (
             <Pressable
               onPress={() => navigation.navigate("EventChat", { eventId, eventName: event?.name })}
@@ -945,6 +918,31 @@ export default function EventDetailScreen() {
             </Pressable>
           )}
         </View>
+        {event ? (
+          <>
+            <View className="flex-row items-center" style={{ gap: 12, marginTop: 16 }}>
+              <BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={54} />
+              <View className="flex-1">
+                <Text numberOfLines={2} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 26, lineHeight: 26, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 3 }}>
+                  {event.name}
+                </Text>
+                <Text numberOfLines={1} style={{ fontSize: 11.5, color: "rgba(255,255,255,0.7)", marginTop: 3 }}>
+                  {[formatDateOnly(event.event_date), event.location].filter(Boolean).join(" · ")}
+                </Text>
+              </View>
+            </View>
+            <View className="flex-row flex-wrap" style={{ gap: 6, marginTop: 12 }}>
+              {[
+                hasEventEnded(event.event_date, event.end_date, event.end_time) ? { label: "Ended", bg: "#5E5E73" } : event.join_requests_blocked ? { label: "Closed", bg: "#5E5E73" } : { label: "Open", bg: "#15803D" },
+                { label: event.gender === "male" ? "Male Only" : event.gender === "female" ? "Female Only" : "Everyone", bg: "rgba(255,255,255,0.12)" },
+              ].map((c) => (
+                <View key={c.label} style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, backgroundColor: c.bg, justifyContent: "center" }}>
+                  <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, letterSpacing: 1.1, textTransform: "uppercase", color: "#FFFFFF" }}>{c.label}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
         <HubTabBar tabs={tabs} active={activeTab} onChange={setActiveTab} />
       </BrandHeader>
       <View style={{ flex: 1 }}>

@@ -44,7 +44,7 @@ export default function FollowingListScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      <BrandHeader style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 11, marginBottom: 16 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18, marginBottom: 16 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
           <BrandHeaderTitle title="Following" subtitle={params.name ? `${params.name} · ${total} following` : `${total} following`} />

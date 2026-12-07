@@ -121,7 +121,7 @@ export default function MyBookingsScreen() {
     <View className="flex-1 bg-app">
       {/* Hero header */}
       <BrandHeader
-        style={{ backgroundColor: colors.primaryLight, paddingTop: insets.top + 8, paddingBottom: 20, overflow: "hidden", position: "relative" }}
+        style={{ backgroundColor: colors.primaryLight, paddingTop: insets.top + 16, paddingBottom: 20, overflow: "hidden", position: "relative" }}
       >
         <MaterialCommunityIcons
           name="stadium-variant"

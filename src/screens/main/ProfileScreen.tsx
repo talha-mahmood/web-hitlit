@@ -56,7 +56,6 @@ import { colors, cardShadow } from "../../constants/theme";
 import type { ProfileStackParamList } from "../../navigation/ProfileStackNavigator";
 import type { Database } from "../../types/database.types";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
-import { useGlobalSportFilter } from "../../store/sportFilterStore";
 
 type SkillLevel = Database["public"]["Enums"]["skill_level_type"];
 
@@ -156,16 +155,16 @@ function ProfileTabBar({
 }) {
   // Brandbook: tabs inside the dark header.
   return (
-    <View style={{ marginTop: 8, marginHorizontal: -16, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
+    <View style={{ marginTop: 16, marginHorizontal: -16, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 18 }}>
         {tabs.map(([key, label]) => {
           const isActive = key === active;
           return (
-            <Pressable key={key} onPress={() => onChange(key)} style={{ paddingTop: 10 }}>
+            <Pressable key={key} onPress={() => onChange(key)} style={{ paddingTop: 13 }}>
               <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15, color: isActive ? "#FFFFFF" : "rgba(255,255,255,0.5)", letterSpacing: 1.4, textTransform: "uppercase" }}>
                 {label.toUpperCase()}
               </Text>
-              <View style={{ height: 3, marginTop: 8, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
+              <View style={{ height: 3, marginTop: 10, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
             </Pressable>
           );
         })}
@@ -212,16 +211,10 @@ export default function ProfileScreen() {
     }, [navigation])
   );
 
-  // The profile's sport pick is the app-wide sport filter (sportFilterStore):
-  // whatever sport is picked on Home is already selected here, and picking
-  // one here applies everywhere.
-  const [filterSportId, setFilterSportId] = useGlobalSportFilter();
-  const [pickedSportName, setFilterSportName] = useState<string | undefined>(undefined);
+  const [filterSportId, setFilterSportId] = useState<string | undefined>(undefined);
+  const [filterSportName, setFilterSportName] = useState<string | undefined>(undefined);
   const [sportSheetOpen, setSportSheetOpen] = useState(false);
   const { data: allSports } = useSports();
-  const filterSportName = filterSportId
-    ? (allSports ?? []).find((s) => s.id === filterSportId)?.name ?? pickedSportName
-    : undefined;
   // Every card below (rating, stat grid, sports chart, activity, Games Win)
   // follows the selected sport, so they're all fetched narrowed to it.
   const { data: stats, isLoading, refetch, isRefetching } = useProfileStats(userId, filterSportId);
@@ -346,7 +339,7 @@ export default function ProfileScreen() {
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
       {/* Brandbook header: back, title, sport filter pill, settings, the
           identity block (Player Profile tab) and the tabs. */}
-      <BrandHeader style={{ paddingTop: insets.top + 6, paddingHorizontal: 16 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => {
               // Profile is a bottom-tab root, so there's usually nothing to
@@ -354,100 +347,111 @@ export default function ProfileScreen() {
               if (navigation.canGoBack()) navigation.goBack();
               else navigation.getParent()?.navigate("Home");
             }} />
-          {/* Compact header (max ~20% of the screen): the identity sits in
-              the top row instead of a separate block. */}
-          <Pressable onPress={handleChangeAvatar} disabled={uploadingAvatar} className="relative">
-            {profile?.avatar ? (
-              <Image source={{ uri: profile.avatar }} style={{ width: 42, height: 42, borderRadius: 21, borderWidth: 2, borderColor: colors.blaze }} />
-            ) : (
-              <GradientFill className="items-center justify-center" style={{ width: 42, height: 42, borderRadius: 21, borderWidth: 2, borderColor: colors.blaze }}>
-                <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 18, color: "#0B0B14" }}>
-                  {profile?.full_name?.charAt(0).toUpperCase() ?? "?"}
-                </Text>
-              </GradientFill>
-            )}
-            <View
-              className="absolute items-center justify-center bg-surface rounded-full"
-              style={{ width: 16, height: 16, top: -3, left: -3, borderWidth: 1.5, borderColor: colors.ember }}
-            >
-              <MaterialCommunityIcons name="crown" size={9} color={ratingTier.color} />
-            </View>
-            {uploadingAvatar ? (
-              <View className="absolute inset-0 items-center justify-center bg-black/30 rounded-full">
-                <ActivityIndicator color="#fff" size="small" />
-              </View>
-            ) : (
-              <GradientFill
-                className="absolute items-center justify-center rounded-full"
-                style={{ width: 17, height: 17, right: -3, bottom: -3, borderWidth: 1.5, borderColor: colors.obsidian }}
-              >
-                <Ionicons name="camera" size={9} color="white" />
-              </GradientFill>
-            )}
-          </Pressable>
-          <View className="flex-1">
-            <View className="flex-row items-center" style={{ gap: 4 }}>
-              <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 20, lineHeight: 22, color: "#FFFFFF", textTransform: "uppercase", flexShrink: 1, paddingTop: 2 }} numberOfLines={1}>
-                {profile?.full_name ?? "Profile"}
-              </Text>
-              <Ionicons name="checkmark-circle" size={13} color="#4ADE80" style={{ flexShrink: 0 }} />
-            </View>
-            <Pressable onPress={handleCopyUserId} className="flex-row items-center" style={{ gap: 3, marginTop: 1 }} hitSlop={6}>
-              <Text style={{ fontSize: 11, color: "rgba(255,255,255,0.75)", flexShrink: 1 }} numberOfLines={1}>
-                ID: {profile?.user_code ?? "—"}
-                {profile?.created_at ? ` · Since ${formatMonthYear(profile.created_at)}` : ""}
-              </Text>
-              <Ionicons name={userIdCopied ? "checkmark" : "copy-outline"} size={10} color="rgba(255,255,255,0.75)" />
-            </Pressable>
-          </View>
+          <BrandHeaderTitle title="Profile" />
           <BrandHeaderPill active label={filterSportName ?? "All Sports"} trailingIcon="chevron-down" onPress={() => setSportSheetOpen(true)} />
           <BrandIconButton icon="settings-outline" accessibilityLabel="Account settings" onPress={() => navigation.navigate("AccountSettings")} />
         </View>
         {activeTab === "profile" && (
-          <View className="flex-row items-center" style={{ marginTop: 6, gap: 10 }}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ alignItems: "center", gap: 12 }}>
-              {(followState?.followerCount ?? 0) > 0 && (
-                <View className="flex-row items-center" style={{ gap: 3 }}>
-                  <Ionicons name="people-outline" size={11} color="rgba(255,255,255,0.75)" />
-                  <Text style={{ fontSize: 11, color: "rgba(255,255,255,0.75)" }}>
-                    {followState!.followerCount} follower{followState!.followerCount === 1 ? "" : "s"}
-                  </Text>
-                </View>
-              )}
-              <Pressable onPress={() => navigation.navigate("FriendsList")} className="flex-row items-center" style={{ gap: 3 }} hitSlop={6}>
-                <Ionicons name="person-add-outline" size={11} color="rgba(255,255,255,0.75)" />
-                <Text style={{ fontSize: 11, color: "rgba(255,255,255,0.75)" }}>
-                  {friends?.length ?? 0} friend{(friends?.length ?? 0) === 1 ? "" : "s"}
-                </Text>
-                <Ionicons name="chevron-forward" size={10} color="rgba(255,255,255,0.75)" />
-              </Pressable>
-              {!!userId && (
-                <Pressable
-                  onPress={() => navigation.navigate("FollowingList", { userId, name: profile?.full_name ?? undefined })}
-                  className="flex-row items-center"
-                  style={{ gap: 3 }}
-                  hitSlop={6}
+          <View style={{ marginTop: 18 }}>
+          <View className="flex-row items-center">
+              <Pressable onPress={handleChangeAvatar} disabled={uploadingAvatar} className="relative mr-4">
+                {profile?.avatar ? (
+                  <Image
+                    source={{ uri: profile.avatar }}
+                    style={{ width: 72, height: 72, borderRadius: 36, borderWidth: 3, borderColor: colors.blaze, shadowColor: colors.blaze, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.55, shadowRadius: 14 }}
+                  />
+                ) : (
+                  <GradientFill
+                    className="items-center justify-center"
+                    style={{ width: 72, height: 72, borderRadius: 36, borderWidth: 3, borderColor: colors.blaze, shadowColor: colors.blaze, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.55, shadowRadius: 14 }}
+                  >
+                    <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 28, color: "#0B0B14" }}>
+                      {profile?.full_name?.charAt(0).toUpperCase() ?? "?"}
+                    </Text>
+                  </GradientFill>
+                )}
+                <View
+                  className="absolute items-center justify-center bg-surface rounded-full"
+                  style={{ width: 22, height: 22, top: -4, left: -4, borderWidth: 2, borderColor: colors.ember, ...cardShadow }}
                 >
-                  <Ionicons name="heart-outline" size={11} color="rgba(255,255,255,0.75)" />
-                  <Text style={{ fontSize: 11, color: "rgba(255,255,255,0.75)" }}>{followingCount} following</Text>
+                  <MaterialCommunityIcons name="crown" size={11} color={ratingTier.color} />
+                </View>
+                {uploadingAvatar ? (
+                  <View className="absolute inset-0 items-center justify-center bg-black/30 rounded-full">
+                    <ActivityIndicator color="#fff" size="small" />
+                  </View>
+                ) : (
+                  <GradientFill
+                    className="absolute bottom-0 right-0 items-center justify-center rounded-full"
+                    style={{ width: 26, height: 26, borderWidth: 2, borderColor: colors.obsidian }}
+                  >
+                    <Ionicons name="camera" size={13} color="white" />
+                  </GradientFill>
+                )}
+              </Pressable>
+              <View className="flex-1">
+                <View className="flex-row items-center" style={{ gap: 6 }}>
+                  <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 26, color: "#FFFFFF", textTransform: "uppercase", flexShrink: 1, paddingTop: 2 }} numberOfLines={1}>
+                    {profile?.full_name ?? "Profile"}
+                  </Text>
+                  <Ionicons name="checkmark-circle" size={14} color="#4ADE80" style={{ flexShrink: 0 }} />
+                </View>
+                <Pressable onPress={handleCopyUserId} className="flex-row items-center mt-1" style={{ gap: 4 }} hitSlop={6}>
+                  <Ionicons name="pricetag-outline" size={10} color="rgba(255,255,255,0.75)" />
+                  <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.75)" }} numberOfLines={1}>
+                    ID: {profile?.user_code ?? "—"}
+                  </Text>
+                  <Ionicons name={userIdCopied ? "checkmark" : "copy-outline"} size={10} color="rgba(255,255,255,0.75)" />
+                </Pressable>
+                {profile?.created_at ? (
+                  <View className="flex-row items-center mt-1" style={{ gap: 4 }}>
+                    <Ionicons name="calendar-outline" size={10} color="rgba(255,255,255,0.75)" />
+                    <Text style={{ fontSize: 10, color: "rgba(255,255,255,0.75)" }}>Member since {formatMonthYear(profile.created_at)}</Text>
+                  </View>
+                ) : null}
+                {(followState?.followerCount ?? 0) > 0 && (
+                  <View className="flex-row items-center mt-1" style={{ gap: 4 }}>
+                    <Ionicons name="people-outline" size={10} color="rgba(255,255,255,0.75)" />
+                    <Text style={{ fontSize: 10, color: "rgba(255,255,255,0.75)" }}>
+                      {followState!.followerCount} follower{followState!.followerCount === 1 ? "" : "s"}
+                    </Text>
+                  </View>
+                )}
+                <Pressable onPress={() => navigation.navigate("FriendsList")} className="flex-row items-center mt-1" style={{ gap: 4 }} hitSlop={6}>
+                  <Ionicons name="person-add-outline" size={10} color="rgba(255,255,255,0.75)" />
+                  <Text style={{ fontSize: 10, color: "rgba(255,255,255,0.75)" }}>
+                    {friends?.length ?? 0} friend{(friends?.length ?? 0) === 1 ? "" : "s"}
+                  </Text>
                   <Ionicons name="chevron-forward" size={10} color="rgba(255,255,255,0.75)" />
                 </Pressable>
-              )}
-            </ScrollView>
-            {!!userId && !!profile?.user_code && (
-              <Pressable
-                onPress={() => navigation.navigate("Home", { screen: "PlayerProfile", params: { userId, openShare: true } })}
-                className="flex-row items-center rounded-full"
-                style={{ gap: 5, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: colors.blaze }}
-                hitSlop={6}
-                accessibilityRole="button"
-                accessibilityLabel="Share my player profile"
-              >
-                <Ionicons name="share-social" size={12} color={colors.onPrimary} />
-                <Text className="font-extrabold" style={{ fontSize: 11, color: colors.onPrimary }}>Share Profile</Text>
-              </Pressable>
-            )}
-          </View>
+                {!!userId && (
+                  <Pressable
+                    onPress={() => navigation.navigate("FollowingList", { userId, name: profile?.full_name ?? undefined })}
+                    className="flex-row items-center mt-1"
+                    style={{ gap: 4 }}
+                    hitSlop={6}
+                  >
+                    <Ionicons name="heart-outline" size={10} color="rgba(255,255,255,0.75)" />
+                    <Text style={{ fontSize: 10, color: "rgba(255,255,255,0.75)" }}>{followingCount} following</Text>
+                    <Ionicons name="chevron-forward" size={10} color="rgba(255,255,255,0.75)" />
+                  </Pressable>
+                )}
+                {!!userId && !!profile?.user_code && (
+                  <Pressable
+                    onPress={() => navigation.navigate("Home", { screen: "PlayerProfile", params: { userId, openShare: true } })}
+                    className="flex-row items-center self-start rounded-full mt-2"
+                    style={{ gap: 5, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: colors.blaze }}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel="Share my player profile"
+                  >
+                    <Ionicons name="share-social" size={12} color={colors.onPrimary} />
+                    <Text className="font-extrabold" style={{ fontSize: 11, color: colors.onPrimary }}>Share Profile</Text>
+                  </Pressable>
+                )}
+              </View>
+            </View>
+            </View>
         )}
         <ProfileTabBar
         tabs={[

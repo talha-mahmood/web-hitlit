@@ -1,5 +1,4 @@
 import { useState } from "react";
-import ScorecardVenueField from "../../components/ScorecardVenueField";
 import { View, Text, Pressable, ScrollView, Alert, ActivityIndicator, KeyboardAvoidingView, Platform } from "react-native";
 import { BrandButton } from "../../components/BrandForm";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -408,12 +407,13 @@ export default function PickleballNewMatchScreen() {
         )}
 
         <CardSection icon="location-outline" title="Venue">
-          <ScorecardVenueField
+          <FieldInput
             value={venue}
-            onChange={setVenue}
+            onChangeText={setVenue}
             placeholder="e.g. Pickleball Club Karachi"
-            locked={!!prefill}
-            lockedStyle={prefill ? lockedFieldStyle() : undefined}
+            maxLength={60}
+            editable={!prefill}
+            containerStyle={prefill ? lockedFieldStyle() : undefined}
           />
         </CardSection>
 

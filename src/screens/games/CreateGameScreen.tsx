@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { useSportFilterStore } from "../../store/sportFilterStore";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandGameTile } from "../../components/BrandSportVisual";
@@ -423,8 +422,7 @@ export default function CreateGameScreen() {
   const [title, setTitle] = useState("");
   const [iconAsset, setIconAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const gameType: GameType = forcedTournament ? "TOURNAMENT" : "REGULAR";
-  // Defaults to the app-wide sport pick (sportFilterStore).
-  const [sportId, setSportId] = useState<string | null>(() => useSportFilterStore.getState().sportId);
+  const [sportId, setSportId] = useState<string | null>(null);
   const [venueId, setVenueId] = useState<string | null>(null);
   const [customVenueName, setCustomVenueName] = useState<string | null>(null);
   const { data: venues, isLoading: venuesLoading } = useVenues({ sportId: sportId ?? undefined });
@@ -819,7 +817,7 @@ export default function CreateGameScreen() {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       {/* Header */}
-      <BrandHeader style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 11 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 16 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
           <BrandHeaderTitle

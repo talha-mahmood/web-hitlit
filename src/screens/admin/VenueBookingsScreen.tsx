@@ -169,7 +169,7 @@ export default function VenueBookingsScreen() {
     <View className="flex-1 bg-gray-100">
       <BrandHeader
         className="flex-row items-center px-4 pb-4"
-        style={{ paddingTop: insets.top + 8 }}
+        style={{ paddingTop: insets.top + 16 }}
       >
         <BrandIconButton onPress={() => navigation.goBack()} />
         <Text className="text-ink flex-1 font-black" style={{ fontSize: 23 }}>Bookings</Text>

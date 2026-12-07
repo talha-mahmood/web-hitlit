@@ -46,16 +46,16 @@ export default function SquadTeamTabBar({
 
   if (dark) {
     return (
-      <View style={{ marginTop: 8, marginHorizontal: -16, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
+      <View style={{ marginTop: 16, marginHorizontal: -16, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 18 }}>
           {tabs.map(([key, label]) => {
             const isActive = value === key;
             return (
-              <Pressable key={key} onPress={() => onChange(key)} style={{ paddingTop: 10 }}>
+              <Pressable key={key} onPress={() => onChange(key)} style={{ paddingTop: 13 }}>
                 <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15, color: isActive ? "#FFFFFF" : "rgba(255,255,255,0.5)", letterSpacing: 1.4, textTransform: "uppercase" }}>
                   {label.toUpperCase()}
                 </Text>
-                <View style={{ height: 3, marginTop: 8, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
+                <View style={{ height: 3, marginTop: 10, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
               </Pressable>
             );
           })}

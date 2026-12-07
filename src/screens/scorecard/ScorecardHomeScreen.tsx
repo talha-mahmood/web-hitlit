@@ -17,9 +17,6 @@ import { getSportImage } from "../../lib/sportImages";
 import { getSportIcon } from "../../lib/sportIcons";
 import type { ScorecardStackParamList } from "../../navigation/ScorecardStackNavigator";
 import type { MainTabParamList } from "../../navigation/MainTabNavigator";
-import { useSportFilterStore } from "../../store/sportFilterStore";
-import { useSports } from "../../hooks/useSports";
-import { classifySportKind } from "../../lib/genericSportStats";
 
 type Nav = NativeStackNavigationProp<ScorecardStackParamList, "ScorecardHome">;
 
@@ -44,14 +41,11 @@ function SportCard({
   title,
   subtitle,
   onPress,
-  picked = false,
 }: {
   sportName: string;
   title: string;
   subtitle: string;
   onPress: () => void;
-  // The app-wide sport pick (sportFilterStore) — outlined and listed first.
-  picked?: boolean;
 }) {
   const photo = getSportImage(sportName);
   const { icon, bg, fg } = getSportIcon(sportName);
@@ -109,7 +103,7 @@ function SportCard({
         ...cardShadow,
         borderRadius: 24,
         borderWidth: 1.5,
-        borderColor: active || picked ? colors.primary : colors.border,
+        borderColor: active ? colors.primary : colors.border,
       }}
     >
       <Bouncy
@@ -170,27 +164,10 @@ function HeaderArt() {
   );
 }
 
-const SCORECARD_CARDS: { sportName: string; title: string; subtitle: string; route: "CricketHome" | "PadelHome" | "FootballHome" | "BadmintonHome" | "PickleballHome" | "TennisHome" | "TableTennisHome" }[] = [
-  { sportName: "cricket", title: "Cricket", subtitle: "Ball-by-ball scoring with full innings & wickets", route: "CricketHome" },
-  { sportName: "padel", title: "Padel", subtitle: "Points, games & sets — FIP scoring rules", route: "PadelHome" },
-  { sportName: "football", title: "Football", subtitle: "Live match clock, halves, extra time & penalties", route: "FootballHome" },
-  { sportName: "badminton", title: "Badminton", subtitle: "Rally scoring to 21, with the 29-29 golden point rule", route: "BadmintonHome" },
-  { sportName: "pickleball", title: "Pickleball", subtitle: "Side-out or rally scoring, singles & doubles", route: "PickleballHome" },
-  { sportName: "tennis", title: "Tennis", subtitle: "Points, games & sets with game/break/set/match point", route: "TennisHome" },
-  { sportName: "table tennis", title: "Table Tennis", subtitle: "11-point games, best of 5 or 7", route: "TableTennisHome" },
-];
-
 export default function ScorecardHomeScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
-  // The app-wide sport pick decides which sport card is highlighted/first.
-  const globalSportId = useSportFilterStore((st) => st.sportId);
-  const { data: allSports } = useSports();
-  const pickedName = (allSports ?? []).find((sp) => sp.id === globalSportId)?.name;
-  const pickedKind = classifySportKind(pickedName);
-  const pickedCard = pickedKind === "cricket" ? "cricket" : pickedName ? SCORECARD_CARDS.find((c) => c.sportName === pickedName.trim().toLowerCase() || c.sportName === pickedKind)?.sportName ?? null : null;
-  const orderedCards = pickedCard ? [...SCORECARD_CARDS.filter((c) => c.sportName === pickedCard), ...SCORECARD_CARDS.filter((c) => c.sportName !== pickedCard)] : SCORECARD_CARDS;
 
   // Scorecard is a bottom-tab root — the phone's hardware/gesture back
   // button should take the user to the Home tab instead of exiting the app.
@@ -209,7 +186,7 @@ export default function ScorecardHomeScreen() {
   return (
     <View className="flex-1 bg-app">
       {/* Brandbook 061 header: back button, title and subtitle only. */}
-      <BrandHeader style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 11 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => navigation.getParent<BottomTabNavigationProp<MainTabParamList>>()?.navigate("Home")} />
           <BrandHeaderTitle title="Scorecard" subtitle="Live score your game" />
@@ -221,16 +198,48 @@ export default function ScorecardHomeScreen() {
           next card's opaque white background instead of actually being
           visible. */}
       <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 24, paddingTop: 20, gap: 10 }} style={{ marginTop: 0 }}>
-        {orderedCards.map((card) => (
-          <SportCard
-            key={card.sportName}
-            sportName={card.sportName}
-            title={card.title}
-            subtitle={card.subtitle}
-            picked={card.sportName === pickedCard}
-            onPress={() => navigation.navigate(card.route)}
-          />
-        ))}
+        <SportCard
+          sportName="cricket"
+          title="Cricket"
+          subtitle="Ball-by-ball scoring with full innings & wickets"
+          onPress={() => navigation.navigate("CricketHome")}
+        />
+        <SportCard
+          sportName="padel"
+          title="Padel"
+          subtitle="Points, games & sets — FIP scoring rules"
+          onPress={() => navigation.navigate("PadelHome")}
+        />
+        <SportCard
+          sportName="football"
+          title="Football"
+          subtitle="Live match clock, halves, extra time & penalties"
+          onPress={() => navigation.navigate("FootballHome")}
+        />
+        <SportCard
+          sportName="badminton"
+          title="Badminton"
+          subtitle="Rally scoring to 21, with the 29-29 golden point rule"
+          onPress={() => navigation.navigate("BadmintonHome")}
+        />
+        <SportCard
+          sportName="pickleball"
+          title="Pickleball"
+          subtitle="Side-out or rally scoring, singles & doubles"
+          onPress={() => navigation.navigate("PickleballHome")}
+        />
+        <SportCard
+          sportName="tennis"
+          title="Tennis"
+          subtitle="Points, games & sets with game/break/set/match point"
+          onPress={() => navigation.navigate("TennisHome")}
+        />
+        <SportCard
+          sportName="table tennis"
+          title="Table Tennis"
+          subtitle="11-point games, best of 5 or 7"
+          onPress={() => navigation.navigate("TableTennisHome")}
+        />
       </ScrollView>
     </View>
   );

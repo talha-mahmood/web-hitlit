@@ -1,7 +1,4 @@
 import PullToRefresh from "../../components/PullToRefresh";
-import SlotCard, { squadSlotContent, DurationText } from "../../components/SlotCard";
-import { useEntryFees } from "../../hooks/useEntryFees";
-import { useGlobalSportFilter } from "../../store/sportFilterStore";
 import { View, Text, FlatList, ScrollView, Pressable, ActivityIndicator, Alert } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import BrandHeader from "../../components/BrandHeader";
@@ -66,11 +63,9 @@ function SquadCard({
   onCancelChallengePress,
   currentUserId,
   myGender,
-  individualFee,
   index,
 }: {
   squad: SquadListItem;
-  individualFee?: number | null;
   onPress: () => void;
   onJoinPress: () => void;
   // Withdraws the user's own pending join request.
@@ -110,57 +105,75 @@ function SquadCard({
   // The name/location/members rows keep clear of the sport picture on the right.
   const rightGutter = { paddingRight: 92 };
 
-  const content = squadSlotContent(squad, individualFee);
-  const joinPills = hasEnded ? (
-    <BrandPill label="Ended" kind="mute" />
-  ) : isClosedToJoins && !hasJoined ? (
-    <BrandPill label="Full" kind="mute" />
-  ) : !isMySquad && isGenderRestricted ? (
-    <BrandPill label={squad.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
-  ) : hasRequested && !hasJoined && !isMySquad ? (
-    <View className="flex-row" style={{ gap: 6 }}>
-      <BrandPill label="Requested" kind="mute" />
-      <Bouncy onPress={onCancelRequestPress} scaleTo={0.94}>
-        <BrandPill label="Cancel" kind="line" />
-      </Bouncy>
-    </View>
-  ) : (
-    <Bouncy onPress={hasJoined || isMySquad ? undefined : onJoinPress} scaleTo={0.94}>
-      {hasJoined || isMySquad ? (
-        <BrandPill label="Joined" kind="soft" />
-      ) : (
-        <BrandPill label="Join" kind={onChallengePress ? "outline" : "pri"} />
-      )}
-    </Bouncy>
-  );
-  const challengePills = onChallengePress ? (
-    challengePending ? (
-      <View className="flex-row" style={{ gap: 6 }}>
-        <BrandPill label="Pending" kind="mute" />
-        {onCancelChallengePress ? (
-          <Bouncy onPress={onCancelChallengePress} scaleTo={0.94}>
-            <BrandPill label="Cancel" kind="line" />
-          </Bouncy>
-        ) : null}
-      </View>
-    ) : (
-      <Bouncy onPress={onChallengePress} scaleTo={0.94}>
-        <BrandPill label="Challenge" kind="pri" />
-      </Bouncy>
-    )
-  ) : null;
-
   return (
     <Animated.View entering={FadeInDown.duration(400).delay(Math.min(index, 8) * 60)}>
-      <SlotCard
-        {...content}
-        topRight={joinPills}
-        footerRight={challengePills ?? (content.duration ? <DurationText text={content.duration} /> : null)}
+      <Bouncy
         onPress={onPress}
-        // Squads have no separate Join tab — "+ Open" opens the details page.
-        onPlus={onPress}
-        plusDisabled={hasEnded}
-      />
+        // Spacing between cards comes from the FlatList's own
+        // contentContainerStyle gap below, not a className margin here —
+        // Bouncy's explicit style prop (needed for the press animation)
+        // takes priority over a className-derived margin, so a margin set
+        // here never actually showed up.
+        style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 18 }}
+        scaleTo={0.98}
+      >
+        {/* Brandbook list card: sport tile · condensed name · type/sport/
+            members line · status pill. */}
+        <View className="border border-border bg-surface flex-row" style={{ borderRadius: 18, padding: 12, gap: 12, alignItems: "center" }}>
+          <BrandGameTile id={squad.id} sport={sportName} imageUrl={squad.icon_url} size={60} />
+
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text className="text-ink font-black" style={{ fontSize: 17 }} numberOfLines={1}>
+              {squad.name}
+            </Text>
+            <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
+              {squad.group_type === "team" ? "Team" : squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Squad"}{squad.sports ? ` · ${squad.sports.name}` : squad.custom_sport_name ? ` · ${squad.custom_sport_name}` : ""} · {active.length}{!!squad.max_players ? `/${squad.max_players}` : ""} {active.length === 1 && !squad.max_players ? "member" : "members"}
+            </Text>
+            <View className="flex-row flex-wrap" style={{ marginTop: 8, gap: 6 }}>
+              {hasEnded ? (
+                <BrandPill label="Ended" kind="mute" />
+              ) : isClosedToJoins && !hasJoined ? (
+                <BrandPill label="Full" kind="mute" />
+              ) : !isMySquad && isGenderRestricted ? (
+                <BrandPill label={squad.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
+              ) : (
+                hasRequested && !hasJoined && !isMySquad ? (
+                  <View className="flex-row" style={{ gap: 6 }}>
+                    <BrandPill label="Requested" kind="mute" />
+                    <Bouncy onPress={onCancelRequestPress} scaleTo={0.94}>
+                      <BrandPill label="Cancel" kind="line" />
+                    </Bouncy>
+                  </View>
+                ) : (
+                  <Bouncy onPress={hasJoined || isMySquad ? undefined : onJoinPress} scaleTo={0.94}>
+                    {hasJoined || isMySquad ? (
+                      <BrandPill label="Joined" kind="soft" />
+                    ) : (
+                      <BrandPill label="Join" kind={onChallengePress ? "outline" : "pri"} />
+                    )}
+                  </Bouncy>
+                )
+              )}
+              {onChallengePress ? (
+                challengePending ? (
+                  <View className="flex-row" style={{ gap: 6 }}>
+                    <BrandPill label="Pending" kind="mute" />
+                    {onCancelChallengePress ? (
+                      <Bouncy onPress={onCancelChallengePress} scaleTo={0.94}>
+                        <BrandPill label="Cancel" kind="line" />
+                      </Bouncy>
+                    ) : null}
+                  </View>
+                ) : (
+                  <Bouncy onPress={onChallengePress} scaleTo={0.94}>
+                    <BrandPill label="Challenge" kind="pri" />
+                  </Bouncy>
+                )
+              ) : null}
+            </View>
+          </View>
+        </View>
+      </Bouncy>
     </Animated.View>
   );
 }
@@ -181,19 +194,7 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
   const [sportSheetOpen, setSportSheetOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
   const [locationTags, setLocationTags] = useState<string[]>([]);
-  // App-wide, saved sport filter (sportFilterStore.ts); the list-only
-  // "Other" pseudo-sport stays local to this screen.
-  const [globalSportId, setGlobalSportId] = useGlobalSportFilter();
-  const [otherSportSelected, setOtherSportSelected] = useState(false);
-  const selectedSportId = otherSportSelected ? OTHER_SPORT_FILTER : globalSportId;
-  const setSelectedSportId = (id: string | undefined) => {
-    if (id === OTHER_SPORT_FILTER) {
-      setOtherSportSelected(true);
-    } else {
-      setOtherSportSelected(false);
-      setGlobalSportId(id);
-    }
-  };
+  const [selectedSportId, setSelectedSportId] = useState<string | undefined>(undefined);
   // "All" / "My Squads" pills, and the Distance dropdown beside them — same
   // row as the Games list, minus its Date pill (squads aren't scheduled).
   const [listFilter, setListFilter] = useState<"all" | "mine">("all");
@@ -342,13 +343,12 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
   }, [isFocused, managedTeams, squadsData]);
 
   const listPage = useIncrementalList(squads ?? []);
-  const { data: entryFees } = useEntryFees((squads ?? []).map((s) => s.id));
 
   return (
     <View className="flex-1 bg-app">
       {/* Brandbook header: title, Create, search and the filter pills all
           sit inside the dark banner. Filters and actions are unchanged. */}
-      <BrandHeader style={{ paddingTop: insets.top + 8, paddingBottom: 11, paddingHorizontal: 16 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingBottom: 14, paddingHorizontal: 16 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           {navigation.canGoBack() && <BrandIconButton onPress={() => navigation.goBack()} />}
           <BrandHeaderTitle title={kindLabelPlural} subtitle={`Find and join ${kindLabelPluralLower} nearby`} />
@@ -360,7 +360,7 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
           />
         </View>
 
-        <View style={{ marginTop: 9 }}>
+        <View style={{ marginTop: 14 }}>
           <FieldInput
             value={searchInput}
             onChangeText={setSearchInput}
@@ -404,7 +404,7 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          style={{ marginTop: 9, marginHorizontal: -16 }}
+          style={{ marginTop: 14, marginHorizontal: -16 }}
           contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
         >
           {(
@@ -605,7 +605,6 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
               squad={item}
               currentUserId={userId}
               myGender={myGender}
-              individualFee={entryFees?.get(item.id)}
               index={index}
               onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
               onJoinPress={() => handleSubmitJoinRequest(item)}

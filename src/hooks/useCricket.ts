@@ -43,7 +43,7 @@ type QueuedBallPayload = { inningsId: string; seq: number; ball: BallEvent };
 // optional id param.
 type QueuedPhasePayload =
   | { type: "markComplete"; inningsId: string }
-  | { type: "startSecond"; inningsId: string; battingTeam: "A" | "B"; inningsNumber?: number }
+  | { type: "startSecond"; inningsId: string; battingTeam: "A" | "B" }
   | { type: "completeMatch"; resultSummary: string; completedAt: string };
 
 function isOfflineError(err: unknown): boolean {
@@ -116,14 +116,14 @@ function patchMarkInningsComplete(qc: QueryClient, matchId: string, inningsId: s
   });
 }
 
-function patchStartSecondInnings(qc: QueryClient, matchId: string, inningsId: string, battingTeam: "A" | "B", inningsNumber = 2): void {
+function patchStartSecondInnings(qc: QueryClient, matchId: string, inningsId: string, battingTeam: "A" | "B"): void {
   qc.setQueryData<CricketMatchDetail>(["cricketMatch", matchId], (old) => {
     if (!old || old.cricket_innings.some((inn) => inn.id === inningsId)) return old;
     return {
       ...old,
       cricket_innings: [
         ...old.cricket_innings,
-        { id: inningsId, match_id: matchId, innings_number: inningsNumber, batting_team: battingTeam, is_completed: false, cricket_balls: [] },
+        { id: inningsId, match_id: matchId, innings_number: 2, batting_team: battingTeam, is_completed: false, cricket_balls: [] },
       ],
     };
   });
@@ -165,7 +165,7 @@ async function flushCricketPhaseQueue(qc: QueryClient, matchId: string): Promise
           await markInningsComplete(item.payload.inningsId);
           break;
         case "startSecond":
-          await startSecondInnings(matchId, item.payload.battingTeam, item.payload.inningsId, item.payload.inningsNumber ?? 2);
+          await startSecondInnings(matchId, item.payload.battingTeam, item.payload.inningsId);
           break;
         case "completeMatch":
           await completeCricketMatch(matchId, item.payload.resultSummary, item.payload.completedAt);
@@ -270,24 +270,20 @@ export function useCreateCricketMatch() {
 export function useStartSecondInnings(matchId: string) {
   const qc = useQueryClient();
   return useMutation({
-    // A bare team starts innings 2 (as always); a Test match passes the
-    // innings number too, for its 3rd and 4th innings.
-    mutationFn: async (arg: "A" | "B" | { battingTeam: "A" | "B"; inningsNumber: number }): Promise<{ synced: boolean; inningsId: string }> => {
-      const battingTeam = typeof arg === "string" ? arg : arg.battingTeam;
-      const inningsNumber = typeof arg === "string" ? 2 : arg.inningsNumber;
+    mutationFn: async (battingTeam: "A" | "B"): Promise<{ synced: boolean; inningsId: string }> => {
       const inningsId = uuidv4();
-      patchStartSecondInnings(qc, matchId, inningsId, battingTeam, inningsNumber);
+      patchStartSecondInnings(qc, matchId, inningsId, battingTeam);
 
       if (!useNetworkStore.getState().isOnline) {
-        await enqueue<QueuedPhasePayload>(PHASE_NAMESPACE, matchId, { type: "startSecond", inningsId, battingTeam, inningsNumber });
+        await enqueue<QueuedPhasePayload>(PHASE_NAMESPACE, matchId, { type: "startSecond", inningsId, battingTeam });
         return { synced: false, inningsId };
       }
       try {
-        await startSecondInnings(matchId, battingTeam, inningsId, inningsNumber);
+        await startSecondInnings(matchId, battingTeam, inningsId);
         return { synced: true, inningsId };
       } catch (err) {
         if (isOfflineError(err)) {
-          await enqueue<QueuedPhasePayload>(PHASE_NAMESPACE, matchId, { type: "startSecond", inningsId, battingTeam, inningsNumber });
+          await enqueue<QueuedPhasePayload>(PHASE_NAMESPACE, matchId, { type: "startSecond", inningsId, battingTeam });
           return { synced: false, inningsId };
         }
         if (isDuplicateKeyError(err)) return { synced: true, inningsId };

@@ -222,7 +222,7 @@ export default function ManualScoreScreen() {
 
   return (
     <KeyboardAvoidingView className="flex-1 bg-app" behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <BrandHeader className="px-4 flex-row items-center" style={{ paddingTop: insets.top + 8, paddingBottom: 11, gap: 6 }}>
+      <BrandHeader className="px-4 flex-row items-center" style={{ paddingTop: insets.top + 16, paddingBottom: 16, gap: 6 }}>
         <BrandIconButton onPress={() => navigation.goBack()} />
         <View className="flex-1">
           <Text className="text-ink font-black" style={{ fontSize: 23 }}>Enter Score</Text>

@@ -56,7 +56,7 @@ export function BrandIconButton({
 }
 
 // Condensed caps screen title with an optional small subtitle.
-export function BrandHeaderTitle({ title, subtitle, size = 24 }: { title: string; subtitle?: string | null; size?: number }) {
+export function BrandHeaderTitle({ title, subtitle, size = 27 }: { title: string; subtitle?: string | null; size?: number }) {
   return (
     <View style={{ flex: 1, minWidth: 0 }}>
       {/* Shrinks a little (down to 75%) rather than cutting a long title
@@ -104,8 +104,8 @@ export function BrandHeaderPill({
         onPress={onPress}
         style={[
           {
-            height: 31,
-            paddingHorizontal: 13,
+            height: 34,
+            paddingHorizontal: 14,
             borderRadius: 999,
             flexDirection: "row",
             alignItems: "center",
@@ -133,7 +133,7 @@ export function BrandHeaderPill({
 
 // Container style for a search field sitting inside the dark header.
 export const brandHeaderSearchStyle: ViewStyle = {
-  height: 40,
+  height: 46,
   borderRadius: 14,
   backgroundColor: GLASS_BG,
   borderColor: GLASS_LINE,

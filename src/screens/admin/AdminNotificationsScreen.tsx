@@ -139,7 +139,7 @@ export default function AdminNotificationsScreen() {
 
   return (
     <View className="flex-1 bg-gray-100">
-      <BrandHeader style={{ paddingTop: insets.top + 8, paddingBottom: 11, marginBottom: 16 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 16, paddingBottom: 14, marginBottom: 16 }}>
         <View className="flex-row items-center justify-between px-3.5">
           <View className="flex-row items-center" style={{ gap: 10 }}>
             <BrandIconButton onPress={() => navigation.goBack()} />

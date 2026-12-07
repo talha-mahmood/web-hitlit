@@ -92,7 +92,7 @@ export default function SlotPickerScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      <BrandHeader style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 11 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
           <BrandHeaderTitle title="Select Slot" subtitle={`${params.venueName} · ${params.courtName}`} />

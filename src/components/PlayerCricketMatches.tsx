@@ -38,7 +38,7 @@ export function MatchRow({ match }: { match: CricketMatchDetail }) {
       <View className="rounded-2xl p-4" style={{ backgroundColor: colors.surfaceOverlay }}>
         <View className="flex-row items-center justify-between mb-3" style={{ gap: 8 }}>
           <Text className="text-muted text-xs font-semibold flex-1" numberOfLines={1}>
-            Open Match, {match.format === "Club" ? "Test" : match.format}, {dateLabel}
+            Open Match, {match.format}, {dateLabel}
             {match.venue ? ` - ${match.venue}` : ""}
           </Text>
           <Text

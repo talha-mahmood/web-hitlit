@@ -53,14 +53,10 @@ export type PromoSlide = {
 // screen-edge-to-edge, etc.), so this component makes no assumption about
 // its own placement/padding.
 const FALLBACK_WIDTH = Dimensions.get("window").width - 28;
-const DEFAULT_CARD_HEIGHT = 160;
-// Below this height the card switches to a compact one-row banner layout.
-const COMPACT_BELOW = 120;
+const CARD_HEIGHT = 160;
 const AUTO_ADVANCE_MS = 4500;
 
-function PromoCard({ slide, width, height: CARD_HEIGHT }: { slide: PromoSlide; width: number; height: number }) {
-  const compact = CARD_HEIGHT < COMPACT_BELOW;
-  const artSize = compact ? Math.round(CARD_HEIGHT * 0.72) : 96;
+function PromoCard({ slide, width }: { slide: PromoSlide; width: number }) {
   if (slide.image) {
     return (
       <Pressable
@@ -85,7 +81,7 @@ function PromoCard({ slide, width, height: CARD_HEIGHT }: { slide: PromoSlide; w
           colors={slide.bgGradient ?? [slide.bgColor, slide.bgColor]}
           start={{ x: 0, y: 0.2 }}
           end={{ x: 1, y: 0.8 }}
-          style={{ width, height: CARD_HEIGHT, borderRadius: compact ? 16 : 20, overflow: "hidden", paddingHorizontal: compact ? 12 : 16, paddingVertical: compact ? 8 : 16, justifyContent: compact ? "center" : "space-between" }}
+          style={{ width, height: CARD_HEIGHT, borderRadius: 20, overflow: "hidden", padding: 16, justifyContent: "space-between" }}
         >
           {/* Diagonal jersey stripes. */}
           {Array.from({ length: 14 }).map((_, i) => (
@@ -106,9 +102,9 @@ function PromoCard({ slide, width, height: CARD_HEIGHT }: { slide: PromoSlide; w
           {slide.artIcon ? (
             <View
               pointerEvents="none"
-              style={{ position: "absolute", right: compact ? 12 : 16, top: (CARD_HEIGHT - artSize) / 2, transform: [{ rotate: "-8deg" }], shadowColor: "#000", shadowOpacity: 0.28, shadowRadius: 7, shadowOffset: { width: 0, height: 8 } }}
+              style={{ position: "absolute", right: 16, top: (CARD_HEIGHT - 96) / 2, transform: [{ rotate: "-8deg" }], shadowColor: "#000", shadowOpacity: 0.28, shadowRadius: 7, shadowOffset: { width: 0, height: 8 } }}
             >
-              {slide.artIcon(artSize)}
+              {slide.artIcon(96)}
             </View>
           ) : slide.art ? (
             <Image
@@ -127,11 +123,11 @@ function PromoCard({ slide, width, height: CARD_HEIGHT }: { slide: PromoSlide; w
 
           <View>
             <Text
-              numberOfLines={compact ? 1 : 2}
+              numberOfLines={2}
               style={{
                 fontFamily: "BarlowCondensed-ExtraBoldItalic",
-                fontSize: compact ? 22 : 30,
-                lineHeight: compact ? 23 : 27,
+                fontSize: 30,
+                lineHeight: 27,
                 textTransform: "uppercase",
                 color: textColor,
                 maxWidth: "62%",
@@ -140,12 +136,12 @@ function PromoCard({ slide, width, height: CARD_HEIGHT }: { slide: PromoSlide; w
             >
               {slide.title}
             </Text>
-            <Text numberOfLines={compact ? 1 : 2} style={{ fontSize: compact ? 11 : 11.5, lineHeight: 15.5, color: textColor, maxWidth: compact ? "66%" : "56%", marginTop: compact ? 2 : 6, opacity: 0.9 }}>
+            <Text numberOfLines={2} style={{ fontSize: 11.5, lineHeight: 15.5, color: textColor, maxWidth: "56%", marginTop: 6, opacity: 0.9 }}>
               {slide.subtitle}
             </Text>
           </View>
 
-          {slide.cta && !compact ? (
+          {slide.cta ? (
             <View
               className="flex-row items-center self-start"
               style={{ height: 30, paddingHorizontal: 12, borderRadius: 10, backgroundColor: ctaBg, gap: 6 }}
@@ -164,10 +160,7 @@ function PromoCard({ slide, width, height: CARD_HEIGHT }: { slide: PromoSlide; w
   );
 }
 
-// dotsOnLight: the carousel sits on the light page background (not inside a
-// dark banner), so the inactive dots need a visible neutral color.
-export default function PromoCarousel({ slides, height = DEFAULT_CARD_HEIGHT, dotsOnLight = false }: { slides: PromoSlide[]; height?: number; dotsOnLight?: boolean }) {
-  const compact = height < COMPACT_BELOW;
+export default function PromoCarousel({ slides }: { slides: PromoSlide[] }) {
   const [width, setWidth] = useState(FALLBACK_WIDTH);
   const [activeIndex, setActiveIndex] = useState(0);
   const listRef = useRef<FlatList<PromoSlide>>(null);
@@ -209,23 +202,17 @@ export default function PromoCarousel({ slides, height = DEFAULT_CARD_HEIGHT, do
         onMomentumScrollEnd={handleMomentumEnd}
         renderItem={({ item }) => (
           <View style={{ width }}>
-            <PromoCard slide={item} width={width} height={height} />
+            <PromoCard slide={item} width={width} />
           </View>
         )}
       />
       {slides.length > 1 && (
-        // Compact banner: the dots sit inside the card's bottom edge so they
-        // take no extra height.
-        <View
-          className="flex-row justify-center"
-          pointerEvents="none"
-          style={compact ? { gap: 5, position: "absolute", left: 0, right: 0, bottom: 4 } : { gap: 6, marginTop: 12 }}
-        >
+        <View className="flex-row justify-center" style={{ gap: 6, marginTop: 12 }}>
           {slides.map((s, i) =>
             i === activeIndex ? (
               <LinearGradient key={s.key} colors={colors.sunset} locations={colors.sunsetLocations} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 22, height: 7, borderRadius: 4 }} />
             ) : (
-              <View key={s.key} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: dotsOnLight && !compact ? colors.border : "rgba(255,255,255,0.25)" }} />
+              <View key={s.key} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.25)" }} />
             )
           )}
         </View>

@@ -40,7 +40,7 @@ export default function AdminVenueListScreen() {
   // grouped card of rows.
   return (
     <View className="flex-1 bg-app">
-      <BrandHeader style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 11, marginBottom: 20 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18, marginBottom: 20 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandHeaderTitle title="Your Venues" subtitle="Venue admin" />
           <BrandHeaderPill label="Sign out" onPress={signOut} />

@@ -173,7 +173,7 @@ export default function AddTeamScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      <BrandHeader className="px-4 pb-4" style={{ paddingTop: insets.top + 8 }}>
+      <BrandHeader className="px-4 pb-4" style={{ paddingTop: insets.top + 12 }}>
         <View className="flex-row items-center justify-center">
           <Pressable onPress={handleBack} hitSlop={10} style={{ position: "absolute", left: 0 }}>
             <Ionicons name={selectedSquadId && !params.squadId ? "arrow-back" : "close"} size={22} color="white" />

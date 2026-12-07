@@ -392,7 +392,7 @@ export default function CommunityScreen() {
     <View className="flex-1 bg-app">
       {/* Fixed dark header — stays on screen while only the content below switches. */}
       <BrandHeader
-        style={{ paddingTop: insets.top + 8, paddingBottom: 11, paddingHorizontal: 16 }}
+        style={{ paddingTop: insets.top + 10, paddingBottom: 18, paddingHorizontal: 16 }}
       >
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => {

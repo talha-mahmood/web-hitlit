@@ -1,5 +1,4 @@
 import PullToRefresh from "../../components/PullToRefresh";
-import { useGlobalSportFilter } from "../../store/sportFilterStore";
 import { useCallback, useEffect, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
@@ -163,8 +162,9 @@ export default function VenuesListScreen() {
   );
 
   const [search, setSearch] = useState("");
-  // App-wide, saved sport filter (sportFilterStore.ts).
-  const [selectedSportId, setSelectedSportId] = useGlobalSportFilter();
+  const [selectedSportId, setSelectedSportId] = useState<string | undefined>(
+    route.params?.sportId
+  );
   const [sportSheetOpen, setSportSheetOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
   const [locationTags, setLocationTags] = useState<string[]>([]);
@@ -191,8 +191,7 @@ export default function VenuesListScreen() {
   // stack) instead of remounting it, so a new sportId param wouldn't
   // otherwise reach the useState initializer above — sync it explicitly.
   useEffect(() => {
-    if (route.params?.sportId) setSelectedSportId(route.params.sportId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setSelectedSportId(route.params?.sportId);
   }, [route.params?.sportId]);
 
   const { data: sports } = useSports();
@@ -248,7 +247,7 @@ export default function VenuesListScreen() {
     <View className="flex-1 bg-app">
       {/* Brandbook header: title, search and filter pills inside the dark
           banner. Filters are unchanged. */}
-      <BrandHeader style={{ paddingTop: insets.top + 8, paddingBottom: 11, paddingHorizontal: 16 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingBottom: 14, paddingHorizontal: 16 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => {
               // Venues is a bottom-tab root, so there's usually nothing to pop
@@ -258,7 +257,7 @@ export default function VenuesListScreen() {
             }} />
           <BrandHeaderTitle title="Venues" subtitle="Find and book venues nearby" />
         </View>
-        <View style={{ marginTop: 9 }}>
+        <View style={{ marginTop: 14 }}>
           <FieldInput
             value={search}
             onChangeText={setSearch}
@@ -271,7 +270,7 @@ export default function VenuesListScreen() {
             left={<Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.6)" style={{ marginRight: 10 }} />}
           />
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 9, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
           <BrandHeaderPill
             icon="location-outline"
             active={locationTags.length > 0}

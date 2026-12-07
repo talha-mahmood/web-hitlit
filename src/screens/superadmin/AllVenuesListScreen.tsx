@@ -56,7 +56,7 @@ export default function AllVenuesListScreen() {
     <View className="flex-1 bg-app">
       {/* Brandbook superadmin header: caption + title, bell, Sign Out,
           section pills and search. */}
-      <BrandHeader style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 11, marginBottom: 20 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 16, marginBottom: 20 }}>
         <View className="flex-row items-center" style={{ gap: 8, minHeight: 40 }}>
           <View className="flex-1">
             <Text className="font-bold" style={{ fontSize: 10.5, letterSpacing: 1.5, color: colors.blaze }}>SUPERADMIN</Text>
@@ -69,7 +69,7 @@ export default function AllVenuesListScreen() {
         <View className="flex-row" style={{ marginTop: 10 }}>
           <BrandHeaderPill active icon="add" label="New Venue" onPress={() => navigation.navigate("CreateVenue")} />
         </View>
-        <View style={{ marginTop: 8 }}>
+        <View style={{ marginTop: 12 }}>
         <SearchField containerStyle={brandHeaderSearchStyle} value={search} onChangeText={setSearch} prefix="Search by " variants={["venue name"]} />
         </View>
       </BrandHeader>

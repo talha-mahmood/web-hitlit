@@ -18,7 +18,7 @@ export const themePalettes = {
 } as const;
 
 type Palette = { [K in keyof (typeof themePalettes)["dark"]]: string };
-let activePalette: Palette = themePalettes.light;
+let activePalette: Palette = themePalettes.dark;
 
 export function setActiveThemePalette(theme: keyof typeof themePalettes) {
   activePalette = themePalettes[theme];

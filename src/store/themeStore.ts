@@ -18,9 +18,7 @@ const STORAGE_KEY = "jazba.theme.preference";
 const resolveSystemTheme = (): ResolvedTheme => Appearance.getColorScheme() === "light" ? "light" : "dark";
 
 export const useThemeStore = create<ThemeState>((set, get) => ({
-  // Light ("white") is the default theme; a user's own saved choice
-  // (light/dark) still wins after hydrateThemePreference().
-  preference: "light",
+  preference: "dark",
   systemTheme: resolveSystemTheme(),
   hydrated: false,
   setPreference: (preference) => {

@@ -238,7 +238,7 @@ export default function FullScorecardScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      <BrandHeader style={{ paddingTop: insets.top + 8, paddingBottom: 11, marginBottom: 14 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 16, paddingBottom: 14, marginBottom: 14 }}>
         <View className="flex-row items-center px-4 pb-3" style={{ gap: 6 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
           <View className="flex-1">

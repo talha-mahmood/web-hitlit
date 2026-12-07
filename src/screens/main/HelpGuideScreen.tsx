@@ -49,12 +49,12 @@ export default function HelpGuideScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      <BrandHeader style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 11 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 16 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
           <BrandHeaderTitle title="Help & User Guide" subtitle="Learn your way around HitLit" />
         </View>
-        <View className="flex-row items-center" style={{ ...brandHeaderSearchStyle, marginTop: 9, paddingHorizontal: 13, gap: 10 }}>
+        <View className="flex-row items-center" style={{ ...brandHeaderSearchStyle, marginTop: 14, paddingHorizontal: 13, gap: 10 }}>
           <Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.6)" />
           <TextInput
             value={query}

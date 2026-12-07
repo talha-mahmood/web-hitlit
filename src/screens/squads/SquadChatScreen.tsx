@@ -324,7 +324,7 @@ export default function SquadChatScreen() {
       />
 
       {/* Header */}
-      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 8 }}>
+      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
         <BrandIconButton onPress={() => navigation.goBack()} />
         <View className="flex-1" style={{ marginLeft: 12 }}>
           <Text className="text-ink font-black" style={{ fontSize: 23 }} numberOfLines={1}>

@@ -1,7 +1,6 @@
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import { fetchWithTimeout } from "../../lib/network/requestTimeout";
-import { supabase } from "../../lib/supabase";
 
 // Store-version lookup for the "Update App?" prompt.
 //
@@ -82,42 +81,4 @@ export async function fetchNewerStoreRelease(signal?: AbortSignal): Promise<Stor
   const release = Platform.OS === "ios" ? await fetchIosRelease(signal) : await fetchAndroidRelease(signal);
   if (!release) return null;
   return compareVersions(release.version, current) > 0 ? release : null;
-}
-
-export type UpdateStatus = { kind: "mandatory" | "optional"; release: StoreRelease };
-
-function storeFallback(version: string, releaseNotes: string | null): StoreRelease {
-  return Platform.OS === "ios"
-    ? { version, releaseNotes, storeUrl: IOS_STORE_URL, fallbackUrl: IOS_STORE_URL }
-    : { version, releaseNotes, storeUrl: ANDROID_STORE_URL, fallbackUrl: ANDROID_STORE_WEB_URL };
-}
-
-// The backend's minimum supported version for this platform
-// (app_update_policy table) — null when it can't be read (offline etc.).
-async function fetchMinSupportedVersion(): Promise<{ min: string; notes: string | null } | null> {
-  const { data, error } = await supabase
-    .from("app_update_policy")
-    .select("min_supported_version, release_notes")
-    .eq("platform", Platform.OS)
-    .maybeSingle();
-  if (error || !data) return null;
-  return { min: data.min_supported_version, notes: data.release_notes };
-}
-
-// mandatory: this install is below the backend's minimum supported version.
-// optional: the store has a newer version, but this one is still supported.
-// null: up to date — or nothing could be checked (never blocks the app then).
-export async function fetchUpdateStatus(signal?: AbortSignal): Promise<UpdateStatus | null> {
-  if (Platform.OS !== "ios" && Platform.OS !== "android") return null;
-  const current = installedVersion();
-  if (!current) return null;
-  const [policy, storeRelease] = await Promise.all([
-    fetchMinSupportedVersion().catch(() => null),
-    fetchNewerStoreRelease(signal).catch(() => null),
-  ]);
-  if (policy && compareVersions(current, policy.min) < 0) {
-    const release = storeRelease ?? storeFallback(policy.min, null);
-    return { kind: "mandatory", release: { ...release, releaseNotes: release.releaseNotes ?? policy.notes } };
-  }
-  return storeRelease ? { kind: "optional", release: storeRelease } : null;
 }
