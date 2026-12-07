@@ -1,7 +1,4 @@
 import { teamFills } from "../../lib/gameCardSummary";
-import SlotCard, { gameSlotContent, DurationText } from "../../components/SlotCard";
-import { useEntryFees } from "../../hooks/useEntryFees";
-import { useGlobalSportFilter } from "../../store/sportFilterStore";
 import PullToRefresh from "../../components/PullToRefresh";
 import { View, Text, FlatList, Pressable, ActivityIndicator, Alert, ScrollView } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -135,8 +132,6 @@ function formatShortDate(dateStr: string): string {
 function GameCard({
   game,
   onPress,
-  onPlusPress,
-  individualFee,
   onJoinPress,
   onTeamJoinPress,
   currentUserId,
@@ -144,9 +139,6 @@ function GameCard({
 }: {
   game: GameListItem;
   onPress: () => void;
-  // "+ Open" spot — the details page on its Join tab.
-  onPlusPress: () => void;
-  individualFee?: number | null;
   // Regular games only — opens the join-request modal right from the card.
   onJoinPress: () => void;
   // Team-based games/tournaments — opens the "pick a team" sheet instead.
@@ -200,35 +192,89 @@ function GameCard({
   // The title/location/people rows keep clear of the sport picture on the right.
   const rightGutter = { paddingRight: 92 };
 
-  const content = gameSlotContent(game, individualFee);
-  const actionPill = isMyGame ? (
-    <BrandPill label={isTournament ? "My Tournament" : "My Game"} kind="soft" />
-  ) : isCompleted ? (
-    <BrandPill label="Completed" kind="line" />
-  ) : isFull && !hasJoined ? (
-    <BrandPill label="Full" kind="mute" />
-  ) : (
-    <Bouncy onPress={isTeamBased ? (hasJoined ? onPress : onTeamJoinPress) : onJoinPress} scaleTo={0.94}>
-      {hasJoined ? (
-        <BrandPill label="Joined" kind="soft" />
-      ) : hasRequested ? (
-        <BrandPill label="Requested" kind="line" />
-      ) : (
-        <BrandPill label="Join" kind="pri" />
-      )}
-    </Bouncy>
-  );
-
   return (
     <Animated.View entering={FadeInDown.duration(400).delay(Math.min(index, 8) * 60)}>
-      <SlotCard
-        {...content}
-        topRight={actionPill}
-        footerRight={content.duration ? <DurationText text={content.duration} /> : null}
+      <Bouncy
         onPress={onPress}
-        onPlus={onPlusPress}
-        plusDisabled={isCompleted}
-      />
+        // Spacing between cards comes from the FlatList's own
+        // contentContainerStyle gap below, not a className margin here —
+        // Bouncy's explicit style prop (needed for the press animation)
+        // takes priority over a className-derived margin, so a margin set
+        // here never actually showed up.
+        style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 18 }}
+        scaleTo={0.98}
+      >
+        {/* Brandbook row card (same as Home): sport tile · title + day badge ·
+            venue · time · people + action pill. */}
+        <View
+          className="border border-border bg-surface flex-row"
+          style={{ borderRadius: 18, padding: 12, gap: 12, alignItems: "center" }}
+        >
+          <BrandGameTile id={game.id} sport={sportName} imageUrl={game.icon_url} size={62} />
+
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View className="flex-row items-center" style={{ gap: 6 }}>
+              <Text className="text-ink font-bold flex-1" style={{ fontSize: 13.5 }} numberOfLines={1}>
+                {game.title}
+              </Text>
+              <View className="items-center justify-center" style={{ backgroundColor: badgeColor, paddingHorizontal: 7, height: 20, borderRadius: 6, flexShrink: 0 }}>
+                <Text style={{ color: "#FFFFFF", fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, letterSpacing: 1.1, textTransform: "uppercase" }} numberOfLines={1}>
+                  {isTournament && game.end_date && game.end_date !== game.game_date ? formatDateRange(game.game_date, game.end_date) : cardDayLabel(game.game_date)}
+                </Text>
+              </View>
+            </View>
+
+            <View className="flex-row items-center" style={{ gap: 5, marginTop: 3 }}>
+              <Ionicons name="location-outline" size={12} color={colors.muted} />
+              <Text className="text-muted flex-1" style={{ fontSize: 11.5 }} numberOfLines={1}>
+                {game.venues
+                  ? `${game.venues.name}${game.venues.city ? ` · ${game.venues.city}` : ""}`
+                  : game.custom_venue_name ?? "Location not set"}
+              </Text>
+            </View>
+
+            <View className="flex-row items-center" style={{ gap: 5, marginTop: 3 }}>
+              <Ionicons name="time-outline" size={12} color={colors.muted} />
+              <Text className="text-muted flex-1" style={{ fontSize: 11.5 }} numberOfLines={1}>
+                {formatTimeRange(game.start_time, game.end_time)}
+              </Text>
+            </View>
+
+            <View className="flex-row items-center justify-between" style={{ marginTop: 8, gap: 8 }}>
+              <View className="flex-row items-center flex-1" style={{ gap: 6, minWidth: 0 }}>
+                <CardCountText
+                  game={game}
+                  joinedCount={joined.length}
+                  tournamentCounts={isTournament ? { joined: approvedTeams.length, total: requiredTeams } : null}
+                  fills={isTeamBased && !isTournament ? teamFills(game) : []}
+                />
+              </View>
+              <View style={{ flexShrink: 0 }}>
+                {isMyGame ? (
+                  <BrandPill label={isTournament ? "My Tournament" : "My Game"} kind="soft" />
+                ) : isCompleted ? (
+                  <BrandPill label="Completed" kind="line" />
+                ) : isFull && !hasJoined ? (
+                  <BrandPill label="Full" kind="mute" />
+                ) : (
+                  <Bouncy
+                    onPress={isTeamBased ? (hasJoined ? onPress : onTeamJoinPress) : onJoinPress}
+                    scaleTo={0.94}
+                  >
+                    {hasJoined ? (
+                      <BrandPill label="Joined" kind="soft" />
+                    ) : hasRequested ? (
+                      <BrandPill label="Requested" kind="line" />
+                    ) : (
+                      <BrandPill label="Join" kind="pri" />
+                    )}
+                  </Bouncy>
+                )}
+              </View>
+            </View>
+          </View>
+        </View>
+      </Bouncy>
     </Animated.View>
   );
 }
@@ -239,8 +285,9 @@ export default function GamesListScreen() {
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
   const userId = useAuthStore((s) => s.session?.user.id);
-  // App-wide, saved sport filter (sportFilterStore.ts).
-  const [selectedSportId, setSelectedSportId] = useGlobalSportFilter();
+  const [selectedSportId, setSelectedSportId] = useState<string | undefined>(
+    route.params?.sportId
+  );
   const [sportSheetOpen, setSportSheetOpen] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -279,8 +326,7 @@ export default function GamesListScreen() {
   // stack) instead of remounting it, so a new sportId param wouldn't
   // otherwise reach the useState initializer above — sync it explicitly.
   useEffect(() => {
-    if (route.params?.sportId) setSelectedSportId(route.params.sportId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setSelectedSportId(route.params?.sportId);
   }, [route.params?.sportId]);
 
   useEffect(() => {
@@ -414,7 +460,6 @@ export default function GamesListScreen() {
   };
 
   const listPage = useIncrementalList(games ?? []);
-  const { data: entryFees } = useEntryFees((games ?? []).map((g) => g.id));
 
   return (
     <View className="flex-1 bg-app">
@@ -661,16 +706,6 @@ export default function GamesListScreen() {
                   qc.setQueryData(["game", item.id], toPlaceholderGameDetail(item));
                   qc.invalidateQueries({ queryKey: ["game", item.id] });
                   navigation.navigate("TournamentMatches", { gameId: item.id });
-                } else {
-                  navigation.navigate("GameDetail", { gameId: item.id });
-                }
-              }}
-              individualFee={entryFees?.get(item.id)}
-              onPlusPress={() => {
-                if (item.number_of_teams != null) {
-                  qc.setQueryData(["game", item.id], toPlaceholderGameDetail(item));
-                  qc.invalidateQueries({ queryKey: ["game", item.id] });
-                  navigation.navigate("TournamentMatches", { gameId: item.id, initialTab: "JOIN" });
                 } else {
                   navigation.navigate("GameDetail", { gameId: item.id });
                 }

@@ -85,16 +85,16 @@ function ProfileTabBar({
 }) {
   // Brandbook: tabs inside the dark header.
   return (
-    <View style={{ marginTop: 8, marginHorizontal: -16, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
+    <View style={{ marginTop: 16, marginHorizontal: -16, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 18 }}>
         {tabs.map(([key, label]) => {
           const isActive = key === active;
           return (
-            <Pressable key={key} onPress={() => onChange(key)} style={{ paddingTop: 10 }}>
+            <Pressable key={key} onPress={() => onChange(key)} style={{ paddingTop: 13 }}>
               <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15, color: isActive ? "#FFFFFF" : "rgba(255,255,255,0.5)", letterSpacing: 1.4, textTransform: "uppercase" }}>
                 {label.toUpperCase()}
               </Text>
-              <View style={{ height: 3, marginTop: 8, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
+              <View style={{ height: 3, marginTop: 10, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
             </Pressable>
           );
         })}
@@ -334,7 +334,7 @@ export default function PlayerProfileScreen() {
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
       {/* Brandbook header: back, title, sport filter pill, message / more,
           the identity block with the friend + follow actions, and tabs. */}
-      <BrandHeader style={{ paddingTop: insets.top + 6, paddingHorizontal: 16 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }}>
         <View className="flex-row items-center" style={{ gap: 8, minHeight: 40 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
           <BrandHeaderTitle title="Player Profile" />

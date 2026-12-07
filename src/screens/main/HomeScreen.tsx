@@ -28,10 +28,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { hasSquadEnded, type SquadListItem } from "../../lib/api/squads";
 import { hasEventEnded, type EventListItem } from "../../lib/api/events";
 import VenueCard from "../../components/VenueCard";
-import { HomeSportTile, BrandPill } from "../../components/HomeWideCards";
-import SlotCard, { gameSlotContent, squadSlotContent, eventSlotContent, DurationText } from "../../components/SlotCard";
-import { useEntryFees } from "../../hooks/useEntryFees";
-import Bouncy from "../../components/Bouncy";
+import { HomeSportTile, HomeSquadCard, HomeTeamNearbyCard, HomeEventCard, HomeGameRowCard } from "../../components/HomeWideCards";
 import { NearbyEmptyRow } from "../../components/NearbyCards";
 import PromoCarousel, { type PromoSlide } from "../../components/PromoCarousel";
 import NotificationBell from "../../components/NotificationBell";
@@ -40,7 +37,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { colors } from "../../constants/theme";
 import { SkeletonBlock, SkeletonCardRows } from "../../components/Skeleton";
 import { useThemeStore } from "../../store/themeStore";
-import { useSportFilterStore } from "../../store/sportFilterStore";
 import { prefetchImages } from "../../services/images/imagePrefetch";
 import { useMyOwnedSquads } from "../../hooks/useSquadTeamFill";
 import { challengeFormatsForSport } from "../../lib/teamChallengeFormats";
@@ -51,25 +47,11 @@ import CreateFab from "../../components/CreateFab";
 import { SquadIcon, FindPlayersIcon, ChallengeIcon, TrophyIcon, TurfIcon } from "../../components/CommunityIcons";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-// "Venues near you" tiles — a little smaller than the other near-you cards.
-const VENUE_CARD_WIDTH = Math.min(148, Math.round((SCREEN_WIDTH - 14 - 10) * 0.37));
-const SQUAD_CARD_WIDTH = Math.min(176, Math.round((SCREEN_WIDTH - 14 - 10) * 0.44)) + 4;
+const VENUE_CARD_WIDTH = Math.min(176, Math.round((SCREEN_WIDTH - 14 - 10) * 0.44));
+const SQUAD_CARD_WIDTH = VENUE_CARD_WIDTH + 4;
 // "Teams near you" uses the wider crest + Challenge/Join card.
-const TEAM_CARD_WIDTH = Math.min(360, Math.round(SCREEN_WIDTH * 0.86));
-// Teams / Clubs / Training camps / Events rows use the same wide slot card.
-const WIDE_CARD_WIDTH = TEAM_CARD_WIDTH;
+const TEAM_CARD_WIDTH = Math.min(320, Math.round(SCREEN_WIDTH * 0.74));
 const SPORT_TILE_WIDTH = 56;
-// Hero banner sized to take at most 20% of the screen height (status bar
-// included): the promo carousel gets whatever height is left after the top
-// bar and paddings.
-const HERO_TOP_PAD = 6;
-const HERO_BAR_HEIGHT = 36;
-const HERO_GAP = 8;
-const HERO_BOTTOM_PAD = 10;
-function heroPromoHeight(screenHeight: number, topInset: number) {
-  const available = screenHeight * 0.2 - topInset - HERO_TOP_PAD - HERO_BAR_HEIGHT - HERO_GAP - HERO_BOTTOM_PAD;
-  return Math.max(56, Math.min(110, Math.floor(available)));
-}
 // Home's "near you" rows show this many cards at most; "See all" has the rest.
 const NEARBY_MAX_CARDS = 7;
 
@@ -202,7 +184,6 @@ export default function HomeScreen() {
   };
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
-  const promoHeight = heroPromoHeight(Dimensions.get("window").height, insets.top);
   const themePreference = useThemeStore((s) => s.preference);
   const setThemePreference = useThemeStore((s) => s.setPreference);
   const isLightTheme = themePreference === "light" || (themePreference === "system" && colors.background === "#F5F7FA");
@@ -214,9 +195,7 @@ export default function HomeScreen() {
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
 
-  // App-wide, saved sport filter (see sportFilterStore.ts).
-  const selectedSportId = useSportFilterStore((s) => s.sportId);
-  const setSelectedSportId = useSportFilterStore((s) => s.setSportId);
+  const [selectedSportId, setSelectedSportId] = useState<string | null>(null);
   const [challengeOpponent, setChallengeOpponent] = useState<SquadListItem | null>(null);
   const [managerRequiredVisible, setManagerRequiredVisible] = useState(false);
   const [challengeComposerVisible, setChallengeComposerVisible] = useState(false);
@@ -303,10 +282,6 @@ export default function HomeScreen() {
     () => nearbySquads.filter(({ item }) => item.group_type === "club"),
     [nearbySquads]
   );
-  const nearbyTrainingCamps = useMemo(
-    () => nearbySquads.filter(({ item }) => item.group_type === "training_camp"),
-    [nearbySquads]
-  );
   // Plain browse-only listing — unlike nearbyChallengeTeams, this isn't
   // scoped to teams you can challenge (same unfiltered shape nearbyClubs
   // already uses for "Clubs near you").
@@ -332,35 +307,6 @@ export default function HomeScreen() {
     // distance ordering rather than folded into it.
     return [...sorted].sort((a, b) => Number(isVenueBoosted(b.item)) - Number(isVenueBoosted(a.item)));
   }, [venues, coords]);
-
-  const { data: entryFees } = useEntryFees([
-    ...activeGames.map((g) => g.id),
-    ...nearbySquads.map(({ item }) => item.id),
-    ...nearbyEvents.map(({ item }) => item.id),
-  ]);
-  const openGame = (item: GameListItem, joinTab: boolean) => {
-    if (item.number_of_teams != null) {
-      qc.setQueryData(["game", item.id], toPlaceholderGameDetail(item));
-      qc.invalidateQueries({ queryKey: ["game", item.id] });
-      navigation.navigate("TournamentMatches", joinTab ? { gameId: item.id, initialTab: "JOIN" } : { gameId: item.id });
-    } else {
-      navigation.navigate("GameDetail", { gameId: item.id });
-    }
-  };
-  const renderSquadCard = (item: SquadListItem, km: number | null, extra?: React.ReactNode) => {
-    const content = squadSlotContent(item, entryFees?.get(item.id));
-    return (
-      <View style={{ width: WIDE_CARD_WIDTH }}>
-        <SlotCard
-          {...content}
-          location={[content.location, km !== null ? formatDistanceKm(km) : null].filter(Boolean).join(" · ") || null}
-          footerRight={extra ?? (content.duration ? <DurationText text={content.duration} /> : null)}
-          onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
-          onPlus={() => navigation.navigate("SquadDetail", { squadId: item.id })}
-        />
-      </View>
-    );
-  };
 
   useEffect(() => {
     if (!resumeChallengeAfterTeamCreate) return;
@@ -477,8 +423,8 @@ export default function HomeScreen() {
       >
       {/* Hero banner (brandbook): one dark rounded band from the top of the
           screen holding the top bar, the promo carousel and its dots. */}
-      <BrandHeader stripes style={{ paddingTop: insets.top + HERO_TOP_PAD, paddingHorizontal: 16, paddingBottom: HERO_BOTTOM_PAD }}>
-        <View className="flex-row items-center justify-between" style={{ minHeight: HERO_BAR_HEIGHT }}>
+      <BrandHeader stripes style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 16 }}>
+        <View className="flex-row items-center justify-between" style={{ minHeight: 40 }}>
           <Pressable
             onPress={() => setThemePreference(isLightTheme ? "dark" : "light")}
             accessibilityRole="switch"
@@ -544,16 +490,16 @@ export default function HomeScreen() {
               onPress={() => navigation.navigate("Profile", { screen: "ProfileHome" })}
               hitSlop={8}
               className="items-center justify-center"
-              style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: colors.blaze }}
+              style={{ width: 38, height: 38, borderRadius: 19, borderWidth: 2, borderColor: colors.blaze }}
             >
               {profile?.avatar ? (
-                <Image source={{ uri: profile.avatar }} style={{ width: 32, height: 32, borderRadius: 16 }} />
+                <Image source={{ uri: profile.avatar }} style={{ width: 34, height: 34, borderRadius: 17 }} />
               ) : (
                 <LinearGradient
                   colors={["#2F5BFF", "#6D28D9"]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
-                  style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" }}
+                  style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" }}
                 >
                   {profileInitials ? (
                     <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 16, color: "#FFFFFF" }}>{profileInitials}</Text>
@@ -565,15 +511,15 @@ export default function HomeScreen() {
             </Pressable>
           </View>
         </View>
-        <View style={{ marginTop: HERO_GAP }}>
-          <PromoCarousel slides={promoSlides} height={promoHeight} />
+        <View style={{ marginTop: 14 }}>
+          <PromoCarousel slides={promoSlides} />
         </View>
       </BrandHeader>
       <View className="px-3.5" style={{ paddingTop: 20 }}>
 
         <View className="flex-row items-center" style={{ gap: 7, marginBottom: 12 }}>
           <Ionicons name="filter" size={17} color={colors.primaryDark} />
-          <Text className="text-ink font-black" style={{ fontSize: 18.5 }}>Pick a Sport</Text>
+          <Text className="text-ink font-black" style={{ fontSize: 18.5 }}>Filter by Sport</Text>
         </View>
         <FlatList
           data={sports ?? []}
@@ -588,7 +534,7 @@ export default function HomeScreen() {
               width={SPORT_TILE_WIDTH}
               labelWidth={64}
               selected={selectedSportId === item.id}
-              onPress={() => setSelectedSportId(selectedSportId === item.id ? null : item.id)}
+              onPress={() => setSelectedSportId((prev) => (prev === item.id ? null : item.id))}
             />
           )}
         />
@@ -631,24 +577,20 @@ export default function HomeScreen() {
               item.squad_owner_id !== userId &&
               !managedTeams.some((team) => team.id === item.id) &&
               !item.squad_members.some((member) => member.status === "ACTIVE" && member.user_id === userId);
-            const pending = pendingChallengeReceiverIds.has(item.id);
-            return renderSquadCard(
-              item,
-              km,
-              canChallenge ? (
-                pending ? (
-                  <View className="flex-row items-center" style={{ gap: 6 }}>
-                    <BrandPill label="Pending" kind="mute" />
-                    <Bouncy onPress={() => confirmCancelChallenge(item.id, item.name)} scaleTo={0.94}>
-                      <BrandPill label="Cancel" kind="line" />
-                    </Bouncy>
-                  </View>
-                ) : (
-                  <Bouncy onPress={() => beginChallenge(item)} scaleTo={0.94}>
-                    <BrandPill label="Challenge" kind="pri" />
-                  </Bouncy>
-                )
-              ) : undefined
+            return (
+              <View style={{ width: TEAM_CARD_WIDTH }}>
+                <HomeTeamNearbyCard
+                  squad={item}
+                  currentUserId={userId}
+                  myGender={profile?.gender}
+                  distanceLabel={km !== null ? formatDistanceKm(km) : undefined}
+                  onJoin={() => handleJoinSquad(item)}
+                  onChallenge={canChallenge ? () => beginChallenge(item) : undefined}
+                  challengePending={pendingChallengeReceiverIds.has(item.id)}
+                  onCancelChallenge={() => confirmCancelChallenge(item.id, item.name)}
+                  onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
+                />
+              </View>
             );
           }}
           onSeeAll={() => navigation.navigate("ExploreTeams", undefined)}
@@ -663,19 +605,36 @@ export default function HomeScreen() {
           emptyIcon="tennisball-outline"
           emptyLabel="No games near you yet"
           keyExtractor={(g: GameListItem) => g.id}
-          renderItem={({ item, km }) => {
-            const content = gameSlotContent(item, entryFees?.get(item.id));
-            return (
-              <SlotCard
-                {...content}
-                style={{ marginBottom: 12 }}
-                location={[content.location, km !== null ? formatDistanceKm(km) : null].filter(Boolean).join(" · ") || null}
-                footerRight={content.duration ? <DurationText text={content.duration} /> : null}
-                onPress={() => openGame(item, false)}
-                onPlus={() => openGame(item, true)}
-              />
-            );
-          }}
+          renderItem={({ item, km }) => (
+            <HomeGameRowCard
+              game={item}
+              distanceKm={km}
+              onPress={() => {
+                // Same team-based-or-not split GamesListScreen uses — every
+                // new regular game is team-based, so this is the common case.
+                if (item.number_of_teams != null) {
+                  qc.setQueryData(["game", item.id], toPlaceholderGameDetail(item));
+                  qc.invalidateQueries({ queryKey: ["game", item.id] });
+                  navigation.navigate("TournamentMatches", { gameId: item.id });
+                } else {
+                  navigation.navigate("GameDetail", { gameId: item.id });
+                }
+              }}
+              currentUserId={userId}
+              onJoin={() => {
+                // A team-based game opens straight on its Join tab to pick
+                // Team A or Team B; an older flat-list game joins from its
+                // detail page, same as tapping the card.
+                if (item.number_of_teams != null) {
+                  qc.setQueryData(["game", item.id], toPlaceholderGameDetail(item));
+                  qc.invalidateQueries({ queryKey: ["game", item.id] });
+                  navigation.navigate("TournamentMatches", { gameId: item.id, initialTab: "JOIN" });
+                } else {
+                  navigation.navigate("GameDetail", { gameId: item.id });
+                }
+              }}
+            />
+          )}
           onSeeAll={() => navigation.navigate("GamesList", undefined)}
         />
 
@@ -688,19 +647,20 @@ export default function HomeScreen() {
           emptyIcon="trophy-outline"
           emptyLabel="No tournaments near you yet"
           keyExtractor={(g: GameListItem) => g.id}
-          renderItem={({ item, km }) => {
-            const content = gameSlotContent(item, entryFees?.get(item.id));
-            return (
-              <SlotCard
-                {...content}
-                style={{ marginBottom: 12 }}
-                location={[content.location, km !== null ? formatDistanceKm(km) : null].filter(Boolean).join(" · ") || null}
-                footerRight={content.duration ? <DurationText text={content.duration} /> : null}
-                onPress={() => openGame(item, false)}
-                onPlus={() => openGame(item, true)}
-              />
-            );
-          }}
+          renderItem={({ item, km }) => (
+            <HomeGameRowCard
+              game={item}
+              distanceKm={km}
+              onPress={() => {
+                // Seed the Hub's own query with what this card already has,
+                // so it renders instantly instead of a spinner; invalidate
+                // so the real fetch still runs right behind it.
+                qc.setQueryData(["game", item.id], toPlaceholderGameDetail(item));
+                qc.invalidateQueries({ queryKey: ["game", item.id] });
+                navigation.navigate("TournamentMatches", { gameId: item.id });
+              }}
+            />
+          )}
           onSeeAll={() => navigation.navigate("GamesList", { gameType: "TOURNAMENT" })}
         />
 
@@ -712,20 +672,18 @@ export default function HomeScreen() {
           emptyIcon="people-outline"
           emptyLabel="No clubs near you yet"
           keyExtractor={(s: SquadListItem) => s.id}
-          renderItem={({ item, km }) => renderSquadCard(item, km)}
+          renderItem={({ item }) => (
+            <View style={{ width: SQUAD_CARD_WIDTH }}>
+              <HomeSquadCard
+                squad={item}
+                currentUserId={userId}
+                myGender={profile?.gender}
+                onJoin={() => handleJoinSquad(item)}
+                onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
+              />
+            </View>
+          )}
           onSeeAll={() => navigation.navigate("ExploreClubs", undefined)}
-        />
-
-        <NearbySection
-          title="Training camps near you"
-          titleIcon="fitness"
-          data={nearbyTrainingCamps}
-          isLoading={squadsLoading}
-          emptyIcon="fitness-outline"
-          emptyLabel="No training camps near you yet"
-          keyExtractor={(s: SquadListItem) => s.id}
-          renderItem={({ item, km }) => renderSquadCard(item, km)}
-          onSeeAll={() => navigation.navigate("ExploreTrainingCamps", undefined)}
         />
 
         <NearbySection
@@ -736,20 +694,17 @@ export default function HomeScreen() {
           emptyIcon="calendar-outline"
           emptyLabel="No events near you yet"
           keyExtractor={(e: EventListItem) => e.id}
-          renderItem={({ item, km }) => {
-            const content = eventSlotContent(item, entryFees?.get(item.id));
-            return (
-              <View style={{ width: WIDE_CARD_WIDTH }}>
-                <SlotCard
-                  {...content}
-                  location={[content.location, km !== null ? formatDistanceKm(km) : null].filter(Boolean).join(" · ") || null}
-                  footerRight={content.duration ? <DurationText text={content.duration} /> : null}
-                  onPress={() => navigation.navigate("EventDetail", { eventId: item.id })}
-                  onPlus={() => navigation.navigate("EventDetail", { eventId: item.id })}
-                />
-              </View>
-            );
-          }}
+          renderItem={({ item }) => (
+            <View style={{ width: SQUAD_CARD_WIDTH }}>
+              <HomeEventCard
+                event={item}
+                currentUserId={userId}
+                myGender={profile?.gender}
+                onJoin={() => handleJoinEvent(item)}
+                onPress={() => navigation.navigate("EventDetail", { eventId: item.id })}
+              />
+            </View>
+          )}
           onSeeAll={() => navigation.navigate("ExploreEvents", undefined)}
         />
       </View>

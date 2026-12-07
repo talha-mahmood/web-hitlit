@@ -155,13 +155,11 @@ export async function startSecondInnings(
   // locally (so scoring can continue offline before this insert has ever
   // reached the server — see useCricket.ts) — omitted, the column's own
   // gen_random_uuid() default applies, same as before this existed.
-  inningsId?: string,
-  // 2 normally; 3 and 4 in a Test match (each side bats twice).
-  inningsNumber = 2
+  inningsId?: string
 ): Promise<{ inningsId: string }> {
   const { data, error } = await supabase
     .from("cricket_innings")
-    .insert({ id: inningsId, match_id: matchId, innings_number: inningsNumber, batting_team: battingTeam })
+    .insert({ id: inningsId, match_id: matchId, innings_number: 2, batting_team: battingTeam })
     .select()
     .single();
   if (error) throw new Error(error.message);

@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import ScorecardVenueField from "../../components/ScorecardVenueField";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, ScrollView, Alert, ActivityIndicator, KeyboardAvoidingView, Platform } from "react-native";
@@ -9,9 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQueryClient } from "@tanstack/react-query";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
-import { useAudioPlayer } from "expo-audio";
+import { Ionicons } from "@expo/vector-icons";
 import { colors, cardShadow, primaryButtonShadow } from "../../constants/theme";
 import { useAuthStore } from "../../store/authStore";
 import { useSports } from "../../hooks/useSports";
@@ -73,91 +70,6 @@ function CardSection({
   );
 }
 
-// A real-looking metal coin face: milled gold rim, a brushed inner disc and an
-// embossed emblem — a crown for Heads, a star shield for Tails.
-const COIN_SIZE = 84;
-function CoinFace({ side, size = COIN_SIZE }: { side: "HEADS" | "TAILS"; size?: number }) {
-  const rim = Math.round(size * 0.08);
-  const inner = size - rim * 2;
-  return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden" }}>
-      <LinearGradient
-        colors={["#FFF3B0", "#E2B93B", "#A47A12", "#E9C44F", "#FFF0A6"]}
-        locations={[0, 0.3, 0.55, 0.8, 1]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }}
-      />
-      {/* Milled edge — fine radial ticks around the rim. */}
-      {Array.from({ length: 48 }).map((_, i) => (
-        <View
-          key={i}
-          style={{
-            position: "absolute",
-            left: size / 2 - 0.5,
-            top: 0,
-            width: 1,
-            height: size,
-            transform: [{ rotate: `${(i * 360) / 48}deg` }],
-          }}
-        >
-          <View style={{ width: 1, height: rim * 0.8, backgroundColor: "rgba(110,78,8,0.45)" }} />
-          <View style={{ flex: 1 }} />
-          <View style={{ width: 1, height: rim * 0.8, backgroundColor: "rgba(110,78,8,0.45)" }} />
-        </View>
-      ))}
-      <View
-        style={{
-          position: "absolute",
-          left: rim,
-          top: rim,
-          width: inner,
-          height: inner,
-          borderRadius: inner / 2,
-          overflow: "hidden",
-          borderWidth: 1.5,
-          borderColor: "rgba(120,86,10,0.55)",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <LinearGradient
-          colors={["#B8860B", "#F5D468", "#FFE98F", "#D4A62A", "#9C720E"]}
-          locations={[0, 0.3, 0.5, 0.72, 1]}
-          start={{ x: 1, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }}
-        />
-        <View
-          style={{
-            position: "absolute",
-            left: inner * 0.08,
-            top: inner * 0.08,
-            width: inner * 0.84,
-            height: inner * 0.84,
-            borderRadius: inner * 0.42,
-            borderWidth: 1,
-            borderColor: "rgba(255,248,210,0.65)",
-          }}
-        />
-        {/* Embossed emblem: a light highlight offset behind a dark engraving. */}
-        <View>
-          <MaterialCommunityIcons
-            name={side === "HEADS" ? "crown" : "shield-star"}
-            size={inner * 0.46}
-            color="rgba(255,250,220,0.8)"
-            style={{ position: "absolute", left: -1, top: -1 }}
-          />
-          <MaterialCommunityIcons name={side === "HEADS" ? "crown" : "shield-star"} size={inner * 0.46} color="#7A5608" />
-        </View>
-        <Text style={{ fontSize: Math.max(7, inner * 0.13), fontWeight: "900", letterSpacing: 1.2, color: "#7A5608", marginTop: -2 }}>
-          {side}
-        </Text>
-      </View>
-    </View>
-  );
-}
-
 // A coin that spins (rotateY) and hops (translateY) for ~1.4s, picks its own
 // 50/50 outcome internally, then reports it once the animation actually
 // finishes — the caller never knows the result until the coin visually lands.
@@ -169,10 +81,10 @@ function CoinFlip({ onLand }: { onLand: (side: "HEADS" | "TAILS") => void }) {
     const landedHeads = Math.random() < 0.5;
     // A few full spins before settling on the face that matches the result —
     // 0deg reads as the front (Heads) face, 180deg as the back (Tails) face.
-    const finalDeg = 6 * 360 + (landedHeads ? 0 : 180);
+    const finalDeg = 4 * 360 + (landedHeads ? 0 : 180);
     lift.value = withSequence(
-      withTiming(-46, { duration: 560, easing: Easing.out(Easing.quad) }),
-      withTiming(0, { duration: 840, easing: Easing.in(Easing.quad) })
+      withTiming(-28, { duration: 450, easing: Easing.out(Easing.quad) }),
+      withTiming(0, { duration: 950, easing: Easing.in(Easing.quad) })
     );
     rotation.value = withTiming(finalDeg, { duration: 1400, easing: Easing.out(Easing.cubic) }, (finished) => {
       if (finished) runOnJS(onLand)(landedHeads ? "HEADS" : "TAILS");
@@ -180,40 +92,30 @@ function CoinFlip({ onLand }: { onLand: (side: "HEADS" | "TAILS") => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Flips about the horizontal axis like a thumb-tossed coin; whichever face
-  // points at the viewer is the one drawn (works on both platforms, unlike
-  // backfaceVisibility on nested views).
-  const coinStyle = useAnimatedStyle(() => ({
-    transform: [{ perspective: 800 }, { translateY: lift.value }, { rotateX: `${rotation.value}deg` }],
-  }));
-  const headsStyle = useAnimatedStyle(() => {
-    const d = ((rotation.value % 360) + 360) % 360;
-    return { opacity: d < 90 || d >= 270 ? 1 : 0 };
-  });
-  const tailsStyle = useAnimatedStyle(() => {
-    const d = ((rotation.value % 360) + 360) % 360;
-    // Drawn upside-down so it reads correctly after the half turn.
-    return { opacity: d >= 90 && d < 270 ? 1 : 0, transform: [{ rotateX: "180deg" }] };
-  });
-  // A soft shadow on the "table" that shrinks while the coin is in the air.
-  const shadowStyle = useAnimatedStyle(() => ({
-    transform: [{ scaleX: 1 + lift.value / 92 }],
-    opacity: 0.35 + lift.value / 140,
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ perspective: 800 }, { translateY: lift.value }, { rotateY: `${rotation.value}deg` }],
   }));
 
   return (
-    <View className="items-center justify-center" style={{ height: 150, paddingTop: 30 }}>
-      <Animated.View style={[{ width: COIN_SIZE, height: COIN_SIZE }, coinStyle]}>
-        <Animated.View style={[{ position: "absolute" }, headsStyle]}>
-          <CoinFace side="HEADS" />
-        </Animated.View>
-        <Animated.View style={[{ position: "absolute" }, tailsStyle]}>
-          <CoinFace side="TAILS" />
-        </Animated.View>
-      </Animated.View>
+    <View className="items-center justify-center" style={{ height: 96 }}>
       <Animated.View
-        style={[{ width: COIN_SIZE * 0.8, height: 8, borderRadius: 8, backgroundColor: "#000", marginTop: 6 }, shadowStyle]}
-      />
+        style={[
+          {
+            width: 64,
+            height: 64,
+            borderRadius: 32,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: colors.primary,
+            borderWidth: 3,
+            borderColor: colors.primaryDark,
+          },
+          animatedStyle,
+        ]}
+      >
+        <SunsetBackdrop radius={32} />
+        <Ionicons name="disc-outline" size={28} color="#0B0B14" />
+      </Animated.View>
       <Text className="text-muted text-xs mt-3">Flipping...</Text>
     </View>
   );
@@ -457,8 +359,6 @@ export default function NewMatchScreen() {
   const [tossCallSide, setTossCallSide] = useState<"HEADS" | "TAILS" | null>(null);
   const [tossFlipping, setTossFlipping] = useState(false);
   const [tossResultSide, setTossResultSide] = useState<"HEADS" | "TAILS" | null>(null);
-  // Thumb flick → spin → landing clinks, timed to the CoinFlip animation.
-  const coinPlayer = useAudioPlayer(require("../../../assets/sounds/coin-toss.wav"));
   // Standard ICC rule by default — off. On means the last batsman keeps
   // playing alone once their team is down to one, instead of the innings
   // ending at totalPlayers-1 wickets.
@@ -648,11 +548,12 @@ export default function NewMatchScreen() {
             <TeamCard letter="B" name={teamBName} onNameChange={setTeamBName} players={teamBPlayers} onPlayersChange={setTeamBPlayers} otherTeamName={teamAName} otherTeamPlayers={teamAPlayers} />
 
             <CardSection icon="location-outline" title="Venue">
-              <ScorecardVenueField
-            value={venue}
-            onChange={setVenue}
-            placeholder="e.g. Karachi Cricket Ground"
-          />
+              <FieldInput
+                value={venue}
+                onChangeText={setVenue}
+                placeholder="e.g. Karachi Cricket Ground"
+                maxLength={60}
+              />
             </CardSection>
           </>
         )}
@@ -689,7 +590,7 @@ export default function NewMatchScreen() {
               { label: "T10", value: "T10" as const },
               { label: "T20", value: "T20" as const },
               { label: "One Day", value: "ODI" as const },
-              { label: "Test", value: "Club" as const },
+              { label: "Club Cricket", value: "Club" as const },
             ]}
             value={format}
             onChange={setFormat}
@@ -747,7 +648,12 @@ export default function NewMatchScreen() {
             <CardSection icon="disc-outline" title="Coin Toss">
               {tossResultSide ? (
                 <View className="items-center">
-                  <CoinFace side={tossResultSide} />
+                  <View
+                    className="items-center justify-center rounded-full"
+                    style={{ width: 64, height: 64, backgroundColor: colors.primaryLight, borderWidth: 2, borderColor: colors.primary }}
+                  >
+                    <Ionicons name="disc-outline" size={28} color={colors.primary} />
+                  </View>
                   <Text className="text-ink font-bold text-sm mt-3">
                     {tossResultSide === "HEADS" ? "Heads!" : "Tails!"}
                   </Text>
@@ -793,15 +699,7 @@ export default function NewMatchScreen() {
                     {tossCallSide === "HEADS" ? "Tails" : tossCallSide === "TAILS" ? "Heads" : "the other side"}.
                   </Text>
                   <Pressable
-                    onPress={() => {
-                      try {
-                        void coinPlayer.seekTo(0).catch(() => undefined);
-                        coinPlayer.play();
-                      } catch {
-                        // Sound is a nicety — never block the toss on it.
-                      }
-                      setTossFlipping(true);
-                    }}
+                    onPress={() => setTossFlipping(true)}
                     disabled={!tossCallSide}
                     className="mt-3"
                     style={tossCallSide ? primaryButtonShadow : undefined}

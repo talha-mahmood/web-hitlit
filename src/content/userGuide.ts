@@ -49,7 +49,7 @@ export const USER_GUIDE: GuideChapter[] = [
       { title: "Squad and team", body: "A squad is a member community with an owner and, where assigned, hosts. Squads can be community-focused or team-focused. Team squads represent a sports team and can use the team challenge tools when the sport supports them." },
       { title: "Tournament and fixture", body: "A tournament is an organized competition. Its fixtures are scheduled matchups. A team challenge is a request between two teams; when accepted, it can create a confirmed fixture." },
       { title: "Host, manager, member, and scorer", body: "Hosts or owners manage the activity or squad. Team challenge actions require a manager of one of the teams. Members participate. A scorer records the score; viewing a live score does not grant editing permission." },
-      { title: "Formats", body: "Formats depend on the sport. Football uses side counts such as 5v5, 7v7, or 11v11. Cricket includes formats such as T10, T20, One Day, and Test where offered. Always use the options shown on the screen." },
+      { title: "Formats", body: "Formats depend on the sport. Football uses side counts such as 5v5, 7v7, or 11v11. Cricket includes formats such as T10, T20, One Day, and Club Cricket where offered. Always use the options shown on the screen." },
     ],
   },
   {

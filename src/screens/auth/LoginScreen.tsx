@@ -10,13 +10,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { pickGoogleAccount, completeGoogleSignIn } from "../../lib/googleAuth";
 import { signInWithApple } from "../../lib/appleAuth";
 import GoogleIcon from "../../components/GoogleIcon";
-import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
+import GradientFill from "../../components/GradientFill";
 import TermsContent from "../../components/TermsContent";
 import { colors, heroShadow } from "../../constants/theme";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import SplashScreen from "../SplashScreen";
 import LitText from "../../components/LitText";
-import { useLoginIntentStore, type LoginIntent } from "../../store/loginIntentStore";
 
 // The terms/EULA are reachable here (for App Store guideline 1.2's "EULA
 // available during the registration process") but NOT gated on a checkbox —
@@ -37,15 +36,9 @@ export default function LoginScreen() {
   // keeps its existing dim-while-busy treatment, unchanged.
   const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
-  // "Login as User" (default) / "Login as Venue Owner" — remembered across
-  // the sign-in round-trip; RootNavigator routes a not-yet-approved owner
-  // to the venue request flow.
-  const [loginAs, setLoginAs] = useState<LoginIntent>("user");
-  const setIntent = useLoginIntentStore((s) => s.setIntent);
   const anySigningIn = isSigningIn || isGooglePickerOpen || isGoogleSigningIn;
 
   const handleSignIn = async (signIn: () => Promise<Session | null>) => {
-    setIntent(loginAs);
     setIsSigningIn(true);
     try {
       await signIn();
@@ -64,7 +57,6 @@ export default function LoginScreen() {
   };
 
   const handleGoogleSignIn = async () => {
-    setIntent(loginAs);
     setIsGooglePickerOpen(true);
     try {
       // The native account picker shows itself (and blocks here) regardless
@@ -128,55 +120,11 @@ export default function LoginScreen() {
             elevation: 14,
           }}
         >
-          {/* Login as User (default, the main path) / Login as Venue Owner. */}
-          <View className="w-full flex-row" style={{ gap: 8, marginBottom: 22 }}>
-            {([
-              { key: "user" as const, label: "Login as User", icon: "person" as const },
-              { key: "owner" as const, label: "Login as Venue Owner", icon: "business" as const },
-            ]).map((tab) => {
-              const selected = loginAs === tab.key;
-              const isUser = tab.key === "user";
-              return (
-                <Pressable
-                  key={tab.key}
-                  onPress={() => setLoginAs(tab.key)}
-                  disabled={anySigningIn}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected }}
-                  className="items-center justify-center flex-row rounded-xl"
-                  style={{
-                    // The user tab is the main path — wider and bolder.
-                    flex: isUser ? 1.15 : 1,
-                    minHeight: isUser ? 46 : 42,
-                    alignSelf: "center",
-                    paddingHorizontal: 8,
-                    gap: 5,
-                    overflow: "hidden",
-                    borderWidth: selected ? 0 : 1.5,
-                    borderColor: colors.border,
-                  }}
-                >
-                  {selected ? <SunsetBackdrop radius={12} /> : null}
-                  <Ionicons name={tab.icon} size={isUser ? 16 : 14} color={selected ? colors.onPrimary : colors.muted} />
-                  <Text
-                    numberOfLines={2}
-                    className="text-center"
-                    style={{ fontSize: isUser ? 13.5 : 12, fontWeight: selected || isUser ? "800" : "600", color: selected ? colors.onPrimary : colors.muted, flexShrink: 1 }}
-                  >
-                    {tab.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
           <Text className="text-xl font-extrabold text-ink text-center">
-            {loginAs === "owner" ? "List your venue on HitLit" : "Welcome to HitLit"}
+            Welcome to HitLit
           </Text>
           <Text className="text-muted text-center mt-1.5 text-sm px-2">
-            {loginAs === "owner"
-              ? "Sign in, add your venue's details and send it for approval."
-              : "Find players, book courts, and get in the game."}
+            Find players, book courts, and get in the game.
           </Text>
 
           <Pressable

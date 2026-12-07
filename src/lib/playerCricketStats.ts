@@ -19,14 +19,14 @@ export const FORMAT_LABEL: Record<CricketFormat, string> = {
   T10: "T10",
   T20: "T20",
   ODI: "OD",
-  Club: "Test",
+  Club: "Club",
 };
 
 export const FORMAT_FULL_LABEL: Record<CricketFormat, string> = {
   T10: "T10",
   T20: "T20",
   ODI: "One Day",
-  Club: "Test",
+  Club: "Club Cricket",
 };
 
 export type MatchFigures = {

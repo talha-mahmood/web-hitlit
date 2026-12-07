@@ -22,9 +22,6 @@ import AcceptTermsScreen from "../screens/onboarding/AcceptTermsScreen";
 import AccountSuspendedScreen from "../screens/onboarding/AccountSuspendedScreen";
 import { setActiveThemePalette, themePalettes } from "../constants/theme";
 import { getResolvedTheme, hydrateThemePreference, useThemeStore } from "../store/themeStore";
-import { hydrateSportFilter } from "../store/sportFilterStore";
-import { hydrateLoginIntent, useLoginIntentStore } from "../store/loginIntentStore";
-import VenueOwnerGateScreen from "../screens/auth/VenueOwnerGateScreen";
 import InAppNotificationBanner from "../components/InAppNotificationBanner";
 import { fetchNotificationById } from "../lib/api/notifications";
 import { fetchGameDetail } from "../lib/api/games";
@@ -202,8 +199,6 @@ export default function RootNavigator() {
 
   useEffect(() => {
     void hydrateThemePreference();
-    void hydrateSportFilter();
-    void hydrateLoginIntent();
     const subscription = Appearance.addChangeListener(({ colorScheme }) => {
       setSystemTheme(colorScheme === "light" ? "light" : "dark");
     });
@@ -218,8 +213,6 @@ export default function RootNavigator() {
   }, [palette.app, resolvedTheme]);
   const session = useAuthStore((s) => s.session);
   const isInitializing = useAuthStore((s) => s.isInitializing);
-  const loginIntent = useLoginIntentStore((s) => s.intent);
-  const loginIntentHydrated = useLoginIntentStore((s) => s.hydrated);
   const init = useAuthStore((s) => s.init);
 
   const profile = useProfileStore((s) => s.profile);
@@ -470,7 +463,7 @@ export default function RootNavigator() {
     return () => subscription.remove();
   }, []);
 
-  if (isInitializing || !loginIntentHydrated) {
+  if (isInitializing) {
     return <SplashScreen />;
   }
 
@@ -491,10 +484,6 @@ export default function RootNavigator() {
     // sign-up and any pre-existing account/session that predates this
     // requirement.
     content = <AcceptTermsScreen />;
-  } else if (loginIntent === "owner" && profile?.type === "user") {
-    // Signed in from "Login as Venue Owner" and not an owner yet — only the
-    // venue request flow (form / waiting / rejected), never the player app.
-    content = <VenueOwnerGateScreen />;
   } else if (!isProfileComplete(profile)) {
     // Google/Apple sign-in doesn't give us a phone number or gender — a
     // brand-new account stops here to fill those in; a returning account

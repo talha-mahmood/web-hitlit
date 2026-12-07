@@ -158,9 +158,7 @@ function CommentBubble({
             </Pressable>
             <Pressable onPress={onReply} className="flex-row items-center" style={{ gap: 5 }} hitSlop={8}>
               <Ionicons name="arrow-undo-outline" size={16} color={colors.primary} />
-              <Text className="text-primary text-xs font-medium">
-                {comment.replyCount > 0 ? `${comment.replyCount} ${comment.replyCount === 1 ? "Reply" : "Replies"}` : "Reply"}
-              </Text>
+              <Text className="text-primary text-xs font-medium">Reply</Text>
             </Pressable>
             <Pressable onPress={onShare} className="flex-row items-center" style={{ gap: 5 }} hitSlop={8}>
               <Ionicons name="share-social-outline" size={16} color={colors.muted} />

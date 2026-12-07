@@ -22,8 +22,6 @@ import AdminReviewsScreen from "../screens/admin/AdminReviewsScreen";
 import AdminAnalyticsScreen from "../screens/admin/AdminAnalyticsScreen";
 import AdminNotificationsScreen from "../screens/admin/AdminNotificationsScreen";
 import BoostVenueScreen from "../screens/admin/BoostVenueScreen";
-import VenueOwnerRequestsScreen from "../screens/superadmin/VenueOwnerRequestsScreen";
-import VenueOwnerRequestDetailScreen from "../screens/superadmin/VenueOwnerRequestDetailScreen";
 import type { VenueEditingParamList } from "./adminTypes";
 
 export type SuperAdminStackParamList = VenueEditingParamList & {
@@ -39,8 +37,6 @@ export type SuperAdminStackParamList = VenueEditingParamList & {
   AllUsersList: undefined;
   ImportPlayerProfile: undefined;
   ImportTeamStats: undefined;
-  VenueOwnerRequests: undefined;
-  VenueOwnerRequestDetail: { requestId: string };
 };
 
 const Stack = createNativeStackNavigator<SuperAdminStackParamList>();
@@ -63,8 +59,6 @@ export default function SuperAdminNavigator() {
       <Stack.Screen name="AllUsersList" component={AllUsersListScreen} />
       <Stack.Screen name="ImportPlayerProfile" component={ImportPlayerProfileScreen} />
       <Stack.Screen name="ImportTeamStats" component={ImportTeamStatsScreen} />
-      <Stack.Screen name="VenueOwnerRequests" component={VenueOwnerRequestsScreen} />
-      <Stack.Screen name="VenueOwnerRequestDetail" component={VenueOwnerRequestDetailScreen} />
       <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
       <Stack.Screen name="EditVenueDetails" component={EditVenueDetailsScreen} />
       <Stack.Screen name="ManageVenueImages" component={ManageVenueImagesScreen} />

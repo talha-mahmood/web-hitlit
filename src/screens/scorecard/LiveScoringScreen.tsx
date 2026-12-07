@@ -118,11 +118,6 @@ const COMPLETED_TABS: { key: MatchCentreTabKey; label: string }[] = [
 // shorthand, with " W" appended, rather than collapsing to a bare "W" and
 // losing which kind of delivery it was. Shared by the current-over strip
 // above the keypad and the Balls tab's full over-by-over log.
-const INNINGS_ORDINAL = ["1st", "2nd", "3rd", "4th"];
-function inningsLabel(n: number | undefined): string {
-  return `${INNINGS_ORDINAL[(n ?? 1) - 1] ?? `${n}th`} Innings`;
-}
-
 function ballLabel(b: BallEvent): string {
   const extraLabel =
     b.extraType === "WIDE"
@@ -523,16 +518,15 @@ function SummaryTab({
       <Pressable
         onPress={onShareSummary}
         disabled={generatingSummaryImage}
-        className="flex-row items-center justify-center rounded-2xl py-3.5 overflow-hidden"
-        style={{ backgroundColor: colors.blaze, gap: 8 }}
+        className="flex-row items-center justify-center rounded-2xl py-3.5"
+        style={{ borderWidth: 1.5, borderColor: colors.border, gap: 8 }}
       >
-        <SunsetBackdrop radius={16} />
         {generatingSummaryImage ? (
-          <ActivityIndicator size="small" color={colors.onPrimary} />
+          <ActivityIndicator size="small" color={colors.ink} />
         ) : (
           <>
-            <Ionicons name="share-social" size={18} color={colors.onPrimary} />
-            <Text className="font-extrabold text-sm" style={{ color: colors.onPrimary }}>Share Match Summary</Text>
+            <Ionicons name="share-social-outline" size={18} color={colors.ink} />
+            <Text className="font-semibold text-sm" style={{ color: colors.ink }}>Share Match Summary</Text>
           </>
         )}
       </Pressable>
@@ -605,7 +599,7 @@ function BallsTab({
         <SegmentedPill
           options={scorecardInnings.map((si) => ({
             key: String(si.inn.innings_number),
-            label: inningsLabel(si.inn.innings_number),
+            label: si.inn.innings_number === 1 ? "1st Innings" : "2nd Innings",
           }))}
           selected={String(selectedInningsNumber)}
           onSelect={(k) => onSelectInnings(Number(k))}
@@ -913,6 +907,34 @@ function SelectPlayerPanel({
                 <Text className="text-ink text-base font-semibold flex-1" numberOfLines={1}>
                   {name}
                 </Text>
+                {!isExcluded && (
+                  <View className="flex-row" style={{ gap: 6 }}>
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        if (isBenched) onToggleBench(name);
+                      }}
+                      className="rounded-lg px-2.5 py-1.5"
+                      style={{ backgroundColor: !isBenched ? colors.primaryLight : colors.surfaceOverlay }}
+                    >
+                      <Text className="text-xs font-bold" style={{ color: !isBenched ? colors.primaryDark : colors.muted }}>
+                        Playing
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        if (!isBenched) onToggleBench(name);
+                      }}
+                      className="rounded-lg px-2.5 py-1.5"
+                      style={{ backgroundColor: isBenched ? colors.dangerLight : colors.surfaceOverlay }}
+                    >
+                      <Text className="text-xs font-bold" style={{ color: isBenched ? "#DC2626" : colors.muted }}>
+                        Bench
+                      </Text>
+                    </Pressable>
+                  </View>
+                )}
               </Pressable>
             );
           })}
@@ -1359,9 +1381,7 @@ export default function LiveScoringScreen() {
     const opener1 = ballEvents[0]?.strikerName ?? pendingStriker ?? "";
     const opener2 = ballEvents[0]?.nonStrikerName ?? pendingNonStriker ?? "";
     if (!opener1 || !opener2) return null;
-    // A Test side's penalty runs count once — on its first innings only.
-    const startingRuns =
-      (currentInnings?.innings_number ?? 1) > 2 ? 0 : battingTeam === "A" ? match.team_a_penalty_runs : match.team_b_penalty_runs;
+    const startingRuns = battingTeam === "A" ? match.team_a_penalty_runs : match.team_b_penalty_runs;
     return replayInnings(
       ballEvents,
       battingTeam,
@@ -1372,34 +1392,11 @@ export default function LiveScoringScreen() {
       startingRuns,
       match.last_man_stand
     );
-  }, [ballEvents, battingTeam, match, battingPlayers.length, pendingStriker, pendingNonStriker, currentInnings?.innings_number]);
-
-  // Test format (stored as "Club"): each side bats twice — innings 1 & 3 by
-  // one side, 2 & 4 by the other — with a Declare option, an aggregate
-  // target in the 4th innings, and innings wins / draws.
-  const isTest = match?.format === "Club";
-  const testPriorRuns = useMemo(() => {
-    const totals = { A: 0, B: 0 };
-    if (!match || !isTest) return totals;
-    for (const inn of match.cricket_innings) {
-      if (inn.id === currentInnings?.id) continue;
-      const balls = [...inn.cricket_balls].sort((a, b) => a.seq - b.seq).map(ballRowToEvent);
-      const team = inn.batting_team as "A" | "B";
-      const penalty = inn.innings_number <= 2 ? (team === "A" ? match.team_a_penalty_runs : match.team_b_penalty_runs) : 0;
-      if (balls.length === 0) {
-        totals[team] += penalty;
-        continue;
-      }
-      const players = team === "A" ? match.team_a_players : match.team_b_players;
-      const st = replayInnings(balls, team, match.overs_limit, players.length, balls[0].strikerName, balls[0].nonStrikerName ?? "", penalty, match.last_man_stand);
-      totals[team] += st.runs;
-    }
-    return totals;
-  }, [match, isTest, currentInnings?.id]);
+  }, [ballEvents, battingTeam, match, battingPlayers.length, pendingStriker, pendingNonStriker]);
 
   // Only relevant chasing in the 2nd innings.
   const firstInnings = useMemo(() => {
-    if (!match || match.format === "Club" || currentInnings?.innings_number !== 2) return null;
+    if (!match || currentInnings?.innings_number !== 2) return null;
     const first = match.cricket_innings.find((i) => i.innings_number === 1);
     if (!first) return null;
     const balls = [...first.cricket_balls].sort((a, b) => a.seq - b.seq).map(ballRowToEvent);
@@ -1466,11 +1463,7 @@ export default function LiveScoringScreen() {
 
   // A manually-set target (More > Change Target, after a rain delay or
   // similar) always wins over the plain first-innings-runs+1 computation.
-  const testTarget =
-    isTest && currentInnings?.innings_number === 4 && battingTeam
-      ? Math.max(testPriorRuns[battingTeam === "A" ? "B" : "A"] - testPriorRuns[battingTeam] + 1, 1)
-      : null;
-  const target = match?.target_override ?? (firstInnings ? firstInnings.runs + 1 : testTarget);
+  const target = match?.target_override ?? (firstInnings ? firstInnings.runs + 1 : null);
   const chaseComplete = !!(target && inningsState && inningsState.runs >= target);
   const inningsOver = !!inningsState?.isComplete || chaseComplete;
 
@@ -1520,22 +1513,7 @@ export default function LiveScoringScreen() {
   // list instead of the transient currentInnings avoids that gap.
   const innings1Row = match?.cricket_innings.find((i) => i.innings_number === 1);
   const innings2Row = match?.cricket_innings.find((i) => i.innings_number === 2);
-  const lastInningsRow = match ? [...match.cricket_innings].sort((a, b) => b.innings_number - a.innings_number)[0] : undefined;
-  const isBetweenInnings = isTest
-    ? !!lastInningsRow?.is_completed && lastInningsRow.innings_number < 4 && match?.status !== "COMPLETED"
-    : !!innings1Row?.is_completed && !innings2Row;
-  // Test: the side batting 1st & 3rd still behind after its 2nd innings has
-  // lost by an innings — there is no 4th innings.
-  const testInningsDefeat =
-    isTest && currentInnings?.innings_number === 3 && !!battingTeam && !!inningsState
-      ? testPriorRuns[battingTeam] + inningsState.runs < testPriorRuns[battingTeam === "A" ? "B" : "A"]
-      : false;
-  // Whether finishing the current innings leads to another one (vs the end
-  // of the match).
-  const hasNextInnings = isTest
-    ? (currentInnings?.innings_number ?? 1) < 4 && !testInningsDefeat
-    : currentInnings?.innings_number === 1;
-  const nextInningsNumber = (currentInnings?.innings_number ?? (lastInningsRow?.innings_number ?? 1)) + 1;
+  const isBetweenInnings = !!innings1Row?.is_completed && !innings2Row;
   const isMatchCompleted = match?.status === "COMPLETED";
 
   // Lands on the new Summary tab the moment a match finishes — whether that
@@ -1818,13 +1796,10 @@ export default function LiveScoringScreen() {
 
   const handleStartSecondInnings = () => {
     if (!currentInnings || !battingTeam) return;
-    // Innings always alternate, in a Test too (1 & 3 one side, 2 & 4 the other).
-    const nextTeam: "A" | "B" = battingTeam === "A" ? "B" : "A";
-    const nextNumber = currentInnings.innings_number + 1;
     markInningsComplete.mutate(currentInnings.id, {
       onSuccess: () => {
-        startSecondInnings.mutate(nextNumber === 2 ? nextTeam : { battingTeam: nextTeam, inningsNumber: nextNumber }, {
-          onError: (err) => Alert.alert("Error", friendlyCricketError(err, `Could not start ${inningsLabel(nextNumber).toLowerCase()}.`)),
+        startSecondInnings.mutate(battingTeam === "A" ? "B" : "A", {
+          onError: (err) => Alert.alert("Error", friendlyCricketError(err, "Could not start 2nd innings.")),
         });
       },
       // This used to fail silently offline — it no longer queues as an
@@ -1835,45 +1810,15 @@ export default function LiveScoringScreen() {
     });
   };
 
-  // Test result: an innings win after the 3rd innings, otherwise decided
-  // in the 4th — chased (wickets), bowled out short (runs / tie), or
-  // neither (overs ran out or declared) → draw.
-  const testResult = (): { summary: string; teamAWon: boolean | null } | null => {
-    if (!currentInnings || !inningsState || !battingTeam) return null;
-    const nameOf = (t: "A" | "B") => (t === "A" ? match.team_a_name : match.team_b_name);
-    const other: "A" | "B" = battingTeam === "A" ? "B" : "A";
-    if (currentInnings.innings_number === 3 && testInningsDefeat) {
-      const margin = testPriorRuns[other] - (testPriorRuns[battingTeam] + inningsState.runs);
-      return { summary: `${nameOf(other)} won by an innings and ${margin} run${margin === 1 ? "" : "s"}`, teamAWon: other === "A" };
-    }
-    if (currentInnings.innings_number !== 4 || !target) return null;
-    if (inningsState.runs >= target) {
-      const wicketsInHand = inningsState.lastManStand
-        ? inningsState.totalPlayers - inningsState.wickets
-        : inningsState.totalPlayers - 1 - inningsState.wickets;
-      return { summary: `${nameOf(battingTeam)} won by ${wicketsInHand} wicket${wicketsInHand === 1 ? "" : "s"}`, teamAWon: battingTeam === "A" };
-    }
-    const allOut = inningsState.isComplete && inningsState.legalBalls < match.overs_limit * 6;
-    if (allOut) {
-      const margin = target - 1 - inningsState.runs;
-      if (margin === 0) return { summary: "Match tied", teamAWon: null };
-      return { summary: `${nameOf(other)} won by ${margin} run${margin === 1 ? "" : "s"}`, teamAWon: other === "A" };
-    }
-    return { summary: "Match drawn", teamAWon: null };
-  };
-
   const handleFinishMatch = () => {
-    if (!currentInnings || !inningsState) return;
-    const test = isTest ? testResult() : null;
-    if (!test && !firstInnings) return;
-    const summary = test ? test.summary : matchResultSummary(match.team_a_name, match.team_b_name, firstInnings!, inningsState);
+    if (!currentInnings || !inningsState || !firstInnings) return;
+    const summary = matchResultSummary(match.team_a_name, match.team_b_name, firstInnings, inningsState);
     // Same comparison matchResultSummary makes internally, just kept as a
     // plain A/B/tie result so it can be carried over to the tournament
     // match this scorecard was started from (if any) — see
     // syncCricketMatchResult.
-    const teamAWon: boolean | null = test
-      ? test.teamAWon
-      : inningsState.runs === firstInnings!.runs ? null : (inningsState.runs > firstInnings!.runs) === (inningsState.battingTeam === "A");
+    const teamAWon: boolean | null =
+      inningsState.runs === firstInnings.runs ? null : (inningsState.runs > firstInnings.runs) === (inningsState.battingTeam === "A");
     markInningsComplete.mutate(currentInnings.id, {
       onSuccess: () => {
         completeMatch.mutate(
@@ -1904,7 +1849,7 @@ export default function LiveScoringScreen() {
 
   const handleConfirmEndInnings = () => {
     setDialog(null);
-    if (hasNextInnings) handleStartSecondInnings();
+    if (currentInnings?.innings_number === 1) handleStartSecondInnings();
     else handleFinishMatch();
   };
 
@@ -2255,7 +2200,7 @@ export default function LiveScoringScreen() {
                 {(battingTeamName ?? "").toUpperCase()}
               </Text>
               <Text className="text-muted text-sm font-bold mt-0.5">
-                {inningsLabel(currentInnings?.innings_number)}
+                {currentInnings?.innings_number === 2 ? "2nd Innings" : "1st Innings"}
               </Text>
               <Text style={{ fontSize: 52, fontWeight: "800", color: colors.primary, marginTop: -2, lineHeight: 56 }}>
                 {inningsState?.runs ?? 0}-{inningsState?.wickets ?? 0}
@@ -2286,38 +2231,13 @@ export default function LiveScoringScreen() {
               </View>
             ) : null}
 
-            {isTest && isScorer && hasActiveInnings && !inningsOver && !isMatchCompleted && (currentInnings?.innings_number ?? 1) < 4 ? (
-              <View className="items-center" style={{ marginTop: 10 }}>
-                <Pressable
-                  onPress={() =>
-                    Alert.alert(
-                      "Declare Innings",
-                      `Declare ${battingTeamName ?? "this team"}'s innings at ${inningsState?.runs ?? 0}-${inningsState?.wickets ?? 0}?`,
-                      [
-                        { text: "Cancel", style: "cancel" },
-                        { text: "Declare", style: "destructive", onPress: () => (hasNextInnings ? handleStartSecondInnings() : handleFinishMatch()) },
-                      ]
-                    )
-                  }
-                  disabled={markInningsComplete.isPending || startSecondInnings.isPending || completeMatch.isPending}
-                  accessibilityRole="button"
-                  className="flex-row items-center rounded-full"
-                  style={{ paddingHorizontal: 18, paddingVertical: 8, gap: 6, overflow: "hidden", ...primaryButtonShadow }}
-                >
-                  <SunsetBackdrop radius={999} />
-                  <Ionicons name="flag" size={15} color={colors.onPrimary} />
-                  <Text className="font-extrabold" style={{ fontSize: 13.5, color: colors.onPrimary }}>Declare</Text>
-                </Pressable>
-              </View>
-            ) : null}
-
             <View className="h-px bg-border mt-4 mb-1" />
 
             {(inningsOver || !hasActiveInnings) && !isMatchCompleted ? (
               <View className="items-center py-6">
                 <Ionicons name="checkmark-circle" size={40} color={colors.primary} />
                 <Text className="text-ink font-bold text-lg mt-2">
-                  {(hasNextInnings && !!currentInnings) || isBetweenInnings ? "Innings Complete" : "Match Complete"}
+                  {currentInnings?.innings_number === 1 || isBetweenInnings ? "Innings Complete" : "Match Complete"}
                 </Text>
                 {/* Finishing the innings/match is a scoring action, so it's
                     scorer-only — everyone else just sees the status text
@@ -2328,7 +2248,7 @@ export default function LiveScoringScreen() {
                     batting/bowling view with its final, frozen figures — see
                     the hero banner's "Match Completed" tag for that state
                     instead. */}
-                {(hasNextInnings && !!currentInnings) || isBetweenInnings ? (
+                {currentInnings?.innings_number === 1 || isBetweenInnings ? (
                   isScorer && (
                     <Pressable
                       onPress={handleStartSecondInnings}
@@ -2336,7 +2256,7 @@ export default function LiveScoringScreen() {
                       style={primaryButtonShadow}
                     >
                       <GradientFill className="rounded-xl px-5 py-3 mt-4">
-                        <Text className="text-jazba-white font-semibold">Start {inningsLabel(nextInningsNumber)}</Text>
+                        <Text className="text-jazba-white font-semibold">Start 2nd Innings</Text>
                       </GradientFill>
                     </Pressable>
                   )

@@ -24,7 +24,6 @@ export type VenueUpdateInput = Partial<
     | "maps_link"
     | "rating"
     | "rules_and_policies"
-    | "amenities"
   >
 >;
 
@@ -37,8 +36,6 @@ export type CreateVenueInput = {
   endTime: string;
   latitude: number | null;
   longitude: number | null;
-  isactive?: boolean;
-  extra?: Pick<VenueUpdateInput, "maps_link" | "contact_phone" | "whatsapp_number" | "rating" | "rules_and_policies" | "amenities">;
 };
 
 export type CourtInput = {
@@ -120,9 +117,7 @@ export async function createVenue(input: CreateVenueInput): Promise<Venue> {
       latitude: input.latitude,
       longitude: input.longitude,
       venue_owner_id: null,
-      isactive: input.isactive ?? true,
-      // The rest of the Edit Venue fields, when the full form was used.
-      ...(input.extra ?? {}),
+      isactive: true,
     })
     .select()
     .single();

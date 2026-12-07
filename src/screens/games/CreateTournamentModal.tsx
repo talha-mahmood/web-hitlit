@@ -185,8 +185,7 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
   const [sportId, setSportId] = useState<string | null>(null);
   const [location, setLocation] = useState<LocationChoiceResult | null>(null);
   const [locationModalVisible, setLocationModalVisible] = useState(false);
-  // Required — starts empty so the host has to pick the day.
-  const [startDate, setStartDate] = useState("");
+  const [startDate, setStartDate] = useState(todayIso());
   const [endDate, setEndDate] = useState<string | null>(null);
   const [startDatePickerVisible, setStartDatePickerVisible] = useState(false);
   const [endDatePickerVisible, setEndDatePickerVisible] = useState(false);
@@ -229,10 +228,6 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
     }
     if (!tournamentFormat) {
       Alert.alert("Missing Info", "Please select a tournament type.");
-      return;
-    }
-    if (!startDate) {
-      Alert.alert("Missing Info", "Please select a start date.");
       return;
     }
     if (!startTime || !endTime) {
@@ -413,11 +408,9 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
 
         <View className="flex-row" style={{ gap: 8, marginTop: 14 }}>
           <View style={{ flex: 1 }}>
-            <BrandLabel required>Start Date</BrandLabel>
+            <BrandLabel>Start Date</BrandLabel>
             <BrandInputBox icon="calendar-outline" onPress={() => setStartDatePickerVisible(true)}>
-              <Text numberOfLines={1} style={{ fontSize: 13.5, color: startDate ? colors.ink : colors.muted }}>
-                {startDate ? formatDateDisplay(startDate) : "Select date"}
-              </Text>
+              <Text numberOfLines={1} className="text-ink" style={{ fontSize: 13.5 }}>{formatDateDisplay(startDate)}</Text>
             </BrandInputBox>
           </View>
           <View style={{ flex: 1 }}>
@@ -502,7 +495,7 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
       <CalendarPickerModal
         visible={startDatePickerVisible}
         onClose={() => setStartDatePickerVisible(false)}
-        value={startDate || todayIso()}
+        value={startDate}
         title="Select Start Date"
         minDateIso={todayIso()}
         onConfirm={(iso) => {
@@ -513,9 +506,9 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
       <CalendarPickerModal
         visible={endDatePickerVisible}
         onClose={() => setEndDatePickerVisible(false)}
-        value={endDate ?? (startDate || todayIso())}
+        value={endDate ?? startDate}
         title="Select End Date"
-        minDateIso={startDate || todayIso()}
+        minDateIso={startDate}
         onConfirm={(iso) => setEndDate(iso)}
       />
     </>

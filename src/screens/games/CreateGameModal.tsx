@@ -146,8 +146,7 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
   const [sportId, setSportId] = useState<string | null>(null);
   const [location, setLocation] = useState<LocationChoiceResult | null>(null);
   const [locationModalVisible, setLocationModalVisible] = useState(false);
-  // Required — starts empty so the host has to pick the day.
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState(todayIso());
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   // Start/End time ("HH:MM") — picked with the same Select Time wheel as the
   // game's own detail page; required.
@@ -207,10 +206,6 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
     const perTeam = playersPerTeam ?? 0;
     if (perTeam < 1) {
       Alert.alert("Missing Info", "Please select a team size.");
-      return;
-    }
-    if (!date) {
-      Alert.alert("Missing Info", "Please select a date.");
       return;
     }
     if (!startTime || !endTime) {
@@ -341,10 +336,10 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
           </Text>
         </BrandInputBox>
 
-        <BrandLabel required style={{ marginTop: 14 }}>Date</BrandLabel>
+        <BrandLabel style={{ marginTop: 14 }}>Date</BrandLabel>
         <BrandInputBox icon="calendar-outline" onPress={() => setDatePickerVisible(true)}>
-          <Text numberOfLines={1} style={{ fontSize: 13.5, color: date ? colors.ink : colors.muted }}>
-            {date ? formatDateDisplay(date) : "Select date"}
+          <Text numberOfLines={1} className="text-ink" style={{ fontSize: 13.5 }}>
+            {formatDateDisplay(date)}
           </Text>
         </BrandInputBox>
 
@@ -394,7 +389,7 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
       <CalendarPickerModal
         visible={datePickerVisible}
         onClose={() => setDatePickerVisible(false)}
-        value={date || todayIso()}
+        value={date}
         title="Select Date"
         minDateIso={todayIso()}
         onConfirm={(iso) => setDate(iso)}
