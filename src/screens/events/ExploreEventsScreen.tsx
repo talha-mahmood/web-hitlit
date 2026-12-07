@@ -1,20 +1,16 @@
 import PullToRefresh from "../../components/PullToRefresh";
-import SlotCard, { eventSlotContent, DurationText } from "../../components/SlotCard";
+import { EventListingCard, useEventCardActions } from "../../components/ListingCards";
 import { useEntryFees } from "../../hooks/useEntryFees";
-import { View, Text, FlatList, ScrollView, Pressable, Alert } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { View, Text, FlatList, ScrollView, Pressable } from "react-native";
 import BrandHeader from "../../components/BrandHeader";
-import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle, listSearchStyle } from "../../components/BrandHeaderParts";
-import { BrandGameTile } from "../../components/BrandSportVisual";
-import { BrandPill } from "../../components/HomeWideCards";
+import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, listSearchStyle } from "../../components/BrandHeaderParts";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
-import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useState, useEffect, useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { useEvents, useJoinEvent, useLeaveEvent } from "../../hooks/useEvents";
+import { useEvents } from "../../hooks/useEvents";
 import { isEventLive, hasEventEnded } from "../../lib/api/events";
 import { useDeviceLocation } from "../../hooks/useDeviceLocation";
 import { distanceKm, sortNearestFirst } from "../../lib/distance";
@@ -23,7 +19,7 @@ import SelectDistanceModal from "../../components/SelectDistanceModal";
 import SelectLocationModal from "../../components/SelectLocationModal";
 import Bouncy from "../../components/Bouncy";
 import AvatarStack from "../../components/AvatarStack";
-import { colors, cardShadow, primaryButtonShadow, LIST_CARD_MIN_HEIGHT } from "../../constants/theme";
+import { colors } from "../../constants/theme";
 import GradientFill from "../../components/GradientFill";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import type { CommunityStackParamList } from "../../navigation/CommunityStackNavigator";
@@ -31,83 +27,10 @@ import type { EventListItem } from "../../lib/api/events";
 import { useAuthStore } from "../../store/authStore";
 import { useProfileStore } from "../../store/profileStore";
 import { matchesLocationQuery } from "../../lib/locationFilter";
-import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { useIncrementalList } from "../../hooks/useIncrementalList";
 import ListLoadingFooter from "../../components/ListLoadingFooter";
 
 type Nav = NativeStackNavigationProp<CommunityStackParamList, "ExploreEvents">;
-
-function EventCard({
-  event,
-  onPress,
-  onJoinPress,
-  onCancelRequestPress,
-  currentUserId,
-  myGender,
-  individualFee,
-  index,
-}: {
-  event: EventListItem;
-  individualFee?: number | null;
-  onPress: () => void;
-  onJoinPress: () => void;
-  // Withdraws the user's own pending join request.
-  onCancelRequestPress: () => void;
-  currentUserId?: string;
-  myGender?: string | null;
-  index: number;
-}) {
-  const active = event.event_members.filter((m) => m.status === "ACTIVE");
-  // Owner-closed via "Block New Join Requests" on the event's own page.
-  const isClosedToJoins = event.join_requests_blocked;
-  const isMyEvent = event.event_owner_id === currentUserId;
-  // An event owner auto-joins their own event as captain, so hasJoined
-  // already covers them too — no separate "My Event" badge needed.
-  const hasJoined = event.event_members.some((m) => m.user_id === currentUserId && m.status === "ACTIVE");
-  const hasRequested = event.event_members.some((m) => m.user_id === currentUserId && m.status === "PENDING");
-  // A Male Only/Female Only event can't be joined by someone who doesn't
-  // match — enforced server-side too (event_members RLS), this just keeps
-  // the CTA from offering something that would be rejected.
-  const isGenderRestricted =
-    event.gender !== "mixed" && (!myGender || myGender !== event.gender) && !hasJoined && !hasRequested;
-  // The name/location/members rows keep clear of the icon disc on the right.
-  const rightGutter = { paddingRight: 92 };
-
-  const ended = hasEventEnded(event.event_date, event.end_date, event.end_time);
-  const content = eventSlotContent(event, individualFee);
-  const joinPills = ended ? (
-    <BrandPill label="Ended" kind="mute" />
-  ) : isClosedToJoins && !hasJoined ? (
-    <BrandPill label="Closed" kind="mute" />
-  ) : !isMyEvent && isGenderRestricted ? (
-    <BrandPill label={event.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
-  ) : hasRequested && !hasJoined && !isMyEvent ? (
-    <View className="flex-row" style={{ gap: 6 }}>
-      <BrandPill label="Requested" kind="mute" />
-      <Bouncy onPress={onCancelRequestPress} scaleTo={0.94}>
-        <BrandPill label="Cancel" kind="line" />
-      </Bouncy>
-    </View>
-  ) : (
-    <Bouncy onPress={hasJoined || isMyEvent ? undefined : onJoinPress} scaleTo={0.94}>
-      {hasJoined || isMyEvent ? <BrandPill label="Joined" kind="soft" /> : <BrandPill label="Join" kind="pri" />}
-    </Bouncy>
-  );
-
-  return (
-    <Animated.View entering={FadeInDown.duration(400).delay(Math.min(index, 8) * 60)}>
-      <SlotCard
-        {...content}
-        topRight={joinPills}
-        footerRight={content.duration ? <DurationText text={content.duration} /> : null}
-        onPress={onPress}
-        // Events have no separate Join tab — "+ Open" opens the details page.
-        onPlus={onPress}
-        plusDisabled={ended}
-      />
-    </Animated.View>
-  );
-}
 
 export default function ExploreEventsScreen() {
   const navigation = useNavigation<Nav>();
@@ -171,33 +94,9 @@ export default function ExploreEventsScreen() {
 
   // Join-request modal is a single shared instance (not one per card) —
   // this tracks which event (if any) it's currently open for.
-  const joinEvent = useJoinEvent();
-  const leaveEvent = useLeaveEvent();
-  const handleCancelRequest = (event: EventListItem) => {
-    if (!userId) return;
-    Alert.alert("Cancel Request", `Withdraw your request to join "${event.name}"?`, [
-      { text: "Keep Request", style: "cancel" },
-      {
-        text: "Withdraw",
-        style: "destructive",
-        onPress: () =>
-          leaveEvent.mutate(
-            { eventId: event.id, userId },
-            { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not withdraw. Try again.")) }
-          ),
-      },
-    ]);
-  };
-  // "Join" sends the request straight away — no extra sheet.
-  const handleSubmitJoinRequest = (target: EventListItem) => {
-    if (!userId || joinEvent.isPending) return;
-    joinEvent.mutate(
-      { eventId: target.id, userId, location: "" },
-      {
-        onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")),
-      }
-    );
-  };
+  // Join / withdraw-request actions behind each card's buttons (shared with
+  // Home's near-you rows — ListingCards.tsx).
+  const eventActions = useEventCardActions();
 
   // Nearest first (same rule as Home's near-you rows — see sortNearestFirst).
   const nearestEvents = useMemo(
@@ -352,15 +251,15 @@ export default function ExploreEventsScreen() {
             )
           }
           renderItem={({ item, index }) => (
-            <EventCard
+            <EventListingCard
               event={item}
               currentUserId={userId}
               myGender={myGender}
               individualFee={entryFees?.get(item.id)}
               index={index}
               onPress={() => navigation.navigate("EventDetail", { eventId: item.id })}
-              onJoinPress={() => handleSubmitJoinRequest(item)}
-              onCancelRequestPress={() => handleCancelRequest(item)}
+              onJoinPress={() => eventActions.join(item)}
+              onCancelRequestPress={() => eventActions.cancelRequest(item)}
             />
           )}
         />

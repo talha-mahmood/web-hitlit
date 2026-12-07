@@ -2,7 +2,7 @@ import PullToRefresh from "../../components/PullToRefresh";
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactElement } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import BrandMark from "../../components/BrandMark";
-import { View, Text, Pressable, ScrollView, ActivityIndicator, FlatList, Dimensions, Alert } from "react-native";
+import { View, Text, Pressable, ScrollView, FlatList, Dimensions, Alert } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -14,9 +14,9 @@ import type { MainTabParamList } from "../../navigation/MainTabNavigator";
 import { useProfileStore } from "../../store/profileStore";
 import { useSports } from "../../hooks/useSports";
 import { useGames } from "../../hooks/useGames";
-import { useSquads, useTeamChallenges, useConfirmCancelChallengeTo, useJoinSquad } from "../../hooks/useSquads";
-import { useEvents, useJoinEvent } from "../../hooks/useEvents";
-import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { useSquads, useTeamChallenges, useConfirmCancelChallengeTo } from "../../hooks/useSquads";
+import { GameListingCard, SquadListingCard, EventListingCard, useGameCardActions, useSquadCardActions, useEventCardActions } from "../../components/ListingCards";
+import { useEvents } from "../../hooks/useEvents";
 import { useVenues } from "../../hooks/useVenues";
 import { useUnreadNotificationCount } from "../../hooks/useNotifications";
 import { useDeviceLocation } from "../../hooks/useDeviceLocation";
@@ -28,8 +28,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { hasSquadEnded, type SquadListItem } from "../../lib/api/squads";
 import { hasEventEnded, type EventListItem } from "../../lib/api/events";
 import VenueCard from "../../components/VenueCard";
-import { HomeSportTile, BrandPill } from "../../components/HomeWideCards";
-import SlotCard, { gameSlotContent, squadSlotContent, eventSlotContent, DurationText } from "../../components/SlotCard";
+import { HomeSportTile } from "../../components/HomeWideCards";
 import { useEntryFees } from "../../hooks/useEntryFees";
 import Bouncy from "../../components/Bouncy";
 import { NearbyEmptyRow } from "../../components/NearbyCards";
@@ -175,24 +174,10 @@ export default function HomeScreen() {
   const qc = useQueryClient();
   const profile = useProfileStore((s) => s.profile);
   const userId = useAuthStore((s) => s.session?.user.id);
-  // "Join" on a Teams/Clubs/Events near-you card sends the join request
-  // straight away — the same inline join the Teams/Clubs and Events lists use.
-  const joinSquad = useJoinSquad();
-  const joinEvent = useJoinEvent();
-  const handleJoinSquad = (squad: SquadListItem) => {
-    if (!userId || joinSquad.isPending) return;
-    joinSquad.mutate(
-      { squadId: squad.id, userId, skillLevel: null, location: "" },
-      { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")) }
-    );
-  };
-  const handleJoinEvent = (event: EventListItem) => {
-    if (!userId || joinEvent.isPending) return;
-    joinEvent.mutate(
-      { eventId: event.id, userId, location: "" },
-      { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")) }
-    );
-  };
+  // Card buttons work exactly as on the listing pages (ListingCards.tsx).
+  const gameActions = useGameCardActions();
+  const squadActions = useSquadCardActions();
+  const eventActions = useEventCardActions();
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
   const themePreference = useThemeStore((s) => s.preference);
@@ -339,21 +324,37 @@ export default function HomeScreen() {
       navigation.navigate("GameDetail", { gameId: item.id });
     }
   };
-  const renderSquadCard = (item: SquadListItem, km: number | null, extra?: React.ReactNode, topRight?: React.ReactNode) => {
-    const content = squadSlotContent(item, entryFees?.get(item.id));
-    return (
-      <View style={{ width: GAME_CARD_WIDTH }}>
-        <SlotCard
-          {...content}
-          location={[content.location, km !== null ? formatDistanceKm(km) : null].filter(Boolean).join(" · ") || null}
-          footerRight={extra ?? (content.duration ? <DurationText text={content.duration} /> : null)}
-          topRight={topRight}
-          onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
-          onPlus={() => navigation.navigate("SquadDetail", { squadId: item.id })}
-        />
-      </View>
-    );
-  };
+  // Teams / Clubs / Training camps cards — the listing page's card.
+  const renderSquadCard = (item: SquadListItem, challenge?: { onPress: () => void; pending: boolean; onCancel: () => void }) => (
+    <View style={{ width: GAME_CARD_WIDTH }}>
+      <SquadListingCard
+        squad={item}
+        currentUserId={userId}
+        myGender={profile?.gender}
+        individualFee={entryFees?.get(item.id)}
+        onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
+        onJoinPress={() => squadActions.join(item)}
+        onCancelRequestPress={() => squadActions.cancelRequest(item)}
+        onChallengePress={challenge?.onPress}
+        challengePending={challenge?.pending}
+        onCancelChallengePress={challenge?.onCancel}
+      />
+    </View>
+  );
+  // Games / Tournaments cards — the listing page's card.
+  const renderGameCard = (item: GameListItem) => (
+    <View style={{ marginBottom: 12 }}>
+      <GameListingCard
+        game={item}
+        currentUserId={userId}
+        individualFee={entryFees?.get(item.id)}
+        onPress={() => openGame(item, false)}
+        onPlusPress={() => openGame(item, true)}
+        onJoinPress={() => gameActions.join(item)}
+        onTeamJoinPress={() => gameActions.teamJoin(item)}
+      />
+    </View>
+  );
 
   useEffect(() => {
     if (!resumeChallengeAfterTeamCreate) return;
@@ -620,58 +621,24 @@ export default function HomeScreen() {
           emptyIcon="people-outline"
           emptyLabel="No teams near you yet"
           keyExtractor={(s: SquadListItem) => s.id}
-          renderItem={({ item, km }) => {
+          renderItem={({ item }) => {
             // Challenge shows on teams I could challenge (a sport with
-            // challenge formats, not my own team or one I play in).
+            // challenge formats, not my own team or one I play in) — same
+            // rule as the Teams list.
             const canChallenge =
               challengeFormatsForSport(item.sports?.name).length > 0 &&
               item.squad_owner_id !== userId &&
               !managedTeams.some((team) => team.id === item.id) &&
               !item.squad_members.some((member) => member.status === "ACTIVE" && member.user_id === userId);
-            const pending = pendingChallengeReceiverIds.has(item.id);
-            // Join sits beside Challenge on every team card — same states
-            // (Joined / Requested / Full / gender-only) as the Teams list.
-            const joined = item.squad_owner_id === userId || item.squad_members.some((m) => m.user_id === userId && m.status === "ACTIVE");
-            const requested = item.squad_members.some((m) => m.user_id === userId && m.status === "PENDING");
-            const activeCount = item.squad_members.filter((m) => m.status === "ACTIVE").length;
-            const closed = (!!item.max_players && activeCount >= item.max_players) || item.join_requests_blocked;
-            const genderLocked = item.gender !== "mixed" && (!profile?.gender || profile.gender !== item.gender);
-            const joinPill = joined ? (
-              <BrandPill label="Joined" kind="soft" />
-            ) : requested ? (
-              <BrandPill label="Requested" kind="mute" />
-            ) : closed ? (
-              <BrandPill label="Full" kind="mute" />
-            ) : genderLocked ? (
-              <BrandPill label={item.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
-            ) : (
-              <Bouncy onPress={() => handleJoinSquad(item)} scaleTo={0.94}>
-                <BrandPill label="Join" kind={canChallenge ? "outline" : "pri"} />
-              </Bouncy>
-            );
-            const challengePills = canChallenge ? (
-              pending ? (
-                <>
-                  <BrandPill label="Pending" kind="mute" />
-                  <Bouncy onPress={() => confirmCancelChallenge(item.id, item.name)} scaleTo={0.94}>
-                    <BrandPill label="Cancel" kind="line" />
-                  </Bouncy>
-                </>
-              ) : (
-                <Bouncy onPress={() => beginChallenge(item)} scaleTo={0.94}>
-                  <BrandPill label="Challenge" kind="pri" />
-                </Bouncy>
-              )
-            ) : null;
-            // Challenge sits on the left of Join, both in the card's top-right.
             return renderSquadCard(
               item,
-              km,
-              undefined,
-              <View className="flex-row items-center" style={{ gap: 6 }}>
-                {challengePills}
-                {joinPill}
-              </View>
+              canChallenge
+                ? {
+                    onPress: () => beginChallenge(item),
+                    pending: pendingChallengeReceiverIds.has(item.id),
+                    onCancel: () => confirmCancelChallenge(item.id, item.name),
+                  }
+                : undefined
             );
           }}
           onSeeAll={() => navigation.navigate("ExploreTeams", undefined)}
@@ -686,19 +653,7 @@ export default function HomeScreen() {
           emptyIcon="tennisball-outline"
           emptyLabel="No games near you yet"
           keyExtractor={(g: GameListItem) => g.id}
-          renderItem={({ item, km }) => {
-            const content = gameSlotContent(item, entryFees?.get(item.id));
-            return (
-              <SlotCard
-                {...content}
-                style={{ marginBottom: 12 }}
-                location={[content.location, km !== null ? formatDistanceKm(km) : null].filter(Boolean).join(" · ") || null}
-                footerRight={content.duration ? <DurationText text={content.duration} /> : null}
-                onPress={() => openGame(item, false)}
-                onPlus={() => openGame(item, true)}
-              />
-            );
-          }}
+          renderItem={({ item }) => renderGameCard(item)}
           onSeeAll={() => navigation.navigate("GamesList", undefined)}
         />
 
@@ -711,19 +666,7 @@ export default function HomeScreen() {
           emptyIcon="trophy-outline"
           emptyLabel="No tournaments near you yet"
           keyExtractor={(g: GameListItem) => g.id}
-          renderItem={({ item, km }) => {
-            const content = gameSlotContent(item, entryFees?.get(item.id));
-            return (
-              <SlotCard
-                {...content}
-                style={{ marginBottom: 12 }}
-                location={[content.location, km !== null ? formatDistanceKm(km) : null].filter(Boolean).join(" · ") || null}
-                footerRight={content.duration ? <DurationText text={content.duration} /> : null}
-                onPress={() => openGame(item, false)}
-                onPlus={() => openGame(item, true)}
-              />
-            );
-          }}
+          renderItem={({ item }) => renderGameCard(item)}
           onSeeAll={() => navigation.navigate("GamesList", { gameType: "TOURNAMENT" })}
         />
 
@@ -735,7 +678,7 @@ export default function HomeScreen() {
           emptyIcon="people-outline"
           emptyLabel="No clubs near you yet"
           keyExtractor={(s: SquadListItem) => s.id}
-          renderItem={({ item, km }) => renderSquadCard(item, km)}
+          renderItem={({ item }) => renderSquadCard(item)}
           onSeeAll={() => navigation.navigate("ExploreClubs", undefined)}
         />
 
@@ -747,7 +690,7 @@ export default function HomeScreen() {
           emptyIcon="fitness-outline"
           emptyLabel="No training camps near you yet"
           keyExtractor={(s: SquadListItem) => s.id}
-          renderItem={({ item, km }) => renderSquadCard(item, km)}
+          renderItem={({ item }) => renderSquadCard(item)}
           onSeeAll={() => navigation.navigate("ExploreTrainingCamps", undefined)}
         />
 
@@ -759,26 +702,26 @@ export default function HomeScreen() {
           emptyIcon="calendar-outline"
           emptyLabel="No events near you yet"
           keyExtractor={(e: EventListItem) => e.id}
-          renderItem={({ item, km }) => {
-            const content = eventSlotContent(item, entryFees?.get(item.id));
-            return (
-              <View style={{ width: GAME_CARD_WIDTH }}>
-                <SlotCard
-                  {...content}
-                  location={[content.location, km !== null ? formatDistanceKm(km) : null].filter(Boolean).join(" · ") || null}
-                  footerRight={content.duration ? <DurationText text={content.duration} /> : null}
-                  onPress={() => navigation.navigate("EventDetail", { eventId: item.id })}
-                  onPlus={() => navigation.navigate("EventDetail", { eventId: item.id })}
-                />
-              </View>
-            );
-          }}
+          renderItem={({ item }) => (
+            <View style={{ width: GAME_CARD_WIDTH }}>
+              <EventListingCard
+                event={item}
+                currentUserId={userId}
+                myGender={profile?.gender}
+                individualFee={entryFees?.get(item.id)}
+                onPress={() => navigation.navigate("EventDetail", { eventId: item.id })}
+                onJoinPress={() => eventActions.join(item)}
+                onCancelRequestPress={() => eventActions.cancelRequest(item)}
+              />
+            </View>
+          )}
           onSeeAll={() => navigation.navigate("ExploreEvents", undefined)}
         />
       </View>
       </ScrollView>
       {/* Keeps the status bar readable once the banner scrolls away. */}
       <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top, backgroundColor: colors.header, zIndex: 10 }} />
+      {gameActions.modal}
       <TeamManagerRequiredModal
         visible={managerRequiredVisible}
         onClose={() => { setManagerRequiredVisible(false); setChallengeOpponent(null); }}

@@ -1,47 +1,34 @@
-import { teamFills } from "../../lib/gameCardSummary";
-import SlotCard, { gameSlotContent, DurationText } from "../../components/SlotCard";
+import { GameListingCard, useGameCardActions } from "../../components/ListingCards";
 import { useEntryFees } from "../../hooks/useEntryFees";
 import { useGlobalSportFilter } from "../../store/sportFilterStore";
 import PullToRefresh from "../../components/PullToRefresh";
-import { View, Text, FlatList, Pressable, ActivityIndicator, Alert, ScrollView } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { View, Text, FlatList, Pressable, ScrollView } from "react-native";
 import BrandHeader from "../../components/BrandHeader";
-import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle, listSearchStyle } from "../../components/BrandHeaderParts";
-import Image from "../../components/images/OptimizedImage";
+import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, listSearchStyle } from "../../components/BrandHeaderParts";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
-import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useIsFocused, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useState, useEffect, useMemo, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useGames, useJoinGame } from "../../hooks/useGames";
+import { Ionicons } from "@expo/vector-icons";
+import { useGames } from "../../hooks/useGames";
 import { hasGameEnded, isGameLive, isGameCompleted, toPlaceholderGameDetail } from "../../lib/api/games";
-import { useRequestToJoinTeam } from "../../hooks/useTournamentTeams";
 import { useSports } from "../../hooks/useSports";
 import FieldInput from "../../components/FieldInput";
 import SelectSportModal from "../../components/SelectSportModal";
 import SelectDistanceModal from "../../components/SelectDistanceModal";
 import SelectLocationModal from "../../components/SelectLocationModal";
-import { SPORT_ICON_BADGE_SIZE } from "../../components/SportsBySportSection";
-import SelectJoinTeamModal, { type JoinableTeam } from "../../components/SelectJoinTeamModal";
 import Bouncy from "../../components/Bouncy";
-import { BrandGameTile } from "../../components/BrandSportVisual";
-import { BrandPill, CardCountText } from "../../components/HomeWideCards";
-import { colors, cardShadow, primaryButtonShadow, LIST_CARD_MIN_HEIGHT } from "../../constants/theme";
+import { colors } from "../../constants/theme";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import type { GameListItem } from "../../lib/api/games";
 import type { Database } from "../../types/database.types";
 import { useAuthStore } from "../../store/authStore";
-import { GAME_SKILL_COLORS, timeBadgeColor } from "../../lib/badgeColors";
-import { getSportCardThumb } from "../../lib/sportImages";
-import { getSportIcon } from "../../lib/sportIcons";
 import { matchesLocationQuery } from "../../lib/locationFilter";
 import BookingsDateRangeModal, { type DateSelection } from "../../components/BookingsDateRangeModal";
 import { useDeviceLocation } from "../../hooks/useDeviceLocation";
 import { distanceKm, sortNearestFirst } from "../../lib/distance";
-import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import GradientFill from "../../components/GradientFill";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import CreateTournamentModal from "./CreateTournamentModal";
@@ -86,151 +73,9 @@ function FilterPillFill({
   );
 }
 
-function formatTimeRange(startTime: string, endTime: string): string {
-  const fmt = (t: string) =>
-    new Date(`2000-01-01T${t}`).toLocaleTimeString("en-PK", {
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-    });
-  return `${fmt(startTime)} - ${fmt(endTime)}`;
-}
-
-// Same "Today"/"Tomorrow"/date idea as badgeColors' dayLabel, but without
-// the weekday — the card is tight on space, so just the date is enough
-// here (the detail screen still shows the full day name).
-function cardDayLabel(dateStr: string): string {
-  const today = new Date();
-  const tomorrow = new Date(today);
-  tomorrow.setDate(today.getDate() + 1);
-
-  const [y, m, d] = dateStr.split("-").map(Number);
-  const date = new Date(y, m - 1, d);
-
-  const isSameDay = (a: Date, b: Date) =>
-    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-
-  if (isSameDay(date, today)) return "Today";
-  if (isSameDay(date, tomorrow)) return "Tomorrow";
-  return date.toLocaleDateString("en-PK", { month: "short", day: "numeric" });
-}
-
-// A multi-day tournament shows a date range instead of a single day + time.
-function formatDateRange(gameDate: string, endDate: string): string {
-  const [sy, sm, sd] = gameDate.split("-").map(Number);
-  const [ey, em, ed] = endDate.split("-").map(Number);
-  const start = new Date(sy, sm - 1, sd);
-  const end = new Date(ey, em - 1, ed);
-  const fmt = (d: Date, withYear: boolean) =>
-    d.toLocaleDateString("en-PK", { month: "short", day: "numeric", year: withYear ? "numeric" : undefined });
-  const sameYear = sy === ey;
-  return `${fmt(start, !sameYear)} - ${fmt(end, true)}`;
-}
-
 // Short label for the "Time" pill, e.g. "Sep 21".
 function formatShortDate(dateStr: string): string {
   return new Date(`${dateStr}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
-
-function GameCard({
-  game,
-  onPress,
-  onPlusPress,
-  individualFee,
-  onJoinPress,
-  onTeamJoinPress,
-  currentUserId,
-  index,
-}: {
-  game: GameListItem;
-  onPress: () => void;
-  // "+ Open" spot — the details page on its Join tab.
-  onPlusPress: () => void;
-  individualFee?: number | null;
-  // Regular games only — opens the join-request modal right from the card.
-  onJoinPress: () => void;
-  // Team-based games/tournaments — opens the "pick a team" sheet instead.
-  onTeamJoinPress: () => void;
-  currentUserId?: string;
-  index: number;
-}) {
-  const isTournament = game.game_type === "TOURNAMENT";
-  // True for real tournaments and for regular games created with the newer
-  // team-based join flow (2 teams by default) — false only for old-style
-  // regular games that still use the flat game_players join list.
-  const isTeamBased = game.number_of_teams != null;
-  const joined = game.game_players.filter((p) => p.status === "JOINED");
-  const hasJoinedTeam =
-    isTeamBased &&
-    !!currentUserId &&
-    game.tournament_teams.some(
-      (t) => t.status !== "REJECTED" && t.tournament_team_members.some((m) => m.user_id === currentUserId && m.status === "JOINED")
-    );
-  const hasJoined = isTeamBased ? hasJoinedTeam : game.game_players.some((p) => p.user_id === currentUserId && p.status === "JOINED");
-  const hasRequested = !isTeamBased && game.game_players.some((p) => p.user_id === currentUserId && p.status === "PENDING");
-  // Only teams the host has actually approved count toward the roster — a
-  // team that's still forming or awaiting approval hasn't secured a slot
-  // yet, so it shouldn't move the "X/Y teams" count.
-  const approvedTeams = game.tournament_teams.filter((t) => t.status === "APPROVED");
-  const requiredTeams = game.number_of_teams ?? 0;
-  const spotsLeft = game.max_players - joined.length;
-  const teamsLeft = requiredTeams - approvedTeams.length;
-  const isFull = game.status === "FULL" || (isTeamBased ? teamsLeft <= 0 : spotsLeft <= 0);
-  const isCompleted = isGameCompleted(game);
-  const isMyGame = game.creator_id === currentUserId || (!!currentUserId && (game.co_host_ids ?? []).includes(currentUserId));
-  const skill = game.skill_level;
-  const skillColor = skill ? GAME_SKILL_COLORS[skill] : null;
-  const skillLabel =
-    skill === "BEGINNER" ? "Beginner" :
-    skill === "INTERMEDIATE" ? "Intermediate" :
-    skill === "ADVANCED" ? "Advanced" :
-    skill === "PRO" ? "Pro" : null;
-
-  const badgeLabel =
-    isTournament && game.end_date && game.end_date !== game.game_date
-      ? formatDateRange(game.game_date, game.end_date)
-      : `${cardDayLabel(game.game_date)} · ${formatTimeRange(game.start_time, game.end_time)}`;
-  // Varies by time of day for every card, tournament or not — a single
-  // flat tournament color read as monotone next to the games' own variety.
-  const badgeColor = timeBadgeColor(game.start_time);
-
-  const sportName = game.sports?.name ?? "";
-  const sportPhoto = getSportCardThumb(sportName);
-  const sportGlyph = getSportIcon(sportName);
-  // The title/location/people rows keep clear of the sport picture on the right.
-  const rightGutter = { paddingRight: 92 };
-
-  const content = gameSlotContent(game, individualFee);
-  const actionPill = isMyGame ? (
-    <BrandPill label={isTournament ? "My Tournament" : "My Game"} kind="soft" />
-  ) : isCompleted ? (
-    <BrandPill label="Completed" kind="line" />
-  ) : isFull && !hasJoined ? (
-    <BrandPill label="Full" kind="mute" />
-  ) : (
-    <Bouncy onPress={isTeamBased ? (hasJoined ? onPress : onTeamJoinPress) : onJoinPress} scaleTo={0.94}>
-      {hasJoined ? (
-        <BrandPill label="Joined" kind="soft" />
-      ) : hasRequested ? (
-        <BrandPill label="Requested" kind="line" />
-      ) : (
-        <BrandPill label="Join" kind="pri" />
-      )}
-    </Bouncy>
-  );
-
-  return (
-    <Animated.View entering={FadeInDown.duration(400).delay(Math.min(index, 8) * 60)}>
-      <SlotCard
-        {...content}
-        topRight={actionPill}
-        footerRight={content.duration ? <DurationText text={content.duration} /> : null}
-        onPress={onPress}
-        onPlus={onPlusPress}
-        plusDisabled={isCompleted}
-      />
-    </Animated.View>
-  );
 }
 
 export default function GamesListScreen() {
@@ -364,54 +209,10 @@ export default function GamesListScreen() {
         })
       : latestFirst;
 
-  // Join-request modal is a single shared instance (not one per card) —
-  // this tracks which regular game (if any) it's currently open for.
-  const joinGame = useJoinGame();
-  // Same shared-instance pattern for team-based games/tournaments — picking
-  // a team here joins it directly (see requestToJoinTeam's rejoin-safe
-  // upsert), no host approval step needed.
-  const [teamJoinTargetGame, setTeamJoinTargetGame] = useState<GameListItem | null>(null);
+  // Join / pick-a-team actions behind each card's Join button (shared with
+  // Home's near-you rows — ListingCards.tsx).
+  const gameActions = useGameCardActions();
   const qc = useQueryClient();
-  const requestToJoinTeam = useRequestToJoinTeam(teamJoinTargetGame?.id ?? "");
-  const joinableTeams: JoinableTeam[] = teamJoinTargetGame
-    ? teamJoinTargetGame.tournament_teams
-        .filter((t) => t.status !== "REJECTED")
-        .filter((t) => {
-          const joinedCount = t.tournament_team_members.filter((m) => m.status === "JOINED").length;
-          const requiredSize = teamJoinTargetGame.players_per_team ?? 0;
-          return requiredSize <= 0 || joinedCount < requiredSize;
-        })
-        .map((t) => ({
-          id: t.id,
-          name: t.name,
-          joinedCount: t.tournament_team_members.filter((m) => m.status === "JOINED").length,
-          requiredSize: teamJoinTargetGame.players_per_team ?? 0,
-        }))
-    : [];
-  const handleSelectJoinTeam = (teamId: string) => {
-    if (!userId || !teamJoinTargetGame) return;
-    requestToJoinTeam.mutate(
-      { teamId, userId },
-      {
-        onSuccess: () => {
-          setTeamJoinTargetGame(null);
-          qc.invalidateQueries({ queryKey: ["games"] });
-        },
-        onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not join this team.")),
-      }
-    );
-  };
-  // "Join" sends the request straight away — no extra sheet.
-  const handleSubmitJoinRequest = (target: GameListItem) => {
-    if (!userId || joinGame.isPending) return;
-    joinGame.mutate(
-      { gameId: target.id, userId, skillLevel: null, location: "" },
-      {
-        onError: (err) =>
-          Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")),
-      }
-    );
-  };
 
   // Nearest first (same rule as Home's near-you rows — see sortNearestFirst).
   const nearestGames = useMemo(
@@ -651,7 +452,7 @@ export default function GamesListScreen() {
             )
           }
           renderItem={({ item, index }) => (
-            <GameCard
+            <GameListingCard
               game={item}
               currentUserId={userId}
               index={index}
@@ -683,8 +484,8 @@ export default function GamesListScreen() {
                   navigation.navigate("GameDetail", { gameId: item.id });
                 }
               }}
-              onJoinPress={() => handleSubmitJoinRequest(item)}
-              onTeamJoinPress={() => setTeamJoinTargetGame(item)}
+              onJoinPress={() => gameActions.join(item)}
+              onTeamJoinPress={() => gameActions.teamJoin(item)}
             />
           )}
         />
@@ -700,14 +501,7 @@ export default function GamesListScreen() {
         onClose={() => setCreateGameModalVisible(false)}
       />
 
-
-      <SelectJoinTeamModal
-        visible={!!teamJoinTargetGame}
-        onClose={() => setTeamJoinTargetGame(null)}
-        teams={joinableTeams}
-        submitting={requestToJoinTeam.isPending}
-        onSelect={handleSelectJoinTeam}
-      />
+      {gameActions.modal}
     </View>
   );
 }
