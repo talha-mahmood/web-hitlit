@@ -16,6 +16,7 @@ import { useSports } from "../../hooks/useSports";
 import { useGames } from "../../hooks/useGames";
 import { useSquads, useTeamChallenges, useConfirmCancelChallengeTo } from "../../hooks/useSquads";
 import { SLOT_CARD_HEIGHT } from "../../components/SlotCard";
+import { filterGamesLocally, filterSquadsLocally, filterVenuesLocally } from "../../lib/listCache";
 import ScrollArrow from "../../components/ScrollArrow";
 import { GameListingCard, useGameCardActions, useSquadCardActions, useEventCardActions } from "../../components/ListingCards";
 import { useEvents } from "../../hooks/useEvents";
@@ -264,18 +265,28 @@ export default function HomeScreen() {
   const leftHomeForTeamCreation = useRef(false);
 
   const { data: sports } = useSports();
-  const { data: venues, isLoading: venuesLoading, refetch: refetchVenues, isRefetching: venuesRefetching } = useVenues({
-    sportId: selectedSportId ?? undefined,
-  });
+  // Home loads the full all-sports lists once and applies the sport filter
+  // on the device, so tapping a sport tile updates every section instantly
+  // (no network round trip). The "See all" pages reuse these same lists for
+  // an instant first paint (lib/listCache.ts).
+  const { data: allVenues, isLoading: venuesLoading, refetch: refetchVenues, isRefetching: venuesRefetching } = useVenues({});
+  const venues = useMemo(
+    () => (allVenues ? filterVenuesLocally(allVenues, selectedSportId ?? undefined) : undefined),
+    [allVenues, selectedSportId]
+  );
   const { data: unreadCount } = useUnreadNotificationCount(userId);
 
   const { coords } = useDeviceLocation();
-  const { data: games, isLoading: gamesLoading, refetch: refetchGames, isRefetching: gamesRefetching } = useGames({
-    sportId: selectedSportId ?? undefined,
-  });
-  const { data: squads, isLoading: squadsLoading, refetch: refetchSquads, isRefetching: squadsRefetching } = useSquads({
-    sportId: selectedSportId ?? undefined,
-  });
+  const { data: allGames, isLoading: gamesLoading, refetch: refetchGames, isRefetching: gamesRefetching } = useGames({});
+  const games = useMemo(
+    () => (allGames ? filterGamesLocally(allGames, { sportId: selectedSportId ?? undefined }) : undefined),
+    [allGames, selectedSportId]
+  );
+  const { data: allSquads, isLoading: squadsLoading, refetch: refetchSquads, isRefetching: squadsRefetching } = useSquads({});
+  const squads = useMemo(
+    () => (allSquads ? filterSquadsLocally(allSquads, { sportId: selectedSportId ?? undefined }) : undefined),
+    [allSquads, selectedSportId]
+  );
   const { data: ownedSquads = [], refetch: refetchOwnedSquads } = useMyOwnedSquads(userId);
   const managedTeams = useMemo(
     () => ownedSquads.filter((squad) => squad.group_type === "team" && challengeFormatsForSport(squad.sports?.name).length > 0),

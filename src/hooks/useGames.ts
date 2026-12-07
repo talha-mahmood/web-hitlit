@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   fetchGames,
   fetchGameDetail,
@@ -18,6 +18,7 @@ import {
   markGameVenueContacted,
 } from "../lib/api/games";
 import { useAuthStore } from "../store/authStore";
+import { gamesPlaceholder } from "../lib/listCache";
 import { supabase } from "../lib/supabase";
 import { uniqueChannelName } from "../lib/realtimeChannel";
 import type { Database } from "../types/database.types";
@@ -37,7 +38,9 @@ export function useGames(
     // Every filter combo is its own query key with no data of its own yet —
     // without this, changing a filter would flash the list behind a loading
     // state instead of just quietly swapping it once the new results land.
-    placeholderData: keepPreviousData,
+    // Shown straight away from Home's all-sports list filtered on the device
+    // (lib/listCache.ts); otherwise the last list is kept.
+    placeholderData: (prev) => gamesPlaceholder(qc, filters) ?? prev,
   });
 
   // A game being created, cancelled, or expiring off the list (cron

@@ -134,7 +134,18 @@ function formatDateDisplay(iso: string): string {
   return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-export default function CreateGameModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+// `openedOver`: "list" (default) — opened from the Games/Tournaments list,
+// which the new game's page replaces; "home" — opened straight from Home's
+// Create (+) button, so the new game's page is pushed on top of Home.
+export default function CreateGameModal({
+  visible,
+  onClose,
+  openedOver = "list",
+}: {
+  visible: boolean;
+  onClose: () => void;
+  openedOver?: "list" | "home";
+}) {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
@@ -285,7 +296,8 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
 
       await savePaymentDetailsAfterCreate("game", game.id, paymentDetails, "game");
 
-      navigation.replace("TournamentMatches", { gameId: game.id });
+      if (openedOver === "home") navigation.navigate("TournamentMatches", { gameId: game.id });
+      else navigation.replace("TournamentMatches", { gameId: game.id });
       navigatedAway = true;
       onClose();
 

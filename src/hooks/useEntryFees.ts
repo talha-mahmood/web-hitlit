@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { supabase } from "../lib/supabase";
 
 // Individual entry fees (Payment details → "Individual Entry Fee") for a
@@ -10,6 +10,9 @@ export function useEntryFees(ids: string[]) {
     queryKey: ["entryFees", sorted],
     enabled: sorted.length > 0,
     staleTime: 60_000,
+    // A filter change asks for a new set of ids — keep showing the fees
+    // already known (usually a superset) instead of blanking them meanwhile.
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const map = new Map<string, number>();
       // Chunked to keep the request URL short.
