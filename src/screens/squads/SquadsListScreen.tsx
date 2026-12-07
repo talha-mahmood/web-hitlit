@@ -154,8 +154,18 @@ function SquadCard({
     <Animated.View entering={FadeInDown.duration(400).delay(Math.min(index, 8) * 60)}>
       <SlotCard
         {...content}
-        topRight={joinPills}
-        footerRight={challengePills ?? (content.duration ? <DurationText text={content.duration} /> : null)}
+        // Challenge sits on the left of Join, both in the card's top-right.
+        topRight={
+          challengePills ? (
+            <View className="flex-row items-center" style={{ gap: 6 }}>
+              {challengePills}
+              {joinPills}
+            </View>
+          ) : (
+            joinPills
+          )
+        }
+        footerRight={content.duration ? <DurationText text={content.duration} /> : null}
         onPress={onPress}
         // Squads have no separate Join tab — "+ Open" opens the details page.
         onPlus={onPress}

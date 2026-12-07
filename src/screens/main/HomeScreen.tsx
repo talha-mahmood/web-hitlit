@@ -125,8 +125,8 @@ function NearbySection<T>({
   previewCount?: number;
 }) {
   return (
-    <View style={{ marginBottom: 26 }}>
-      <View className="flex-row items-center justify-between" style={{ marginBottom: 12 }}>
+    <View style={{ marginBottom: 16 }}>
+      <View className="flex-row items-center justify-between" style={{ marginBottom: 10 }}>
         <View className="flex-row items-center flex-1" style={{ gap: 7 }}>
           <Ionicons name={titleIcon} size={17} color={colors.primaryDark} />
           <Text className="text-ink font-black" style={{ fontSize: 18.5 }} numberOfLines={1}>{title}</Text>
@@ -560,14 +560,15 @@ export default function HomeScreen() {
         contentContainerStyle={{ paddingBottom: 92 }}
         refreshControl={<PullToRefresh refreshing={isRefreshing} onRefresh={handleRefresh} />}
       >
-      <View className="px-3.5" style={{ paddingTop: 14 }}>
+      <View className="px-3.5" style={{ paddingTop: 10 }}>
         {/* Advertisement card — part of the scrolling content, right under
-            the header. */}
-        <View style={{ marginBottom: 22 }}>
-          <PromoCarousel slides={promoSlides} dotsOnLight />
+            the header. A slim banner, so the Teams near you cards fit on the
+            first screen without scrolling. */}
+        <View style={{ marginBottom: 14 }}>
+          <PromoCarousel slides={promoSlides} height={82} dotsOnLight />
         </View>
 
-        <View className="flex-row items-center" style={{ gap: 7, marginBottom: 12 }}>
+        <View className="flex-row items-center" style={{ gap: 7, marginBottom: 10 }}>
           <Ionicons name="filter" size={17} color={colors.primaryDark} />
           <Text className="text-ink font-black" style={{ fontSize: 18.5 }}>Pick a Sport</Text>
         </View>
@@ -576,7 +577,7 @@ export default function HomeScreen() {
           keyExtractor={(s) => s.id}
           horizontal
           showsHorizontalScrollIndicator={false}
-          style={{ marginRight: -14, marginBottom: 26 }}
+          style={{ marginRight: -14, marginBottom: 16 }}
           contentContainerStyle={{ gap: 8, paddingRight: 14, paddingBottom: 4 }}
           renderItem={({ item }) => (
             <HomeSportTile
@@ -648,24 +649,29 @@ export default function HomeScreen() {
                 <BrandPill label="Join" kind={canChallenge ? "outline" : "pri"} />
               </Bouncy>
             );
+            const challengePills = canChallenge ? (
+              pending ? (
+                <>
+                  <BrandPill label="Pending" kind="mute" />
+                  <Bouncy onPress={() => confirmCancelChallenge(item.id, item.name)} scaleTo={0.94}>
+                    <BrandPill label="Cancel" kind="line" />
+                  </Bouncy>
+                </>
+              ) : (
+                <Bouncy onPress={() => beginChallenge(item)} scaleTo={0.94}>
+                  <BrandPill label="Challenge" kind="pri" />
+                </Bouncy>
+              )
+            ) : null;
+            // Challenge sits on the left of Join, both in the card's top-right.
             return renderSquadCard(
               item,
               km,
-              canChallenge ? (
-                pending ? (
-                  <View className="flex-row items-center" style={{ gap: 6 }}>
-                    <BrandPill label="Pending" kind="mute" />
-                    <Bouncy onPress={() => confirmCancelChallenge(item.id, item.name)} scaleTo={0.94}>
-                      <BrandPill label="Cancel" kind="line" />
-                    </Bouncy>
-                  </View>
-                ) : (
-                  <Bouncy onPress={() => beginChallenge(item)} scaleTo={0.94}>
-                    <BrandPill label="Challenge" kind="pri" />
-                  </Bouncy>
-                )
-              ) : undefined,
-              joinPill
+              undefined,
+              <View className="flex-row items-center" style={{ gap: 6 }}>
+                {challengePills}
+                {joinPill}
+              </View>
             );
           }}
           onSeeAll={() => navigation.navigate("ExploreTeams", undefined)}
