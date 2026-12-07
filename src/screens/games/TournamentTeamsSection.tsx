@@ -338,6 +338,7 @@ function TeamCard({
                 page when this team was claimed by one (team.squad, set by
                 "Add Team"/squad_fill_tournament_team), showing that squad's
                 own name/sport/icon exactly as its own listing card does. */}
+            <View>
             {team.squad ? (
               <Pressable onPress={() => navigation.navigate("SquadDetail", { squadId: team.squad!.id })} hitSlop={6}>
                 <GeneratedEntityVisual
@@ -352,7 +353,9 @@ function TeamCard({
             ) : (
               <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={40} />
             )}
-            <PaymentStar status={teamPaymentStatus} size={13} style={{ right: undefined, left: 10, top: 10 }} />
+            {/* Top-right corner of the team icon. */}
+            <PaymentStar status={teamPaymentStatus} size={13} style={{ top: -6, right: -6 }} />
+            </View>
             <View className="flex-1">
               <View className="flex-row items-center" style={{ gap: 6 }}>
                 <Text className="text-jazba-white font-bold text-base flex-shrink" numberOfLines={1}>{team.name}</Text>

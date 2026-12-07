@@ -32,6 +32,7 @@ import { SunsetBackdrop } from "../../components/GradientFill";
 import BrandHeader from "../../components/BrandHeader";
 import PaymentSection from "../../components/PaymentSection";
 import PaymentStar from "../../components/PaymentStar";
+import LifecycleStatusPill from "../../components/LifecycleStatusPill";
 import RenameTeamModal from "../../components/RenameTeamModal";
 import { usePaymentStatusMap } from "../../hooks/usePaymentReceipts";
 import { useUpdateTeamName } from "../../hooks/useTournamentTeams";
@@ -575,27 +576,7 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
               </Pressable>
             )}
             <View className="flex-row flex-wrap mt-2" style={{ gap: 8 }}>
-              {(() => {
-                const lc = gameLifecycle(game);
-                const meta =
-                  lc === "live"
-                    ? { label: "Live", bg: "#E11D48" }
-                    : lc === "completed"
-                      ? { label: "Completed", bg: "#15803D" }
-                      : lc === "cancelled"
-                        ? { label: "Cancelled", bg: colors.muted }
-                        : { label: "Upcoming", bg: "#2F5BFF" };
-                return (
-                  <View
-                    className="flex-row items-center"
-                    accessibilityLabel={`Status: ${meta.label}`}
-                    style={{ backgroundColor: meta.bg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, gap: 5 }}
-                  >
-                    {lc === "live" ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: "#FFFFFF" }} /> : null}
-                    <Text className="font-bold" style={{ color: "white", fontSize: 11 }}>{meta.label}</Text>
-                  </View>
-                );
-              })()}
+              <LifecycleStatusPill status={gameLifecycle(game)} />
               {(!!game.skill_level || isHost) && (
                 <Pressable disabled={!isHost} onPress={() => setLevelPickerVisible(true)} style={{ backgroundColor: skillPillColor, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
                   <Text className="font-bold" style={{ color: "white", fontSize: 11 }}>{skillLabel}</Text>

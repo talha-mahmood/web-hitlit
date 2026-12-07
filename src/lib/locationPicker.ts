@@ -68,6 +68,35 @@ export async function detectCurrentCoordinates(): Promise<{
   };
 }
 
+// "Area, city" of where the device is right now, for a join request — so the
+// host sees where it was sent from. Never throws and never holds the request
+// up for long: no permission / no fix / slow GPS → null after a few seconds
+// and the request is sent without a location.
+export async function currentLocationLabelForRequest(timeoutMs = 6000): Promise<string | null> {
+  const detect = (async () => {
+    try {
+      const current = await Location.getForegroundPermissionsAsync();
+      let status = current.status;
+      if (status !== "granted" && current.canAskAgain) {
+        status = (await Location.requestForegroundPermissionsAsync()).status;
+      }
+      if (status !== "granted") return null;
+      const position =
+        (await Location.getLastKnownPositionAsync({ maxAge: 10 * 60 * 1000 })) ??
+        (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+      const [address] = await Location.reverseGeocodeAsync({
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+      });
+      return address ? formatAddress(address) : null;
+    } catch {
+      return null;
+    }
+  })();
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs));
+  return Promise.race([detect, timeout]);
+}
+
 // Reverse-geocodes an arbitrary point (not necessarily the device's own
 // location) — used by the OpenStreetMap manual-location picker once the
 // host taps/drags a pin, to turn their pick into a readable label without

@@ -8,6 +8,8 @@ import { buildEventShareUrl, shareWithLink } from "../../lib/shareLinks";
 import PullToRefresh from "../../components/PullToRefresh";
 import PaymentSection from "../../components/PaymentSection";
 import PaymentStar from "../../components/PaymentStar";
+import { usePlayerRatingLabel } from "../../hooks/usePlayerRating";
+import LifecycleStatusPill, { scheduleLifecycle } from "../../components/LifecycleStatusPill";
 import { usePaymentStatusMap } from "../../hooks/usePaymentReceipts";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
@@ -168,8 +170,9 @@ function MemberAvatar({
 }
 
 // An event join request shows the requester's location so the host can
-// judge fit before approving — mirrors SquadPendingRequestRow minus skill.
+// judge fit before approving — mirrors SquadPendingRequestRow (rating + location).
 function EventPendingRequestRow({
+  userId,
   name,
   avatar,
   location,
@@ -178,6 +181,7 @@ function EventPendingRequestRow({
   onPressAvatar,
   disabled,
 }: {
+  userId: string;
   name: string | null;
   avatar: string | null;
   location: string | null;
@@ -186,6 +190,7 @@ function EventPendingRequestRow({
   onPressAvatar?: () => void;
   disabled: boolean;
 }) {
+  const rating = usePlayerRatingLabel(userId);
   const initials = (name ?? "?").charAt(0).toUpperCase();
   return (
     <View className="py-3 border-b border-border">
@@ -204,7 +209,7 @@ function EventPendingRequestRow({
             {name ?? "Player"}
           </Text>
           <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>
-            {location ?? "Location not set"}
+            {`★ ${rating ?? "–"} rating`}{location ? ` · ${location}` : ""}
           </Text>
         </View>
         <Pressable onPress={onReject} disabled={disabled} className="border border-border rounded-[10px] px-3 py-1.5">
@@ -471,6 +476,14 @@ function EventHomeTab({ eventId }: { eventId: string }) {
       )}
 
       <View className="px-3.5" style={{ paddingTop: 20 }}>
+        {(() => {
+          const lc = scheduleLifecycle(event.event_date, event.start_time, event.end_date, event.end_time);
+          return lc ? (
+            <View className="flex-row" style={{ marginBottom: 10 }}>
+              <LifecycleStatusPill status={lc} />
+            </View>
+          ) : null;
+        })()}
         <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, overflow: "hidden" }}>
           <InfoRowB
             first
@@ -858,6 +871,7 @@ function EventManageTab({ eventId }: { eventId: string }) {
           {pendingRequests.map((m) => (
             <EventPendingRequestRow
               key={m.id}
+              userId={m.user_id}
               name={m.profiles?.full_name ?? null}
               avatar={m.profiles?.avatar ?? null}
               location={m.location ?? m.profiles?.city ?? null}

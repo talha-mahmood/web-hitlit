@@ -15,9 +15,9 @@ import { useProfileStore } from "../../store/profileStore";
 import { useSports } from "../../hooks/useSports";
 import { useGames } from "../../hooks/useGames";
 import { useSquads, useTeamChallenges, useConfirmCancelChallengeTo } from "../../hooks/useSquads";
-import { SLOT_CARD_HEIGHT, SLOT_CARD_COMPACT_HEIGHT } from "../../components/SlotCard";
+import { SLOT_CARD_HEIGHT } from "../../components/SlotCard";
 import ScrollArrow from "../../components/ScrollArrow";
-import { GameListingCard, SquadListingCard, EventListingCard, useGameCardActions, useSquadCardActions, useEventCardActions } from "../../components/ListingCards";
+import { GameListingCard, useGameCardActions, useSquadCardActions, useEventCardActions } from "../../components/ListingCards";
 import { useEvents } from "../../hooks/useEvents";
 import { useVenues } from "../../hooks/useVenues";
 import { useUnreadNotificationCount } from "../../hooks/useNotifications";
@@ -30,7 +30,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { hasSquadEnded, type SquadListItem } from "../../lib/api/squads";
 import { hasEventEnded, type EventListItem } from "../../lib/api/events";
 import VenueCard from "../../components/VenueCard";
-import { HomeSportTile } from "../../components/HomeWideCards";
+import { HomeSportTile, HomeSquadCard, HomeTeamNearbyCard, HomeEventCard } from "../../components/HomeWideCards";
 import { useEntryFees } from "../../hooks/useEntryFees";
 import Bouncy from "../../components/Bouncy";
 import { NearbyEmptyRow } from "../../components/NearbyCards";
@@ -52,15 +52,16 @@ import CreateFab from "../../components/CreateFab";
 import { SquadIcon, FindPlayersIcon, ChallengeIcon, TrophyIcon, TurfIcon, WhistleIcon, EventsIcon } from "../../components/CommunityIcons";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-// Every near-you row except Games / Tournaments shows two cards at a time:
-// half the content width (screen minus Home's 14px side padding each side,
-// minus the 10px gap between the two cards).
+// Venues near you shows two cards at a time: half the content width (screen
+// minus Home's 14px side padding each side, minus the 10px gap).
 const HALF_CARD_WIDTH = Math.floor((SCREEN_WIDTH - 28 - 10) / 2);
 const VENUE_CARD_WIDTH = HALF_CARD_WIDTH;
+// Clubs / Training camps / Events near you cards (same as commit d9993c3).
 const SQUAD_CARD_WIDTH = Math.min(176, Math.round((SCREEN_WIDTH - 14 - 10) * 0.44)) + 4;
-// Teams / Clubs / Training camps / Events near you cards are exactly as wide
-// as the Games near you cards (full content width: screen minus Home's 14px
-// side padding each side).
+// "Teams near you" uses the wider crest + Challenge/Join card.
+const TEAM_CARD_WIDTH = Math.min(320, Math.round(SCREEN_WIDTH * 0.74));
+// Games / Tournaments near you cards: full content width (screen minus
+// Home's 14px side padding each side).
 const GAME_CARD_WIDTH = SCREEN_WIDTH - 28;
 const SPORT_TILE_WIDTH = 56;
 // Fixed hero header: just the top bar (the promo card scrolls below it).
@@ -386,21 +387,15 @@ export default function HomeScreen() {
       navigation.navigate("GameDetail", { gameId: item.id });
     }
   };
-  // Teams / Clubs / Training camps cards — the listing page's card.
-  const renderSquadCard = (item: SquadListItem, challenge?: { onPress: () => void; pending: boolean; onCancel: () => void }) => (
-    <View style={{ width: HALF_CARD_WIDTH }}>
-      <SquadListingCard
-        compact
+  // Clubs / Training camps cards — the Home squad card.
+  const renderSquadCard = (item: SquadListItem) => (
+    <View style={{ width: SQUAD_CARD_WIDTH }}>
+      <HomeSquadCard
         squad={item}
         currentUserId={userId}
         myGender={profile?.gender}
-        individualFee={entryFees?.get(item.id)}
+        onJoin={() => squadActions.join(item)}
         onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
-        onJoinPress={() => squadActions.join(item)}
-        onCancelRequestPress={() => squadActions.cancelRequest(item)}
-        onChallengePress={challenge?.onPress}
-        challengePending={challenge?.pending}
-        onCancelChallengePress={challenge?.onCancel}
       />
     </View>
   );
@@ -652,7 +647,6 @@ export default function HomeScreen() {
 
         <NearbySection
           title="Teams near you"
-          emptyHeight={SLOT_CARD_COMPACT_HEIGHT}
           emptyArt={(sz) => <ChallengeIcon size={sz} c="#FF8A2A" k="#14141F" />}
           titleIcon="people"
           data={nearbyTeams}
@@ -660,7 +654,7 @@ export default function HomeScreen() {
           emptyIcon="people-outline"
           emptyLabel="No teams near you yet"
           keyExtractor={(s: SquadListItem) => s.id}
-          renderItem={({ item }) => {
+          renderItem={({ item, km }) => {
             // Challenge shows on teams I could challenge (a sport with
             // challenge formats, not my own team or one I play in) — same
             // rule as the Teams list.
@@ -669,15 +663,20 @@ export default function HomeScreen() {
               item.squad_owner_id !== userId &&
               !managedTeams.some((team) => team.id === item.id) &&
               !item.squad_members.some((member) => member.status === "ACTIVE" && member.user_id === userId);
-            return renderSquadCard(
-              item,
-              canChallenge
-                ? {
-                    onPress: () => beginChallenge(item),
-                    pending: pendingChallengeReceiverIds.has(item.id),
-                    onCancel: () => confirmCancelChallenge(item.id, item.name),
-                  }
-                : undefined
+            return (
+              <View style={{ width: TEAM_CARD_WIDTH }}>
+                <HomeTeamNearbyCard
+                  squad={item}
+                  currentUserId={userId}
+                  myGender={profile?.gender}
+                  distanceLabel={km !== null ? formatDistanceKm(km) : undefined}
+                  onJoin={() => squadActions.join(item)}
+                  onChallenge={canChallenge ? () => beginChallenge(item) : undefined}
+                  challengePending={pendingChallengeReceiverIds.has(item.id)}
+                  onCancelChallenge={() => confirmCancelChallenge(item.id, item.name)}
+                  onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
+                />
+              </View>
             );
           }}
           onSeeAll={() => navigation.navigate("ExploreTeams", undefined)}
@@ -737,7 +736,6 @@ export default function HomeScreen() {
 
         <NearbySection
           title="Clubs near you"
-          emptyHeight={SLOT_CARD_COMPACT_HEIGHT}
           emptyArt={(sz) => <SquadIcon size={sz} c="#FFFFFF" k="#FF5A1F" />}
           titleIcon="people"
           data={nearbyClubs}
@@ -751,7 +749,6 @@ export default function HomeScreen() {
 
         <NearbySection
           title="Training camps near you"
-          emptyHeight={SLOT_CARD_COMPACT_HEIGHT}
           emptyArt={(sz) => <WhistleIcon size={sz} c="#FF8A2A" k="#FFFFFF" />}
           titleIcon="fitness"
           data={nearbyTrainingCamps}
@@ -765,7 +762,6 @@ export default function HomeScreen() {
 
         <NearbySection
           title="Events near you"
-          emptyHeight={SLOT_CARD_COMPACT_HEIGHT}
           emptyArt={(sz) => <EventsIcon size={sz} c="#FFFFFF" k="#FF5A1F" />}
           titleIcon="calendar-outline"
           data={nearbyEvents}
@@ -774,16 +770,13 @@ export default function HomeScreen() {
           emptyLabel="No events near you yet"
           keyExtractor={(e: EventListItem) => e.id}
           renderItem={({ item }) => (
-            <View style={{ width: HALF_CARD_WIDTH }}>
-              <EventListingCard
-                compact
+            <View style={{ width: SQUAD_CARD_WIDTH }}>
+              <HomeEventCard
                 event={item}
                 currentUserId={userId}
                 myGender={profile?.gender}
-                individualFee={entryFees?.get(item.id)}
+                onJoin={() => eventActions.join(item)}
                 onPress={() => navigation.navigate("EventDetail", { eventId: item.id })}
-                onJoinPress={() => eventActions.join(item)}
-                onCancelRequestPress={() => eventActions.cancelRequest(item)}
               />
             </View>
           )}

@@ -4,6 +4,8 @@ import ShareButton from "../../components/ShareButton";
 import { buildSquadShareUrl, shareWithLink } from "../../lib/shareLinks";
 import PaymentSection from "../../components/PaymentSection";
 import PaymentStar from "../../components/PaymentStar";
+import { usePlayerRatingLabel } from "../../hooks/usePlayerRating";
+import LifecycleStatusPill, { scheduleLifecycle } from "../../components/LifecycleStatusPill";
 import { usePaymentStatusMap } from "../../hooks/usePaymentReceipts";
 import PullToRefresh from "../../components/PullToRefresh";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -195,28 +197,28 @@ function EmptySlot() {
 }
 
 // Unlike a game join request (name + avatar only), a squad join request also
-// shows the requester's skill level and location so the captain can judge
-// fit before approving — that's the whole point of squads having those
-// fields at all.
+// shows the requester's profile rating and where the request was sent from
+// so the captain can judge fit before approving.
 function SquadPendingRequestRow({
+  userId,
   name,
   avatar,
-  skill,
   location,
   onApprove,
   onReject,
   onPressAvatar,
   disabled,
 }: {
+  userId: string;
   name: string | null;
   avatar: string | null;
-  skill: string | null;
   location: string | null;
   onApprove: () => void;
   onReject: () => void;
   onPressAvatar?: () => void;
   disabled: boolean;
 }) {
+  const rating = usePlayerRatingLabel(userId);
   const initials = (name ?? "?").charAt(0).toUpperCase();
   return (
     <View className="py-3 border-b border-border">
@@ -235,7 +237,7 @@ function SquadPendingRequestRow({
             {name ?? "Player"}
           </Text>
           <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>
-            {skillLabel(skill)} · {location ?? "Location not set"}
+            {`★ ${rating ?? "–"} rating`}{location ? ` · ${location}` : ""}
           </Text>
         </View>
         <Pressable
@@ -987,6 +989,15 @@ export default function SquadDetailScreen() {
 
         {/* Brandbook: stat card, then the info rows card. */}
         <View className="px-3.5" style={{ paddingTop: 20 }}>
+          {/* Training camps run on dates — Live / Upcoming / Completed. */}
+          {(() => {
+            const lc = isTrainingCamp ? scheduleLifecycle(squad.start_date, squad.start_time, squad.end_date, squad.end_time) : null;
+            return lc ? (
+              <View className="flex-row" style={{ marginBottom: 10 }}>
+                <LifecycleStatusPill status={lc} />
+              </View>
+            ) : null;
+          })()}
           <View className="flex-row" style={{ gap: 10 }}>
             <View className="bg-surface border border-border flex-1" style={{ ...cardShadow, borderRadius: 18, padding: 12 }}>
               <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 28 }}>
@@ -1296,7 +1307,7 @@ export default function SquadDetailScreen() {
                   key={m.id}
                   name={m.profiles?.full_name ?? null}
                   avatar={m.profiles?.avatar ?? null}
-                  skill={m.skill_level ?? m.profiles?.skill_level ?? null}
+                  userId={m.user_id}
                   location={m.location ?? m.profiles?.city ?? null}
                   disabled={isApprovingOrRejecting || isFull}
                   onApprove={() => handleApprove(m.id, m.profiles?.full_name ?? null)}

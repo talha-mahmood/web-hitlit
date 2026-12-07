@@ -83,6 +83,10 @@ export function GameListingCard({
     <BrandPill label="Completed" kind="line" />
   ) : isFull && !hasJoined ? (
     <BrandPill label="Full" kind="mute" />
+  ) : isTournament && !hasJoined && !hasRequested ? (
+    // Tournament cards have no Join button — teams join from the
+    // tournament's own page (or the card's "+ Open" spots).
+    null
   ) : (
     <Bouncy onPress={isTeamBased ? (hasJoined ? onPress : onTeamJoinPress) : onJoinPress} scaleTo={0.94}>
       {hasJoined ? (

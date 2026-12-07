@@ -346,20 +346,22 @@ export default function PaymentSection({
         <OnPrimaryContext.Provider value>
           <View
             className="flex-row items-center"
-            style={{ ...cardShadow, borderRadius: 18, overflow: "hidden", padding: 14, gap: 12, backgroundColor: colors.primary, marginBottom: hasBank || hasWallet ? 18 : 0 }}
+            style={{ ...cardShadow, borderRadius: 16, overflow: "hidden", paddingVertical: 9, paddingHorizontal: 12, gap: 10, backgroundColor: colors.primary, marginBottom: hasBank || hasWallet ? 16 : 0 }}
           >
-            <SunsetBackdrop radius={18} />
-            <View className="items-center justify-center" style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: "rgba(11,11,20,0.14)" }}>
-              <Ionicons name="cash-outline" size={24} color={colors.onPrimary} />
+            <SunsetBackdrop radius={16} />
+            <View className="items-center justify-center" style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: "rgba(11,11,20,0.14)" }}>
+              <Ionicons name="cash-outline" size={19} color={colors.onPrimary} />
             </View>
             <View className="flex-1">
-              <Text className="font-bold" style={{ fontSize: 10.5, letterSpacing: 1.3, textTransform: "uppercase", color: colors.onPrimary }}>
+              <Text className="font-bold" style={{ fontSize: 9.5, letterSpacing: 1.2, textTransform: "uppercase", color: colors.onPrimary }}>
                 {teamMode ? "Team Entry Fee" : "Individual Entry Fee"}
               </Text>
-              <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 34, lineHeight: 38, color: colors.onPrimary }} numberOfLines={1} adjustsFontSizeToFit>
-                Rs {entryFee.toLocaleString()}
-              </Text>
-              <Text className="font-semibold" style={{ fontSize: 11.5, color: colors.onPrimary }}>{teamMode ? "per team" : "per player"}</Text>
+              <View className="flex-row items-baseline" style={{ gap: 6 }}>
+                <Text style={{ flexShrink: 1, fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 24, lineHeight: 28, color: colors.onPrimary }} numberOfLines={1} adjustsFontSizeToFit>
+                  Rs {entryFee.toLocaleString()}
+                </Text>
+                <Text className="font-semibold" style={{ fontSize: 11, color: colors.onPrimary }}>{teamMode ? "per team" : "per player"}</Text>
+              </View>
             </View>
             {!(hasBank || hasWallet) && editPill}
           </View>
