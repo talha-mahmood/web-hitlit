@@ -90,7 +90,7 @@ function PromoCard({ slide, width, height: CARD_HEIGHT }: { slide: PromoSlide; w
           colors={slide.bgGradient ?? [slide.bgColor, slide.bgColor]}
           start={{ x: 0, y: 0.2 }}
           end={{ x: 1, y: 0.8 }}
-          style={{ width, height: CARD_HEIGHT, borderRadius: compact ? 16 : 20, overflow: "hidden", paddingHorizontal: compact ? 12 : medium ? 18 : 16, paddingVertical: compact ? 8 : medium ? 14 : 16, justifyContent: compact || medium ? "center" : "space-between" }}
+          style={{ width, height: CARD_HEIGHT, borderRadius: compact ? 16 : 20, overflow: "hidden", paddingHorizontal: compact ? 12 : medium ? 18 : 16, paddingTop: compact ? 8 : medium ? 12 : 16, paddingBottom: compact ? 8 : medium ? 22 : 16, justifyContent: compact || medium ? "center" : "space-between" }}
         >
           {/* Diagonal jersey stripes. */}
           {Array.from({ length: 14 }).map((_, i) => (
@@ -175,6 +175,9 @@ function PromoCard({ slide, width, height: CARD_HEIGHT }: { slide: PromoSlide; w
 // dark banner), so the inactive dots need a visible neutral color.
 export default function PromoCarousel({ slides, height = DEFAULT_CARD_HEIGHT, dotsOnLight = false }: { slides: PromoSlide[]; height?: number; dotsOnLight?: boolean }) {
   const compact = height < COMPACT_BELOW;
+  // Medium banner: the dots sit inside the banner too, on a small dark pill
+  // so they read on every slide colour.
+  const medium = !compact && height < MEDIUM_BELOW;
   const [width, setWidth] = useState(FALLBACK_WIDTH);
   const [activeIndex, setActiveIndex] = useState(0);
   const listRef = useRef<FlatList<PromoSlide>>(null);
@@ -226,15 +229,34 @@ export default function PromoCarousel({ slides, height = DEFAULT_CARD_HEIGHT, do
         <View
           className="flex-row justify-center"
           pointerEvents="none"
-          style={compact ? { gap: 5, position: "absolute", left: 0, right: 0, bottom: 4 } : { gap: 6, marginTop: 12 }}
+          style={
+            compact
+              ? { gap: 5, position: "absolute", left: 0, right: 0, bottom: 4 }
+              : medium
+                ? { position: "absolute", left: 0, right: 0, bottom: 8 }
+                : { gap: 6, marginTop: 12 }
+          }
         >
-          {slides.map((s, i) =>
-            i === activeIndex ? (
-              <LinearGradient key={s.key} colors={colors.sunset} locations={colors.sunsetLocations} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 22, height: 7, borderRadius: 4 }} />
-            ) : (
-              <View key={s.key} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: dotsOnLight && !compact ? colors.border : "rgba(255,255,255,0.25)" }} />
-            )
-          )}
+          <View
+            className="flex-row items-center"
+            style={medium ? { gap: 5, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 8, backgroundColor: "rgba(11,11,20,0.28)" } : { gap: compact ? 5 : 6 }}
+          >
+            {slides.map((s, i) =>
+              i === activeIndex ? (
+                <LinearGradient key={s.key} colors={colors.sunset} locations={colors.sunsetLocations} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: medium ? 16 : 22, height: medium ? 6 : 7, borderRadius: 4 }} />
+              ) : (
+                <View
+                  key={s.key}
+                  style={{
+                    width: medium ? 6 : 7,
+                    height: medium ? 6 : 7,
+                    borderRadius: 4,
+                    backgroundColor: medium ? "rgba(255,255,255,0.6)" : dotsOnLight && !compact ? colors.border : "rgba(255,255,255,0.25)",
+                  }}
+                />
+              )
+            )}
+          </View>
         </View>
       )}
     </View>

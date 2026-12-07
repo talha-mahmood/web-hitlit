@@ -30,9 +30,9 @@ export type SlotPerson = { key: string; name: string | null; avatar: string | nu
 // open spots.
 export type SlotGroup = { people: SlotPerson[]; capacity: number | null; fillOpen?: boolean };
 
-const AVATAR = 50;
+const AVATAR = 42;
 // Each person/slot column; wide enough for a whole first name.
-const SLOT_WIDTH = 70;
+const SLOT_WIDTH = 62;
 // At most nine circles per card; past that the last one is "+N".
 const MAX_VISIBLE = 9;
 const PEOPLE_ROW_HEIGHT = AVATAR + 24;
@@ -71,7 +71,7 @@ function PersonCircle({ person }: { person: SlotPerson }) {
           className="items-center justify-center"
           style={{ width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, backgroundColor: colors.primaryLight }}
         >
-          <Text className="font-extrabold" style={{ fontSize: 17, color: colors.primaryDark }}>{initials(person.name)}</Text>
+          <Text className="font-extrabold" style={{ fontSize: 14.5, color: colors.primaryDark }}>{initials(person.name)}</Text>
         </View>
       )}
       {/* The whole first name — a long one shrinks a little instead of
@@ -100,7 +100,7 @@ function OpenCircle({ onPress, disabled }: { onPress?: () => void; disabled?: bo
         className="items-center justify-center"
         style={{ width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, borderWidth: 1.5, borderColor: colors.muted, opacity: disabled ? 0.5 : 1 }}
       >
-        <Ionicons name="add" size={24} color={colors.muted} />
+        <Ionicons name="add" size={20} color={colors.muted} />
       </View>
       <Text className="text-muted" style={{ fontSize: 12.5, marginTop: 5, opacity: 0.8 }} numberOfLines={1}>
         Open
@@ -126,7 +126,7 @@ function MoreCircle({ count, label, onPress }: { count: number; label: string; o
         className="items-center justify-center"
         style={{ width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, backgroundColor: colors.surfaceRaised }}
       >
-        <Text className="font-extrabold text-ink" style={{ fontSize: 15 }}>+{count}</Text>
+        <Text className="font-extrabold text-ink" style={{ fontSize: 13 }}>+{count}</Text>
       </View>
       <Text className="text-muted" style={{ fontSize: 12.5, marginTop: 5 }} numberOfLines={1}>
         {label}

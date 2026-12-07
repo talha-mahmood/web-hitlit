@@ -52,7 +52,7 @@ import { SquadIcon, FindPlayersIcon, ChallengeIcon, TrophyIcon, TurfIcon, Whistl
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 // "Venues near you" tiles — a little smaller than the other near-you cards.
-const VENUE_CARD_WIDTH = Math.min(148, Math.round((SCREEN_WIDTH - 14 - 10) * 0.37));
+const VENUE_CARD_WIDTH = Math.min(172, Math.round((SCREEN_WIDTH - 14 - 10) * 0.44));
 const SQUAD_CARD_WIDTH = Math.min(176, Math.round((SCREEN_WIDTH - 14 - 10) * 0.44)) + 4;
 // Teams / Clubs / Training camps / Events near you cards are exactly as wide
 // as the Games near you cards (full content width: screen minus Home's 14px
@@ -134,8 +134,8 @@ function NearbySection<T>({
     <View style={{ marginBottom: 16 }}>
       <View className="flex-row items-center justify-between" style={{ marginBottom: 10 }}>
         <View className="flex-row items-center flex-1" style={{ gap: 7 }}>
-          <Ionicons name={titleIcon} size={17} color={colors.primaryDark} />
-          <Text className="text-ink font-black" style={{ fontSize: 18.5 }} numberOfLines={1}>{title}</Text>
+          <Ionicons name={titleIcon} size={15} color={colors.primaryDark} />
+          <Text className="text-ink font-black" style={{ fontSize: 16.5 }} numberOfLines={1}>{title}</Text>
         </View>
         <Pressable onPress={onSeeAll} className="flex-row items-center" hitSlop={8} style={{ gap: 2 }}>
           <Text className="font-bold" style={{ fontSize: 12.5, color: colors.primaryDark }}>{seeAllLabel}</Text>
