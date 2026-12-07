@@ -522,7 +522,7 @@ export default function HomeScreen() {
               </View>
             </View>
           </View>
-          <View className="flex-row items-center" style={{ gap: 10 }}>
+          <View className="flex-row items-center" style={{ gap: 18 }}>
             <NotificationBell
               size={21}
               color={colors.ink}
