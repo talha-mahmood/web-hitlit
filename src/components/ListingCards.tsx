@@ -231,7 +231,7 @@ export function SquadListingCard({
       {hasJoined || isMySquad ? (
         <BrandPill label="Joined" kind="soft" />
       ) : (
-        <BrandPill label="Join" kind={onChallengePress ? "outline" : "pri"} />
+        <BrandPill label="Join" kind="pri" />
       )}
     </Bouncy>
   );
@@ -247,7 +247,7 @@ export function SquadListingCard({
       </View>
     ) : (
       <Bouncy onPress={onChallengePress} scaleTo={0.94}>
-        <BrandPill label="Challenge" kind="pri" />
+        <BrandPill label="Challenge" kind="outline" />
       </Bouncy>
     )
   ) : null;

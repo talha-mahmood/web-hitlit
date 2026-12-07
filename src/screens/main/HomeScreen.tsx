@@ -15,6 +15,7 @@ import { useProfileStore } from "../../store/profileStore";
 import { useSports } from "../../hooks/useSports";
 import { useGames } from "../../hooks/useGames";
 import { useSquads, useTeamChallenges, useConfirmCancelChallengeTo } from "../../hooks/useSquads";
+import { SLOT_CARD_HEIGHT } from "../../components/SlotCard";
 import { GameListingCard, SquadListingCard, EventListingCard, useGameCardActions, useSquadCardActions, useEventCardActions } from "../../components/ListingCards";
 import { useEvents } from "../../hooks/useEvents";
 import { useVenues } from "../../hooks/useVenues";
@@ -47,7 +48,7 @@ import TeamManagerRequiredModal from "../../components/challenges/TeamManagerReq
 import TeamChallengeComposerModal from "../../components/challenges/TeamChallengeComposerModal";
 import LitText from "../../components/LitText";
 import CreateFab from "../../components/CreateFab";
-import { SquadIcon, FindPlayersIcon, ChallengeIcon, TrophyIcon, TurfIcon } from "../../components/CommunityIcons";
+import { SquadIcon, FindPlayersIcon, ChallengeIcon, TrophyIcon, TurfIcon, WhistleIcon, EventsIcon } from "../../components/CommunityIcons";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 // "Venues near you" tiles — a little smaller than the other near-you cards.
@@ -109,6 +110,8 @@ function NearbySection<T>({
   // with the rest still reachable via "See all", same as before.
   horizontal = true,
   previewCount = 3,
+  emptyHeight,
+  emptyArt,
 }: {
   title: string;
   titleIcon: keyof typeof Ionicons.glyphMap;
@@ -122,6 +125,10 @@ function NearbySection<T>({
   seeAllLabel?: string;
   horizontal?: boolean;
   previewCount?: number;
+  // Fixed height for the "No … near you yet" card (the section's card height).
+  emptyHeight?: number;
+  // Brandbook illustration for that empty card.
+  emptyArt?: (size: number) => ReactElement;
 }) {
   return (
     <View style={{ marginBottom: 16 }}>
@@ -145,7 +152,7 @@ function NearbySection<T>({
           <SkeletonCardRows count={2} />
         )
       ) : data.length === 0 ? (
-        <NearbyEmptyRow icon={emptyIcon} label={emptyLabel} />
+        <NearbyEmptyRow icon={emptyIcon} label={emptyLabel} height={emptyHeight} art={emptyArt} />
       ) : horizontal ? (
         <FlatList
           // At most 7 cards per "near you" row — the rest are under See all.
@@ -588,29 +595,9 @@ export default function HomeScreen() {
         />
 
         <NearbySection
-          title="Venues near you"
-          titleIcon="location"
-          data={nearbyVenues}
-          isLoading={venuesLoading}
-          emptyIcon="location-outline"
-          emptyLabel="No venues near you yet"
-          keyExtractor={(v: VenueListItem) => v.id}
-          renderItem={({ item, km }) => (
-            <View style={{ width: VENUE_CARD_WIDTH }}>
-              <VenueCard
-                venue={item}
-                showFavorite={false}
-                minimal
-                distanceLabel={km !== null ? formatDistanceKm(km) : undefined}
-                onPress={() => navigation.navigate("VenueDetail", { venueId: item.id })}
-              />
-            </View>
-          )}
-          onSeeAll={() => navigation.navigate("Venues", { screen: "VenuesList" })}
-        />
-
-        <NearbySection
           title="Teams near you"
+          emptyHeight={SLOT_CARD_HEIGHT}
+          emptyArt={(sz) => <ChallengeIcon size={sz} c="#FF8A2A" k="#14141F" />}
           titleIcon="people"
           data={nearbyTeams}
           isLoading={squadsLoading}
@@ -641,7 +628,31 @@ export default function HomeScreen() {
         />
 
         <NearbySection
+          title="Venues near you"
+          titleIcon="location"
+          data={nearbyVenues}
+          isLoading={venuesLoading}
+          emptyIcon="location-outline"
+          emptyLabel="No venues near you yet"
+          keyExtractor={(v: VenueListItem) => v.id}
+          renderItem={({ item, km }) => (
+            <View style={{ width: VENUE_CARD_WIDTH }}>
+              <VenueCard
+                venue={item}
+                showFavorite={false}
+                minimal
+                distanceLabel={km !== null ? formatDistanceKm(km) : undefined}
+                onPress={() => navigation.navigate("VenueDetail", { venueId: item.id })}
+              />
+            </View>
+          )}
+          onSeeAll={() => navigation.navigate("Venues", { screen: "VenuesList" })}
+        />
+
+        <NearbySection
           title="Games near you"
+          emptyHeight={SLOT_CARD_HEIGHT}
+          emptyArt={(sz) => <FindPlayersIcon size={sz} c="#FFC21A" k="#0B0B14" />}
           titleIcon="calendar"
           horizontal={false}
           data={nearbyRegularGames}
@@ -655,6 +666,8 @@ export default function HomeScreen() {
 
         <NearbySection
           title="Tournaments near you"
+          emptyHeight={SLOT_CARD_HEIGHT}
+          emptyArt={(sz) => <TrophyIcon size={sz} c="#FFFFFF" k="#FFC21A" />}
           titleIcon="trophy"
           horizontal={false}
           data={nearbyTournaments}
@@ -668,6 +681,8 @@ export default function HomeScreen() {
 
         <NearbySection
           title="Clubs near you"
+          emptyHeight={SLOT_CARD_HEIGHT}
+          emptyArt={(sz) => <SquadIcon size={sz} c="#FFFFFF" k="#FF5A1F" />}
           titleIcon="people"
           data={nearbyClubs}
           isLoading={squadsLoading}
@@ -680,6 +695,8 @@ export default function HomeScreen() {
 
         <NearbySection
           title="Training camps near you"
+          emptyHeight={SLOT_CARD_HEIGHT}
+          emptyArt={(sz) => <WhistleIcon size={sz} c="#FF8A2A" k="#FFFFFF" />}
           titleIcon="fitness"
           data={nearbyTrainingCamps}
           isLoading={squadsLoading}
@@ -692,6 +709,8 @@ export default function HomeScreen() {
 
         <NearbySection
           title="Events near you"
+          emptyHeight={SLOT_CARD_HEIGHT}
+          emptyArt={(sz) => <EventsIcon size={sz} c="#FFFFFF" k="#FF5A1F" />}
           titleIcon="calendar-outline"
           data={nearbyEvents}
           isLoading={eventsLoading}

@@ -1,4 +1,6 @@
 import { View, Text, Pressable, Dimensions } from "react-native";
+import type { ReactNode } from "react";
+import { LinearGradient } from "expo-linear-gradient";
 import Image from "./images/OptimizedImage";
 import GeneratedEntityVisual from "./GeneratedEntityVisual";
 import { Ionicons } from "@expo/vector-icons";
@@ -86,15 +88,53 @@ export function NearbyEmptyRow({
   icon,
   label,
   hint = "Nothing here yet — check back soon or tap See all to explore more.",
+  height,
+  art,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   hint?: string;
+  // Same height as the section's real cards (e.g. SLOT_CARD_HEIGHT), so an
+  // empty section's placeholder is the same size as a card would be.
+  height?: number;
+  // Brandbook illustration (CommunityIcons) drawn at the given size — fills
+  // the card's art panel above the text.
+  art?: (size: number) => ReactNode;
 }) {
+  if (height && art) {
+    return (
+      <View className="bg-surface border border-border" style={{ ...cardShadow, height, borderRadius: 22, padding: 14 }}>
+        {/* Brandbook art panel: Obsidian with the diagonal jersey stripes
+            and a Blaze glow, same treatment as the Home ad banners. */}
+        <LinearGradient
+          colors={["#1C1C2B", colors.obsidian]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ flex: 1, borderRadius: 16, overflow: "hidden", alignItems: "center", justifyContent: "center" }}
+        >
+          {Array.from({ length: 16 }).map((_, i) => (
+            <View
+              key={i}
+              pointerEvents="none"
+              style={{ position: "absolute", top: -60, left: -40 + i * 30, width: 2, height: 260, backgroundColor: "rgba(255,255,255,0.05)", transform: [{ rotate: "30deg" }] }}
+            />
+          ))}
+          <View pointerEvents="none" style={{ position: "absolute", width: 150, height: 150, borderRadius: 75, backgroundColor: colors.blaze, opacity: 0.16 }} />
+          <View style={{ transform: [{ rotate: "-8deg" }], shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 8 } }}>
+            {art(84)}
+          </View>
+        </LinearGradient>
+        <View style={{ marginTop: 10 }}>
+          <Text className="text-ink font-extrabold" style={{ fontSize: 14.5 }} numberOfLines={1}>{label}</Text>
+          <Text className="text-muted" style={{ fontSize: 12, lineHeight: 16, marginTop: 2 }} numberOfLines={2}>{hint}</Text>
+        </View>
+      </View>
+    );
+  }
   return (
     <View
-      className="flex-row items-center rounded-2xl bg-surface"
-      style={{ paddingVertical: 16, paddingHorizontal: 14, gap: 12, ...cardShadow }}
+      className={height ? "flex-row items-center bg-surface border border-border" : "flex-row items-center rounded-2xl bg-surface"}
+      style={{ paddingVertical: 16, paddingHorizontal: height ? 18 : 14, gap: 12, ...cardShadow, ...(height ? { height, borderRadius: 22 } : null) }}
     >
       <View className="items-center justify-center rounded-2xl" style={{ width: 46, height: 46, backgroundColor: colors.primaryLight }}>
         <Ionicons name={icon} size={22} color={colors.primaryDark} />

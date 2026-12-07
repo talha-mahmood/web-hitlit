@@ -38,10 +38,14 @@ const MAX_VISIBLE = 9;
 const PEOPLE_ROW_HEIGHT = AVATAR + 24;
 // Title (24) + gap (3) + subtitle (19).
 const HEADER_HEIGHT = 46;
+const LOCATION_ROW_HEIGHT = 20;
 // Footer content row: the members/price and duration text.
-const FOOTER_ROW_HEIGHT = 20;
-// Same text size as the Join / Challenge button labels (BrandPill).
-const FOOTER_TEXT_SIZE = 14.5;
+const FOOTER_ROW_HEIGHT = 18;
+const FOOTER_TEXT_SIZE = 12.5;
+// The card's full, fixed height (borders + padding + every row) — Home's
+// "No … near you yet" placeholder uses it to be exactly the same size.
+export const SLOT_CARD_HEIGHT =
+  2 + 16 + HEADER_HEIGHT + (8 + LOCATION_ROW_HEIGHT) + (14 + PEOPLE_ROW_HEIGHT) + (8 + FOOTER_ROW_HEIGHT + 9) + 10;
 
 function initials(name: string | null) {
   return (name ?? "?")
@@ -212,7 +216,7 @@ export default function SlotCard({ header, subtitle, location, groups, footerLef
           </View>
           {topRight}
         </View>
-        <View className="flex-row items-center" style={{ gap: 6, marginTop: 8 }}>
+        <View className="flex-row items-center" style={{ gap: 6, marginTop: 8, height: LOCATION_ROW_HEIGHT }}>
           <Ionicons name="location-outline" size={17} color={colors.muted} />
           <Text className="text-muted flex-1" style={{ fontSize: 14, opacity: location ? 1 : 0.7 }} numberOfLines={1}>
             {location || "Location not added"}
@@ -303,7 +307,7 @@ export function slotDurationLabel(start: string | null | undefined, end: string 
 export function DurationText({ text, icon = "time-outline" }: { text: string; icon?: keyof typeof Ionicons.glyphMap }) {
   return (
     <View className="flex-row items-center" style={{ gap: 5 }}>
-      <Ionicons name={icon} size={16} color={colors.muted} />
+      <Ionicons name={icon} size={14} color={colors.muted} />
       <Text className="text-muted" style={{ fontSize: FOOTER_TEXT_SIZE, lineHeight: FOOTER_ROW_HEIGHT }} numberOfLines={1}>{text}</Text>
     </View>
   );
