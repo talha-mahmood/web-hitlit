@@ -1,4 +1,5 @@
 import PullToRefresh from "../../components/PullToRefresh";
+import { useGlobalSportFilter } from "../../store/sportFilterStore";
 import { useCallback, useEffect, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
@@ -162,9 +163,8 @@ export default function VenuesListScreen() {
   );
 
   const [search, setSearch] = useState("");
-  const [selectedSportId, setSelectedSportId] = useState<string | undefined>(
-    route.params?.sportId
-  );
+  // App-wide, saved sport filter (sportFilterStore.ts).
+  const [selectedSportId, setSelectedSportId] = useGlobalSportFilter();
   const [sportSheetOpen, setSportSheetOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
   const [locationTags, setLocationTags] = useState<string[]>([]);
@@ -191,7 +191,8 @@ export default function VenuesListScreen() {
   // stack) instead of remounting it, so a new sportId param wouldn't
   // otherwise reach the useState initializer above — sync it explicitly.
   useEffect(() => {
-    setSelectedSportId(route.params?.sportId);
+    if (route.params?.sportId) setSelectedSportId(route.params.sportId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.params?.sportId]);
 
   const { data: sports } = useSports();

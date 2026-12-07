@@ -1,4 +1,6 @@
 import PullToRefresh from "../../components/PullToRefresh";
+import SlotCard, { eventSlotContent, DurationText } from "../../components/SlotCard";
+import { useEntryFees } from "../../hooks/useEntryFees";
 import { View, Text, FlatList, ScrollView, Pressable, Alert } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import BrandHeader from "../../components/BrandHeader";
@@ -42,9 +44,11 @@ function EventCard({
   onCancelRequestPress,
   currentUserId,
   myGender,
+  individualFee,
   index,
 }: {
   event: EventListItem;
+  individualFee?: number | null;
   onPress: () => void;
   onJoinPress: () => void;
   // Withdraws the user's own pending join request.
@@ -69,53 +73,38 @@ function EventCard({
   // The name/location/members rows keep clear of the icon disc on the right.
   const rightGutter = { paddingRight: 92 };
 
+  const ended = hasEventEnded(event.event_date, event.end_date, event.end_time);
+  const content = eventSlotContent(event, individualFee);
+  const joinPills = ended ? (
+    <BrandPill label="Ended" kind="mute" />
+  ) : isClosedToJoins && !hasJoined ? (
+    <BrandPill label="Closed" kind="mute" />
+  ) : !isMyEvent && isGenderRestricted ? (
+    <BrandPill label={event.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
+  ) : hasRequested && !hasJoined && !isMyEvent ? (
+    <View className="flex-row" style={{ gap: 6 }}>
+      <BrandPill label="Requested" kind="mute" />
+      <Bouncy onPress={onCancelRequestPress} scaleTo={0.94}>
+        <BrandPill label="Cancel" kind="line" />
+      </Bouncy>
+    </View>
+  ) : (
+    <Bouncy onPress={hasJoined || isMyEvent ? undefined : onJoinPress} scaleTo={0.94}>
+      {hasJoined || isMyEvent ? <BrandPill label="Joined" kind="soft" /> : <BrandPill label="Join" kind="pri" />}
+    </Bouncy>
+  );
+
   return (
     <Animated.View entering={FadeInDown.duration(400).delay(Math.min(index, 8) * 60)}>
-      <Bouncy
+      <SlotCard
+        {...content}
+        topRight={joinPills}
+        footerRight={content.duration ? <DurationText text={content.duration} /> : null}
         onPress={onPress}
-        style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 18 }}
-        scaleTo={0.98}
-      >
-        {/* Brandbook list card: tile · condensed name · type/place line ·
-            status pill. */}
-        <View className="border border-border bg-surface flex-row" style={{ borderRadius: 18, padding: 12, gap: 12, alignItems: "center" }}>
-          <BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={60} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text className="text-ink font-black" style={{ fontSize: 17 }} numberOfLines={1}>
-              {event.name}
-            </Text>
-            <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
-              {event.event_type}{event.location ? ` · ${event.location}` : ""} · {active.length} member{active.length !== 1 ? "s" : ""}
-            </Text>
-            <View className="flex-row" style={{ marginTop: 8 }}>
-              {hasEventEnded(event.event_date, event.end_date, event.end_time) ? (
-                <BrandPill label="Ended" kind="mute" />
-              ) : isClosedToJoins && !hasJoined ? (
-                <BrandPill label="Closed" kind="mute" />
-              ) : !isMyEvent && isGenderRestricted ? (
-                <BrandPill label={event.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
-              ) : (
-                hasRequested && !hasJoined && !isMyEvent ? (
-                  <View className="flex-row" style={{ gap: 6 }}>
-                    <BrandPill label="Requested" kind="mute" />
-                    <Bouncy onPress={onCancelRequestPress} scaleTo={0.94}>
-                      <BrandPill label="Cancel" kind="line" />
-                    </Bouncy>
-                  </View>
-                ) : (
-                  <Bouncy onPress={hasJoined || isMyEvent ? undefined : onJoinPress} scaleTo={0.94}>
-                    {hasJoined || isMyEvent ? (
-                      <BrandPill label="Joined" kind="soft" />
-                    ) : (
-                      <BrandPill label="Join" kind="pri" />
-                    )}
-                  </Bouncy>
-                )
-              )}
-            </View>
-          </View>
-        </View>
-      </Bouncy>
+        // Events have no separate Join tab — "+ Open" opens the details page.
+        onPlus={onPress}
+        plusDisabled={ended}
+      />
     </Animated.View>
   );
 }
@@ -211,6 +200,7 @@ export default function ExploreEventsScreen() {
   };
 
   const listPage = useIncrementalList(events ?? []);
+  const { data: entryFees } = useEntryFees((events ?? []).map((e) => e.id));
 
   return (
     <View className="flex-1 bg-app">
@@ -358,6 +348,7 @@ export default function ExploreEventsScreen() {
               event={item}
               currentUserId={userId}
               myGender={myGender}
+              individualFee={entryFees?.get(item.id)}
               index={index}
               onPress={() => navigation.navigate("EventDetail", { eventId: item.id })}
               onJoinPress={() => handleSubmitJoinRequest(item)}
