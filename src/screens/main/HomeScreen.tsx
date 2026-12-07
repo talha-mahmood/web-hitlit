@@ -60,7 +60,7 @@ const GAME_CARD_WIDTH = SCREEN_WIDTH - 28;
 const SPORT_TILE_WIDTH = 56;
 // Fixed hero header: just the top bar (the promo card scrolls below it).
 const HERO_TOP_PAD = 6;
-const HERO_BAR_HEIGHT = 36;
+const HERO_BAR_HEIGHT = 32;
 const HERO_BOTTOM_PAD = 12;
 // Home's "near you" rows show this many cards at most; "See all" has the rest.
 const NEARBY_MAX_CARDS = 7;
@@ -475,9 +475,9 @@ export default function HomeScreen() {
             accessibilityState={{ checked: isLightTheme }}
             hitSlop={8}
             style={{
-              width: 62,
-              height: 34,
-              borderRadius: 17,
+              width: 54,
+              height: 29,
+              borderRadius: 14.5,
               backgroundColor: isLightTheme ? "#ECEAE4" : "#0B0B14",
               borderWidth: 1,
               borderColor: isLightTheme ? "#D4D2CC" : "#3A3A52",
@@ -492,15 +492,15 @@ export default function HomeScreen() {
           >
             <Ionicons
               name={isLightTheme ? "sunny" : "moon"}
-              size={16}
+              size={14}
               color="#FFC21A"
-              style={{ position: "absolute", left: isLightTheme ? 9 : 38 }}
+              style={{ position: "absolute", left: isLightTheme ? 8 : 33 }}
             />
             <View
               style={{
-                width: 28,
-                height: 28,
-                borderRadius: 14,
+                width: 23,
+                height: 23,
+                borderRadius: 11.5,
                 alignSelf: isLightTheme ? "flex-end" : "flex-start",
                 backgroundColor: "#FFFFFF",
                 borderWidth: 1,
@@ -533,16 +533,16 @@ export default function HomeScreen() {
               onPress={() => navigation.navigate("Profile", { screen: "ProfileHome" })}
               hitSlop={8}
               className="items-center justify-center"
-              style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: colors.blaze }}
+              style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: colors.blaze }}
             >
               {profile?.avatar ? (
-                <Image source={{ uri: profile.avatar }} style={{ width: 32, height: 32, borderRadius: 16 }} />
+                <Image source={{ uri: profile.avatar }} style={{ width: 28, height: 28, borderRadius: 14 }} />
               ) : (
                 <LinearGradient
                   colors={["#2F5BFF", "#6D28D9"]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
-                  style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" }}
+                  style={{ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" }}
                 >
                   {profileInitials ? (
                     <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 16, color: "#FFFFFF" }}>{profileInitials}</Text>
@@ -563,16 +563,12 @@ export default function HomeScreen() {
       >
       <View className="px-3.5" style={{ paddingTop: 10 }}>
         {/* Advertisement card — part of the scrolling content, right under
-            the header. A slim banner, so the Teams near you cards fit on the
+            the header. Sized so the Teams near you cards still fit fully on the
             first screen without scrolling. */}
         <View style={{ marginBottom: 14 }}>
-          <PromoCarousel slides={promoSlides} height={82} dotsOnLight />
+          <PromoCarousel slides={promoSlides} height={134} dotsOnLight />
         </View>
 
-        <View className="flex-row items-center" style={{ gap: 7, marginBottom: 10 }}>
-          <Ionicons name="filter" size={17} color={colors.primaryDark} />
-          <Text className="text-ink font-black" style={{ fontSize: 18.5 }}>Pick a Sport</Text>
-        </View>
         <FlatList
           data={sports ?? []}
           keyExtractor={(s) => s.id}

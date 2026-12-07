@@ -56,10 +56,15 @@ const FALLBACK_WIDTH = Dimensions.get("window").width - 28;
 const DEFAULT_CARD_HEIGHT = 160;
 // Below this height the card switches to a compact one-row banner layout.
 const COMPACT_BELOW = 120;
+// Between COMPACT_BELOW and this height: a medium layout — a one-line title
+// (shrinks a little if long), two-line subtitle and a smaller button, all
+// centred with even padding so nothing touches or overflows the card's edges.
+const MEDIUM_BELOW = 160;
 const AUTO_ADVANCE_MS = 4500;
 
 function PromoCard({ slide, width, height: CARD_HEIGHT }: { slide: PromoSlide; width: number; height: number }) {
   const compact = CARD_HEIGHT < COMPACT_BELOW;
+  const medium = !compact && CARD_HEIGHT < MEDIUM_BELOW;
   const artSize = compact ? Math.round(CARD_HEIGHT * 0.72) : 96;
   if (slide.image) {
     return (
@@ -85,7 +90,7 @@ function PromoCard({ slide, width, height: CARD_HEIGHT }: { slide: PromoSlide; w
           colors={slide.bgGradient ?? [slide.bgColor, slide.bgColor]}
           start={{ x: 0, y: 0.2 }}
           end={{ x: 1, y: 0.8 }}
-          style={{ width, height: CARD_HEIGHT, borderRadius: compact ? 16 : 20, overflow: "hidden", paddingHorizontal: compact ? 12 : 16, paddingVertical: compact ? 8 : 16, justifyContent: compact ? "center" : "space-between" }}
+          style={{ width, height: CARD_HEIGHT, borderRadius: compact ? 16 : 20, overflow: "hidden", paddingHorizontal: compact ? 12 : medium ? 18 : 16, paddingVertical: compact ? 8 : medium ? 14 : 16, justifyContent: compact || medium ? "center" : "space-between" }}
         >
           {/* Diagonal jersey stripes. */}
           {Array.from({ length: 14 }).map((_, i) => (
@@ -127,11 +132,13 @@ function PromoCard({ slide, width, height: CARD_HEIGHT }: { slide: PromoSlide; w
 
           <View>
             <Text
-              numberOfLines={compact ? 1 : 2}
+              numberOfLines={compact || medium ? 1 : 2}
+              adjustsFontSizeToFit={medium}
+              minimumFontScale={0.8}
               style={{
                 fontFamily: "BarlowCondensed-ExtraBoldItalic",
-                fontSize: compact ? 22 : 30,
-                lineHeight: compact ? 23 : 27,
+                fontSize: compact ? 22 : medium ? 25 : 30,
+                lineHeight: compact ? 23 : medium ? 25 : 27,
                 textTransform: "uppercase",
                 color: textColor,
                 maxWidth: "62%",
@@ -140,7 +147,7 @@ function PromoCard({ slide, width, height: CARD_HEIGHT }: { slide: PromoSlide; w
             >
               {slide.title}
             </Text>
-            <Text numberOfLines={compact ? 1 : 2} style={{ fontSize: compact ? 11 : 11.5, lineHeight: 15.5, color: textColor, maxWidth: compact ? "66%" : "56%", marginTop: compact ? 2 : 6, opacity: 0.9 }}>
+            <Text numberOfLines={compact ? 1 : 2} style={{ fontSize: compact ? 11 : 11.5, lineHeight: 15.5, color: textColor, maxWidth: compact ? "66%" : medium ? "62%" : "56%", marginTop: compact ? 2 : medium ? 4 : 6, opacity: 0.9 }}>
               {slide.subtitle}
             </Text>
           </View>
@@ -148,11 +155,11 @@ function PromoCard({ slide, width, height: CARD_HEIGHT }: { slide: PromoSlide; w
           {slide.cta && !compact ? (
             <View
               className="flex-row items-center self-start"
-              style={{ height: 30, paddingHorizontal: 12, borderRadius: 10, backgroundColor: ctaBg, gap: 6 }}
+              style={{ height: medium ? 26 : 30, marginTop: medium ? 9 : 0, paddingHorizontal: medium ? 10 : 12, borderRadius: medium ? 9 : 10, backgroundColor: ctaBg, gap: 6 }}
             >
               {/* An orange CTA uses the Sunset gradient, like every other orange button. */}
-              {ctaBg.toUpperCase() === "#FF5A1F" ? <SunsetBackdrop radius={10} /> : null}
-              <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14, letterSpacing: 0.8, textTransform: "uppercase", color: ctaTextColor }}>
+              {ctaBg.toUpperCase() === "#FF5A1F" ? <SunsetBackdrop radius={medium ? 9 : 10} /> : null}
+              <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: medium ? 13 : 14, letterSpacing: 0.8, textTransform: "uppercase", color: ctaTextColor }}>
                 {slide.cta}
               </Text>
               <Ionicons name="arrow-forward" size={13} color={ctaTextColor} />
