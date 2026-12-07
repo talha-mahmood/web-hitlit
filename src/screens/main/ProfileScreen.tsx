@@ -29,6 +29,7 @@ import { sportChartColor } from "../../lib/sportIcons";
 import PlayerCricketOverview, { usePlayerCricketMatches } from "../../components/PlayerCricketOverview";
 import PlayerCricketStatistics from "../../components/PlayerCricketStatistics";
 import PlayerCricketMatches from "../../components/PlayerCricketMatches";
+import { PlayerAllSportsMatches, PlayerAllSportsTournaments, PlayerAllSportsClubs } from "../../components/PlayerAllSportsLists";
 import PlayerTeamSquadsList from "../../components/PlayerTeamSquadsList";
 import PlayerCricketTournaments from "../../components/PlayerCricketTournaments";
 import PlayerCricketClubs from "../../components/PlayerCricketClubs";
@@ -507,6 +508,14 @@ export default function ProfileScreen() {
             {activeTab === "compare" && (
               <PlayerSportCompare sport={genericSport} fullName={player.fullName} displayName={player.fullName} />
             )}
+          </>
+        ) : activeTab !== "profile" && !filterSportId && player?.fullName && ["matches", "teams", "tournaments", "clubs"].includes(activeTab) ? (
+          // "All Sports": these four tabs list every sport's items together.
+          <>
+            {activeTab === "matches" && <PlayerAllSportsMatches fullName={player.fullName} />}
+            {activeTab === "teams" && userId && <PlayerTeamSquadsList userId={userId} />}
+            {activeTab === "tournaments" && <PlayerAllSportsTournaments fullName={player.fullName} userId={userId} />}
+            {activeTab === "clubs" && userId && <PlayerAllSportsClubs userId={userId} />}
           </>
         ) : activeTab !== "profile" ? (
           // "All Sports" (or a sport with no scorecard module) — the tabs

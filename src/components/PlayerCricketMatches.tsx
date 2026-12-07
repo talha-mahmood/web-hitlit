@@ -13,7 +13,7 @@ import { SkeletonCardRows } from "./Skeleton";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList, "PlayerProfile">;
 
-function MatchRow({ match }: { match: CricketMatchDetail }) {
+export function MatchRow({ match }: { match: CricketMatchDetail }) {
   const navigation = useNavigation<Nav>();
   const isLive = match.status === "IN_PROGRESS";
   const scores = matchTeamScores(match);

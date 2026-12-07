@@ -16,7 +16,7 @@ import type { SquadListItem } from "../lib/api/squads";
 import type { EventListItem } from "../lib/api/events";
 
 // Brandbook status pill: 30px tall, 10px corners, condensed caps label.
-export type PillKind = "pri" | "soft" | "mute" | "line";
+export type PillKind = "pri" | "soft" | "mute" | "line" | "outline";
 function pillColors(kind: PillKind) {
   switch (kind) {
     case "pri":
@@ -25,6 +25,9 @@ function pillColors(kind: PillKind) {
       return { bg: colors.primaryLight, fg: colors.primaryDark, border: "transparent" };
     case "line":
       return { bg: colors.surfaceRaised, fg: colors.muted, border: colors.border };
+    // Blaze-outlined — same look as the Join button on Home's Teams near you card.
+    case "outline":
+      return { bg: "transparent", fg: colors.primaryDark, border: colors.primary };
     default:
       return { bg: colors.surfaceOverlay, fg: colors.muted, border: "transparent" };
   }
@@ -34,7 +37,7 @@ export function BrandPill({ label, kind }: { label: string; kind: PillKind }) {
   return (
     <View
       className="items-center justify-center"
-      style={{ height: 30, paddingHorizontal: 11, borderRadius: 10, backgroundColor: c.bg, borderWidth: kind === "line" ? 1 : 0, borderColor: c.border }}
+      style={{ height: 30, paddingHorizontal: 11, borderRadius: 10, backgroundColor: c.bg, borderWidth: kind === "line" ? 1 : kind === "outline" ? 1.5 : 0, borderColor: c.border }}
     >
       {kind === "pri" ? <SunsetBackdrop radius={10} /> : null}
       <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14.5, letterSpacing: 0.8, textTransform: "uppercase", color: c.fg }}>

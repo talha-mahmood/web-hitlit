@@ -36,6 +36,7 @@ import JerseyNumberCard from "../../components/JerseyNumberCard";
 import PlayerCricketOverview, { usePlayerCricketMatches } from "../../components/PlayerCricketOverview";
 import PlayerCricketStatistics from "../../components/PlayerCricketStatistics";
 import PlayerCricketMatches from "../../components/PlayerCricketMatches";
+import { PlayerAllSportsMatches, PlayerAllSportsTournaments, PlayerAllSportsClubs } from "../../components/PlayerAllSportsLists";
 import PlayerTeamSquadsList from "../../components/PlayerTeamSquadsList";
 import PlayerCricketTournaments from "../../components/PlayerCricketTournaments";
 import PlayerCricketClubs from "../../components/PlayerCricketClubs";
@@ -315,15 +316,17 @@ export default function PlayerProfileScreen() {
   const rating = computeRankingRating(player);
   const tier = getRatingTierInfo(rating);
 
-  // Share Profile: anyone can share a public profile; a private profile can
-  // only be shared by its owner (the link then shows a private notice).
-  const [shareOpen, setShareOpen] = useState(!!route.params.openShare);
+  // Share Profile: a player can only share their OWN profile — the button
+  // never shows on anyone else's profile. (A private profile still shares,
+  // with a note that the link shows a private notice.)
+  const [shareOpen, setShareOpen] = useState(!!route.params.openShare && isOwnProfile);
   const { data: profileVisibility } = useQuery({
     queryKey: ["profileVisibility", route.params.userId],
     queryFn: () => fetchProfileVisibility(route.params.userId),
+    enabled: isOwnProfile,
     staleTime: 60_000,
   });
-  const canShareProfile = !!player?.userCode && (isOwnProfile || profileVisibility === "public");
+  const canShareProfile = !!player?.userCode && isOwnProfile;
   const shareBreakdown = addImportedToBreakdown(allSportsProfile?.sportBreakdown ?? [], importedBySport, allSports);
   const shareSport = primarySportOf(filterSportId, filterSportName, shareBreakdown);
 
@@ -595,6 +598,14 @@ export default function PlayerProfileScreen() {
                   {activeTab === "compare" && (
                     <PlayerSportCompare sport={genericSport} fullName={player.fullName} displayName={player.fullName} />
                   )}
+                </>
+              ) : activeTab !== "profile" && !filterSportId && player.fullName && ["matches", "teams", "tournaments", "clubs"].includes(activeTab) ? (
+                // "All Sports": these four tabs list every sport's items together.
+                <>
+                  {activeTab === "matches" && <PlayerAllSportsMatches fullName={player.fullName} />}
+                  {activeTab === "teams" && <PlayerTeamSquadsList userId={route.params.userId} />}
+                  {activeTab === "tournaments" && <PlayerAllSportsTournaments fullName={player.fullName} userId={route.params.userId} />}
+                  {activeTab === "clubs" && <PlayerAllSportsClubs userId={route.params.userId} />}
                 </>
               ) : activeTab !== "profile" ? (
                 // "All Sports" (or a sport with no scorecard module) — the

@@ -149,7 +149,7 @@ function SquadCard({
                     {hasJoined || isMySquad ? (
                       <BrandPill label="Joined" kind="soft" />
                     ) : (
-                      <BrandPill label="Join" kind={onChallengePress ? "line" : "pri"} />
+                      <BrandPill label="Join" kind={onChallengePress ? "outline" : "pri"} />
                     )}
                   </Bouncy>
                 )
@@ -377,10 +377,11 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
         {isTeamsList && (
           // "My Challenges" — prominent Blaze bar, opens the challenges
           // sent and received by the teams I manage.
+          <View style={{ paddingTop: 14 }}>
           <Bouncy
             onPress={() => (navigation.navigate as (screen: string, params?: unknown) => void)("TeamChallenges", undefined)}
             scaleTo={0.98}
-            style={{ marginTop: 12, borderRadius: 14, ...primaryButtonShadow }}
+            style={{ borderRadius: 14, ...primaryButtonShadow }}
           >
             <GradientFill className="flex-row items-center" style={{ borderRadius: 14, paddingHorizontal: 14, height: 46, gap: 10 }}>
               <View className="items-center justify-center" style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: "rgba(11,11,20,0.16)" }}>
@@ -397,6 +398,7 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
               <Ionicons name="chevron-forward" size={18} color={colors.onPrimary} />
             </GradientFill>
           </Bouncy>
+          </View>
         )}
 
         <ScrollView
