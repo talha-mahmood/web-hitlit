@@ -1,55 +1,55 @@
 import { useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandIconButton } from "../../components/BrandHeaderParts";
-import { View, Text, Pressable, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, Alert } from "react-native";
+import { Text, ScrollView, KeyboardAvoidingView, Platform, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Ionicons } from "@expo/vector-icons";
 import { useCreateVenue } from "../../hooks/useSuperadmin";
-import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter } from "../../lib/nameValidation";
-import { colors, primaryButtonShadow } from "../../constants/theme";
 import type { SuperAdminStackParamList } from "../../navigation/SuperAdminNavigator";
-import FieldInput from "../../components/FieldInput";
-import GradientFill from "../../components/GradientFill";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import VenueFormFields, { buildVenuePayload, emptyVenueForm, type VenueFormState } from "../../components/VenueFormFields";
 
 type Nav = NativeStackNavigationProp<SuperAdminStackParamList, "CreateVenue">;
 
+// Same fields as Edit Venue (one shared form), so a venue can be fully set up
+// — amenities included — right when it's created.
 export default function CreateVenueScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const createVenue = useCreateVenue();
+  const [form, setForm] = useState<VenueFormState>(emptyVenueForm);
+  const [preparing, setPreparing] = useState(false);
 
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [address, setAddress] = useState("");
-  const [city, setCity] = useState("");
-  const [startTime, setStartTime] = useState("06:00");
-  const [endTime, setEndTime] = useState("23:00");
-  const [latitude, setLatitude] = useState("");
-  const [longitude, setLongitude] = useState("");
-
-  const handleCreate = () => {
-    if (!isValidName(name)) {
-      Alert.alert("Invalid Name", `Venue name must be ${NAME_REQUIREMENT_HINT}.`);
-      return;
-    }
-    if (!/^\d{2}:\d{2}$/.test(startTime) || !/^\d{2}:\d{2}$/.test(endTime)) {
+  const handleCreate = async () => {
+    if (!form.startTime || !form.endTime) {
       Alert.alert("Invalid Time", "Operating hours must be in HH:MM format, e.g. 06:00.");
       return;
     }
+    setPreparing(true);
+    const p = await buildVenuePayload(form);
+    setPreparing(false);
+    if (!p) return;
 
     createVenue.mutate(
       {
-        name: capitalizeFirstLetter(name),
-        description: description.trim(),
-        address: address.trim(),
-        city: city.trim(),
-        startTime,
-        endTime,
-        latitude: latitude ? parseFloat(latitude) : null,
-        longitude: longitude ? parseFloat(longitude) : null,
+        name: p.name,
+        description: p.description ?? "",
+        address: p.address ?? "",
+        city: p.city ?? "",
+        startTime: p.start_time ?? form.startTime,
+        endTime: p.end_time ?? form.endTime,
+        latitude: p.latitude,
+        longitude: p.longitude,
+        isactive: p.isactive,
+        extra: {
+          maps_link: p.maps_link,
+          contact_phone: p.contact_phone,
+          whatsapp_number: p.whatsapp_number,
+          rating: p.rating,
+          rules_and_policies: p.rules_and_policies,
+          amenities: p.amenities,
+        },
       },
       {
         onSuccess: (venue) => {
@@ -62,103 +62,14 @@ export default function CreateVenueScreen() {
 
   return (
     <KeyboardAvoidingView className="flex-1 bg-gray-100" behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <BrandHeader
-        className="flex-row items-center px-4 pb-4"
-        style={{ paddingTop: insets.top + 16 }}
-      >
+      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 8 }}>
         <BrandIconButton onPress={() => navigation.goBack()} />
         <Text className="text-ink flex-1 font-black" style={{ fontSize: 23 }}>Create Venue</Text>
-        <BrandHeaderPill active label="Create" onPress={(createVenue.isPending) ? undefined : handleCreate} />
+        <BrandHeaderPill active label="Create" onPress={createVenue.isPending || preparing ? undefined : handleCreate} />
       </BrandHeader>
 
-      <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 20, paddingBottom: 260 }}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text className="text-muted text-xs font-semibold mb-1.5">Venue Name</Text>
-        <FieldInput
-          value={name}
-          onChangeText={setName}
-          placeholder="e.g. Elite Sports Arena"
-          containerStyle={{ marginBottom: 16 }}
-          maxLength={80}
-        />
-
-        <Text className="text-muted text-xs font-semibold mb-1.5">Description</Text>
-        <FieldInput
-          value={description}
-          onChangeText={setDescription}
-          placeholder="Describe this venue..."
-          multiline
-          numberOfLines={3}
-          maxLength={500}
-          style={{ height: 88, textAlignVertical: "top" }}
-          containerStyle={{ marginBottom: 16 }}
-        />
-
-        <Text className="text-muted text-xs font-semibold mb-1.5">Address</Text>
-        <FieldInput
-          value={address}
-          onChangeText={setAddress}
-          placeholder="Street address"
-          containerStyle={{ marginBottom: 16 }}
-          maxLength={200}
-        />
-
-        <Text className="text-muted text-xs font-semibold mb-1.5">City</Text>
-        <FieldInput
-          value={city}
-          onChangeText={setCity}
-          placeholder="e.g. Karachi"
-          containerStyle={{ marginBottom: 16 }}
-          maxLength={60}
-        />
-
-        <View className="flex-row" style={{ gap: 12 }}>
-          <View className="flex-1">
-            <Text className="text-muted text-xs font-semibold mb-1.5">Opens (HH:MM)</Text>
-            <FieldInput
-              value={startTime}
-              onChangeText={setStartTime}
-              placeholder="06:00"
-              containerStyle={{ marginBottom: 16 }}
-              maxLength={5}
-            />
-          </View>
-          <View className="flex-1">
-            <Text className="text-muted text-xs font-semibold mb-1.5">Closes (HH:MM)</Text>
-            <FieldInput
-              value={endTime}
-              onChangeText={setEndTime}
-              placeholder="23:00"
-              containerStyle={{ marginBottom: 16 }}
-              maxLength={5}
-            />
-          </View>
-        </View>
-
-        <View className="flex-row" style={{ gap: 12 }}>
-          <View className="flex-1">
-            <Text className="text-muted text-xs font-semibold mb-1.5">Latitude (optional)</Text>
-            <FieldInput
-              value={latitude}
-              onChangeText={setLatitude}
-              placeholder="24.8607"
-              keyboardType="numbers-and-punctuation"
-              containerStyle={{ marginBottom: 16 }}
-            />
-          </View>
-          <View className="flex-1">
-            <Text className="text-muted text-xs font-semibold mb-1.5">Longitude (optional)</Text>
-            <FieldInput
-              value={longitude}
-              onChangeText={setLongitude}
-              placeholder="67.0011"
-              keyboardType="numbers-and-punctuation"
-              containerStyle={{ marginBottom: 16 }}
-            />
-          </View>
-        </View>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 20, paddingBottom: 260 }} keyboardShouldPersistTaps="handled">
+        <VenueFormFields value={form} onChange={setForm} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

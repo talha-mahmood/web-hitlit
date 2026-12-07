@@ -1,7 +1,8 @@
 import PullToRefresh from "../../components/PullToRefresh";
-import { useCallback, useEffect, useState } from "react";
+import { useGlobalSportFilter } from "../../store/sportFilterStore";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
-import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
+import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle, listSearchStyle } from "../../components/BrandHeaderParts";
 import { BrandCourtArt } from "../../components/BrandSportVisual";
 import { View, Text, Pressable, FlatList, ScrollView, ActivityIndicator, BackHandler, useWindowDimensions } from "react-native";
 import Image from "../../components/images/OptimizedImage";
@@ -13,8 +14,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSports } from "../../hooks/useSports";
 import { useVenues } from "../../hooks/useVenues";
 import { useDeviceLocation } from "../../hooks/useDeviceLocation";
-import { distanceKm, formatDistanceKm } from "../../lib/distance";
-import type { VenueListItem } from "../../lib/api/venues";
+import { distanceKm, formatDistanceKm, sortNearestFirst } from "../../lib/distance";
+import { isVenueBoosted, type VenueListItem } from "../../lib/api/venues";
 import { getSportImage } from "../../lib/sportImages";
 import { getVenuePhoto } from "../../lib/venuePhotos";
 import Bouncy from "../../components/Bouncy";
@@ -162,9 +163,8 @@ export default function VenuesListScreen() {
   );
 
   const [search, setSearch] = useState("");
-  const [selectedSportId, setSelectedSportId] = useState<string | undefined>(
-    route.params?.sportId
-  );
+  // App-wide, saved sport filter (sportFilterStore.ts).
+  const [selectedSportId, setSelectedSportId] = useGlobalSportFilter();
   const [sportSheetOpen, setSportSheetOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
   const [locationTags, setLocationTags] = useState<string[]>([]);
@@ -191,7 +191,8 @@ export default function VenuesListScreen() {
   // stack) instead of remounting it, so a new sportId param wouldn't
   // otherwise reach the useState initializer above — sync it explicitly.
   useEffect(() => {
-    setSelectedSportId(route.params?.sportId);
+    if (route.params?.sportId) setSelectedSportId(route.params.sportId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.params?.sportId]);
 
   const { data: sports } = useSports();
@@ -225,29 +226,22 @@ export default function VenuesListScreen() {
           return startingPrice >= priceRangeFilter.min && (priceRangeFilter.max == null || startingPrice < priceRangeFilter.max);
         })
       : byDistance;
-  // With no filter/search applied, list venues nearest → farthest from the
-  // user (once their location is known); venues without coordinates go
-  // last. Any active filter keeps the list in its normal order.
-  const noFilterApplied =
-    !search.trim() && !selectedSportId && locationTags.length === 0 && distanceKmFilter == null && priceRangeFilter == null;
-  const venues =
-    noFilterApplied && myCoords && filteredVenues
-      ? [...filteredVenues]
-          .map((v) => ({
-            v,
-            d: v.latitude != null && v.longitude != null ? distanceKm(myCoords.latitude, myCoords.longitude, v.latitude, v.longitude) : Infinity,
-          }))
-          .sort((a, b) => a.d - b.d)
-          .map(({ v }) => v)
-      : filteredVenues;
-
+  // Nearest first, with every filter/search still applied (same rule as
+  // Home's "Venues near you", boosted venues pulled to the top there too).
+  const venues = useMemo(
+    () =>
+      sortNearestFirst(filteredVenues ?? [], myCoords, (v) => ({ lat: v.latitude, lng: v.longitude })).sort(
+        (a, b) => Number(isVenueBoosted(b)) - Number(isVenueBoosted(a))
+      ),
+    [filteredVenues, myCoords]
+  );
   const listPage = useIncrementalList(venues ?? []);
 
   return (
     <View className="flex-1 bg-app">
       {/* Brandbook header: title, search and filter pills inside the dark
           banner. Filters are unchanged. */}
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingBottom: 14, paddingHorizontal: 16 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 8, paddingBottom: 11, paddingHorizontal: 16 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => {
               // Venues is a bottom-tab root, so there's usually nothing to pop
@@ -257,27 +251,30 @@ export default function VenuesListScreen() {
             }} />
           <BrandHeaderTitle title="Venues" subtitle="Find and book venues nearby" />
         </View>
-        <View style={{ marginTop: 14 }}>
+      </BrandHeader>
+      {/* Search and filters sit on the page, right under the header. */}
+      <View style={{ paddingHorizontal: 16, paddingTop: 2 }}>
+        <View style={{ marginTop: 10 }}>
           <FieldInput
             value={search}
             onChangeText={setSearch}
             placeholder="Search venues..."
-            placeholderTextColor="rgba(255,255,255,0.6)"
+            placeholderTextColor={colors.muted}
             autoCapitalize="none"
             autoCorrect={false}
-            containerStyle={brandHeaderSearchStyle}
+            containerStyle={listSearchStyle}
             style={{ fontSize: 14 }}
-            left={<Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.6)" style={{ marginRight: 10 }} />}
+            left={<Ionicons name="search-outline" size={18} color={colors.muted} style={{ marginRight: 10 }} />}
           />
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
-          <BrandHeaderPill
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+          <BrandHeaderPill tone="light"
             icon="location-outline"
             active={locationTags.length > 0}
             label={locationTags.length === 0 ? "Location" : locationTags.length === 1 ? locationTags[0] : `${locationTags.length} locations`}
             onPress={() => setLocationOpen(true)}
           />
-          <BrandHeaderPill
+          <BrandHeaderPill tone="light"
             label="Sports"
             trailingIcon="chevron-down"
             active={!!selectedSportId}
@@ -286,7 +283,7 @@ export default function VenuesListScreen() {
               setSportSheetOpen(true);
             }}
           />
-          <BrandHeaderPill
+          <BrandHeaderPill tone="light"
             label={distanceKmFilter != null ? `${distanceKmFilter} km` : "Distance"}
             trailingIcon="chevron-down"
             active={distanceKmFilter != null}
@@ -295,9 +292,9 @@ export default function VenuesListScreen() {
               setDistanceOpen(true);
             }}
           />
-          <BrandHeaderPill label="Price" trailingIcon="chevron-down" active={priceRangeFilter != null} onPress={() => setPriceOpen(true)} />
+          <BrandHeaderPill tone="light" label="Price" trailingIcon="chevron-down" active={priceRangeFilter != null} onPress={() => setPriceOpen(true)} />
         </ScrollView>
-      </BrandHeader>
+      </View>
       <View style={{ height: 16 }} />
 
       <SelectDistanceModal

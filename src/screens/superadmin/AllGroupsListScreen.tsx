@@ -78,7 +78,7 @@ function GroupsList({ kind }: { kind?: KindTab }) {
     <View className="flex-1 bg-app">
       {/* Brandbook superadmin header: caption + title, bell, Sign Out,
           section pills and search. */}
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 16, marginBottom: 20 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 11, marginBottom: 20 }}>
         <View className="flex-row items-center" style={{ gap: 8, minHeight: 40 }}>
           <View className="flex-1">
             <Text className="font-bold" style={{ fontSize: 10.5, letterSpacing: 1.5, color: colors.blaze }}>SUPERADMIN</Text>
@@ -94,7 +94,7 @@ function GroupsList({ kind }: { kind?: KindTab }) {
           <SuperAdminSignOutPill />
         </View>
         <SuperAdminSectionPills active={kind?.section ?? "groups"} />
-        <View style={{ marginTop: 12 }}>
+        <View style={{ marginTop: 8 }}>
         <SearchField containerStyle={brandHeaderSearchStyle} value={search} onChangeText={setSearch} prefix="Search by " variants={[`${noun} name`, `${noun} code`]} />
         </View>
       </BrandHeader>

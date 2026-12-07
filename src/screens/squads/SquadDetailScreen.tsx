@@ -1,4 +1,6 @@
 import { cancelScheduledFixturesForSquad } from "../../lib/api/teamChallenges";
+import ShareButton from "../../components/ShareButton";
+import { buildSquadShareUrl, shareWithLink } from "../../lib/shareLinks";
 import PaymentSection from "../../components/PaymentSection";
 import PullToRefresh from "../../components/PullToRefresh";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -838,10 +840,39 @@ export default function SquadDetailScreen() {
           locations={[0, 0.4, 1]}
           style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
         />
-        <View style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }}>
-          <View className="flex-row items-center" style={{ gap: 8 }}>
+        <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 16 }}>
+          <View className="flex-row items-center" style={{ gap: 8, minHeight: 44 }}>
             <BrandIconButton onPress={() => navigation.goBack()} style={{ backgroundColor: "rgba(11,11,20,0.55)" }} />
-            <View className="flex-1" />
+            <View className="flex-1">
+              <Text numberOfLines={1} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 21, lineHeight: 23, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 2 }}>
+                {squad.name}
+              </Text>
+              <View className="flex-row items-center" style={{ gap: 5, marginTop: 1 }}>
+                {(() => {
+                  const c = hasEnded ? { label: "Ended", bg: "#5E5E73" } : isClosedToJoins ? { label: "Full", bg: "#B45309" } : { label: "Open", bg: "#15803D" };
+                  return (
+                    <View style={{ height: 16, paddingHorizontal: 5, borderRadius: 5, backgroundColor: c.bg, justifyContent: "center" }}>
+                      <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 11, letterSpacing: 0.8, textTransform: "uppercase", color: "#FFFFFF" }}>{c.label}</Text>
+                    </View>
+                  );
+                })()}
+                <Text numberOfLines={1} style={{ fontSize: 11, color: "rgba(255,255,255,0.75)", flexShrink: 1 }}>
+                  {[screenLabel, squad.sports?.name ?? squad.custom_sport_name, squad.training_camp_type].filter(Boolean).join(" · ")}
+                </Text>
+              </View>
+              {(squad.location || canManage) && (
+                <Pressable disabled={!canManage} onPress={() => setLocationModalVisible(true)} className="flex-row items-center self-start" style={{ gap: 3, marginTop: 1 }}>
+                  <Ionicons name="location-outline" size={11} color="rgba(255,255,255,0.7)" />
+                  <Text style={{ fontSize: 11, color: squad.location ? "rgba(255,255,255,0.7)" : "#FF7A45" }} numberOfLines={1}>
+                    {squad.location || "Set Location"}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+            <ShareButton
+              iconOnly
+              onPress={() => shareWithLink(buildSquadShareUrl(squad.id), `${squad.name}${squad.squad_code ? ` · ID: ${squad.squad_code}` : ""}`)}
+            />
             {isFollowable && !isOwner && !!userId && (
               <Pressable
                 onPress={() =>
@@ -857,28 +888,25 @@ export default function SquadDetailScreen() {
                 {followState?.isFollowing ? (
                   <View
                     className="flex-row items-center justify-center"
-                    style={{ height: 38, paddingHorizontal: 12, gap: 5, borderRadius: 12, backgroundColor: "rgba(11,11,20,0.55)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}
+                    style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "rgba(11,11,20,0.55)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}
                   >
                     {toggleFollow.isPending ? (
                       <ActivityIndicator size="small" color="#FFFFFF" />
                     ) : (
-                      <>
-                        <Ionicons name="checkmark" size={15} color="#FFFFFF" />
-                        <Text className="text-xs font-bold" style={{ color: "#FFFFFF" }}>Following</Text>
-                      </>
+                      <Ionicons name="heart" size={17} color="#FF5A5F" />
                     )}
                   </View>
                 ) : (
-                  <GradientFill className="flex-row items-center justify-center" style={{ height: 38, paddingHorizontal: 12, gap: 5, borderRadius: 12 }}>
+                  <View
+                    className="items-center justify-center"
+                    style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "rgba(11,11,20,0.55)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}
+                  >
                     {toggleFollow.isPending ? (
                       <ActivityIndicator size="small" color="white" />
                     ) : (
-                      <>
-                        <Ionicons name="add" size={15} color="white" />
-                        <Text className="text-xs font-bold text-jazba-white">Follow</Text>
-                      </>
+                      <Ionicons name="heart-outline" size={17} color="#FFFFFF" />
                     )}
-                  </GradientFill>
+                  </View>
                 )}
               </Pressable>
             )}
@@ -891,29 +919,6 @@ export default function SquadDetailScreen() {
                 style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "rgba(11,11,20,0.55)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}
               >
                 <ChatIcon size={20} unreadCount={chatUnreadCount} />
-              </Pressable>
-            )}
-          </View>
-          <View style={{ marginTop: 44 }}>
-            <View className="flex-row flex-wrap" style={{ gap: 6, marginBottom: 8 }}>
-              {[
-                hasEnded ? { label: "Ended", bg: "#5E5E73" } : isClosedToJoins ? { label: "Full", bg: "#B45309" } : { label: "Open", bg: "#15803D" },
-                { label: [screenLabel, squad.sports?.name ?? squad.custom_sport_name, squad.training_camp_type].filter(Boolean).join(" · "), bg: "rgba(11,11,20,0.7)" },
-              ].map((c) => (
-                <View key={c.label} style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, backgroundColor: c.bg, justifyContent: "center", borderWidth: c.bg.startsWith("rgba") ? 1 : 0, borderColor: "rgba(255,255,255,0.25)" }}>
-                  <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, letterSpacing: 1.1, textTransform: "uppercase", color: "#FFFFFF" }}>{c.label}</Text>
-                </View>
-              ))}
-            </View>
-            <Text numberOfLines={2} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 36, lineHeight: 34, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 4 }}>
-              {squad.name}
-            </Text>
-            {(squad.location || canManage) && (
-              <Pressable disabled={!canManage} onPress={() => setLocationModalVisible(true)} className="flex-row items-center self-start" style={{ gap: 5, marginTop: 6 }}>
-                <Ionicons name="location-outline" size={12} color="rgba(255,255,255,0.7)" />
-                <Text style={{ fontSize: 11.5, color: squad.location ? "rgba(255,255,255,0.7)" : "#FF7A45" }} numberOfLines={1}>
-                  {squad.location || "Set Location"}
-                </Text>
               </Pressable>
             )}
           </View>

@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useSportFilterStore } from "../../store/sportFilterStore";
 import { Modal, View, Text, Pressable, ScrollView, TextInput, Alert, ActivityIndicator, Keyboard } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -143,10 +144,17 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
   const { data: sports } = useSports();
 
   const [title, setTitle] = useState("");
-  const [sportId, setSportId] = useState<string | null>(null);
+  const [sportId, setSportId] = useState<string | null>(() => useSportFilterStore.getState().sportId);
+  // Defaults to the app-wide sport pick (sportFilterStore) — also when it
+  // changed since this sheet was first mounted.
+  const globalSportId = useSportFilterStore((s) => s.sportId);
+  useEffect(() => {
+    if (visible && !sportId && globalSportId && (sports ?? []).some((s) => s.id === globalSportId)) setSportId(globalSportId);
+  }, [visible, sportId, globalSportId, sports]);
   const [location, setLocation] = useState<LocationChoiceResult | null>(null);
   const [locationModalVisible, setLocationModalVisible] = useState(false);
-  const [date, setDate] = useState(todayIso());
+  // Required — starts empty so the host has to pick the day.
+  const [date, setDate] = useState("");
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   // Start/End time ("HH:MM") — picked with the same Select Time wheel as the
   // game's own detail page; required.
@@ -206,6 +214,10 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
     const perTeam = playersPerTeam ?? 0;
     if (perTeam < 1) {
       Alert.alert("Missing Info", "Please select a team size.");
+      return;
+    }
+    if (!date) {
+      Alert.alert("Missing Info", "Please select a date.");
       return;
     }
     if (!startTime || !endTime) {
@@ -336,10 +348,10 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
           </Text>
         </BrandInputBox>
 
-        <BrandLabel style={{ marginTop: 14 }}>Date</BrandLabel>
+        <BrandLabel required style={{ marginTop: 14 }}>Date</BrandLabel>
         <BrandInputBox icon="calendar-outline" onPress={() => setDatePickerVisible(true)}>
-          <Text numberOfLines={1} className="text-ink" style={{ fontSize: 13.5 }}>
-            {formatDateDisplay(date)}
+          <Text numberOfLines={1} style={{ fontSize: 13.5, color: date ? colors.ink : colors.muted }}>
+            {date ? formatDateDisplay(date) : "Select date"}
           </Text>
         </BrandInputBox>
 
@@ -389,7 +401,7 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
       <CalendarPickerModal
         visible={datePickerVisible}
         onClose={() => setDatePickerVisible(false)}
-        value={date}
+        value={date || todayIso()}
         title="Select Date"
         minDateIso={todayIso()}
         onConfirm={(iso) => setDate(iso)}

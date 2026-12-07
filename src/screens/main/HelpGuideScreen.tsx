@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
-import { BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
+import { BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle, listSearchStyle } from "../../components/BrandHeaderParts";
 import { LinearGradient } from "expo-linear-gradient";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SunsetBackdrop } from "../../components/GradientFill";
@@ -49,29 +49,32 @@ export default function HelpGuideScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 16 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 11 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
           <BrandHeaderTitle title="Help & User Guide" subtitle="Learn your way around HitLit" />
         </View>
-        <View className="flex-row items-center" style={{ ...brandHeaderSearchStyle, marginTop: 14, paddingHorizontal: 13, gap: 10 }}>
-          <Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.6)" />
+      </BrandHeader>
+      {/* Search and filters sit on the page, right under the header. */}
+      <View style={{ paddingHorizontal: 16, paddingTop: 2 }}>
+        <View className="flex-row items-center" style={{ ...listSearchStyle, marginTop: 10, paddingHorizontal: 13, gap: 10 }}>
+          <Ionicons name="search-outline" size={18} color={colors.muted} />
           <TextInput
             value={query}
             onChangeText={setQuery}
             placeholder="Search the guide..."
-            placeholderTextColor="rgba(255,255,255,0.6)"
+            placeholderTextColor={colors.muted}
             accessibilityLabel="Search the user guide"
             returnKeyType="search"
-            style={{ flex: 1, color: "#FFFFFF", fontSize: 14, paddingVertical: 10 }}
+            style={{ flex: 1, color: colors.ink, fontSize: 14, paddingVertical: 10 }}
           />
           {query.length > 0 && (
             <Pressable onPress={() => setQuery("")} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8}>
-              <Ionicons name="close-circle" size={18} color="rgba(255,255,255,0.6)" />
+              <Ionicons name="close-circle" size={18} color={colors.muted} />
             </Pressable>
           )}
         </View>
-      </BrandHeader>
+      </View>
 
       <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 20, paddingBottom: 36 }}>
         {/* Brandbook playbook card: white with a soft Blaze glow corner. */}

@@ -72,8 +72,8 @@ export default function VenueCard({
   if (minimal) {
     const tile = (
       <Bouncy onPress={onPress} className={className} scaleTo={0.98}>
-        <View style={{ ...cardShadow, borderRadius: 18, backgroundColor: colors.surface }}>
-          <View style={{ height: 112, borderRadius: 18, overflow: "hidden", backgroundColor: colors.border }}>
+        <View style={{ ...cardShadow, borderRadius: 16, backgroundColor: colors.surface }}>
+          <View style={{ height: 94, borderRadius: 16, overflow: "hidden", backgroundColor: colors.border }}>
             {coverImage ? (
               <Image source={{ uri: coverImage }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
             ) : (
@@ -99,7 +99,7 @@ export default function VenueCard({
             ) : null}
           </View>
         </View>
-        <Text className="text-ink font-bold" style={{ fontSize: 13.5, marginTop: 8 }} numberOfLines={1}>
+        <Text className="text-ink font-bold" style={{ fontSize: 13, marginTop: 7 }} numberOfLines={1}>
           {venue.name}
         </Text>
       </Bouncy>

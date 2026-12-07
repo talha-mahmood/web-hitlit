@@ -1,0 +1,386 @@
+import type { ReactNode } from "react";
+import { View, Text, Pressable, ScrollView } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import Image from "./images/OptimizedImage";
+import Bouncy from "./Bouncy";
+import { colors, cardShadow } from "../constants/theme";
+import type { GameListItem } from "../lib/api/games";
+import type { SquadListItem } from "../lib/api/squads";
+import type { EventListItem } from "../lib/api/events";
+
+// The listing card used for games, tournaments, teams, clubs, training camps
+// and events (Home's "near you" rows and every listing page): a bold
+// date/time (or name) header, the location, a row of people — avatars of
+// who's in, "+ Open" circles for the spots still free, split by a divider
+// between the two sides of a team game — and a footer with the price (or
+// count) and the duration.
+//
+// Tapping the card opens the details page (Home tab); tapping a "+ Open"
+// spot or the final "+N" circle opens the details page on its Join tab
+// (onPlus) — separate tap targets, so neither triggers the other.
+//
+// Every card keeps the same rows (title, subtitle, location, people, footer)
+// even when some data is missing — a placeholder keeps the row's height — so
+// cards in one section are always the same size.
+
+export type SlotPerson = { key: string; name: string | null; avatar: string | null };
+export type SlotGroup = { people: SlotPerson[]; capacity: number | null };
+
+const AVATAR = 50;
+// Each person/slot column; wide enough for a whole first name.
+const SLOT_WIDTH = 70;
+// At most nine circles per card; past that the last one is "+N".
+const MAX_VISIBLE = 9;
+const PEOPLE_ROW_HEIGHT = AVATAR + 24;
+
+function initials(name: string | null) {
+  return (name ?? "?")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("") || "?";
+}
+
+function firstName(name: string | null) {
+  return (name ?? "Player").trim().split(/\s+/)[0] ?? "Player";
+}
+
+function PersonCircle({ person }: { person: SlotPerson }) {
+  return (
+    <View style={{ width: SLOT_WIDTH, alignItems: "center" }} accessible accessibilityLabel={person.name ?? "Player"}>
+      {person.avatar ? (
+        <Image source={{ uri: person.avatar }} style={{ width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, backgroundColor: colors.border }} />
+      ) : (
+        <View
+          className="items-center justify-center"
+          style={{ width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, backgroundColor: colors.primaryLight }}
+        >
+          <Text className="font-extrabold" style={{ fontSize: 17, color: colors.primaryDark }}>{initials(person.name)}</Text>
+        </View>
+      )}
+      {/* The whole first name — a long one shrinks a little instead of
+          being cut off ("Hamza", never "Hamz…"). */}
+      <Text className="text-ink" style={{ fontSize: 12.5, marginTop: 5, maxWidth: SLOT_WIDTH - 2 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+        {firstName(person.name)}
+      </Text>
+    </View>
+  );
+}
+
+function OpenCircle({ onPress, disabled }: { onPress?: () => void; disabled?: boolean }) {
+  return (
+    <Pressable
+      onPress={(e) => {
+        e.stopPropagation();
+        onPress?.();
+      }}
+      disabled={disabled || !onPress}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityLabel="Join an open spot"
+      style={{ width: SLOT_WIDTH, alignItems: "center" }}
+    >
+      <View
+        className="items-center justify-center"
+        style={{ width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, borderWidth: 1.5, borderColor: colors.muted, opacity: disabled ? 0.5 : 1 }}
+      >
+        <Ionicons name="add" size={24} color={colors.muted} />
+      </View>
+      <Text className="text-muted" style={{ fontSize: 12.5, marginTop: 5, opacity: 0.8 }} numberOfLines={1}>
+        Open
+      </Text>
+    </Pressable>
+  );
+}
+
+function MoreCircle({ count, label, onPress }: { count: number; label: string; onPress?: () => void }) {
+  return (
+    <Pressable
+      onPress={(e) => {
+        e.stopPropagation();
+        onPress?.();
+      }}
+      disabled={!onPress}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityLabel={`${count} more — open the Join tab`}
+      style={{ width: SLOT_WIDTH, alignItems: "center" }}
+    >
+      <View
+        className="items-center justify-center"
+        style={{ width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, backgroundColor: colors.surfaceRaised }}
+      >
+        <Text className="font-extrabold text-ink" style={{ fontSize: 15 }}>+{count}</Text>
+      </View>
+      <Text className="text-muted" style={{ fontSize: 12.5, marginTop: 5 }} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function GroupSlots({ group, visible, onPlus, plusDisabled }: { group: SlotGroup; visible: number; onPlus?: () => void; plusDisabled?: boolean }) {
+  const open = group.capacity != null ? Math.max(0, group.capacity - group.people.length) : 0;
+  const total = group.people.length + open;
+  const items: ReactNode[] = [];
+  const overflow = total > visible;
+  const room = overflow ? visible - 1 : visible;
+  const shownPeople = group.people.slice(0, room);
+  shownPeople.forEach((p) => items.push(<PersonCircle key={p.key} person={p} />));
+  const openShown = Math.min(open, room - shownPeople.length);
+  for (let i = 0; i < openShown; i++) items.push(<OpenCircle key={`open-${i}`} onPress={onPlus} disabled={plusDisabled} />);
+  if (overflow) {
+    const hiddenPeople = group.people.length - shownPeople.length;
+    const hiddenOpen = open - openShown;
+    items.push(
+      <MoreCircle
+        key="more"
+        count={hiddenPeople + hiddenOpen}
+        label={hiddenOpen > 0 && hiddenPeople === 0 ? "Open" : "More"}
+        onPress={onPlus}
+      />
+    );
+  }
+  return <View className="flex-row" style={{ gap: 2 }}>{items}</View>;
+}
+
+export type SlotCardProps = {
+  header: string;
+  subtitle?: string | null;
+  location?: string | null;
+  groups: SlotGroup[];
+  // Bold value + muted unit, e.g. "Rs. 1,875" + "/player" or "4/8" + "teams".
+  footerLeft?: { value: string; unit?: string } | null;
+  footerRight?: ReactNode;
+  topRight?: ReactNode;
+  onPress: () => void;
+  onPlus?: () => void;
+  plusDisabled?: boolean;
+  style?: object;
+};
+
+export default function SlotCard({ header, subtitle, location, groups, footerLeft, footerRight, topRight, onPress, onPlus, plusDisabled, style }: SlotCardProps) {
+  const nonEmpty = groups.filter((g) => g.people.length > 0 || (g.capacity ?? 0) > 0);
+  const perGroup = nonEmpty.length > 1 ? Math.max(2, Math.floor(MAX_VISIBLE / nonEmpty.length)) : MAX_VISIBLE;
+  const headerParts = header.split(" · ");
+
+  return (
+    <Bouncy onPress={onPress} scaleTo={0.98} style={[{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 22 }, style]}>
+      <View className="bg-surface border border-border" style={{ borderRadius: 22, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 14 }}>
+        <View className="flex-row items-start" style={{ gap: 8 }}>
+          <View className="flex-1">
+            <Text className="text-ink font-extrabold" style={{ fontSize: 18 }} numberOfLines={1}>
+              {headerParts.map((part, i) => (
+                <Text key={i}>
+                  {i > 0 ? <Text className="text-muted" style={{ fontWeight: "400" }}> · </Text> : null}
+                  {part}
+                </Text>
+              ))}
+            </Text>
+            <Text className="text-ink" style={{ fontSize: 13.5, marginTop: 3 }} numberOfLines={1}>
+              {subtitle || " "}
+            </Text>
+          </View>
+          {topRight}
+        </View>
+        <View className="flex-row items-center" style={{ gap: 6, marginTop: 8 }}>
+          <Ionicons name="location-outline" size={17} color={colors.muted} />
+          <Text className="text-muted flex-1" style={{ fontSize: 14, opacity: location ? 1 : 0.7 }} numberOfLines={1}>
+            {location || "Location not added"}
+          </Text>
+        </View>
+
+        {/* People row: fixed height (scrolls sideways when the circles don't
+            fit), so every card in a section lines up. */}
+        <View style={{ marginTop: 14, height: PEOPLE_ROW_HEIGHT }}>
+          {nonEmpty.length > 0 ? (
+            <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false} contentContainerStyle={{ alignItems: "flex-start" }}>
+              {nonEmpty.map((g, i) => (
+                <View key={i} className="flex-row items-start">
+                  {i > 0 ? <View style={{ width: 1, height: AVATAR, backgroundColor: colors.border, marginHorizontal: 8 }} /> : null}
+                  <GroupSlots group={g} visible={perGroup} onPlus={onPlus} plusDisabled={plusDisabled} />
+                </View>
+              ))}
+            </ScrollView>
+          ) : (
+            <View className="flex-row items-center" style={{ height: AVATAR, gap: 8 }}>
+              <Ionicons name="people-outline" size={18} color={colors.muted} />
+              <Text className="text-muted" style={{ fontSize: 13.5 }}>No one has joined yet</Text>
+            </View>
+          )}
+        </View>
+
+        {/* Footer always present so cards keep the same height. */}
+        <View
+            className="flex-row items-center justify-between"
+            style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border, gap: 8, minHeight: 30 }}
+          >
+            {footerLeft ? (
+              <Text className="text-ink font-extrabold" style={{ fontSize: 15, flexShrink: 1 }} numberOfLines={1}>
+                {footerLeft.value}
+                {footerLeft.unit ? <Text className="text-muted" style={{ fontWeight: "400" }}> {footerLeft.unit}</Text> : null}
+              </Text>
+            ) : (
+              <View />
+            )}
+            {footerRight}
+          </View>
+      </View>
+    </Bouncy>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Builders: turn each list item into SlotCard content.
+// ---------------------------------------------------------------------------
+
+const DAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+
+export function slotDateLabel(isoDate: string | null | undefined): string | null {
+  if (!isoDate) return null;
+  const [y, m, d] = isoDate.slice(0, 10).split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const date = new Date(y, m - 1, d);
+  return `${DAYS[date.getDay()]} ${String(d).padStart(2, "0")} ${MONTHS[m - 1]}`;
+}
+
+export function slotTimeLabel(time: string | null | undefined): string | null {
+  if (!time) return null;
+  const [h, min] = time.split(":").map(Number);
+  if (Number.isNaN(h)) return null;
+  const period = h >= 12 ? "PM" : "AM";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(min ?? 0).padStart(2, "0")} ${period}`;
+}
+
+// "90 min" / "2 hr" / "3 days".
+export function slotDurationLabel(start: string | null | undefined, end: string | null | undefined, startDate?: string | null, endDate?: string | null): string | null {
+  if (startDate && endDate && endDate > startDate) {
+    const days = Math.round((new Date(endDate).getTime() - new Date(startDate).getTime()) / 86_400_000) + 1;
+    return `${days} days`;
+  }
+  if (!start || !end) return null;
+  const toMin = (t: string) => {
+    const [h, m] = t.split(":").map(Number);
+    return h * 60 + (m || 0);
+  };
+  let diff = toMin(end) - toMin(start);
+  if (diff <= 0) diff += 24 * 60;
+  if (diff % 60 === 0 && diff >= 120) return `${diff / 60} hr`;
+  return `${diff} min`;
+}
+
+export function DurationText({ text, icon = "time-outline" }: { text: string; icon?: keyof typeof Ionicons.glyphMap }) {
+  return (
+    <View className="flex-row items-center" style={{ gap: 5 }}>
+      <Ionicons name={icon} size={17} color={colors.muted} />
+      <Text className="text-muted" style={{ fontSize: 14 }} numberOfLines={1}>{text}</Text>
+    </View>
+  );
+}
+
+const rs = (n: number) => `Rs. ${Math.round(n).toLocaleString("en-US")}`;
+
+export function gameSlotContent(game: GameListItem, individualFee?: number | null): Pick<SlotCardProps, "header" | "subtitle" | "location" | "groups" | "footerLeft"> & { duration: string | null } {
+  const isTournament = game.game_type === "TOURNAMENT";
+  const isTeamBased = game.number_of_teams != null;
+  const date = slotDateLabel(game.game_date);
+  const time = slotTimeLabel(game.start_time);
+  const header = [date, time].filter(Boolean).join(" · ") || game.title;
+  const subtitle = [game.title, game.sports?.name].filter(Boolean).join(" · ");
+  const location = game.venues ? `${game.venues.name}${game.venues.city ? `, ${game.venues.city}` : ""}` : game.custom_venue_name ?? null;
+  const duration = slotDurationLabel(game.start_time, game.end_time, isTournament ? game.game_date : null, isTournament ? game.end_date : null);
+
+  let groups: SlotGroup[];
+  let footerLeft: SlotCardProps["footerLeft"];
+  const fee = individualFee && individualFee > 0 ? individualFee : null;
+
+  if (isTournament) {
+    const teams = (game.tournament_teams ?? []).filter((t) => t.status !== "REJECTED");
+    groups = [
+      {
+        people: teams.map((t) => ({ key: t.id, name: t.name, avatar: null })),
+        capacity: game.number_of_teams ?? null,
+      },
+    ];
+    footerLeft = fee ? { value: rs(fee), unit: "/player" } : { value: `${teams.filter((t) => t.status === "APPROVED").length}/${game.number_of_teams ?? 0}`, unit: "teams" };
+  } else if (isTeamBased) {
+    const teams = [...(game.tournament_teams ?? [])]
+      .filter((t) => t.status !== "REJECTED")
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    groups = teams.map((t) => ({
+      people: (t.tournament_team_members ?? [])
+        .filter((m) => m.status === "JOINED" && !m.deleted_at)
+        .map((m, i) => ({ key: `${t.id}-${m.user_id ?? m.manual_name ?? i}`, name: m.profiles?.full_name ?? m.manual_name ?? null, avatar: m.profiles?.avatar ?? null })),
+      capacity: game.players_per_team ?? null,
+    }));
+    const joined = groups.reduce((n, g) => n + g.people.length, 0);
+    const cap = (game.players_per_team ?? 0) * teams.length;
+    footerLeft = fee ? { value: rs(fee), unit: "/player" } : { value: `${joined}/${cap || game.max_players}`, unit: "players" };
+  } else {
+    const players = game.game_players.filter((p) => p.status === "JOINED");
+    groups = [
+      {
+        people: players.map((p) => ({ key: p.id, name: p.profiles?.full_name ?? p.manual_name ?? null, avatar: p.profiles?.avatar ?? null })),
+        capacity: game.max_players,
+      },
+    ];
+    footerLeft = fee ? { value: rs(fee), unit: "/player" } : { value: `${players.length}/${game.max_players}`, unit: "players" };
+  }
+  return { header, subtitle, location, groups, footerLeft, duration };
+}
+
+const GROUP_LABEL: Record<string, string> = { team: "Team", club: "Club", training_camp: "Training Camp", squad: "Squad" };
+
+export function squadSlotContent(squad: SquadListItem, individualFee?: number | null): Pick<SlotCardProps, "header" | "subtitle" | "location" | "groups" | "footerLeft"> & { duration: string | null } {
+  const members = squad.squad_members.filter((m) => m.status === "ACTIVE");
+  const date = slotDateLabel(squad.start_date);
+  const time = slotTimeLabel(squad.start_time);
+  const isCamp = squad.group_type === "training_camp";
+  const header = isCamp && date ? [date, time].filter(Boolean).join(" · ") : squad.name;
+  const subtitle = [
+    isCamp && date ? squad.name : null,
+    GROUP_LABEL[squad.group_type ?? ""] ?? null,
+    squad.sports?.name ?? squad.custom_sport_name,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return {
+    header,
+    subtitle,
+    location: squad.location ?? null,
+    groups: [
+      {
+        people: members.map((m) => ({ key: m.id, name: m.profiles?.full_name ?? null, avatar: m.profiles?.avatar ?? null })),
+        capacity: squad.max_players ?? null,
+      },
+    ],
+    footerLeft:
+      individualFee && individualFee > 0
+        ? { value: rs(individualFee), unit: isCamp ? "/month" : "/player" }
+        : { value: squad.max_players ? `${members.length}/${squad.max_players}` : `${members.length}`, unit: members.length === 1 && !squad.max_players ? "member" : "members" },
+    duration: isCamp ? slotDurationLabel(squad.start_time, squad.end_time) : null,
+  };
+}
+
+export function eventSlotContent(event: EventListItem, individualFee?: number | null): Pick<SlotCardProps, "header" | "subtitle" | "location" | "groups" | "footerLeft"> & { duration: string | null } {
+  const members = event.event_members.filter((m) => m.status === "ACTIVE");
+  const date = slotDateLabel(event.event_date);
+  const time = slotTimeLabel(event.start_time);
+  return {
+    header: [date, time].filter(Boolean).join(" · ") || event.name,
+    subtitle: [event.name, event.event_type].filter(Boolean).join(" · "),
+    location: event.location ?? null,
+    groups: [
+      {
+        people: members.map((m) => ({ key: m.id, name: m.profiles?.full_name ?? null, avatar: m.profiles?.avatar ?? null })),
+        capacity: null,
+      },
+    ],
+    footerLeft: individualFee && individualFee > 0 ? { value: rs(individualFee), unit: "/player" } : { value: `${members.length}`, unit: "going" },
+    duration: slotDurationLabel(event.start_time, event.end_time, event.event_date, event.end_date),
+  };
+}

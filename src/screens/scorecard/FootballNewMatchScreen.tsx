@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ScorecardVenueField from "../../components/ScorecardVenueField";
 import { View, Text, Pressable, ScrollView, Alert, ActivityIndicator, KeyboardAvoidingView, Platform } from "react-native";
 import { BrandButton } from "../../components/BrandForm";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -347,13 +348,12 @@ export default function FootballNewMatchScreen() {
         </CardSection>
 
         <CardSection icon="location-outline" title="Venue">
-          <FieldInput
+          <ScorecardVenueField
             value={venue}
-            onChangeText={setVenue}
+            onChange={setVenue}
             placeholder="e.g. City Stadium"
-            maxLength={60}
-            editable={!fieldsLocked}
-            containerStyle={fieldsLocked ? lockedFieldStyle() : undefined}
+            locked={!!fieldsLocked}
+            lockedStyle={fieldsLocked ? lockedFieldStyle() : undefined}
           />
         </CardSection>
 

@@ -269,7 +269,7 @@ function EditGameForm({ game, minPlayers }: { game: GameDetail; minPlayers: numb
   return (
     <KeyboardAvoidingView className="flex-1 bg-app" behavior={Platform.OS === "ios" ? "padding" : "height"}>
       {/* Header */}
-      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
+      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 8 }}>
         <BrandIconButton onPress={() => navigation.goBack()} />
         <Text className="text-ink flex-1 font-black" style={{ fontSize: 23 }}>
           {isTournament ? "Edit Tournament" : "Edit Game"}
@@ -552,7 +552,7 @@ export default function EditGameScreen() {
   if (!isGameHost || hasEnded || isCancelled) {
     return (
       <View className="flex-1 bg-app">
-        <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
+        <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 8 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
           <Text className="text-ink font-black" style={{ fontSize: 23 }}>
             {game.game_type === "TOURNAMENT" ? "Edit Tournament" : "Edit Game"}

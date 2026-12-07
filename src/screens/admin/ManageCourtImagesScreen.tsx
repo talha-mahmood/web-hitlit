@@ -94,7 +94,7 @@ export default function ManageCourtImagesScreen() {
     <View className="flex-1 bg-gray-100">
       <BrandHeader
         className="flex-row items-center px-4 pb-4"
-        style={{ paddingTop: insets.top + 16 }}
+        style={{ paddingTop: insets.top + 8 }}
       >
         <BrandIconButton onPress={() => navigation.goBack()} />
         <Text className="text-ink flex-1 font-black" numberOfLines={1} style={{ fontSize: 23 }}>

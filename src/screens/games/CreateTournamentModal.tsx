@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useSportFilterStore } from "../../store/sportFilterStore";
 import BrandHeader from "../../components/BrandHeader";
 import { Modal, View, Text, Pressable, ScrollView, TextInput, Alert, ActivityIndicator } from "react-native";
 import Animated from "react-native-reanimated";
@@ -182,10 +183,17 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
   const { data: sports } = useSports();
 
   const [title, setTitle] = useState("");
-  const [sportId, setSportId] = useState<string | null>(null);
+  const [sportId, setSportId] = useState<string | null>(() => useSportFilterStore.getState().sportId);
+  // Defaults to the app-wide sport pick (sportFilterStore) — also when it
+  // changed since this sheet was first mounted.
+  const globalSportId = useSportFilterStore((s) => s.sportId);
+  useEffect(() => {
+    if (visible && !sportId && globalSportId && (sports ?? []).some((s) => s.id === globalSportId)) setSportId(globalSportId);
+  }, [visible, sportId, globalSportId, sports]);
   const [location, setLocation] = useState<LocationChoiceResult | null>(null);
   const [locationModalVisible, setLocationModalVisible] = useState(false);
-  const [startDate, setStartDate] = useState(todayIso());
+  // Required — starts empty so the host has to pick the day.
+  const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState<string | null>(null);
   const [startDatePickerVisible, setStartDatePickerVisible] = useState(false);
   const [endDatePickerVisible, setEndDatePickerVisible] = useState(false);
@@ -228,6 +236,10 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
     }
     if (!tournamentFormat) {
       Alert.alert("Missing Info", "Please select a tournament type.");
+      return;
+    }
+    if (!startDate) {
+      Alert.alert("Missing Info", "Please select a start date.");
       return;
     }
     if (!startTime || !endTime) {
@@ -408,9 +420,11 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
 
         <View className="flex-row" style={{ gap: 8, marginTop: 14 }}>
           <View style={{ flex: 1 }}>
-            <BrandLabel>Start Date</BrandLabel>
+            <BrandLabel required>Start Date</BrandLabel>
             <BrandInputBox icon="calendar-outline" onPress={() => setStartDatePickerVisible(true)}>
-              <Text numberOfLines={1} className="text-ink" style={{ fontSize: 13.5 }}>{formatDateDisplay(startDate)}</Text>
+              <Text numberOfLines={1} style={{ fontSize: 13.5, color: startDate ? colors.ink : colors.muted }}>
+                {startDate ? formatDateDisplay(startDate) : "Select date"}
+              </Text>
             </BrandInputBox>
           </View>
           <View style={{ flex: 1 }}>
@@ -495,7 +509,7 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
       <CalendarPickerModal
         visible={startDatePickerVisible}
         onClose={() => setStartDatePickerVisible(false)}
-        value={startDate}
+        value={startDate || todayIso()}
         title="Select Start Date"
         minDateIso={todayIso()}
         onConfirm={(iso) => {
@@ -506,9 +520,9 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
       <CalendarPickerModal
         visible={endDatePickerVisible}
         onClose={() => setEndDatePickerVisible(false)}
-        value={endDate ?? startDate}
+        value={endDate ?? (startDate || todayIso())}
         title="Select End Date"
-        minDateIso={startDate}
+        minDateIso={startDate || todayIso()}
         onConfirm={(iso) => setEndDate(iso)}
       />
     </>
