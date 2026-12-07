@@ -110,7 +110,20 @@ function StatusLine({ receipt }: { receipt: PaymentReceipt }) {
   );
 }
 
-function ReceiptImage({ uri, onPress }: { uri: string; onPress: () => void }) {
+function ReceiptImage({ uri, onPress, removed }: { uri: string; onPress: () => void; removed?: boolean }) {
+  // The image file is cleared from storage 24h after a game/event finishes;
+  // the receipt (and its approved/rejected status) is kept.
+  if (removed) {
+    return (
+      <View
+        className="items-center justify-center"
+        style={{ width: "100%", height: 170, borderRadius: 12, backgroundColor: colors.surfaceRaised, gap: 6 }}
+      >
+        <Ionicons name="image-outline" size={26} color={colors.muted} />
+        <Text className="text-muted font-bold" style={{ fontSize: 12.5 }}>Receipt image removed</Text>
+      </View>
+    );
+  }
   return (
     <Pressable onPress={onPress} accessibilityLabel="View payment receipt">
       <Image
@@ -455,7 +468,7 @@ export default function PaymentSection({
           <Text className="text-ink font-black" style={{ fontSize: 15, marginBottom: 9 }}>
             {teamCaptains ? `Team Payment Receipt${teamCaptains.get(userId) ? ` · ${teamCaptains.get(userId)}` : ""}` : "Your Payment Receipt"}
           </Text>
-          <ReceiptImage uri={myReceipt.image_url} onPress={() => setViewerUri(myReceipt.image_url)} />
+          <ReceiptImage uri={myReceipt.image_url} removed={!!myReceipt.image_deleted_at} onPress={() => setViewerUri(myReceipt.image_url)} />
           <StatusLine receipt={myReceipt} />
           {myReceipt.status !== "approved" && (
             <View className="flex-row" style={{ gap: 8, marginTop: 11 }}>
@@ -506,7 +519,7 @@ export default function PaymentSection({
                       ) : null}
                     </View>
                   </View>
-                  <ReceiptImage uri={r.image_url} onPress={() => setViewerUri(r.image_url)} />
+                  <ReceiptImage uri={r.image_url} removed={!!r.image_deleted_at} onPress={() => setViewerUri(r.image_url)} />
                   <StatusLine receipt={r} />
                   {isHost && r.status === "pending" && (
                     <View className="flex-row" style={{ gap: 8, marginTop: 11 }}>

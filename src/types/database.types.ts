@@ -2305,6 +2305,7 @@ export type Database = {
           entity_type: string
           id: string
           image_url: string
+          image_deleted_at: string | null
           reject_reason: string | null
           reviewed_at: string | null
           reviewed_by: string | null
@@ -2318,6 +2319,7 @@ export type Database = {
           entity_type: string
           id?: string
           image_url: string
+          image_deleted_at?: string | null
           reject_reason?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -2331,6 +2333,7 @@ export type Database = {
           entity_type?: string
           id?: string
           image_url?: string
+          image_deleted_at?: string | null
           reject_reason?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
