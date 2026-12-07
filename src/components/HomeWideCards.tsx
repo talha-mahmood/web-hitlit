@@ -32,15 +32,16 @@ function pillColors(kind: PillKind) {
       return { bg: colors.surfaceOverlay, fg: colors.muted, border: "transparent" };
   }
 }
-export function BrandPill({ label, kind }: { label: string; kind: PillKind }) {
+// `small`: the half-width Home cards' tighter pill.
+export function BrandPill({ label, kind, small }: { label: string; kind: PillKind; small?: boolean }) {
   const c = pillColors(kind);
   return (
     <View
       className="items-center justify-center"
-      style={{ height: 30, paddingHorizontal: 11, borderRadius: 10, backgroundColor: c.bg, borderWidth: kind === "line" ? 1 : kind === "outline" ? 1.5 : 0, borderColor: c.border }}
+      style={{ height: small ? 26 : 30, paddingHorizontal: small ? 8 : 11, borderRadius: small ? 9 : 10, backgroundColor: c.bg, borderWidth: kind === "line" ? 1 : kind === "outline" ? 1.5 : 0, borderColor: c.border }}
     >
-      {kind === "pri" ? <SunsetBackdrop radius={10} /> : null}
-      <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14.5, letterSpacing: 0.8, textTransform: "uppercase", color: c.fg }}>
+      {kind === "pri" ? <SunsetBackdrop radius={small ? 9 : 10} /> : null}
+      <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: small ? 13 : 14.5, letterSpacing: small ? 0.6 : 0.8, textTransform: "uppercase", color: c.fg }}>
         {label}
       </Text>
     </View>

@@ -987,6 +987,10 @@ export type Database = {
       }
       event_messages: {
         Row: {
+          image_expires_at: string | null
+          image_path: string | null
+          image_url: string | null
+          mentions: Json | null
           created_at: string
           deleted_at: string | null
           event_id: string
@@ -998,6 +1002,10 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          image_expires_at?: string | null
+          image_path?: string | null
+          image_url?: string | null
+          mentions?: Json | null
           created_at?: string
           deleted_at?: string | null
           event_id: string
@@ -1009,6 +1017,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          image_expires_at?: string | null
+          image_path?: string | null
+          image_url?: string | null
+          mentions?: Json | null
           created_at?: string
           deleted_at?: string | null
           event_id?: string
@@ -1666,6 +1678,9 @@ export type Database = {
       }
       game_messages: {
         Row: {
+          image_expires_at: string | null
+          image_path: string | null
+          image_url: string | null
           created_at: string
           deleted_at: string | null
           game_id: string
@@ -1679,6 +1694,9 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          image_expires_at?: string | null
+          image_path?: string | null
+          image_url?: string | null
           created_at?: string
           deleted_at?: string | null
           game_id: string
@@ -1692,6 +1710,9 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          image_expires_at?: string | null
+          image_path?: string | null
+          image_url?: string | null
           created_at?: string
           deleted_at?: string | null
           game_id?: string
@@ -3108,6 +3129,10 @@ export type Database = {
       }
       squad_messages: {
         Row: {
+          image_expires_at: string | null
+          image_path: string | null
+          image_url: string | null
+          mentions: Json | null
           created_at: string
           deleted_at: string | null
           id: string
@@ -3120,6 +3145,10 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          image_expires_at?: string | null
+          image_path?: string | null
+          image_url?: string | null
+          mentions?: Json | null
           created_at?: string
           deleted_at?: string | null
           id?: string
@@ -3132,6 +3161,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          image_expires_at?: string | null
+          image_path?: string | null
+          image_url?: string | null
+          mentions?: Json | null
           created_at?: string
           deleted_at?: string | null
           id?: string
@@ -3603,6 +3636,10 @@ export type Database = {
       }
       team_messages: {
         Row: {
+          image_expires_at: string | null
+          image_path: string | null
+          image_url: string | null
+          mentions: Json | null
           created_at: string
           deleted_at: string | null
           id: string
@@ -3615,6 +3652,10 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          image_expires_at?: string | null
+          image_path?: string | null
+          image_url?: string | null
+          mentions?: Json | null
           created_at?: string
           deleted_at?: string | null
           id?: string
@@ -3627,6 +3668,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          image_expires_at?: string | null
+          image_path?: string | null
+          image_url?: string | null
+          mentions?: Json | null
           created_at?: string
           deleted_at?: string | null
           id?: string

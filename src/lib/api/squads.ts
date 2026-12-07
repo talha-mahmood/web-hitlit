@@ -460,3 +460,19 @@ export async function disbandSquad(squadId: string): Promise<void> {
   const { error } = await supabase.from("squads").delete().eq("id", squadId);
   if (error) throw new Error(error.message);
 }
+
+// One team/club/camp by its exact ID code (e.g. "AB12CD"), for "Add team by
+// ID" pickers — null when no group has that code.
+export async function fetchSquadByCode(code: string): Promise<SquadListItem | null> {
+  const clean = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!clean) return null;
+  const { data, error } = await supabase
+    .from("squads")
+    .select(LIST_SELECT)
+    .ilike("squad_code", clean)
+    .is("deleted_at", null)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as SquadListItem | null) ?? null;
+}

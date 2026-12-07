@@ -183,6 +183,7 @@ export function SquadListingCard({
   myGender,
   individualFee,
   index,
+  compact,
 }: {
   squad: SquadListItem;
   individualFee?: number | null;
@@ -197,6 +198,8 @@ export function SquadListingCard({
   currentUserId?: string;
   myGender?: string | null;
   index?: number;
+  // Half-width Home card (smaller buttons in their own row).
+  compact?: boolean;
 }) {
   const active = squad.squad_members.filter((m) => m.status === "ACTIVE");
   const isFull = !!squad.max_players && active.length >= squad.max_players;
@@ -214,40 +217,40 @@ export function SquadListingCard({
 
   const content = squadSlotContent(squad, individualFee);
   const joinPills = hasEnded ? (
-    <BrandPill label="Ended" kind="mute" />
+    <BrandPill label="Ended" kind="mute" small={compact} />
   ) : isClosedToJoins && !hasJoined ? (
-    <BrandPill label="Full" kind="mute" />
+    <BrandPill label="Full" kind="mute" small={compact} />
   ) : !isMySquad && isGenderRestricted ? (
-    <BrandPill label={squad.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
+    <BrandPill label={squad.gender === "male" ? "Male Only" : "Female Only"} kind="mute" small={compact} />
   ) : hasRequested && !hasJoined && !isMySquad ? (
     <View className="flex-row" style={{ gap: 6 }}>
-      <BrandPill label="Requested" kind="mute" />
+      <BrandPill label="Requested" kind="mute" small={compact} />
       <Bouncy onPress={onCancelRequestPress} scaleTo={0.94}>
-        <BrandPill label="Cancel" kind="line" />
+        <BrandPill label="Cancel" kind="line" small={compact} />
       </Bouncy>
     </View>
   ) : (
     <Bouncy onPress={hasJoined || isMySquad ? undefined : onJoinPress} scaleTo={0.94}>
       {hasJoined || isMySquad ? (
-        <BrandPill label="Joined" kind="soft" />
+        <BrandPill label="Joined" kind="soft" small={compact} />
       ) : (
-        <BrandPill label="Join" kind="pri" />
+        <BrandPill label="Join" kind="pri" small={compact} />
       )}
     </Bouncy>
   );
   const challengePills = onChallengePress ? (
     challengePending ? (
       <View className="flex-row" style={{ gap: 6 }}>
-        <BrandPill label="Pending" kind="mute" />
+        <BrandPill label="Pending" kind="mute" small={compact} />
         {onCancelChallengePress ? (
           <Bouncy onPress={onCancelChallengePress} scaleTo={0.94}>
-            <BrandPill label="Cancel" kind="line" />
+            <BrandPill label="Cancel" kind="line" small={compact} />
           </Bouncy>
         ) : null}
       </View>
     ) : (
       <Bouncy onPress={onChallengePress} scaleTo={0.94}>
-        <BrandPill label="Challenge" kind="outline" />
+        <BrandPill label="Challenge" kind="outline" small={compact} />
       </Bouncy>
     )
   ) : null;
@@ -256,6 +259,7 @@ export function SquadListingCard({
     <Entrance index={index}>
       <SlotCard
         {...content}
+        compact={compact}
         // Challenge sits on the left of Join, both in the card's top-right.
         topRight={
           challengePills ? (
@@ -321,6 +325,7 @@ export function EventListingCard({
   myGender,
   individualFee,
   index,
+  compact,
 }: {
   event: EventListItem;
   individualFee?: number | null;
@@ -331,6 +336,8 @@ export function EventListingCard({
   currentUserId?: string;
   myGender?: string | null;
   index?: number;
+  // Half-width Home card (smaller buttons in their own row).
+  compact?: boolean;
 }) {
   // Owner-closed via "Block New Join Requests" on the event's own page.
   const isClosedToJoins = event.join_requests_blocked;
@@ -345,21 +352,21 @@ export function EventListingCard({
   const ended = hasEventEnded(event.event_date, event.end_date, event.end_time);
   const content = eventSlotContent(event, individualFee);
   const joinPills = ended ? (
-    <BrandPill label="Ended" kind="mute" />
+    <BrandPill label="Ended" kind="mute" small={compact} />
   ) : isClosedToJoins && !hasJoined ? (
-    <BrandPill label="Closed" kind="mute" />
+    <BrandPill label="Closed" kind="mute" small={compact} />
   ) : !isMyEvent && isGenderRestricted ? (
-    <BrandPill label={event.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
+    <BrandPill label={event.gender === "male" ? "Male Only" : "Female Only"} kind="mute" small={compact} />
   ) : hasRequested && !hasJoined && !isMyEvent ? (
     <View className="flex-row" style={{ gap: 6 }}>
-      <BrandPill label="Requested" kind="mute" />
+      <BrandPill label="Requested" kind="mute" small={compact} />
       <Bouncy onPress={onCancelRequestPress} scaleTo={0.94}>
-        <BrandPill label="Cancel" kind="line" />
+        <BrandPill label="Cancel" kind="line" small={compact} />
       </Bouncy>
     </View>
   ) : (
     <Bouncy onPress={hasJoined || isMyEvent ? undefined : onJoinPress} scaleTo={0.94}>
-      {hasJoined || isMyEvent ? <BrandPill label="Joined" kind="soft" /> : <BrandPill label="Join" kind="pri" />}
+      {hasJoined || isMyEvent ? <BrandPill label="Joined" kind="soft" small={compact} /> : <BrandPill label="Join" kind="pri" small={compact} />}
     </Bouncy>
   );
 
@@ -367,6 +374,7 @@ export function EventListingCard({
     <Entrance index={index}>
       <SlotCard
         {...content}
+        compact={compact}
         topRight={joinPills}
         footerRight={content.duration ? <DurationText text={content.duration} /> : null}
         onPress={onPress}

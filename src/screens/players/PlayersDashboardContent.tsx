@@ -7,7 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSports } from "../../hooks/useSports";
 import { useTopPlayers } from "../../hooks/usePlayers";
 import type { TopPlayer } from "../../lib/api/players";
-import { computeRankingRating, getRatingTierInfo } from "../../lib/playerRating";
+import { computeRankingRating, formatRating, getRatingTierInfo } from "../../lib/playerRating";
 import { colors, cardShadow } from "../../constants/theme";
 import GradientFill from "../../components/GradientFill";
 import SelectSportModal from "../../components/SelectSportModal";
@@ -62,7 +62,7 @@ function PlayerRow({
       </View>
       <Ionicons name="flame" size={13} color={tier.color} />
       <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 21, minWidth: 30, textAlign: "right" }}>
-        {rating}
+        {formatRating(rating)}
       </Text>
     </Pressable>
   );

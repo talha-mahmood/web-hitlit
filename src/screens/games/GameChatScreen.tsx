@@ -30,6 +30,17 @@ import { colors, cardShadow } from "../../constants/theme";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import { markGameChatRead, type GameMessage } from "../../lib/api/gameMessages";
 import ChatIcon from "../../components/ChatIcon";
+import {
+  ChatTagSuggestions,
+  allTagOption,
+  useChatImageDraft,
+  ChatPhotoButton,
+  ChatImageDraftPreview,
+  ChatMessagePhoto,
+  ChatImageViewer,
+  messagePreviewText,
+} from "../../components/ChatExtras";
+import { uploadChatImage, type ChatImageUpload } from "../../lib/chatImages";
 import SeenByModal from "../../components/SeenByModal";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { getSportIcon } from "../../lib/sportIcons";
@@ -76,7 +87,7 @@ function QuotedPreview({ parent, isOwn, onPress }: { parent: GameMessage; isOwn:
         {parent.profiles?.full_name ?? "Player"}
       </Text>
       <Text className={`text-xs ${isOwn ? "text-jazba-white/80" : "text-muted"}`} numberOfLines={1} style={parent.deleted_at ? { fontStyle: "italic" } : undefined}>
-        {parent.deleted_at ? "This message was deleted" : parent.message}
+        {parent.deleted_at ? "This message was deleted" : messagePreviewText(parent)}
       </Text>
     </Pressable>
   );
@@ -111,58 +122,6 @@ function BubbleFill({
 
 // Someone or some team that can be @tagged in this chat.
 type TagOption = MentionCandidate & { subtitle: string; avatar: string | null };
-
-// The @tag dropdown above the composer: this game's teams and players.
-function TagSuggestions({ options, onSelect }: { options: TagOption[]; onSelect: (option: TagOption) => void }) {
-  if (options.length === 0) return null;
-  return (
-    <View
-      style={{
-        marginHorizontal: 12,
-        marginBottom: 8,
-        maxHeight: 230,
-        borderRadius: 16,
-        backgroundColor: colors.surface,
-        borderWidth: 1,
-        borderColor: colors.border,
-        overflow: "hidden",
-        ...cardShadow,
-      }}
-    >
-      <ScrollView keyboardShouldPersistTaps="always" nestedScrollEnabled>
-        {options.map((o, i) => {
-          const isTeam = o.entityType === "team";
-          return (
-            <Pressable
-              key={`${o.entityType}:${o.entityId}`}
-              onPress={() => onSelect(o)}
-              className="flex-row items-center px-3 py-2.5"
-              style={{ gap: 10, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}
-            >
-              {!isTeam && o.avatar ? (
-                <Image source={{ uri: o.avatar }} style={{ width: 34, height: 34, borderRadius: 17 }} />
-              ) : (
-                <View
-                  className="items-center justify-center rounded-full"
-                  style={{ width: 34, height: 34, backgroundColor: isTeam ? "#FDF2F8" : colors.infoLight }}
-                >
-                  <MaterialCommunityIcons name={isTeam ? "shield-account" : "account"} size={18} color={isTeam ? "#DB2777" : "#2F5BFF"} />
-                </View>
-              )}
-              <View className="flex-1">
-                <Text className="text-ink font-bold text-sm" numberOfLines={1}>{o.displayName}</Text>
-                <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>{o.subtitle}</Text>
-              </View>
-              <View className="rounded-full px-2 py-1" style={{ backgroundColor: isTeam ? "#FDF2F8" : colors.infoLight }}>
-                <Text className="text-[10px] font-bold" style={{ color: isTeam ? "#DB2777" : "#2F5BFF" }}>{isTeam ? "Team" : "Player"}</Text>
-              </View>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-    </View>
-  );
-}
 
 // A sent message's text with its @tags in bold Blaze — tapping a player
 // opens their profile, a team opens that team.
@@ -213,6 +172,7 @@ function MessageBubble({
   onJumpToParent,
   onPressAvatar,
   onPressMention,
+  onOpenImage,
 }: {
   message: GameMessage;
   isOwn: boolean;
@@ -225,6 +185,7 @@ function MessageBubble({
   onJumpToParent: () => void;
   onPressAvatar: () => void;
   onPressMention: (mention: Mention) => void;
+  onOpenImage: (uri: string) => void;
 }) {
   const name = message.profiles?.full_name ?? "Player";
   const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
@@ -282,7 +243,8 @@ function MessageBubble({
               ) : (
                 <>
                   {parent && <QuotedPreview parent={parent} isOwn={isOwn} onPress={onJumpToParent} />}
-                  {message.mentions && message.mentions.length > 0 ? (
+                  <ChatMessagePhoto message={message} isOwn={isOwn} onOpen={onOpenImage} />
+                  {!message.message.trim() ? null : message.mentions && message.mentions.length > 0 ? (
                     <TaggedMessageText
                       body={message.message}
                       mentions={message.mentions}
@@ -337,6 +299,9 @@ export default function GameChatScreen() {
   const [forcedSelection, setForcedSelection] = useState<{ start: number; end: number } | undefined>(undefined);
   const [confirmedTags, setConfirmedTags] = useState<MentionCandidate[]>([]);
   const [justInsertedEnd, setJustInsertedEnd] = useState<number | null>(null);
+  const imageDraft = useChatImageDraft();
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [viewerUri, setViewerUri] = useState<string | null>(null);
 
   const { data: allMessages, isLoading, error } = useGameMessages(params.gameId);
   const sendMessage = useSendGameMessage(params.gameId);
@@ -387,7 +352,10 @@ export default function GameChatScreen() {
       if (p.status !== "JOINED") continue;
       addPlayer(p.user_id, p.profiles?.full_name, p.profiles?.avatar, "Player");
     }
-    return out.filter((o) => !(o.entityType === "player" && o.entityId === userId));
+    const others = out.filter((o) => !(o.entityType === "player" && o.entityId === userId));
+    // "@all" first — tags everyone in this chat.
+    const memberCount = new Set([...seenPlayers].filter((id) => id !== userId)).size;
+    return memberCount > 0 ? [allTagOption(memberCount), ...others] : others;
   }, [teams, game, userId]);
 
   const rawTrigger = findActiveMentionTrigger(draft, cursor.start);
@@ -485,23 +453,38 @@ export default function GameChatScreen() {
     });
   }, [params.gameId, userId, messages?.length, qc]);
 
-  const handleSend = () => {
+  const handleSend = async () => {
     const text = draft.trim();
-    if (!text || !userId) return;
-    if (containsObjectionableContent(text)) {
+    const pickedImage = imageDraft.asset;
+    if ((!text && !pickedImage) || !userId || uploadingImage) return;
+    if (text && containsObjectionableContent(text)) {
       Alert.alert("Message not sent", "Your message contains language that violates our community guidelines.");
       return;
     }
     // Worked out against the trimmed text, since trimming shifts positions.
     const mentions = computeMentions(text, confirmedTags);
     const tagsBeforeSend = confirmedTags;
+    // Photo first (compressed + uploaded), then the message carrying it.
+    let image: ChatImageUpload | undefined;
+    if (pickedImage) {
+      setUploadingImage(true);
+      try {
+        image = await uploadChatImage(pickedImage, userId);
+      } catch (err) {
+        setUploadingImage(false);
+        Alert.alert("Photo not sent", getFriendlyErrorMessage(err, "Could not upload the photo. Try again."));
+        return;
+      }
+      setUploadingImage(false);
+      imageDraft.clear();
+    }
     setDraft("");
     setConfirmedTags([]);
     setJustInsertedEnd(null);
     const parentId = replyTarget?.id;
     setReplyTarget(null);
     sendMessage.mutate(
-      { senderId: userId, message: text, parentId, mentions },
+      { senderId: userId, message: text, parentId, mentions, image },
       {
         onError: (err) => {
           Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send message."));
@@ -612,6 +595,7 @@ export default function GameChatScreen() {
               onJumpToParent={() => item.parent_id && handleJumpToParent(item.parent_id)}
               onPressAvatar={() => navigation.navigate("PlayerProfile", { userId: item.sender_id })}
               onPressMention={handlePressMention}
+              onOpenImage={setViewerUri}
               onLongPress={() => {
                 if (!userId) return;
                 if (item.sender_id === userId) {
@@ -674,7 +658,7 @@ export default function GameChatScreen() {
               Replying to {replyTarget.profiles?.full_name ?? "Player"}
             </Text>
             <Text className="text-muted text-xs" numberOfLines={1}>
-              {replyTarget.message}
+              {messagePreviewText(replyTarget)}
             </Text>
           </View>
           <Pressable onPress={() => setReplyTarget(null)} hitSlop={8}>
@@ -684,7 +668,11 @@ export default function GameChatScreen() {
       )}
 
       {/* @tag suggestions — players and teams. */}
-      <TagSuggestions options={tagOptions} onSelect={handleSelectTag} />
+      <ChatTagSuggestions options={tagOptions} onSelect={handleSelectTag} />
+
+      {imageDraft.asset ? (
+        <ChatImageDraftPreview uri={imageDraft.asset.uri} onRemove={imageDraft.clear} uploading={uploadingImage} />
+      ) : null}
 
       {/* Composer */}
       <View
@@ -705,6 +693,7 @@ export default function GameChatScreen() {
         >
           <Ionicons name="bar-chart-outline" size={19} color={colors.primary} />
         </Pressable>
+        <ChatPhotoButton onPress={imageDraft.pick} disabled={uploadingImage} />
         <TextInput
           value={draft}
           onChangeText={handleChangeDraft}
@@ -713,7 +702,7 @@ export default function GameChatScreen() {
             setForcedSelection(undefined);
           }}
           selection={forcedSelection}
-          placeholder={`Message the ${memberLabel}... (@ to tag)`}
+          placeholder={imageDraft.asset ? "Add a caption... (optional)" : `Message the ${memberLabel}... (@ to tag)`}
           placeholderTextColor={colors.muted}
           className="flex-1 border border-border rounded-2xl px-4 py-2.5 text-ink"
           style={{ maxHeight: 140, textAlignVertical: "top" }}
@@ -722,12 +711,12 @@ export default function GameChatScreen() {
         />
         <Pressable
           onPress={handleSend}
-          disabled={!draft.trim() || sendMessage.isPending}
-          style={draft.trim() ? cardShadow : undefined}
+          disabled={(!draft.trim() && !imageDraft.asset) || sendMessage.isPending || uploadingImage}
+          style={draft.trim() || imageDraft.asset ? cardShadow : undefined}
         >
-          {draft.trim() ? (
+          {draft.trim() || imageDraft.asset ? (
             <GradientFill className="w-11 h-11 rounded-full items-center justify-center">
-              <Ionicons name="send" size={17} color="white" />
+              {uploadingImage ? <ActivityIndicator size="small" color="white" /> : <Ionicons name="send" size={17} color="white" />}
             </GradientFill>
           ) : (
             <View className="w-11 h-11 rounded-full items-center justify-center bg-gray-200">
@@ -744,6 +733,8 @@ export default function GameChatScreen() {
         isLoading={seenByLoading}
         onPressUser={(id) => navigation.navigate("PlayerProfile", { userId: id })}
       />
+
+      <ChatImageViewer uri={viewerUri} onClose={() => setViewerUri(null)} />
 
       <PollCreateModal
         visible={pollModalOpen}

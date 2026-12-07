@@ -33,6 +33,9 @@ import { useProfileStore } from "../../store/profileStore";
 import { colors, cardShadow } from "../../constants/theme";
 import CreateTeamModal from "../../components/CreateTeamModal";
 import RenameTeamModal from "../../components/RenameTeamModal";
+import PaymentStar from "../../components/PaymentStar";
+import { usePaymentStatusMap } from "../../hooks/usePaymentReceipts";
+import { teamCaptainUserId } from "../../lib/api/tournamentTeams";
 import InviteUsersModal from "../../components/InviteUsersModal";
 import AddManualMemberModal from "../../components/AddManualMemberModal";
 import SelectScorerModal, { type ScorerCandidate } from "../../components/SelectScorerModal";
@@ -70,10 +73,13 @@ export function MemberAvatar({
   isManual,
   onRemove,
   onPressAvatar,
+  paymentStatus,
 }: {
   name: string | null;
   avatar: string | null;
   colorIndex: number;
+  // Host's decision on this player's payment receipt (green/red star).
+  paymentStatus?: "pending" | "approved" | "rejected" | null;
   // A host-entered player with no app account — shown with the app's
   // default avatar image instead of a colored-initial circle, so it's
   // visually distinct from a real member.
@@ -113,6 +119,7 @@ export function MemberAvatar({
             borderColor: "white",
           }}
         />
+        <PaymentStar status={paymentStatus} size={12} style={{ right: undefined, left: -5, top: -5 }} />
         {onRemove && (
           <Pressable
             onPress={onRemove}
@@ -233,6 +240,12 @@ function TeamCard({
   const { data: pendingInviteCount } = usePendingTeamInviteCount(team.id);
   const updateTeamName = useUpdateTeamName(team.game_id);
   const [renameOpen, setRenameOpen] = useState(false);
+  // Payment receipt stars: in a tournament the team captain pays for the
+  // whole team (star on the team icon); in a game every player pays for
+  // themselves (star on each player's avatar).
+  const paymentStatuses = usePaymentStatusMap("game", team.game_id);
+  const captainId = teamCaptainUserId(team);
+  const teamPaymentStatus = noun === "tournament" && captainId ? paymentStatuses.get(captainId) : undefined;
   // Host-only, and only while this specific team still has open slots —
   // once it's full its roster (and name) is settled.
   const canEditTeamName = isHost && !isTeamFull;
@@ -339,6 +352,7 @@ function TeamCard({
             ) : (
               <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={40} />
             )}
+            <PaymentStar status={teamPaymentStatus} size={13} style={{ right: undefined, left: 10, top: 10 }} />
             <View className="flex-1">
               <View className="flex-row items-center" style={{ gap: 6 }}>
                 <Text className="text-jazba-white font-bold text-base flex-shrink" numberOfLines={1}>{team.name}</Text>
@@ -375,6 +389,7 @@ function TeamCard({
               avatar={m.profiles?.avatar ?? null}
               isManual={!m.user_id}
               colorIndex={i}
+              paymentStatus={noun === "game" && m.user_id ? paymentStatuses.get(m.user_id) : undefined}
               onRemove={
                 canHostRemoveMembers && m.user_id !== userId && onRemoveMember
                   ? () => onRemoveMember(m.id, m.profiles?.full_name ?? m.manual_name ?? null)

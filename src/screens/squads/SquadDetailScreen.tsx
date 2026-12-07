@@ -1,7 +1,10 @@
 import { cancelScheduledFixturesForSquad } from "../../lib/api/teamChallenges";
+import { useDetailHeaderHeight } from "../../lib/detailHeader";
 import ShareButton from "../../components/ShareButton";
 import { buildSquadShareUrl, shareWithLink } from "../../lib/shareLinks";
 import PaymentSection from "../../components/PaymentSection";
+import PaymentStar from "../../components/PaymentStar";
+import { usePaymentStatusMap } from "../../hooks/usePaymentReceipts";
 import PullToRefresh from "../../components/PullToRefresh";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
@@ -118,7 +121,9 @@ function MemberAvatar({
   isHost,
   onOpenMenu,
   onPressAvatar,
+  paymentStatus,
 }: {
+  paymentStatus?: "pending" | "approved" | "rejected" | null;
   name: string | null;
   avatar: string | null;
   isOwner: boolean;
@@ -143,6 +148,7 @@ function MemberAvatar({
             <Text className="text-primary font-bold text-base">{initials}</Text>
           </View>
         )}
+        <PaymentStar status={paymentStatus} size={12} style={{ right: undefined, left: -5, top: -5 }} />
         {onOpenMenu && (
           <Pressable
             onPress={onOpenMenu}
@@ -300,6 +306,7 @@ export default function SquadDetailScreen() {
   const { params } = useRoute<DetailRoute>();
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
+  const headerHeight = useDetailHeaderHeight();
   const focused = useIsFocused();
   const userId = useAuthStore((s) => s.session?.user.id);
   const myGender = useProfileStore((s) => s.profile?.gender);
@@ -355,6 +362,7 @@ export default function SquadDetailScreen() {
     }, [refetchGameInvites])
   );
   const respondToGameInvite = useRespondToSquadInvite(params.squadId);
+  const paymentStatuses = usePaymentStatusMap("squad", params.squadId);
   const [openingInvite, setOpeningInvite] = useState(false);
   const { data: myManagedTeams = [], refetch: refetchMyManagedTeams } = useMyOwnedSquads(userId);
   const myManagedTeamIds = useMemo(() => myManagedTeams.map((t) => t.id).sort(), [myManagedTeams]);
@@ -833,7 +841,7 @@ export default function SquadDetailScreen() {
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       {/* Brandbook hero: court illustration + sport cut-out, glass buttons,
           status chips, condensed name, location and the tabs. */}
-      <View style={{ borderBottomLeftRadius: 26, borderBottomRightRadius: 26, overflow: "hidden", backgroundColor: "#0B0B14", zIndex: 5 }}>
+      <View style={{ borderBottomLeftRadius: 26, borderBottomRightRadius: 26, overflow: "hidden", backgroundColor: "#0B0B14", zIndex: 5, minHeight: headerHeight, justifyContent: "space-between" }}>
         {squad.cover_url ? <CoverImageBackdrop uri={squad.cover_url} /> : <BrandCourtArt sport={squad.sports?.name} />}
         <LinearGradient
           colors={["rgba(11,11,20,0.3)", "rgba(11,11,20,0.45)", "rgba(11,11,20,0.94)"]}
@@ -1117,6 +1125,7 @@ export default function SquadDetailScreen() {
                   className="flex-row items-center"
                   style={{ gap: 11, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}
                 >
+                  <View>
                   {m.profiles?.avatar ? (
                     <Image source={{ uri: m.profiles.avatar }} style={{ width: 38, height: 38, borderRadius: 19 }} />
                   ) : (
@@ -1124,6 +1133,8 @@ export default function SquadDetailScreen() {
                       <Text style={{ color: "#FFFFFF", fontSize: 12 }} className="font-extrabold">{ini}</Text>
                     </View>
                   )}
+                  <PaymentStar status={paymentStatuses.get(m.user_id)} size={11} />
+                  </View>
                   <View className="flex-1">
                     <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>{nm}</Text>
                     <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }} numberOfLines={1}>{isCap ? "Captain" : isHostRole ? "Host" : "Member"}</Text>
@@ -1325,6 +1336,7 @@ export default function SquadDetailScreen() {
                     avatar={m.profiles?.avatar ?? null}
                     isOwner={rowIsOwner}
                     isHost={m.role === "host"}
+                    paymentStatus={paymentStatuses.get(m.user_id)}
                     onOpenMenu={!rowIsOwner && !isApprovingOrRejecting ? () => handleOpenMemberMenu(m.id, m.profiles?.full_name ?? null, m.role === "host") : undefined}
                     onPressAvatar={() => navigation.navigate("PlayerProfile", { userId: m.user_id })}
                   />

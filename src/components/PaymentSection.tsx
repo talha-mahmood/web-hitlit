@@ -9,6 +9,7 @@ import { PaymentDetailsInputs, RefreshDayPickerSheet } from "./PaymentDetailsFie
 import { BrandAvatar, BrandButton, BrandSheet } from "./BrandForm";
 import { BrandPill } from "./HomeWideCards";
 import { SunsetBackdrop } from "./GradientFill";
+import ScrollArrow from "./ScrollArrow";
 import { OnPrimaryContext } from "../lib/fontPolyfill";
 import { colors, cardShadow } from "../constants/theme";
 import { useAuthStore } from "../store/authStore";
@@ -131,32 +132,6 @@ function ReceiptImage({ uri, onPress }: { uri: string; onPress: () => void }) {
 const RECEIPT_CARD_WIDTH = 250;
 const RECEIPT_CARD_GAP = 10;
 
-function ScrollArrow({ side, enabled, onPress }: { side: "left" | "right"; enabled: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={!enabled}
-      accessibilityRole="button"
-      accessibilityLabel={side === "left" ? "Scroll left" : "Scroll right"}
-      hitSlop={6}
-      className="bg-surface border border-border items-center justify-center"
-      style={{
-        position: "absolute",
-        top: 110,
-        [side]: -6,
-        width: 34,
-        height: 34,
-        borderRadius: 17,
-        opacity: enabled ? 1 : 0.4,
-        zIndex: 2,
-        ...cardShadow,
-      }}
-    >
-      <Ionicons name={side === "left" ? "chevron-back" : "chevron-forward"} size={18} color={enabled ? colors.primaryDark : colors.muted} />
-    </Pressable>
-  );
-}
-
 // Horizontal row of receipt cards with a scroll arrow on each side; an
 // arrow dims once there's nothing more to scroll that way.
 function ReceiptCarousel({ children }: { children: ReactNode }) {
@@ -187,8 +162,8 @@ function ReceiptCarousel({ children }: { children: ReactNode }) {
       >
         {children}
       </ScrollView>
-      <ScrollArrow side="left" enabled={canLeft} onPress={() => scrollBy(-1)} />
-      <ScrollArrow side="right" enabled={canRight} onPress={() => scrollBy(1)} />
+      <ScrollArrow side="left" enabled={canLeft} onPress={() => scrollBy(-1)} top={110} />
+      <ScrollArrow side="right" enabled={canRight} onPress={() => scrollBy(1)} top={110} />
     </View>
   );
 }
@@ -198,8 +173,12 @@ export default function PaymentSection({
   entityId,
   viewerKey,
   allowMonthlyRefresh,
+  teamCaptains,
   style,
 }: {
+  // Tournaments: the fee is per team and only each team's captain pays and
+  // uploads the receipt (captain user id → team name).
+  teamCaptains?: Map<string, string>;
   entityType: PaymentEntityType;
   entityId: string;
   // Changes whenever the viewer's membership changes (joined / requested /
@@ -231,6 +210,7 @@ export default function PaymentSection({
   const role = data.role;
   const isHost = role === "host";
 
+  const teamMode = !!teamCaptains;
   const editSheet = (
     <BrandSheet
       visible={editVisible}
@@ -242,7 +222,7 @@ export default function PaymentSection({
       subtitle="Leave every field empty to remove payment details."
       footer={<BrandButton label="Save" onPress={() => handleSaveDetails()} loading={saveDetails.isPending} />}
     >
-      {draft && <PaymentDetailsInputs value={draft} onChange={setDraft} showEntryFee allowMonthlyRefresh={allowMonthlyRefresh} />}
+      {draft && <PaymentDetailsInputs value={draft} onChange={setDraft} showEntryFee allowMonthlyRefresh={allowMonthlyRefresh} perTeamFee={teamMode} />}
     </BrandSheet>
   );
 
@@ -270,7 +250,7 @@ export default function PaymentSection({
     );
   }
 
-  const canUpload = role === "member" || role === "pending";
+  const canUpload = (role === "member" || role === "pending") && (!teamCaptains || teamCaptains.has(userId));
   const myReceipt = data.receipts.find((r) => r.user_id === userId) ?? null;
   const otherReceipts = data.receipts.filter((r) => r.user_id !== userId);
   const showAllReceipts = isHost || role === "member";
@@ -361,12 +341,12 @@ export default function PaymentSection({
             </View>
             <View className="flex-1">
               <Text className="font-bold" style={{ fontSize: 10.5, letterSpacing: 1.3, textTransform: "uppercase", color: colors.onPrimary }}>
-                Individual Entry Fee
+                {teamMode ? "Team Entry Fee" : "Individual Entry Fee"}
               </Text>
               <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 34, lineHeight: 38, color: colors.onPrimary }} numberOfLines={1} adjustsFontSizeToFit>
                 Rs {entryFee.toLocaleString()}
               </Text>
-              <Text className="font-semibold" style={{ fontSize: 11.5, color: colors.onPrimary }}>per player</Text>
+              <Text className="font-semibold" style={{ fontSize: 11.5, color: colors.onPrimary }}>{teamMode ? "per team" : "per player"}</Text>
             </View>
             {!(hasBank || hasWallet) && editPill}
           </View>
@@ -390,7 +370,9 @@ export default function PaymentSection({
           <View className="flex-row items-center" style={{ gap: 8, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: colors.primaryLight }}>
             <Ionicons name="information-circle" size={17} color={colors.primaryDark} />
             <Text className="font-bold flex-1" style={{ fontSize: 12.5, color: colors.primaryDark }}>
-              Pay the host using these details, then upload your receipt.
+              {teamMode
+                ? "Team captains: pay the host using these details, then upload your team's receipt."
+                : "Pay the host using these details, then upload your receipt."}
             </Text>
           </View>
         )}
@@ -470,7 +452,9 @@ export default function PaymentSection({
       )}
       {canUpload && myReceipt && (
         <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 12, marginTop: 12 }}>
-          <Text className="text-ink font-black" style={{ fontSize: 15, marginBottom: 9 }}>Your Payment Receipt</Text>
+          <Text className="text-ink font-black" style={{ fontSize: 15, marginBottom: 9 }}>
+            {teamCaptains ? `Team Payment Receipt${teamCaptains.get(userId) ? ` · ${teamCaptains.get(userId)}` : ""}` : "Your Payment Receipt"}
+          </Text>
           <ReceiptImage uri={myReceipt.image_url} onPress={() => setViewerUri(myReceipt.image_url)} />
           <StatusLine receipt={myReceipt} />
           {myReceipt.status !== "approved" && (
@@ -515,7 +499,12 @@ export default function PaymentSection({
                 <View key={r.id} className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 12, width: RECEIPT_CARD_WIDTH }}>
                   <View className="flex-row items-center" style={{ gap: 10, marginBottom: 9 }}>
                     <BrandAvatar name={name} uri={r.profiles?.avatar} size={34} />
-                    <Text className="text-ink font-bold flex-1" style={{ fontSize: 13.5 }} numberOfLines={1}>{name}</Text>
+                    <View className="flex-1">
+                      <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>{name}</Text>
+                      {teamCaptains?.get(r.user_id) ? (
+                        <Text className="text-muted" style={{ fontSize: 11.5 }} numberOfLines={1}>Captain · {teamCaptains?.get(r.user_id)}</Text>
+                      ) : null}
+                    </View>
                   </View>
                   <ReceiptImage uri={r.image_url} onPress={() => setViewerUri(r.image_url)} />
                   <StatusLine receipt={r} />

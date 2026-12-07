@@ -195,6 +195,7 @@ function AddPlayersField({
       )}
 
       <AddPlayersFromGroupModal
+        sport="football"
         visible={showGroupModal}
         onClose={() => setShowGroupModal(false)}
         excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}

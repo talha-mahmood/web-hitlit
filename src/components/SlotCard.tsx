@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { View, Text, Pressable, ScrollView } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Image from "./images/OptimizedImage";
@@ -46,6 +46,11 @@ const FOOTER_TEXT_SIZE = 12.5;
 // "No … near you yet" placeholder uses it to be exactly the same size.
 export const SLOT_CARD_HEIGHT =
   2 + 16 + HEADER_HEIGHT + (8 + LOCATION_ROW_HEIGHT) + (14 + PEOPLE_ROW_HEIGHT) + (8 + FOOTER_ROW_HEIGHT + 9) + 10;
+// Half-width card (Home's Teams / Clubs / Training camps / Events rows): the
+// buttons move from the top-right into their own row under the footer.
+const COMPACT_ACTION_ROW_HEIGHT = 26;
+export const SLOT_CARD_COMPACT_HEIGHT =
+  2 + 12 + HEADER_HEIGHT + (6 + LOCATION_ROW_HEIGHT) + (10 + PEOPLE_ROW_HEIGHT) + (6 + FOOTER_ROW_HEIGHT + 9) + (8 + COMPACT_ACTION_ROW_HEIGHT) + 10;
 
 function initials(name: string | null) {
   return (name ?? "?")
@@ -139,8 +144,8 @@ function GroupSlots({ group, visible, onPlus, plusDisabled }: { group: SlotGroup
   const left = group.capacity != null ? Math.max(0, group.capacity - group.people.length) : null;
   if (group.fillOpen) {
     const items: ReactNode[] = [];
-    // More people than fit: same "+N More" people circle as before.
-    const peopleOverflow = group.people.length > visible;
+    // Every circle that fits is filled: the last one becomes "More".
+    const peopleOverflow = group.people.length >= visible && group.people.length > 0;
     const shown = group.people.slice(0, peopleOverflow ? visible - 1 : visible);
     shown.forEach((p) => items.push(<PersonCircle key={p.key} person={p} />));
     if (peopleOverflow) {
@@ -188,21 +193,30 @@ export type SlotCardProps = {
   onPlus?: () => void;
   plusDisabled?: boolean;
   style?: object;
+  // Half-width layout (see SLOT_CARD_COMPACT_HEIGHT).
+  compact?: boolean;
 };
 
-export default function SlotCard({ header, subtitle, location, groups, footerLeft, footerRight, topRight, onPress, onPlus, plusDisabled, style }: SlotCardProps) {
+export default function SlotCard({ header, subtitle, location, groups, footerLeft, footerRight, topRight, onPress, onPlus, plusDisabled, style, compact }: SlotCardProps) {
   const nonEmpty = groups.filter((g) => g.people.length > 0 || (g.capacity ?? 0) > 0 || (g.fillOpen && g.capacity == null));
-  const perGroup = nonEmpty.length > 1 ? Math.max(2, Math.floor(MAX_VISIBLE / nonEmpty.length)) : MAX_VISIBLE;
+  // Teams, clubs, training camps and events (fillOpen): only as many circles
+  // as fit the card's width — no sideways scrolling.
+  const fitToWidth = nonEmpty.length > 0 && nonEmpty.every((g) => g.fillOpen);
+  const [rowWidth, setRowWidth] = useState(0);
+  const fitCount = rowWidth > 0 ? Math.max(1, Math.floor((rowWidth + 2) / (SLOT_WIDTH + 2))) : 0;
+  const perGroup = fitToWidth
+    ? fitCount
+    : nonEmpty.length > 1 ? Math.max(2, Math.floor(MAX_VISIBLE / nonEmpty.length)) : MAX_VISIBLE;
   const headerParts = header.split(" · ");
 
   return (
     <Bouncy onPress={onPress} scaleTo={0.98} style={[{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 22 }, style]}>
-      <View className="bg-surface border border-border" style={{ borderRadius: 22, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 10 }}>
+      <View className="bg-surface border border-border" style={{ borderRadius: 22, paddingHorizontal: compact ? 12 : 18, paddingTop: compact ? 12 : 16, paddingBottom: 10 }}>
         {/* Fixed-height header (title + subtitle, with an optional pill on
             the right) so a pill never makes one card taller than another. */}
         <View className="flex-row items-start" style={{ gap: 8, height: HEADER_HEIGHT }}>
           <View className="flex-1">
-            <Text className="text-ink font-extrabold" style={{ fontSize: 18, lineHeight: 24 }} numberOfLines={1}>
+            <Text className="text-ink font-extrabold" style={{ fontSize: compact ? 15.5 : 18, lineHeight: 24 }} numberOfLines={1} adjustsFontSizeToFit={compact} minimumFontScale={0.8}>
               {headerParts.map((part, i) => (
                 <Text key={i}>
                   {i > 0 ? <Text className="text-muted" style={{ fontWeight: "400" }}> · </Text> : null}
@@ -210,23 +224,29 @@ export default function SlotCard({ header, subtitle, location, groups, footerLef
                 </Text>
               ))}
             </Text>
-            <Text className="text-ink" style={{ fontSize: 13.5, lineHeight: 19, marginTop: 3 }} numberOfLines={1}>
+            <Text className="text-ink" style={{ fontSize: compact ? 12.5 : 13.5, lineHeight: 19, marginTop: 3 }} numberOfLines={1}>
               {subtitle || " "}
             </Text>
           </View>
-          {topRight}
+          {compact ? null : topRight}
         </View>
-        <View className="flex-row items-center" style={{ gap: 6, marginTop: 8, height: LOCATION_ROW_HEIGHT }}>
-          <Ionicons name="location-outline" size={17} color={colors.muted} />
-          <Text className="text-muted flex-1" style={{ fontSize: 14, opacity: location ? 1 : 0.7 }} numberOfLines={1}>
+        <View className="flex-row items-center" style={{ gap: compact ? 4 : 6, marginTop: compact ? 6 : 8, height: LOCATION_ROW_HEIGHT }}>
+          <Ionicons name="location-outline" size={compact ? 15 : 17} color={colors.muted} />
+          <Text className="text-muted flex-1" style={{ fontSize: compact ? 12.5 : 14, opacity: location ? 1 : 0.7 }} numberOfLines={1}>
             {location || "Location not added"}
           </Text>
         </View>
 
         {/* People row: fixed height (scrolls sideways when the circles don't
             fit), so every card in a section lines up. */}
-        <View style={{ marginTop: 14, height: PEOPLE_ROW_HEIGHT }}>
-          {nonEmpty.length > 0 ? (
+        <View style={{ marginTop: compact ? 10 : 14, height: PEOPLE_ROW_HEIGHT }} onLayout={fitToWidth ? (e) => setRowWidth(e.nativeEvent.layout.width) : undefined}>
+          {fitToWidth ? (
+            <View className="flex-row items-start" style={{ overflow: "hidden" }}>
+              {fitCount > 0
+                ? nonEmpty.map((g, i) => <GroupSlots key={i} group={g} visible={perGroup} onPlus={onPlus} plusDisabled={plusDisabled} />)
+                : null}
+            </View>
+          ) : nonEmpty.length > 0 ? (
             <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false} contentContainerStyle={{ alignItems: "flex-start" }}>
               {nonEmpty.map((g, i) => (
                 <View key={i} className="flex-row items-start">
@@ -246,7 +266,7 @@ export default function SlotCard({ header, subtitle, location, groups, footerLef
         {/* Footer always present so cards keep the same height. */}
         <View
             className="flex-row items-center justify-between"
-            style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.border, gap: 8, height: FOOTER_ROW_HEIGHT + 9 }}
+            style={{ marginTop: compact ? 6 : 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.border, gap: 8, height: FOOTER_ROW_HEIGHT + 9 }}
           >
             {footerLeft ? (
               <Text className="text-ink font-extrabold" style={{ fontSize: FOOTER_TEXT_SIZE, lineHeight: FOOTER_ROW_HEIGHT, flexShrink: 1 }} numberOfLines={1}>
@@ -258,6 +278,13 @@ export default function SlotCard({ header, subtitle, location, groups, footerLef
             )}
             {footerRight}
           </View>
+        {compact ? (
+          <View style={{ marginTop: 8, height: COMPACT_ACTION_ROW_HEIGHT }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ alignItems: "center" }}>
+              {topRight}
+            </ScrollView>
+          </View>
+        ) : null}
       </View>
     </Bouncy>
   );
@@ -337,7 +364,7 @@ export function gameSlotContent(game: GameListItem, individualFee?: number | nul
         capacity: game.number_of_teams ?? null,
       },
     ];
-    footerLeft = fee ? { value: rs(fee), unit: "/player" } : { value: `${teams.filter((t) => t.status === "APPROVED").length}/${game.number_of_teams ?? 0}`, unit: "teams" };
+    footerLeft = fee ? { value: rs(fee), unit: "/team" } : { value: `${teams.filter((t) => t.status === "APPROVED").length}/${game.number_of_teams ?? 0}`, unit: "teams" };
   } else if (isTeamBased) {
     const teams = [...(game.tournament_teams ?? [])]
       .filter((t) => t.status !== "REJECTED")
@@ -348,9 +375,10 @@ export function gameSlotContent(game: GameListItem, individualFee?: number | nul
         .map((m, i) => ({ key: `${t.id}-${m.user_id ?? m.manual_name ?? i}`, name: m.profiles?.full_name ?? m.manual_name ?? null, avatar: m.profiles?.avatar ?? null })),
       capacity: game.players_per_team ?? null,
     }));
-    const joined = groups.reduce((n, g) => n + g.people.length, 0);
-    const cap = (game.players_per_team ?? 0) * teams.length;
-    footerLeft = fee ? { value: rs(fee), unit: "/player" } : { value: `${joined}/${cap || game.max_players}`, unit: "players" };
+    // Each team's own count: "1/10 vs 3/10".
+    const perTeam = game.players_per_team ?? null;
+    const teamCounts = groups.map((g) => `${g.people.length}/${perTeam ?? "–"}`).join(" vs ");
+    footerLeft = fee ? { value: rs(fee), unit: "/player" } : { value: teamCounts || "0", unit: teams.length ? undefined : "players" };
   } else {
     const players = game.game_players.filter((p) => p.status === "JOINED");
     groups = [

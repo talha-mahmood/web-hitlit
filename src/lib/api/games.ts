@@ -163,10 +163,27 @@ export function hasGameEnded(gameDate: string, endDate: string | null, endTime: 
 // every match scored — see 20261207_complete_game_when_all_matches_scored.sql)
 // or, before the server's 10-minute check has caught up, once its end time
 // has passed. A cancelled game is never "completed".
+// Once the end time passes, a game/tournament whose scoring has started but
+// isn't finished keeps going for up to 2 more hours (the server marks it
+// COMPLETED when its last match is scored, or after that buffer — see
+// 20261208_completion_buffer_when_scoring_started.sql). The server's status
+// is the source of truth; this is only the client's fallback for when its
+// 10-minute check hasn't caught up yet, so it waits the full buffer too.
+export const SCORING_BUFFER_MS = 2 * 60 * 60 * 1000;
+
 export function isGameCompleted(game: { status: string; game_date: string; end_date: string | null; end_time: string }): boolean {
   if (game.status === "COMPLETED") return true;
   if (game.status === "CANCELLED") return false;
-  return hasGameEnded(game.game_date, game.end_date, game.end_time);
+  return new Date(`${game.end_date ?? game.game_date}T${game.end_time}+05:00`).getTime() + SCORING_BUFFER_MS < Date.now();
+}
+
+// Upcoming / Live / Completed (or Cancelled) for a game or tournament.
+export type GameLifecycle = "upcoming" | "live" | "completed" | "cancelled";
+export function gameLifecycle(game: { status: string; game_date: string; start_time: string; end_date: string | null; end_time: string }): GameLifecycle {
+  if (game.status === "CANCELLED") return "cancelled";
+  if (isGameCompleted(game)) return "completed";
+  const started = new Date(`${game.game_date}T${game.start_time}+05:00`).getTime() <= Date.now();
+  return started ? "live" : "upcoming";
 }
 
 // "Live" = already started and not yet ended — there's no separate status

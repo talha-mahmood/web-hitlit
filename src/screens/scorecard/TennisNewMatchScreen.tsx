@@ -264,6 +264,7 @@ function TeamCard({
       </View>
 
       <AddPlayersFromGroupModal
+        sport="tennis"
         visible={showGroupModal}
         onClose={() => setShowGroupModal(false)}
         excludedUserIds={isDoubles ? [...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id) : []}

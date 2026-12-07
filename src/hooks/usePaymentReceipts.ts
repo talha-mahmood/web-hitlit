@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type * as ImagePicker from "expo-image-picker";
 import { supabase } from "../lib/supabase";
+import { useAuthStore } from "../store/authStore";
 import { uniqueChannelName } from "../lib/realtimeChannel";
 import {
   cancelPaymentReceipt,
@@ -93,4 +94,16 @@ export function useReviewPaymentReceipt(entityType: PaymentEntityType, entityId:
       reviewPaymentReceipt(receiptId, approve, reason),
     onSettled: () => qc.invalidateQueries({ queryKey: overviewKey(entityType, entityId) }),
   });
+}
+
+// Each user's receipt status for one game/event/squad (user id → status) —
+// drives the green (approved) / red (rejected) star on member avatars and
+// team cards. Only what the viewer is allowed to see (their own receipt, or
+// everyone's for the host and joined members).
+export function usePaymentStatusMap(entityType: PaymentEntityType, entityId: string | undefined) {
+  const userId = useAuthStore((s) => s.session?.user.id);
+  const { data } = usePaymentOverview(entityType, entityId, userId);
+  const map = new Map<string, "pending" | "approved" | "rejected">();
+  (data?.receipts ?? []).forEach((r) => map.set(r.user_id, r.status as "pending" | "approved" | "rejected"));
+  return map;
 }

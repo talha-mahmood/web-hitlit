@@ -263,3 +263,13 @@ export async function setTeamManualStatus(teamId: string, manualStatus: ManualTe
   const { error } = await supabase.from("tournament_teams").update({ manual_status: manualStatus }).eq("id", teamId);
   if (error) throw new Error(error.message);
 }
+
+// The team's captain — the one who uploads the team's payment receipt in a
+// tournament: the recorded captain while they're a joined member, otherwise
+// the first player who joined the team.
+export function teamCaptainUserId(team: Pick<TournamentTeam, "captain_id" | "tournament_team_members">): string | null {
+  const joined = team.tournament_team_members.filter((m) => m.status === "JOINED" && m.user_id);
+  if (team.captain_id && joined.some((m) => m.user_id === team.captain_id)) return team.captain_id;
+  const first = [...joined].sort((a, b) => (a.joined_at ?? "").localeCompare(b.joined_at ?? ""))[0];
+  return first?.user_id ?? null;
+}

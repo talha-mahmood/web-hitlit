@@ -1,4 +1,5 @@
 // Event Hub — same tabbed-hub pattern as Game/Tournament's own details
+import { useDetailHeaderHeight } from "../../lib/detailHeader";
 import ShareButton from "../../components/ShareButton";
 import { buildEventShareUrl, shareWithLink } from "../../lib/shareLinks";
 // screens (HOME everyone, MANAGE host-only, omitted entirely for non-hosts
@@ -6,6 +7,8 @@ import { buildEventShareUrl, shareWithLink } from "../../lib/shareLinks";
 // that slot). Route name/params are unchanged ("EventDetail", { eventId }).
 import PullToRefresh from "../../components/PullToRefresh";
 import PaymentSection from "../../components/PaymentSection";
+import PaymentStar from "../../components/PaymentStar";
+import { usePaymentStatusMap } from "../../hooks/usePaymentReceipts";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandGameTile } from "../../components/BrandSportVisual";
@@ -115,6 +118,7 @@ function MemberAvatar({
   isHost,
   onOpenMenu,
   onPressAvatar,
+  paymentStatus,
 }: {
   name: string | null;
   avatar: string | null;
@@ -122,6 +126,7 @@ function MemberAvatar({
   isHost?: boolean;
   onOpenMenu?: () => void;
   onPressAvatar?: () => void;
+  paymentStatus?: "pending" | "approved" | "rejected" | null;
 }) {
   const initials = (name ?? "?").charAt(0).toUpperCase();
   return (
@@ -134,6 +139,7 @@ function MemberAvatar({
             <Text className="text-primary font-bold text-base">{initials}</Text>
           </View>
         )}
+        <PaymentStar status={paymentStatus} size={12} style={{ right: undefined, left: -5, top: -5 }} />
         {onOpenMenu && (
           <Pressable
             onPress={onOpenMenu}
@@ -253,6 +259,7 @@ function EventHomeTab({ eventId }: { eventId: string }) {
   const navigation = useNavigation<Nav>();
   const core = useEventCore(eventId);
   const { userId, isOwner, canManage, hasJoined } = core;
+  const paymentStatuses = usePaymentStatusMap("event", eventId);
   const myGender = useProfileStore((s) => s.profile?.gender);
   const [codeCopied, setCodeCopied] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -539,6 +546,7 @@ function EventHomeTab({ eventId }: { eventId: string }) {
                 className="flex-row items-center"
                 style={{ gap: 11, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}
               >
+                <View>
                 {m.profiles?.avatar ? (
                   <Image source={{ uri: m.profiles.avatar }} style={{ width: 38, height: 38, borderRadius: 19 }} />
                 ) : (
@@ -546,6 +554,8 @@ function EventHomeTab({ eventId }: { eventId: string }) {
                     <Text style={{ color: "#FFFFFF", fontSize: 12 }} className="font-extrabold">{ini}</Text>
                   </View>
                 )}
+                <PaymentStar status={paymentStatuses.get(m.user_id)} size={11} />
+                </View>
                 <View className="flex-1">
                   <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>{nm}</Text>
                   {role ? <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }}>{role}</Text> : null}
@@ -722,6 +732,7 @@ function EventManageTab({ eventId }: { eventId: string }) {
   const navigation = useNavigation<Nav>();
   const core = useEventCore(eventId);
   const { canManage } = core;
+  const paymentStatuses = usePaymentStatusMap("event", eventId);
   const approveMember = useApproveMember(eventId);
   const rejectMember = useRejectMember(eventId);
   const removeMember = useRemoveMember(eventId);
@@ -871,6 +882,7 @@ function EventManageTab({ eventId }: { eventId: string }) {
                 avatar={m.profiles?.avatar ?? null}
                 isOwner={rowIsOwner}
                 isHost={m.role === "host"}
+                paymentStatus={paymentStatuses.get(m.user_id)}
                 onOpenMenu={!rowIsOwner && !isApprovingOrRejecting ? () => handleOpenMemberMenu(m.id, m.profiles?.full_name ?? null, m.role === "host") : undefined}
                 onPressAvatar={() => navigation.navigate("PlayerProfile", { userId: m.user_id })}
               />
@@ -888,6 +900,7 @@ export default function EventDetailScreen() {
   const { params } = useRoute<DetailRoute>();
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
+  const headerHeight = useDetailHeaderHeight();
   const eventId = params.eventId;
   const [activeTab, setActiveTab] = useState<HubTab>("HOME");
 
@@ -906,7 +919,7 @@ export default function EventDetailScreen() {
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       {/* Compact header (max ~20% of the screen): back, the event's tile,
           name and one info line, share, chat — then the tabs. */}
-      <BrandHeader style={{ paddingTop: insets.top + 6, paddingHorizontal: 16 }} coverImageUrl={event?.cover_url}>
+      <BrandHeader style={{ paddingTop: insets.top + 6, paddingHorizontal: 16, minHeight: headerHeight, justifyContent: "space-between" }} coverImageUrl={event?.cover_url}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 44 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
           {event ? <BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={40} /> : null}

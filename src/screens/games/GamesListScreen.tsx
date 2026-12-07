@@ -13,7 +13,7 @@ import { useState, useEffect, useMemo, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import { useGames } from "../../hooks/useGames";
-import { hasGameEnded, isGameLive, isGameCompleted, toPlaceholderGameDetail } from "../../lib/api/games";
+import { isGameCompleted, gameLifecycle, toPlaceholderGameDetail } from "../../lib/api/games";
 import { useSports } from "../../hooks/useSports";
 import FieldInput from "../../components/FieldInput";
 import SelectSportModal from "../../components/SelectSportModal";
@@ -180,11 +180,9 @@ export default function GamesListScreen() {
           )
       )
     : upcomingOnlyFilter
-    ? (locationFiltered ?? []).filter(
-        (g) => !hasGameEnded(g.game_date, g.end_date, g.end_time) && !isGameLive(g.game_date, g.start_time, g.end_date, g.end_time)
-      )
+    ? (locationFiltered ?? []).filter((g) => gameLifecycle(g) === "upcoming")
     : liveOnlyFilter
-    ? (locationFiltered ?? []).filter((g) => isGameLive(g.game_date, g.start_time, g.end_date, g.end_time))
+    ? (locationFiltered ?? []).filter((g) => gameLifecycle(g) === "live")
     : completedOnlyFilter
     ? (locationFiltered ?? []).filter((g) => isGameCompleted(g))
     : locationFiltered;

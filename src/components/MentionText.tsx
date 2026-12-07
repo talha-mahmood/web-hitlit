@@ -16,6 +16,7 @@ const ENTITY_LABEL: Record<Mention["entityType"], string> = {
   squad: "squad",
   event: "event",
   team: "team",
+  all: "everyone",
 };
 
 // Community Public Chat's message body renderer — plain text stays plain,

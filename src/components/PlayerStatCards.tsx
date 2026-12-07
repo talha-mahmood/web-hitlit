@@ -1,7 +1,7 @@
 import { View, Text, Pressable, ActivityIndicator } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import PieChart from "./PieChart";
-import { getRatingTierInfo } from "../lib/playerRating";
+import { formatRating, getRatingTierInfo } from "../lib/playerRating";
 import { getSportIcon } from "../lib/sportIcons";
 import { colors, cardShadow } from "../constants/theme";
 import GradientFill from "./GradientFill";
@@ -174,14 +174,14 @@ export default function PlayerStatCards({
                 <Ionicons name="trophy" size={22} color={ratingTier.color} />
               </View>
               <Text className="text-ink font-extrabold" style={{ fontSize: 25, lineHeight: 29 }}>
-                {rating}
+                {formatRating(rating)}
               </Text>
               <Ionicons name="star" size={16} color="#FACC15" style={{ marginTop: -13 }} />
             </View>
           </View>
           <View className="flex-row items-center mb-2" style={{ gap: 4 }}>
             <Text className="text-xs" style={{ color: colors.muted }}>
-              {ratingTier.nextLabel ? `${ratingTier.remaining} ${ratingTier.remaining === 1 ? "point" : "points"} to ${ratingTier.nextLabel}` : "Top tier"}
+              {ratingTier.nextLabel ? `${formatRating(ratingTier.remaining)} ${ratingTier.remaining === 10 ? "point" : "points"} to ${ratingTier.nextLabel}` : "Top tier"}
             </Text>
             <Ionicons name="information-circle-outline" size={13} color={colors.muted} />
           </View>

@@ -387,25 +387,42 @@ export default function ProfileScreen() {
           </Pressable>
           <View className="flex-1">
             <View className="flex-row items-center" style={{ gap: 4 }}>
-              <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 20, lineHeight: 22, color: "#FFFFFF", textTransform: "uppercase", flexShrink: 1, paddingTop: 2 }} numberOfLines={1}>
+              <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 20, lineHeight: 22, color: "#FFFFFF", textTransform: "uppercase", flexShrink: 1, paddingTop: 2 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
                 {profile?.full_name ?? "Profile"}
               </Text>
               <Ionicons name="checkmark-circle" size={13} color="#4ADE80" style={{ flexShrink: 0 }} />
             </View>
             <Pressable onPress={handleCopyUserId} className="flex-row items-center" style={{ gap: 3, marginTop: 1 }} hitSlop={6}>
-              <Text style={{ fontSize: 11, color: "rgba(255,255,255,0.75)", flexShrink: 1 }} numberOfLines={1}>
+              <Text style={{ fontSize: 11, color: "rgba(255,255,255,0.75)", flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                 ID: {profile?.user_code ?? "—"}
                 {profile?.created_at ? ` · Since ${formatMonthYear(profile.created_at)}` : ""}
               </Text>
               <Ionicons name={userIdCopied ? "checkmark" : "copy-outline"} size={10} color="rgba(255,255,255,0.75)" />
             </Pressable>
           </View>
-          <BrandHeaderPill active label={filterSportName ?? "All Sports"} trailingIcon="chevron-down" onPress={() => setSportSheetOpen(true)} />
           <BrandIconButton icon="settings-outline" accessibilityLabel="Account settings" onPress={() => navigation.navigate("AccountSettings")} />
         </View>
+        {/* Sport filter + Share Profile on their own row, so the name, ID
+            and counts above/below always have the full width. */}
+        <View className="flex-row items-center justify-between" style={{ marginTop: 8, gap: 10 }}>
+          <BrandHeaderPill active label={filterSportName ?? "All Sports"} trailingIcon="chevron-down" onPress={() => setSportSheetOpen(true)} />
+          {activeTab === "profile" && !!userId && !!profile?.user_code && (
+            <Pressable
+              onPress={() => navigation.navigate("Home", { screen: "PlayerProfile", params: { userId, openShare: true } })}
+              className="flex-row items-center rounded-full"
+              style={{ gap: 5, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: colors.blaze }}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Share my player profile"
+            >
+              <Ionicons name="share-social" size={12} color={colors.onPrimary} />
+              <Text className="font-extrabold" style={{ fontSize: 11, color: colors.onPrimary }}>Share Profile</Text>
+            </Pressable>
+          )}
+        </View>
         {activeTab === "profile" && (
-          <View className="flex-row items-center" style={{ marginTop: 6, gap: 10 }}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ alignItems: "center", gap: 12 }}>
+          <View className="flex-row items-center" style={{ marginTop: 8 }}>
+            <View className="flex-row flex-wrap items-center" style={{ flex: 1, columnGap: 14, rowGap: 4 }}>
               {(followState?.followerCount ?? 0) > 0 && (
                 <View className="flex-row items-center" style={{ gap: 3 }}>
                   <Ionicons name="people-outline" size={11} color="rgba(255,255,255,0.75)" />
@@ -433,20 +450,7 @@ export default function ProfileScreen() {
                   <Ionicons name="chevron-forward" size={10} color="rgba(255,255,255,0.75)" />
                 </Pressable>
               )}
-            </ScrollView>
-            {!!userId && !!profile?.user_code && (
-              <Pressable
-                onPress={() => navigation.navigate("Home", { screen: "PlayerProfile", params: { userId, openShare: true } })}
-                className="flex-row items-center rounded-full"
-                style={{ gap: 5, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: colors.blaze }}
-                hitSlop={6}
-                accessibilityRole="button"
-                accessibilityLabel="Share my player profile"
-              >
-                <Ionicons name="share-social" size={12} color={colors.onPrimary} />
-                <Text className="font-extrabold" style={{ fontSize: 11, color: colors.onPrimary }}>Share Profile</Text>
-              </Pressable>
-            )}
+            </View>
           </View>
         )}
         <ProfileTabBar

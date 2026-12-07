@@ -15,7 +15,8 @@ import { useProfileStore } from "../../store/profileStore";
 import { useSports } from "../../hooks/useSports";
 import { useGames } from "../../hooks/useGames";
 import { useSquads, useTeamChallenges, useConfirmCancelChallengeTo } from "../../hooks/useSquads";
-import { SLOT_CARD_HEIGHT } from "../../components/SlotCard";
+import { SLOT_CARD_HEIGHT, SLOT_CARD_COMPACT_HEIGHT } from "../../components/SlotCard";
+import ScrollArrow from "../../components/ScrollArrow";
 import { GameListingCard, SquadListingCard, EventListingCard, useGameCardActions, useSquadCardActions, useEventCardActions } from "../../components/ListingCards";
 import { useEvents } from "../../hooks/useEvents";
 import { useVenues } from "../../hooks/useVenues";
@@ -51,8 +52,11 @@ import CreateFab from "../../components/CreateFab";
 import { SquadIcon, FindPlayersIcon, ChallengeIcon, TrophyIcon, TurfIcon, WhistleIcon, EventsIcon } from "../../components/CommunityIcons";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-// "Venues near you" tiles — a little smaller than the other near-you cards.
-const VENUE_CARD_WIDTH = Math.min(172, Math.round((SCREEN_WIDTH - 14 - 10) * 0.44));
+// Every near-you row except Games / Tournaments shows two cards at a time:
+// half the content width (screen minus Home's 14px side padding each side,
+// minus the 10px gap between the two cards).
+const HALF_CARD_WIDTH = Math.floor((SCREEN_WIDTH - 28 - 10) / 2);
+const VENUE_CARD_WIDTH = HALF_CARD_WIDTH;
 const SQUAD_CARD_WIDTH = Math.min(176, Math.round((SCREEN_WIDTH - 14 - 10) * 0.44)) + 4;
 // Teams / Clubs / Training camps / Events near you cards are exactly as wide
 // as the Games near you cards (full content width: screen minus Home's 14px
@@ -93,6 +97,51 @@ function withDistance<T>(
   });
 }
 
+// One full-width card at a time, snapping, with scroll buttons on both
+// sides that dim at the ends.
+function NearbyArrowRow<T>({
+  data,
+  keyExtractor,
+  renderItem,
+}: {
+  data: { item: T; km: number | null }[];
+  keyExtractor: (item: T) => string;
+  renderItem: (entry: { item: T; km: number | null }) => ReactElement;
+}) {
+  const listRef = useRef<FlatList<{ item: T; km: number | null }>>(null);
+  const [index, setIndex] = useState(0);
+  const step = GAME_CARD_WIDTH + 10;
+  const go = (dir: 1 | -1) => {
+    const next = Math.max(0, Math.min(data.length - 1, index + dir));
+    listRef.current?.scrollToOffset({ offset: next * step, animated: true });
+    setIndex(next);
+  };
+  return (
+    <View>
+      <FlatList
+        ref={listRef}
+        data={data}
+        keyExtractor={(entry) => keyExtractor(entry.item)}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={step}
+        decelerationRate="fast"
+        style={{ marginRight: -14 }}
+        contentContainerStyle={{ paddingRight: 14, paddingBottom: 4 }}
+        ItemSeparatorComponent={() => <View style={{ width: 10 }} />}
+        onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / step))}
+        renderItem={({ item }) => renderItem(item)}
+      />
+      {data.length > 1 ? (
+        <>
+          <ScrollArrow side="left" enabled={index > 0} onPress={() => go(-1)} top={SLOT_CARD_HEIGHT / 2 - 17} />
+          <ScrollArrow side="right" enabled={index < data.length - 1} onPress={() => go(1)} top={SLOT_CARD_HEIGHT / 2 - 17} />
+        </>
+      ) : null}
+    </View>
+  );
+}
+
 function NearbySection<T>({
   title,
   titleIcon,
@@ -112,7 +161,11 @@ function NearbySection<T>({
   previewCount = 3,
   emptyHeight,
   emptyArt,
+  arrows = false,
 }: {
+  // Games / Tournaments: full-width cards in a sideways row, one at a time,
+  // with left/right scroll buttons (same as the payment receipts row).
+  arrows?: boolean;
   title: string;
   titleIcon: keyof typeof Ionicons.glyphMap;
   data: { item: T; km: number | null }[];
@@ -153,6 +206,8 @@ function NearbySection<T>({
         )
       ) : data.length === 0 ? (
         <NearbyEmptyRow icon={emptyIcon} label={emptyLabel} height={emptyHeight} art={emptyArt} />
+      ) : arrows ? (
+        <NearbyArrowRow data={data.slice(0, NEARBY_MAX_CARDS)} keyExtractor={keyExtractor} renderItem={renderItem} />
       ) : horizontal ? (
         <FlatList
           // At most 7 cards per "near you" row — the rest are under See all.
@@ -333,8 +388,9 @@ export default function HomeScreen() {
   };
   // Teams / Clubs / Training camps cards — the listing page's card.
   const renderSquadCard = (item: SquadListItem, challenge?: { onPress: () => void; pending: boolean; onCancel: () => void }) => (
-    <View style={{ width: GAME_CARD_WIDTH }}>
+    <View style={{ width: HALF_CARD_WIDTH }}>
       <SquadListingCard
+        compact
         squad={item}
         currentUserId={userId}
         myGender={profile?.gender}
@@ -350,7 +406,7 @@ export default function HomeScreen() {
   );
   // Games / Tournaments cards — the listing page's card.
   const renderGameCard = (item: GameListItem) => (
-    <View style={{ marginBottom: 12 }}>
+    <View style={{ width: GAME_CARD_WIDTH }}>
       <GameListingCard
         game={item}
         currentUserId={userId}
@@ -596,7 +652,7 @@ export default function HomeScreen() {
 
         <NearbySection
           title="Teams near you"
-          emptyHeight={SLOT_CARD_HEIGHT}
+          emptyHeight={SLOT_CARD_COMPACT_HEIGHT}
           emptyArt={(sz) => <ChallengeIcon size={sz} c="#FF8A2A" k="#14141F" />}
           titleIcon="people"
           data={nearbyTeams}
@@ -654,7 +710,7 @@ export default function HomeScreen() {
           emptyHeight={SLOT_CARD_HEIGHT}
           emptyArt={(sz) => <FindPlayersIcon size={sz} c="#FFC21A" k="#0B0B14" />}
           titleIcon="calendar"
-          horizontal={false}
+          arrows
           data={nearbyRegularGames}
           isLoading={gamesLoading}
           emptyIcon="tennisball-outline"
@@ -669,7 +725,7 @@ export default function HomeScreen() {
           emptyHeight={SLOT_CARD_HEIGHT}
           emptyArt={(sz) => <TrophyIcon size={sz} c="#FFFFFF" k="#FFC21A" />}
           titleIcon="trophy"
-          horizontal={false}
+          arrows
           data={nearbyTournaments}
           isLoading={gamesLoading}
           emptyIcon="trophy-outline"
@@ -681,7 +737,7 @@ export default function HomeScreen() {
 
         <NearbySection
           title="Clubs near you"
-          emptyHeight={SLOT_CARD_HEIGHT}
+          emptyHeight={SLOT_CARD_COMPACT_HEIGHT}
           emptyArt={(sz) => <SquadIcon size={sz} c="#FFFFFF" k="#FF5A1F" />}
           titleIcon="people"
           data={nearbyClubs}
@@ -695,7 +751,7 @@ export default function HomeScreen() {
 
         <NearbySection
           title="Training camps near you"
-          emptyHeight={SLOT_CARD_HEIGHT}
+          emptyHeight={SLOT_CARD_COMPACT_HEIGHT}
           emptyArt={(sz) => <WhistleIcon size={sz} c="#FF8A2A" k="#FFFFFF" />}
           titleIcon="fitness"
           data={nearbyTrainingCamps}
@@ -709,7 +765,7 @@ export default function HomeScreen() {
 
         <NearbySection
           title="Events near you"
-          emptyHeight={SLOT_CARD_HEIGHT}
+          emptyHeight={SLOT_CARD_COMPACT_HEIGHT}
           emptyArt={(sz) => <EventsIcon size={sz} c="#FFFFFF" k="#FF5A1F" />}
           titleIcon="calendar-outline"
           data={nearbyEvents}
@@ -718,8 +774,9 @@ export default function HomeScreen() {
           emptyLabel="No events near you yet"
           keyExtractor={(e: EventListItem) => e.id}
           renderItem={({ item }) => (
-            <View style={{ width: GAME_CARD_WIDTH }}>
+            <View style={{ width: HALF_CARD_WIDTH }}>
               <EventListingCard
+                compact
                 event={item}
                 currentUserId={userId}
                 myGender={profile?.gender}

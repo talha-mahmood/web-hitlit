@@ -484,7 +484,7 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
           }}
         />
 
-        <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} />
+        <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} perTeam />
         <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
       </BrandSheet>
 

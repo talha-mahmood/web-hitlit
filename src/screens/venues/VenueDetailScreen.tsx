@@ -1,4 +1,5 @@
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useDetailHeaderHeight } from "../../lib/detailHeader";
 import PullToRefresh from "../../components/PullToRefresh";
 import { useState } from "react";
 import {
@@ -59,8 +60,9 @@ export default function VenueDetailScreen() {
   const { params } = useRoute<RouteProp<VenueDetailParams, "VenueDetail">>();
   const navigation = useNavigation<VenueDetailNav>();
   const { width, height: screenHeight } = useWindowDimensions();
-  // Hero photo takes at most ~20% of the screen height.
-  const heroHeight = Math.max(Math.round(screenHeight * 0.2), insets.top + 118);
+  // Hero photo: the same height as the venue listing card's photo (below
+  // the status bar) — the size every details page header uses.
+  const heroHeight = Math.max(useDetailHeaderHeight(), insets.top + 118);
   const [activeImage, setActiveImage] = useState(0);
 
   const { data: venue, isLoading, refetch, isRefetching } = useVenueDetail(params.venueId);

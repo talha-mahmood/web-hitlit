@@ -1,6 +1,7 @@
 import PullToRefresh from "../../components/PullToRefresh";
+import { useDetailHeaderHeight } from "../../lib/detailHeader";
 import PaymentSection from "../../components/PaymentSection";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, Modal, TextInput } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -297,6 +298,7 @@ export default function GameDetailScreen() {
   const { params } = useRoute<DetailRoute>();
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
+  const headerHeight = useDetailHeaderHeight();
   const userId = useAuthStore((s) => s.session?.user.id);
   const [codeCopied, setCodeCopied] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -343,7 +345,16 @@ export default function GameDetailScreen() {
   const declineTeamInvite = useDeclineTeamInvite(params.gameId);
   const { isDismissed: isInviteDismissed, dismiss: dismissInvite } = useDismissedInvites();
 
-  if (isLoading) {
+  // Any team-based game (a tournament, or a regular game with Team A/Team
+  // B) lives on the tabbed Hub — the same page its card opens. Notifications,
+  // @mentions and other links that land here for one hop straight over to
+  // it, so the user always sees the current details page.
+  const isTeamBasedGame = game?.number_of_teams != null;
+  useEffect(() => {
+    if (isTeamBasedGame) navigation.replace("TournamentMatches", { gameId: params.gameId });
+  }, [isTeamBasedGame, navigation, params.gameId]);
+
+  if (isLoading || isTeamBasedGame) {
     return (
       <View className="flex-1 bg-app px-4 pt-4">
         <SkeletonDetailHeader />
@@ -634,7 +645,7 @@ export default function GameDetailScreen() {
           locations={[0, 0.45, 1]}
           style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
         />
-        <View style={{ paddingTop: insets.top + 10, paddingBottom: 20, paddingHorizontal: 16, minHeight: insets.top + 250, justifyContent: "space-between" }}>
+        <View style={{ paddingTop: insets.top + 10, paddingBottom: 20, paddingHorizontal: 16, minHeight: headerHeight, justifyContent: "space-between" }}>
           <View className="flex-row items-center" style={{ gap: 8 }}>
             <BrandIconButton onPress={() => navigation.goBack()} style={{ backgroundColor: "rgba(11,11,20,0.55)" }} />
             <View className="flex-1" />

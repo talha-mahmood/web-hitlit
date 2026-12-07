@@ -1,4 +1,5 @@
 // Tournament Hub — the screen "Groups & Matches List"/"Matches List" on the
+import { useDetailHeaderHeight } from "../../lib/detailHeader";
 import { SunsetBackdrop } from "../../components/GradientFill";
 // Tournament Details page (TournamentTeamsSection.tsx) opens into, replacing
 // the old single-screen TournamentMatchesScreen with a tabbed hub modeled on
@@ -30,6 +31,11 @@ import { SunsetBackdrop } from "../../components/GradientFill";
 // mode too; nothing about the visual result in light mode changes.
 import BrandHeader from "../../components/BrandHeader";
 import PaymentSection from "../../components/PaymentSection";
+import PaymentStar from "../../components/PaymentStar";
+import RenameTeamModal from "../../components/RenameTeamModal";
+import { usePaymentStatusMap } from "../../hooks/usePaymentReceipts";
+import { useUpdateTeamName } from "../../hooks/useTournamentTeams";
+import { teamCaptainUserId } from "../../lib/api/tournamentTeams";
 import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandGameTile } from "../../components/BrandSportVisual";
 import { useEffect, useState } from "react";
@@ -66,7 +72,7 @@ import { useGameChatUnreadCount } from "../../hooks/useGameMessages";
 import { useTournamentTeams } from "../../hooks/useTournamentTeams";
 import { useTournamentMatches, useTournamentNRR, useTournamentMatchNRREntries, useLiveCricketMatches } from "../../hooks/useTournamentMatches";
 import { aggregateNRRForMatches } from "../../lib/api/tournamentMatches";
-import { isGameCompleted } from "../../lib/api/games";
+import { isGameCompleted, gameLifecycle } from "../../lib/api/games";
 import { useTournamentPools } from "../../hooks/useTournamentPools";
 import { useTournamentCricketStats } from "../../hooks/useTournamentCricketStats";
 import type { TournamentPlayerRow } from "../../lib/tournamentCricketStats";
@@ -327,6 +333,9 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   const [descriptionVisible, setDescriptionVisible] = useState(false);
   const [levelPickerVisible, setLevelPickerVisible] = useState(false);
   const [genderPickerVisible, setGenderPickerVisible] = useState(false);
+  const [renamingTeam, setRenamingTeam] = useState<{ id: string; name: string } | null>(null);
+  const updateTeamName = useUpdateTeamName(gameId);
+  const paymentStatuses = usePaymentStatusMap("game", gameId);
 
   // Only waits on the game itself, not teams — when it arrived via a
   // seeded placeholder (see toPlaceholderGameDetail) this renders the hero
@@ -464,6 +473,27 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   const hasEnded = new Date(`${game.end_date ?? game.game_date}T${game.end_time}+05:00`).getTime() < Date.now();
 
   const approvedTeams = (core.teamsData ?? []).filter((t) => t.status !== "REJECTED");
+  // Tournaments: the entry fee is per team, paid by each team's captain.
+  const isTournamentGame = game.game_type === "TOURNAMENT";
+  // Star on a team: its captain's receipt (tournament) — in a game, every
+  // player pays for themselves, so a team is starred only once all of its
+  // joined players were approved (green) or any was rejected (red).
+  const teamPaymentStatus = (t: (typeof approvedTeams)[number]) => {
+    if (isTournamentGame) {
+      const c = teamCaptainUserId(t);
+      return c ? paymentStatuses.get(c) : undefined;
+    }
+    const ids = t.tournament_team_members.filter((m) => m.status === "JOINED" && m.user_id).map((m) => m.user_id as string);
+    if (ids.length === 0) return undefined;
+    const st = ids.map((id) => paymentStatuses.get(id));
+    if (st.some((x) => x === "rejected")) return "rejected" as const;
+    return st.every((x) => x === "approved") ? ("approved" as const) : undefined;
+  };
+  const teamCaptains = new Map<string, string>();
+  approvedTeams.forEach((t) => {
+    const c = teamCaptainUserId(t);
+    if (c && !teamCaptains.has(c)) teamCaptains.set(c, t.name);
+  });
   const recentMatches = core.matches
     .filter((m) => m.status === "COMPLETED" || !!m.cricket_match_id)
     .slice()
@@ -545,6 +575,27 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
               </Pressable>
             )}
             <View className="flex-row flex-wrap mt-2" style={{ gap: 8 }}>
+              {(() => {
+                const lc = gameLifecycle(game);
+                const meta =
+                  lc === "live"
+                    ? { label: "Live", bg: "#E11D48" }
+                    : lc === "completed"
+                      ? { label: "Completed", bg: "#15803D" }
+                      : lc === "cancelled"
+                        ? { label: "Cancelled", bg: colors.muted }
+                        : { label: "Upcoming", bg: "#2F5BFF" };
+                return (
+                  <View
+                    className="flex-row items-center"
+                    accessibilityLabel={`Status: ${meta.label}`}
+                    style={{ backgroundColor: meta.bg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, gap: 5 }}
+                  >
+                    {lc === "live" ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: "#FFFFFF" }} /> : null}
+                    <Text className="font-bold" style={{ color: "white", fontSize: 11 }}>{meta.label}</Text>
+                  </View>
+                );
+              })()}
               {(!!game.skill_level || isHost) && (
                 <Pressable disabled={!isHost} onPress={() => setLevelPickerVisible(true)} style={{ backgroundColor: skillPillColor, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
                   <Text className="font-bold" style={{ color: "white", fontSize: 11 }}>{skillLabel}</Text>
@@ -596,7 +647,13 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
       </View>
 
       {/* Payment details + receipts (only when the host added payment details). */}
-      <PaymentSection entityType="game" entityId={game.id} viewerKey={paymentViewerKey} style={{ marginTop: 16 }} />
+      <PaymentSection
+        entityType="game"
+        entityId={game.id}
+        viewerKey={paymentViewerKey}
+        teamCaptains={isTournamentGame ? teamCaptains : undefined}
+        style={{ marginTop: 16 }}
+      />
 
       {/* Host-only placeholder, same as "Select Time" above — a member
           sees nothing until the host has actually written one. */}
@@ -634,10 +691,20 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
                   className="items-center"
                   style={{ width: 72 }}
                 >
-                  <TeamVisual team={{ id: t.id, name: t.name, squad: t.squad }} size={56} />
-                  <Text className="text-center font-bold mt-1.5" style={{ color: colors.ink, fontSize: 11 }} numberOfLines={2}>
-                    {displayTeamName(t)}
-                  </Text>
+                  <View>
+                    <TeamVisual team={{ id: t.id, name: t.name, squad: t.squad }} size={56} />
+                    <PaymentStar status={teamPaymentStatus(t)} size={13} />
+                  </View>
+                  <View className="flex-row items-center justify-center mt-1.5" style={{ gap: 3 }}>
+                    <Text className="text-center font-bold flex-shrink" style={{ color: colors.ink, fontSize: 11 }} numberOfLines={2}>
+                      {t.name}
+                    </Text>
+                    {isHost ? (
+                      <Pressable onPress={() => setRenamingTeam({ id: t.id, name: t.name })} hitSlop={8} accessibilityLabel={`Rename ${t.name}`}>
+                        <Ionicons name="pencil" size={12} color={colors.primary} />
+                      </Pressable>
+                    ) : null}
+                  </View>
                 </Pressable>
               ))}
             </ScrollView>
@@ -693,6 +760,25 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
         </>
       )}
     </ScrollView>
+
+    {isHost && (
+      <RenameTeamModal
+        visible={!!renamingTeam}
+        initialName={renamingTeam?.name ?? ""}
+        onClose={() => setRenamingTeam(null)}
+        onSubmit={(name) =>
+          renamingTeam &&
+          updateTeamName.mutate(
+            { teamId: renamingTeam.id, name },
+            {
+              onSuccess: () => setRenamingTeam(null),
+              onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not rename team.")),
+            }
+          )
+        }
+        submitting={updateTeamName.isPending}
+      />
+    )}
 
     <LocationChoiceModal
       visible={locationModalVisible}
@@ -883,6 +969,7 @@ function TournamentTeamsTab({ gameId }: { gameId: string }) {
   const navigation = useNavigation<Nav>();
   const { data: teamsData, isLoading } = useTournamentTeams(gameId);
   const [query, setQuery] = useState("");
+  const paymentStatuses = usePaymentStatusMap("game", gameId);
 
   if (isLoading) return <HubLoading />;
   const teams = (teamsData ?? []).filter((t) => t.status !== "REJECTED");
@@ -917,7 +1004,10 @@ function TournamentTeamsTab({ gameId }: { gameId: string }) {
               className="items-center"
               style={{ width: "28%" }}
             >
-              <TeamVisual team={{ id: t.id, name: t.name, squad: t.squad }} size={72} />
+              <View>
+                <TeamVisual team={{ id: t.id, name: t.name, squad: t.squad }} size={72} />
+                <PaymentStar status={(() => { const c = teamCaptainUserId(t); return c ? paymentStatuses.get(c) : undefined; })()} size={14} />
+              </View>
               <Text className="text-center font-bold mt-2" style={{ color: colors.ink, fontSize: 12 }} numberOfLines={2}>
                 {displayTeamName(t).toUpperCase()}
               </Text>
@@ -1454,6 +1544,7 @@ export default function TournamentHubScreen() {
   const { params } = useRoute<Route>();
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
+  const headerHeight = useDetailHeaderHeight();
   const gameId = params.gameId;
   // Home's "Join" on a Games near you card opens straight on the JOIN tab
   // (falls back to HOME below if that tab isn't shown for this game).
@@ -1520,7 +1611,7 @@ export default function TournamentHubScreen() {
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       {/* Compact header (max ~20% of the screen): back, the game's tile,
           name and one info line, chat — then the tabs. */}
-      <BrandHeader style={{ paddingTop: insets.top + 6, paddingHorizontal: 16 }} coverImageUrl={game?.cover_url}>
+      <BrandHeader style={{ paddingTop: insets.top + 6, paddingHorizontal: 16, minHeight: headerHeight, justifyContent: "space-between" }} coverImageUrl={game?.cover_url}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 44 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
           {game ? <BrandGameTile id={game.id} sport={game.sports?.name} imageUrl={game.icon_url} size={40} /> : null}

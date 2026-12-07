@@ -30,16 +30,19 @@ export function EntryFeeInput({
   value,
   onChange,
   compact,
+  perTeam,
 }: {
   value: string;
   onChange: (next: string) => void;
   compact?: boolean;
+  // Tournaments: the fee is paid per team ("Team Entry Fee").
+  perTeam?: boolean;
 }) {
   return (
     <View>
       <View className="flex-row items-center" style={{ marginBottom: 7 }}>
         <Text className="text-muted font-bold" style={{ fontSize: 10.5, letterSpacing: 1.3, textTransform: "uppercase" }}>
-          Individual Entry Fee (Rs)
+          {perTeam ? "Team Entry Fee (Rs)" : "Individual Entry Fee (Rs)"}
         </Text>
         <Text className="text-muted" style={{ fontSize: 10.5, marginLeft: 5 }}>· Optional</Text>
       </View>
@@ -60,7 +63,7 @@ export function EntryFeeInput({
           ) : undefined
         }
       />
-      <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 4 }}>Amount each player pays. Leave empty if free.</Text>
+      <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 4 }}>{perTeam ? "Amount each team pays. Leave empty if free." : "Amount each player pays. Leave empty if free."}</Text>
     </View>
   );
 }
@@ -69,14 +72,16 @@ export function EntryFeeField({
   value,
   onChange,
   compact,
+  perTeam,
 }: {
   value: PaymentDetailsInput;
   onChange: (next: PaymentDetailsInput) => void;
   compact?: boolean;
+  perTeam?: boolean;
 }) {
   return (
     <View className="mt-3.5">
-      <EntryFeeInput value={value.entryFee} onChange={(entryFee) => onChange({ ...value, entryFee })} compact={compact} />
+      <EntryFeeInput value={value.entryFee} onChange={(entryFee) => onChange({ ...value, entryFee })} compact={compact} perTeam={perTeam} />
     </View>
   );
 }
@@ -193,11 +198,13 @@ export function PaymentDetailsInputs({
   compact,
   showEntryFee,
   allowMonthlyRefresh,
+  perTeamFee,
 }: {
   value: PaymentDetailsInput;
   onChange: (next: PaymentDetailsInput) => void;
   compact?: boolean;
   showEntryFee?: boolean;
+  perTeamFee?: boolean;
   // Training camps: show the "Refresh payment receipts monthly" toggle.
   allowMonthlyRefresh?: boolean;
 }) {
@@ -206,7 +213,7 @@ export function PaymentDetailsInputs({
     <View>
       {showEntryFee && (
         <View style={{ marginBottom: 14 }}>
-          <EntryFeeInput value={value.entryFee} onChange={set("entryFee")} compact={compact} />
+          <EntryFeeInput value={value.entryFee} onChange={set("entryFee")} compact={compact} perTeam={perTeamFee} />
         </View>
       )}
       <SubLabel title="Bank Account" icon="business-outline" />
