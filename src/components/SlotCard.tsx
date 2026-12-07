@@ -38,8 +38,10 @@ const MAX_VISIBLE = 9;
 const PEOPLE_ROW_HEIGHT = AVATAR + 24;
 // Title (24) + gap (3) + subtitle (19).
 const HEADER_HEIGHT = 46;
-// Footer content row: fits a 30px action pill or the price/duration text.
-const FOOTER_ROW_HEIGHT = 30;
+// Footer content row: the members/price and duration text.
+const FOOTER_ROW_HEIGHT = 20;
+// Same text size as the Join / Challenge button labels (BrandPill).
+const FOOTER_TEXT_SIZE = 14.5;
 
 function initials(name: string | null) {
   return (name ?? "?")
@@ -191,7 +193,7 @@ export default function SlotCard({ header, subtitle, location, groups, footerLef
 
   return (
     <Bouncy onPress={onPress} scaleTo={0.98} style={[{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 22 }, style]}>
-      <View className="bg-surface border border-border" style={{ borderRadius: 22, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 14 }}>
+      <View className="bg-surface border border-border" style={{ borderRadius: 22, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 10 }}>
         {/* Fixed-height header (title + subtitle, with an optional pill on
             the right) so a pill never makes one card taller than another. */}
         <View className="flex-row items-start" style={{ gap: 8, height: HEADER_HEIGHT }}>
@@ -240,10 +242,10 @@ export default function SlotCard({ header, subtitle, location, groups, footerLef
         {/* Footer always present so cards keep the same height. */}
         <View
             className="flex-row items-center justify-between"
-            style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border, gap: 8, height: FOOTER_ROW_HEIGHT + 13 }}
+            style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.border, gap: 8, height: FOOTER_ROW_HEIGHT + 9 }}
           >
             {footerLeft ? (
-              <Text className="text-ink font-extrabold" style={{ fontSize: 15, flexShrink: 1 }} numberOfLines={1}>
+              <Text className="text-ink font-extrabold" style={{ fontSize: FOOTER_TEXT_SIZE, lineHeight: FOOTER_ROW_HEIGHT, flexShrink: 1 }} numberOfLines={1}>
                 {footerLeft.value}
                 {footerLeft.unit ? <Text className="text-muted" style={{ fontWeight: "400" }}> {footerLeft.unit}</Text> : null}
               </Text>
@@ -301,8 +303,8 @@ export function slotDurationLabel(start: string | null | undefined, end: string 
 export function DurationText({ text, icon = "time-outline" }: { text: string; icon?: keyof typeof Ionicons.glyphMap }) {
   return (
     <View className="flex-row items-center" style={{ gap: 5 }}>
-      <Ionicons name={icon} size={17} color={colors.muted} />
-      <Text className="text-muted" style={{ fontSize: 14 }} numberOfLines={1}>{text}</Text>
+      <Ionicons name={icon} size={16} color={colors.muted} />
+      <Text className="text-muted" style={{ fontSize: FOOTER_TEXT_SIZE, lineHeight: FOOTER_ROW_HEIGHT }} numberOfLines={1}>{text}</Text>
     </View>
   );
 }
