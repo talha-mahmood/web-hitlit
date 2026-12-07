@@ -23,6 +23,7 @@ import AccountSuspendedScreen from "../screens/onboarding/AccountSuspendedScreen
 import { setActiveThemePalette, themePalettes } from "../constants/theme";
 import { getResolvedTheme, hydrateThemePreference, useThemeStore } from "../store/themeStore";
 import { hydrateSportFilter } from "../store/sportFilterStore";
+import AppUpdateGate from "../components/AppUpdateGate";
 import { hydrateLoginIntent, useLoginIntentStore } from "../store/loginIntentStore";
 import VenueOwnerGateScreen from "../screens/auth/VenueOwnerGateScreen";
 import InAppNotificationBanner from "../components/InAppNotificationBanner";
@@ -556,6 +557,8 @@ export default function RootNavigator() {
         onDismiss={handleForegroundNotificationDismiss}
         onPress={handleForegroundNotificationPress}
       />
+      {/* "Update Required" / "Update Available" (public.app_versions). */}
+      <AppUpdateGate />
     </View>
   );
 }

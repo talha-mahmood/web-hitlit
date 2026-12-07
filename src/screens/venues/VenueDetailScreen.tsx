@@ -62,7 +62,10 @@ export default function VenueDetailScreen() {
   const { width, height: screenHeight } = useWindowDimensions();
   // Hero photo: the same height as the venue listing card's photo (below
   // the status bar) — the size every details page header uses.
-  const heroHeight = Math.max(useDetailHeaderHeight(), insets.top + 118);
+  // A little taller than the other details pages' header, so the venue's
+  // photos have more room.
+  const detailHeaderHeight = useDetailHeaderHeight();
+  const heroHeight = Math.max(Math.round((detailHeaderHeight - insets.top) * 1.35) + insets.top, insets.top + 150);
   const [activeImage, setActiveImage] = useState(0);
 
   const { data: venue, isLoading, refetch, isRefetching } = useVenueDetail(params.venueId);
