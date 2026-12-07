@@ -23,6 +23,15 @@ export async function fetchMyLatestVenueOwnerRequest(userId: string): Promise<Ve
   return data;
 }
 
+// Role-conflict rule (enforced again by the insert policy): false when this
+// account was already a normal player account before applying — the person
+// has to delete it from Account Settings and register as a venue owner fresh.
+export async function checkVenueOwnerEligible(): Promise<boolean> {
+  const { data, error } = await supabase.rpc("venue_owner_eligible");
+  if (error) throw new Error(error.message);
+  return data === true;
+}
+
 function toRow(p: VenueFormPayload) {
   return {
     name: p.name,

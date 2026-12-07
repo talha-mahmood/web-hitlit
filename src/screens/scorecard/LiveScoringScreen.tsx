@@ -2184,7 +2184,7 @@ export default function LiveScoringScreen() {
     <View className="flex-1 bg-app">
       <BrandHeader
         className="overflow-hidden"
-        style={{ paddingTop: insets.top + 12, paddingBottom: 4 }}
+        style={{ paddingTop: insets.top + 8, paddingBottom: 4 }}
       >
         <View className="flex-row items-center px-4" style={{ gap: 10 }}>
           <Pressable onPress={() => navigation.goBack()} hitSlop={8}>

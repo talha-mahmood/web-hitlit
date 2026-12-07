@@ -164,7 +164,9 @@ function PromoCard({ slide, width, height: CARD_HEIGHT }: { slide: PromoSlide; w
   );
 }
 
-export default function PromoCarousel({ slides, height = DEFAULT_CARD_HEIGHT }: { slides: PromoSlide[]; height?: number }) {
+// dotsOnLight: the carousel sits on the light page background (not inside a
+// dark banner), so the inactive dots need a visible neutral color.
+export default function PromoCarousel({ slides, height = DEFAULT_CARD_HEIGHT, dotsOnLight = false }: { slides: PromoSlide[]; height?: number; dotsOnLight?: boolean }) {
   const compact = height < COMPACT_BELOW;
   const [width, setWidth] = useState(FALLBACK_WIDTH);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -223,7 +225,7 @@ export default function PromoCarousel({ slides, height = DEFAULT_CARD_HEIGHT }: 
             i === activeIndex ? (
               <LinearGradient key={s.key} colors={colors.sunset} locations={colors.sunsetLocations} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 22, height: 7, borderRadius: 4 }} />
             ) : (
-              <View key={s.key} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.25)" }} />
+              <View key={s.key} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: dotsOnLight && !compact ? colors.border : "rgba(255,255,255,0.25)" }} />
             )
           )}
         </View>

@@ -52,9 +52,28 @@ drop policy if exists venue_owner_requests_select on public.venue_owner_requests
 create policy venue_owner_requests_select on public.venue_owner_requests
   for select using (user_id = auth.uid() or public.is_superadmin());
 
+-- Role-conflict rule: an account that was already in use as a normal player
+-- account can't be turned into a venue owner — the person must delete that
+-- account (Account Settings) and register fresh. An account counts as a
+-- venue-owner applicant if it has applied before, or it's brand new (made by
+-- the "Login as Venue Owner" sign-in itself, within the last 24 hours).
+create or replace function public.venue_owner_eligible()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.profiles p
+    where p.id = auth.uid()
+      and p.type = 'user'
+      and (
+        exists (select 1 from public.venue_owner_requests r where r.user_id = p.id)
+        or p.created_at > now() - interval '24 hours'
+      )
+  );
+$$;
+grant execute on function public.venue_owner_eligible() to authenticated;
+
 drop policy if exists venue_owner_requests_insert on public.venue_owner_requests;
 create policy venue_owner_requests_insert on public.venue_owner_requests
-  for insert with check (user_id = auth.uid() and status = 'pending');
+  for insert with check (user_id = auth.uid() and status = 'pending' and public.venue_owner_eligible());
 
 -- Superadmin edits the submitted details before approving.
 drop policy if exists venue_owner_requests_update_superadmin on public.venue_owner_requests;

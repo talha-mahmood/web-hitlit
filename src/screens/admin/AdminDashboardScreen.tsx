@@ -315,7 +315,7 @@ export default function AdminDashboardScreen() {
     <View className="flex-1 bg-app">
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
         {/* Brandbook header: menu, greeting + venue, account button. */}
-        <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18 }}>
+        <BrandHeader style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 11 }}>
           <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
             <BrandIconButton icon="menu" accessibilityLabel="Open menu" onPress={() => setMenuOpen(true)} />
             <BrandHeaderTitle title={timeGreeting} subtitle={`${firstName} · ${venue.name}`} />
@@ -330,7 +330,7 @@ export default function AdminDashboardScreen() {
             </Pressable>
           </View>
           {(myVenues?.length ?? 0) > 1 && (
-            <View className="flex-row" style={{ marginTop: 14 }}>
+            <View className="flex-row" style={{ marginTop: 9 }}>
               <BrandHeaderPill icon="business-outline" label={venue.name} trailingIcon="chevron-down" onPress={() => setSwitcherOpen(true)} />
             </View>
           )}

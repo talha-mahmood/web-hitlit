@@ -143,18 +143,18 @@ export default function ChallengeTeamsScreen() {
   return (
     <View className="flex-1 bg-app">
       {/* Brandbook header: title, My Challenges, search and filter pills. */}
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 14, marginBottom: 16 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 11, marginBottom: 16 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
           <BrandHeaderTitle title="Challenge a Team" subtitle="Pick a team to challenge" />
           <BrandHeaderPill icon="list-outline" label="My Challenges" onPress={() => navigation.navigate("TeamChallenges", undefined)} />
         </View>
-        <View className="flex-row items-center" style={{ ...brandHeaderSearchStyle, marginTop: 14, paddingHorizontal: 13, gap: 10 }}>
+        <View className="flex-row items-center" style={{ ...brandHeaderSearchStyle, marginTop: 9, paddingHorizontal: 13, gap: 10 }}>
           <Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.6)" />
           <TextInput value={search} onChangeText={setSearch} placeholder="Team name or ID..." placeholderTextColor="rgba(255,255,255,0.6)" style={{ flex: 1, color: "#FFFFFF", fontSize: 14, paddingVertical: 10 }} returnKeyType="search" autoCapitalize="none" />
           {search ? <Pressable onPress={() => setSearch("")} hitSlop={8}><Ionicons name="close-circle" size={18} color="rgba(255,255,255,0.6)" /></Pressable> : null}
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 9, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
           <BrandHeaderPill icon="navigate-outline" label="Near me" active={scope === "near"} onPress={() => { setScope("near"); setSelectedCity(null); }} />
           <BrandHeaderPill label={selectedCity ?? "City"} trailingIcon="chevron-down" active={!!selectedCity} onPress={() => setCityPickerVisible(true)} />
           <BrandHeaderPill label={sport?.name ?? "Sports"} trailingIcon="chevron-down" active={!!sportId} onPress={() => setSportPickerVisible(true)} />

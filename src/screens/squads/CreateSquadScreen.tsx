@@ -1,5 +1,6 @@
 import { BrandLabel, BrandInputBox } from "../../components/BrandForm";
 import { useState, type ReactNode } from "react";
+import { useSportFilterStore } from "../../store/sportFilterStore";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, ScrollView, TextInput, Alert, ActivityIndicator, Modal } from "react-native";
@@ -128,7 +129,7 @@ export default function CreateSquadScreen() {
   // "Squad" never appears to the user — a group is always either a Team or
   // a Club (or a Training Camp, locked from elsewhere).
   const noun = isTrainingCampLocked ? "Training Camp" : groupType === "club" ? "Club" : "Team";
-  const [sportId, setSportId] = useState<string | null>(params?.presetSportId ?? null);
+  const [sportId, setSportId] = useState<string | null>(params?.presetSportId ?? useSportFilterStore.getState().sportId);
   const lockSport = !!params?.lockSport;
   // Clubs can be for a sport the app doesn't list (MMA, boxing, kabaddi…) —
   // "Other" lets the creator type it in instead of picking a sport chip.

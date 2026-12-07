@@ -206,13 +206,13 @@ export default function ExploreEventsScreen() {
     <View className="flex-1 bg-app">
       {/* Brandbook header: title, Host, search and filter pills inside the
           dark banner. Search, hosting and filtering are unchanged. */}
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingBottom: 14, paddingHorizontal: 16 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 8, paddingBottom: 11, paddingHorizontal: 16 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           {navigation.canGoBack() && <BrandIconButton onPress={() => navigation.goBack()} />}
           <BrandHeaderTitle title="Events" subtitle="Find and join events nearby" />
           <BrandHeaderPill active icon="add" label="Host" onPress={() => navigation.navigate("HostEvent")} />
         </View>
-        <View style={{ marginTop: 14 }}>
+        <View style={{ marginTop: 9 }}>
           <FieldInput
             value={searchInput}
             onChangeText={setSearchInput}
@@ -225,7 +225,7 @@ export default function ExploreEventsScreen() {
             left={<Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.6)" style={{ marginRight: 10 }} />}
           />
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 9, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
           {(
             [
               { key: "all", label: "All" },

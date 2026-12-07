@@ -14,6 +14,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      app_update_policy: {
+        Row: { platform: string; min_supported_version: string; release_notes: string | null; updated_at: string }
+        Insert: { platform: string; min_supported_version?: string; release_notes?: string | null; updated_at?: string }
+        Update: { platform?: string; min_supported_version?: string; release_notes?: string | null; updated_at?: string }
+        Relationships: []
+      }
       badminton_matches: {
         Row: {
           completed_at: string | null
@@ -4697,6 +4703,7 @@ export type Database = {
       }
       approve_venue_owner_request: { Args: { request_id: string }; Returns: string }
       ack_venue_owner_rejection: { Args: { request_id: string }; Returns: undefined }
+      venue_owner_eligible: { Args: Record<PropertyKey, never>; Returns: boolean }
       reject_venue_owner_request: { Args: { request_id: string }; Returns: undefined }
       grant_venue_admin: {
         Args: { target_user_id: string; target_venue_id: string }

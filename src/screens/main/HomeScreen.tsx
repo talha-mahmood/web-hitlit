@@ -59,17 +59,10 @@ const TEAM_CARD_WIDTH = Math.min(360, Math.round(SCREEN_WIDTH * 0.86));
 // Teams / Clubs / Training camps / Events rows use the same wide slot card.
 const WIDE_CARD_WIDTH = TEAM_CARD_WIDTH;
 const SPORT_TILE_WIDTH = 56;
-// Hero banner sized to take at most 20% of the screen height (status bar
-// included): the promo carousel gets whatever height is left after the top
-// bar and paddings.
+// Fixed hero header: just the top bar (the promo card scrolls below it).
 const HERO_TOP_PAD = 6;
 const HERO_BAR_HEIGHT = 36;
-const HERO_GAP = 8;
-const HERO_BOTTOM_PAD = 10;
-function heroPromoHeight(screenHeight: number, topInset: number) {
-  const available = screenHeight * 0.2 - topInset - HERO_TOP_PAD - HERO_BAR_HEIGHT - HERO_GAP - HERO_BOTTOM_PAD;
-  return Math.max(56, Math.min(110, Math.floor(available)));
-}
+const HERO_BOTTOM_PAD = 12;
 // Home's "near you" rows show this many cards at most; "See all" has the rest.
 const NEARBY_MAX_CARDS = 7;
 
@@ -202,7 +195,6 @@ export default function HomeScreen() {
   };
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
-  const promoHeight = heroPromoHeight(Dimensions.get("window").height, insets.top);
   const themePreference = useThemeStore((s) => s.preference);
   const setThemePreference = useThemeStore((s) => s.setPreference);
   const isLightTheme = themePreference === "light" || (themePreference === "system" && colors.background === "#F5F7FA");
@@ -469,15 +461,10 @@ export default function HomeScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      <ScrollView
-        className="flex-1"
-        // Room under the last card for the floating Create (+) button.
-        contentContainerStyle={{ paddingBottom: 92 }}
-        refreshControl={<PullToRefresh refreshing={isRefreshing} onRefresh={handleRefresh} />}
-      >
-      {/* Hero banner (brandbook): one dark rounded band from the top of the
-          screen holding the top bar, the promo carousel and its dots. */}
-      <BrandHeader stripes style={{ paddingTop: insets.top + HERO_TOP_PAD, paddingHorizontal: 16, paddingBottom: HERO_BOTTOM_PAD }}>
+      {/* Fixed hero header (brandbook): one dark rounded band holding just the
+          top bar — it stays put while the content (promo card included)
+          scrolls underneath it. */}
+      <BrandHeader stripes style={{ paddingTop: insets.top + HERO_TOP_PAD, paddingHorizontal: 16, paddingBottom: HERO_BOTTOM_PAD, zIndex: 2 }}>
         <View className="flex-row items-center justify-between" style={{ minHeight: HERO_BAR_HEIGHT }}>
           <Pressable
             onPress={() => setThemePreference(isLightTheme ? "dark" : "light")}
@@ -565,11 +552,19 @@ export default function HomeScreen() {
             </Pressable>
           </View>
         </View>
-        <View style={{ marginTop: HERO_GAP }}>
-          <PromoCarousel slides={promoSlides} height={promoHeight} />
-        </View>
       </BrandHeader>
-      <View className="px-3.5" style={{ paddingTop: 20 }}>
+      <ScrollView
+        className="flex-1"
+        // Room under the last card for the floating Create (+) button.
+        contentContainerStyle={{ paddingBottom: 92 }}
+        refreshControl={<PullToRefresh refreshing={isRefreshing} onRefresh={handleRefresh} />}
+      >
+      <View className="px-3.5" style={{ paddingTop: 14 }}>
+        {/* Advertisement card — part of the scrolling content, right under
+            the header. */}
+        <View style={{ marginBottom: 22 }}>
+          <PromoCarousel slides={promoSlides} dotsOnLight />
+        </View>
 
         <View className="flex-row items-center" style={{ gap: 7, marginBottom: 12 }}>
           <Ionicons name="filter" size={17} color={colors.primaryDark} />

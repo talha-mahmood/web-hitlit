@@ -71,10 +71,26 @@ function looksLikeLink(value: string): boolean {
 
 // Validates the form (alerting on the first problem) and resolves the Google
 // Maps link to coordinates. null = invalid, nothing to save.
-export async function buildVenuePayload(form: VenueFormState): Promise<VenueFormPayload | null> {
+// requireContact: a venue owner's sign-up request also needs the address,
+// city and a contact number so the superadmin can verify the venue.
+export async function buildVenuePayload(form: VenueFormState, opts: { requireContact?: boolean } = {}): Promise<VenueFormPayload | null> {
   if (!isValidName(form.name)) {
     Alert.alert("Invalid Name", `Venue name must be ${NAME_REQUIREMENT_HINT}.`);
     return null;
+  }
+  if (opts.requireContact) {
+    if (!form.address.trim()) {
+      Alert.alert("Address Required", "Please enter your venue's address.");
+      return null;
+    }
+    if (!form.city.trim()) {
+      Alert.alert("City Required", "Please enter your venue's city.");
+      return null;
+    }
+    if (form.contactPhone.replace(/\D/g, "").length < 7) {
+      Alert.alert("Contact Phone Required", "Please enter a valid contact phone number.");
+      return null;
+    }
   }
   if (looksLikeLink(form.address)) {
     Alert.alert("Invalid Address", "Address can't contain a link. Paste the Google Maps link in the field below instead.");
@@ -138,19 +154,23 @@ export default function VenueFormFields({
   onChange,
   showRating = true,
   showActive = true,
+  requireContact = false,
 }: {
   value: VenueFormState;
   onChange: (next: VenueFormState) => void;
   showRating?: boolean;
   showActive?: boolean;
+  // Marks Address / City / Contact Phone as required (venue owner request).
+  requireContact?: boolean;
 }) {
+  const req = requireContact ? " *" : "";
   const set = <K extends keyof VenueFormState>(key: K, v: VenueFormState[K]) => onChange({ ...value, [key]: v });
   const toggleAmenity = (label: string) =>
     set("amenities", value.amenities.includes(label) ? value.amenities.filter((a) => a !== label) : [...value.amenities, label]);
 
   return (
     <>
-      <Label>Venue Name</Label>
+      <Label>Venue Name *</Label>
       <FieldInput value={value.name} onChangeText={(v) => set("name", v)} placeholder="e.g. Elite Sports Arena" containerStyle={{ marginBottom: 16 }} maxLength={80} />
 
       <Label>Description</Label>
@@ -165,10 +185,10 @@ export default function VenueFormFields({
         containerStyle={{ marginBottom: 16 }}
       />
 
-      <Label>Address</Label>
+      <Label>{`Address${req}`}</Label>
       <FieldInput value={value.address} onChangeText={(v) => set("address", v)} placeholder="Street address" containerStyle={{ marginBottom: 16 }} maxLength={200} />
 
-      <Label>City</Label>
+      <Label>{`City${req}`}</Label>
       <FieldInput value={value.city} onChangeText={(v) => set("city", v)} placeholder="e.g. Karachi" containerStyle={{ marginBottom: 16 }} maxLength={60} />
 
       <Label>Google Maps Link</Label>
@@ -197,7 +217,7 @@ export default function VenueFormFields({
         </View>
       </View>
 
-      <Label>Contact Phone</Label>
+      <Label>{`Contact Phone${req}`}</Label>
       <FieldInput value={value.contactPhone} onChangeText={(v) => set("contactPhone", v)} placeholder="e.g. 03001234567" keyboardType="phone-pad" containerStyle={{ marginBottom: 16 }} maxLength={20} />
 
       <Label>WhatsApp Number</Label>

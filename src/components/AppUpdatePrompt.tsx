@@ -1,17 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { colors } from "../constants/theme";
-import { fetchNewerStoreRelease, type StoreRelease } from "../services/appUpdate/storeVersion";
+import { fetchUpdateStatus, type StoreRelease } from "../services/appUpdate/storeVersion";
 
-// "Update App?" — a compulsory update: whenever the Play Store / App Store
-// has a newer version than this install, this blocks the app (no Ignore, the
-// back button can't close it) until the user updates. Checked on every open
-// (cold start, and every time the app comes back to the foreground).
+// "Update App?" — checked on every open (cold start, and every time the app
+// comes back to the foreground):
+//   • MANDATORY when this install is below the backend's minimum supported
+//     version (app_update_policy table) — blocks the app (no Later, the back
+//     button can't close it) until the user updates.
+//   • OPTIONAL when the store simply has a newer version — "Later" closes it
+//     for the rest of this session.
+// Offline / store or backend unreachable → no popup; it never blocks the app
+// on a failed check.
 const CHECK_TIMEOUT_MS = 12_000;
 const DEFAULT_NOTES = "Explore the latest features with improved security and stability.";
 
 export default function AppUpdatePrompt() {
   const [release, setRelease] = useState<StoreRelease | null>(null);
+  const [mandatory, setMandatory] = useState(false);
+  // Optional updates the user tapped "Later" on (this session only).
+  const dismissedVersion = useRef<string | null>(null);
   const [visible, setVisible] = useState(false);
   const lastCheckAt = useRef(0);
   const checking = useRef(false);
@@ -23,9 +31,13 @@ export default function AppUpdatePrompt() {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
     try {
-      const newer = await fetchNewerStoreRelease(controller.signal);
-      if (newer) {
-        setRelease(newer);
+      const status = await fetchUpdateStatus(controller.signal);
+      if (!status) {
+        // Updated since the last check (or nothing newer) — clear any popup.
+        setVisible(false);
+      } else if (status.kind === "mandatory" || dismissedVersion.current !== status.release.version) {
+        setRelease(status.release);
+        setMandatory(status.kind === "mandatory");
         setVisible(true);
       }
     } catch {
@@ -44,9 +56,15 @@ export default function AppUpdatePrompt() {
     return () => sub.remove();
   }, [check]);
 
+  const later = () => {
+    if (mandatory || !release) return;
+    dismissedVersion.current = release.version;
+    setVisible(false);
+  };
+
   const openStore = async () => {
     if (!release) return;
-    // Stays open — the app can only be used once it's updated.
+    // Stays open — a mandatory update has to be installed to continue.
     try {
       await Linking.openURL(release.storeUrl);
     } catch {
@@ -57,7 +75,7 @@ export default function AppUpdatePrompt() {
   if (!release) return null;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={() => undefined} statusBarTranslucent>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={later} statusBarTranslucent>
       <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: "rgba(0,0,0,0.55)" }}>
         <View
           className="w-full rounded-[28px]"
@@ -76,15 +94,22 @@ export default function AppUpdatePrompt() {
             <Text className="text-muted" style={{ fontSize: 15, lineHeight: 22 }}>
               A new version of HitLit is available. Please update to get the latest features and fixes.
             </Text>
-            <Text className="text-muted" style={{ fontSize: 15, lineHeight: 22, marginTop: 16 }}>
-              Please update the app to continue using HitLit.
-            </Text>
+            {mandatory ? (
+              <Text className="text-muted" style={{ fontSize: 15, lineHeight: 22, marginTop: 16 }}>
+                Please update the app to continue using HitLit.
+              </Text>
+            ) : null}
             <Text className="text-muted font-bold" style={{ fontSize: 15, marginTop: 18 }}>Release Notes</Text>
             <Text className="text-muted" style={{ fontSize: 15, lineHeight: 22, marginTop: 4 }}>
               {release.releaseNotes || DEFAULT_NOTES}
             </Text>
           </ScrollView>
           <View className="flex-row items-center justify-end" style={{ marginTop: 18, gap: 8 }}>
+            {!mandatory ? (
+              <Pressable onPress={later} hitSlop={6} style={{ paddingHorizontal: 12, paddingVertical: 10 }} accessibilityRole="button">
+                <Text className="font-bold text-muted" style={{ fontSize: 15, letterSpacing: 0.6 }}>LATER</Text>
+              </Pressable>
+            ) : null}
             <Pressable onPress={openStore} hitSlop={6} style={{ paddingHorizontal: 12, paddingVertical: 10 }} accessibilityRole="button">
               <Text className="font-bold" style={{ fontSize: 15, letterSpacing: 0.6, color: colors.primaryDark }}>UPDATE NOW</Text>
             </Pressable>

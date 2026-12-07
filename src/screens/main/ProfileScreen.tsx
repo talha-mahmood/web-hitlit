@@ -56,6 +56,7 @@ import { colors, cardShadow } from "../../constants/theme";
 import type { ProfileStackParamList } from "../../navigation/ProfileStackNavigator";
 import type { Database } from "../../types/database.types";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { useGlobalSportFilter } from "../../store/sportFilterStore";
 
 type SkillLevel = Database["public"]["Enums"]["skill_level_type"];
 
@@ -211,10 +212,16 @@ export default function ProfileScreen() {
     }, [navigation])
   );
 
-  const [filterSportId, setFilterSportId] = useState<string | undefined>(undefined);
-  const [filterSportName, setFilterSportName] = useState<string | undefined>(undefined);
+  // The profile's sport pick is the app-wide sport filter (sportFilterStore):
+  // whatever sport is picked on Home is already selected here, and picking
+  // one here applies everywhere.
+  const [filterSportId, setFilterSportId] = useGlobalSportFilter();
+  const [pickedSportName, setFilterSportName] = useState<string | undefined>(undefined);
   const [sportSheetOpen, setSportSheetOpen] = useState(false);
   const { data: allSports } = useSports();
+  const filterSportName = filterSportId
+    ? (allSports ?? []).find((s) => s.id === filterSportId)?.name ?? pickedSportName
+    : undefined;
   // Every card below (rating, stat grid, sports chart, activity, Games Win)
   // follows the selected sport, so they're all fetched narrowed to it.
   const { data: stats, isLoading, refetch, isRefetching } = useProfileStats(userId, filterSportId);

@@ -3,17 +3,19 @@ import { View, Text, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicat
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import BrandHeader from "../../components/BrandHeader";
-import { BrandHeaderPill, BrandIconButton } from "../../components/BrandHeaderParts";
+import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { SunsetBackdrop } from "../../components/GradientFill";
 import VenueFormFields, { buildVenuePayload, emptyVenueForm, type VenueFormState } from "../../components/VenueFormFields";
 import { colors, cardShadow, primaryButtonShadow } from "../../constants/theme";
 import { useAuthStore } from "../../store/authStore";
 import { useLoginIntentStore } from "../../store/loginIntentStore";
+import { useProfileStore } from "../../store/profileStore";
 import { signOutGoogle } from "../../lib/googleAuth";
 import { signOutWithPushCleanup } from "../../lib/pushNotifications";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import {
   acknowledgeVenueOwnerRejection,
+  checkVenueOwnerEligible,
   fetchMyLatestVenueOwnerRequest,
   submitVenueOwnerRequest,
   type VenueOwnerRequest,
@@ -25,15 +27,25 @@ import {
 //     Save sends it to the superadmin → "Request sent" popup.
 //   • a pending request → only the "waiting for approval" popup.
 //   • a just-rejected request → "Your request has been rejected" popup; the
-//     next venue-owner login shows a fresh form to apply again.
+//     next venue-owner login shows a fresh form to apply again (a new
+//     request — the rejected one stays as history).
+//   • an account that was already a normal player account → "delete your
+//     existing account first" popup (role-conflict rule, also enforced by
+//     the backend insert policy). The account itself is never changed.
 // Approval flips the profile to 'owner' (live, via the profile subscription)
 // and RootNavigator then shows the full venue owner dashboard instead.
-type Phase = "loading" | "form" | "sent" | "pending" | "rejected" | "error";
+type Phase = "loading" | "form" | "sent" | "pending" | "rejected" | "conflict" | "error";
+
+// Grace for clock skew between the device and the server when deciding
+// whether the profile existed before this venue-owner sign-in started.
+const SIGN_IN_SKEW_MS = 10 * 60 * 1000;
 
 export default function VenueOwnerGateScreen() {
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
   const setIntent = useLoginIntentStore((s) => s.setIntent);
+  const ownerSignInAt = useLoginIntentStore((s) => s.ownerSignInAt);
+  const profileCreatedAt = useProfileStore((s) => s.profile?.created_at);
   const [phase, setPhase] = useState<Phase>("loading");
   const [request, setRequest] = useState<VenueOwnerRequest | null>(null);
   const [form, setForm] = useState<VenueFormState>(emptyVenueForm);
@@ -45,8 +57,14 @@ export default function VenueOwnerGateScreen() {
     try {
       const latest = await fetchMyLatestVenueOwnerRequest(userId);
       setRequest(latest);
-      if (!latest) setPhase("form");
-      else if (latest.status === "pending") setPhase("pending");
+      if (!latest) {
+        // Never applied before: only a brand-new account (made by this
+        // venue-owner sign-in) can apply — never an existing player account.
+        const existedBefore =
+          !!ownerSignInAt && !!profileCreatedAt && new Date(profileCreatedAt).getTime() < ownerSignInAt - SIGN_IN_SKEW_MS;
+        const eligible = existedBefore ? false : await checkVenueOwnerEligible();
+        setPhase(eligible ? "form" : "conflict");
+      } else if (latest.status === "pending") setPhase("pending");
       else if (latest.status === "rejected" && !latest.rejection_seen) setPhase("rejected");
       else setPhase("form");
     } catch {
@@ -73,12 +91,17 @@ export default function VenueOwnerGateScreen() {
     if (!userId || saving) return;
     setSaving(true);
     try {
-      const payload = await buildVenuePayload(form);
+      const payload = await buildVenuePayload(form, { requireContact: true });
       if (!payload) return;
       await submitVenueOwnerRequest(userId, payload);
       setPhase("sent");
     } catch (err) {
-      Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send your request."));
+      const message = err instanceof Error ? err.message : "";
+      // Backend refused: the insert policy's role-conflict rule, or an open
+      // request already exists (never create a duplicate).
+      if (/row-level security/i.test(message)) setPhase("conflict");
+      else if (/venue_owner_requests_one_pending|duplicate key/i.test(message)) setPhase("pending");
+      else Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send your request."));
     } finally {
       setSaving(false);
     }
@@ -86,24 +109,25 @@ export default function VenueOwnerGateScreen() {
 
   const popup =
     phase === "sent"
-      ? { icon: "paper-plane" as const, title: "Request Sent", body: "Your venue has been sent to the admin. Please wait for approval — you'll get full access to your venue dashboard once it's approved." }
+      ? { icon: "paper-plane" as const, title: "Request Submitted", body: "Your request has been submitted to the admin. Please wait for approval." }
       : phase === "pending"
-        ? { icon: "time" as const, title: "Waiting for Approval", body: "Your venue owner request has been sent to the admin. Please wait for approval." }
+        ? { icon: "time" as const, title: "Waiting for Approval", body: "Your request has been submitted to the admin. Please wait for approval." }
         : phase === "rejected"
-          ? { icon: "close-circle" as const, title: "Request Rejected", body: "Your request has been rejected. You can log in as a venue owner again to send a new request." }
+          ? { icon: "close-circle" as const, title: "Request Rejected", body: "Your venue owner registration request has been rejected." }
+          : phase === "conflict"
+            ? { icon: "person-circle" as const, title: "Existing User Account", body: "Please delete your existing user account from Account Settings before registering as a Venue Owner." }
           : phase === "error"
             ? { icon: "cloud-offline" as const, title: "Couldn't Load", body: "Please check your internet connection and try again." }
             : null;
 
   return (
     <KeyboardAvoidingView className="flex-1 bg-app" behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
+      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 8 }}>
         <BrandIconButton onPress={backToLogin} />
         <View className="flex-1">
           <Text className="font-bold" style={{ fontSize: 10.5, letterSpacing: 1.5, color: colors.blaze }}>VENUE OWNER</Text>
           <Text numberOfLines={1} className="text-ink font-black" style={{ fontSize: 23 }}>Create Venue</Text>
         </View>
-        {phase === "form" ? <BrandHeaderPill active label={saving ? "Saving…" : "Save"} onPress={saving ? undefined : handleSave} /> : null}
       </BrandHeader>
 
       {phase === "loading" ? (
@@ -111,11 +135,21 @@ export default function VenueOwnerGateScreen() {
           <ActivityIndicator color={colors.primary} />
         </View>
       ) : phase === "form" ? (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 20, paddingBottom: 260 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 20, paddingBottom: 60 + insets.bottom }} keyboardShouldPersistTaps="handled">
           <Text className="text-muted" style={{ fontSize: 12.5, lineHeight: 18, marginBottom: 16 }}>
             Fill in your venue's details and tap Save. The HitLit team will review it — once approved, you'll get your venue owner dashboard.
           </Text>
-          <VenueFormFields value={form} onChange={setForm} showRating={false} showActive={false} />
+          <VenueFormFields value={form} onChange={setForm} showRating={false} showActive={false} requireContact />
+          <Pressable
+            onPress={handleSave}
+            disabled={saving}
+            accessibilityRole="button"
+            className="w-full items-center justify-center rounded-xl"
+            style={{ marginTop: 22, height: 50, overflow: "hidden", opacity: saving ? 0.6 : 1, ...primaryButtonShadow }}
+          >
+            <SunsetBackdrop radius={12} />
+            {saving ? <ActivityIndicator color={colors.onPrimary} /> : <Text className="font-extrabold" style={{ fontSize: 15, color: colors.onPrimary }}>Save</Text>}
+          </Pressable>
         </ScrollView>
       ) : (
         <View className="flex-1" />

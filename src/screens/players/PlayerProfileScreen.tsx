@@ -24,6 +24,7 @@ import {
 import AddFriendNoteModal from "../../components/AddFriendNoteModal";
 import { showReportBlockActions } from "../../lib/moderationActions";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { useGlobalSportFilter } from "../../store/sportFilterStore";
 import { useAuthStore } from "../../store/authStore";
 import { useSports } from "../../hooks/useSports";
 import { computeRating, computeRankingRating, getRatingTierInfo } from "../../lib/playerRating";
@@ -127,8 +128,19 @@ export default function PlayerProfileScreen() {
   // If the list this was opened from had no sport filter on, tapping a
   // "Sports Played" card below applies that one sport's filter right here
   // instead — tapping the same one again clears it back to unfiltered.
-  const [filterSportId, setFilterSportId] = useState(route.params.sportId);
-  const [filterSportName, setFilterSportName] = useState(route.params.sportName);
+  // Starts on the sport this profile was opened for, else the app-wide sport
+  // filter (sportFilterStore); picking a sport here also updates that filter.
+  const [globalSportId, setGlobalSportId] = useGlobalSportFilter();
+  const [filterSportId, setLocalSportId] = useState(route.params.sportId ?? globalSportId);
+  const [pickedSportName, setFilterSportName] = useState(route.params.sportId ? route.params.sportName : undefined);
+  const setFilterSportId = (id: string | undefined) => {
+    setLocalSportId(id);
+    setGlobalSportId(id);
+  };
+  const { data: allSports } = useSports();
+  const filterSportName = filterSportId
+    ? pickedSportName ?? (allSports ?? []).find((s) => s.id === filterSportId)?.name
+    : undefined;
   const { data: player, isLoading, refetch, isRefetching } = usePlayerPublicProfile(route.params.userId, filterSportId);
   // The "Filter By Sports" list is the sport selector, so it always lists every
   // sport (the filtered profile above only returns the selected one).
@@ -262,7 +274,6 @@ export default function PlayerProfileScreen() {
   const genericSport: GenericSport | null = resolvedSportKind && resolvedSportKind !== "cricket" ? resolvedSportKind : null;
   const [activeTab, setActiveTab] = useState<ProfileTab>("profile");
   const [sportSheetOpen, setSportSheetOpen] = useState(false);
-  const { data: allSports } = useSports();
 
   const handleSelectSportCard = (sportId: string, sportName: string) => {
     if (filterSportId === sportId) {
@@ -398,7 +409,7 @@ export default function PlayerProfileScreen() {
         {/* Action pills row — sport filter, friend action, Follow — kept
             reachable from every tab (not just Player Profile), since changing
             the sport filter is what decides which other tabs even show. */}
-        <View className="flex-row flex-wrap items-center" style={{ gap: 6, marginTop: 14 }}>
+        <View className="flex-row flex-wrap items-center" style={{ gap: 6, marginTop: 9 }}>
 
           {!isOwnProfile && friendStatus?.state === "request_received" && !isBlockedByViewer && (
             <>

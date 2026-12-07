@@ -132,7 +132,7 @@ export default function VenueOwnerRequestDetailScreen() {
 
   return (
     <KeyboardAvoidingView className="flex-1 bg-app" behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
+      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 8 }}>
         <BrandIconButton onPress={() => navigation.goBack()} />
         <Text className="text-ink flex-1 font-black" style={{ fontSize: 23 }} numberOfLines={1}>Venue Request</Text>
         {isPending ? <BrandHeaderPill active label={busy === "save" ? "Saving…" : "Save"} onPress={busy ? undefined : handleSave} /> : null}

@@ -159,7 +159,7 @@ function CommentBubble({
             <Pressable onPress={onReply} className="flex-row items-center" style={{ gap: 5 }} hitSlop={8}>
               <Ionicons name="arrow-undo-outline" size={16} color={colors.primary} />
               <Text className="text-primary text-xs font-medium">
-                {comment.replyCount > 0 ? `${comment.replyCount} ${comment.replyCount === 1 ? "Reply" : "Replies"}` : "Reply"}
+                {`${comment.replyCount} ${comment.replyCount === 1 ? "Reply" : "Replies"}`}
               </Text>
             </Pressable>
             <Pressable onPress={onShare} className="flex-row items-center" style={{ gap: 5 }} hitSlop={8}>
@@ -321,7 +321,7 @@ export default function CommentThreadScreen() {
     >
       <BrandHeader
         className="flex-row items-center px-4 pb-4"
-        style={{ paddingTop: insets.top + 16, gap: 12 }}
+        style={{ paddingTop: insets.top + 8, gap: 12 }}
       >
         <BrandIconButton onPress={() => navigation.goBack()} />
         <Text className="text-jazba-white flex-1 font-black" style={{ fontSize: 23 }}>Comment</Text>

@@ -264,7 +264,7 @@ export default function TennisLiveScoringScreen() {
     const winnerName = state.winner === "A" ? match.player_a_name : match.player_b_name;
     return (
       <View className="flex-1 bg-app">
-        <BrandHeader style={{ paddingTop: insets.top + 16, paddingBottom: 14, marginBottom: 14 }}>
+        <BrandHeader style={{ paddingTop: insets.top + 8, paddingBottom: 11, marginBottom: 14 }}>
           <View className="flex-row items-center px-4 pb-3" style={{ gap: 6 }}>
             <BrandIconButton onPress={() => leaveScorecard()} />
             <View className="flex-1">
@@ -372,7 +372,7 @@ export default function TennisLiveScoringScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18, marginBottom: 16 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 11, marginBottom: 16 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => leaveScorecard()} />
           <BrandHeaderTitle title="Tennis" subtitle={`${match.player_a_name} vs ${match.player_b_name} · ${isDoubles ? "Doubles" : "Singles"}`} />

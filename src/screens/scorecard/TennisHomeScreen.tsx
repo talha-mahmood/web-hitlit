@@ -189,7 +189,7 @@ export default function TennisHomeScreen() {
     <View className="flex-1 bg-app">
       {/* Brandbook header: title, New Match pill and the tabs inside the
           dark banner. */}
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, marginBottom: 20 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, marginBottom: 20 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => navigation.navigate("ScorecardHome")} />
           <BrandHeaderTitle title="Tennis" subtitle="Track and manage matches" />

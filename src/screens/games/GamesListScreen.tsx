@@ -419,7 +419,7 @@ export default function GamesListScreen() {
   return (
     <View className="flex-1 bg-app">
       {/* Compact dark header; filter, create, and back actions are unchanged. */}
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingBottom: 14, paddingHorizontal: 16 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 8, paddingBottom: 11, paddingHorizontal: 16 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           {navigation.canGoBack() && <BrandIconButton onPress={() => navigation.goBack()} />}
           <BrandHeaderTitle
@@ -431,7 +431,7 @@ export default function GamesListScreen() {
 
         {/* Search — the sport filter used to sit as an icon button here; it's
             now the "Sports" pill in the filter row below instead. */}
-        <View style={{ marginTop: 14 }}>
+        <View style={{ marginTop: 9 }}>
           <FieldInput
             value={searchInput}
             onChangeText={setSearchInput}
@@ -449,7 +449,7 @@ export default function GamesListScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          style={{ marginTop: 14, marginHorizontal: -16 }}
+          style={{ marginTop: 9, marginHorizontal: -16 }}
           contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
         >
           {(

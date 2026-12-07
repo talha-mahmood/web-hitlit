@@ -7,20 +7,34 @@ import { create } from "zustand";
 // (RootNavigator → VenueOwnerGateScreen) instead of the player app.
 export type LoginIntent = "user" | "owner";
 const KEY = "hitlit.loginIntent";
+const AT_KEY = "hitlit.ownerSignInAt";
 
-export const useLoginIntentStore = create<{ intent: LoginIntent; hydrated: boolean; setIntent: (i: LoginIntent) => void }>((set) => ({
+// ownerSignInAt: when the "Login as Venue Owner" sign-in was started (ms) —
+// an account whose profile already existed before then is an existing player
+// account, which can't be turned into a venue owner (role-conflict rule).
+export const useLoginIntentStore = create<{
+  intent: LoginIntent;
+  ownerSignInAt: number | null;
+  hydrated: boolean;
+  setIntent: (i: LoginIntent) => void;
+}>((set) => ({
   intent: "user",
+  ownerSignInAt: null,
   hydrated: false,
   setIntent: (intent) => {
-    set({ intent });
+    const ownerSignInAt = intent === "owner" ? Date.now() : null;
+    set({ intent, ownerSignInAt });
     void AsyncStorage.setItem(KEY, intent).catch(() => undefined);
+    if (ownerSignInAt) void AsyncStorage.setItem(AT_KEY, String(ownerSignInAt)).catch(() => undefined);
+    else void AsyncStorage.removeItem(AT_KEY).catch(() => undefined);
   },
 }));
 
 export async function hydrateLoginIntent(): Promise<void> {
   try {
-    const v = await AsyncStorage.getItem(KEY);
-    useLoginIntentStore.setState({ intent: v === "owner" ? "owner" : "user", hydrated: true });
+    const [v, at] = await Promise.all([AsyncStorage.getItem(KEY), AsyncStorage.getItem(AT_KEY)]);
+    const ownerSignInAt = at && Number.isFinite(Number(at)) ? Number(at) : null;
+    useLoginIntentStore.setState({ intent: v === "owner" ? "owner" : "user", ownerSignInAt: v === "owner" ? ownerSignInAt : null, hydrated: true });
   } catch {
     useLoginIntentStore.setState({ hydrated: true });
   }

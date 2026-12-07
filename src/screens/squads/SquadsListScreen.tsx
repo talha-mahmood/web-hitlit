@@ -348,7 +348,7 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
     <View className="flex-1 bg-app">
       {/* Brandbook header: title, Create, search and the filter pills all
           sit inside the dark banner. Filters and actions are unchanged. */}
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingBottom: 14, paddingHorizontal: 16 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 8, paddingBottom: 11, paddingHorizontal: 16 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           {navigation.canGoBack() && <BrandIconButton onPress={() => navigation.goBack()} />}
           <BrandHeaderTitle title={kindLabelPlural} subtitle={`Find and join ${kindLabelPluralLower} nearby`} />
@@ -360,7 +360,7 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
           />
         </View>
 
-        <View style={{ marginTop: 14 }}>
+        <View style={{ marginTop: 9 }}>
           <FieldInput
             value={searchInput}
             onChangeText={setSearchInput}
@@ -404,7 +404,7 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          style={{ marginTop: 14, marginHorizontal: -16 }}
+          style={{ marginTop: 9, marginHorizontal: -16 }}
           contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
         >
           {(

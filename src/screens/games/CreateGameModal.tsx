@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useSportFilterStore } from "../../store/sportFilterStore";
 import { Modal, View, Text, Pressable, ScrollView, TextInput, Alert, ActivityIndicator, Keyboard } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -143,7 +144,13 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
   const { data: sports } = useSports();
 
   const [title, setTitle] = useState("");
-  const [sportId, setSportId] = useState<string | null>(null);
+  const [sportId, setSportId] = useState<string | null>(() => useSportFilterStore.getState().sportId);
+  // Defaults to the app-wide sport pick (sportFilterStore) — also when it
+  // changed since this sheet was first mounted.
+  const globalSportId = useSportFilterStore((s) => s.sportId);
+  useEffect(() => {
+    if (visible && !sportId && globalSportId && (sports ?? []).some((s) => s.id === globalSportId)) setSportId(globalSportId);
+  }, [visible, sportId, globalSportId, sports]);
   const [location, setLocation] = useState<LocationChoiceResult | null>(null);
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   // Required — starts empty so the host has to pick the day.

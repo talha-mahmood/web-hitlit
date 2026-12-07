@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useSportFilterStore } from "../../store/sportFilterStore";
 import ScorecardVenueField from "../../components/ScorecardVenueField";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
@@ -476,6 +477,13 @@ export default function NewMatchScreen() {
     ["hard ball", "tape ball"].includes(s.name.trim().toLowerCase())
   );
   const [cricketSportId, setCricketSportId] = useState<string | null>(null);
+  // Starts on the app-wide sport pick (sportFilterStore) when that's Hard
+  // Ball or Tape Ball.
+  const globalSportId = useSportFilterStore((s) => s.sportId);
+  useEffect(() => {
+    if (!cricketSportId && globalSportId && cricketSportOptions.some((s) => s.id === globalSportId)) setCricketSportId(globalSportId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [globalSportId, allSports]);
 
   // Surfaced below the Start button when disabled — the first unmet
   // requirement, in the order a host would naturally fill the form, instead
@@ -536,7 +544,7 @@ export default function NewMatchScreen() {
 
   return (
     <KeyboardAvoidingView className="flex-1 bg-app" behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <BrandHeader className="overflow-hidden" style={{ paddingTop: insets.top + 16, paddingBottom: 16 }}>
+      <BrandHeader className="overflow-hidden" style={{ paddingTop: insets.top + 8, paddingBottom: 11 }}>
         <View
           pointerEvents="none"
           style={{
