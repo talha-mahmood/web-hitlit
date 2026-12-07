@@ -54,10 +54,10 @@ const { width: SCREEN_WIDTH } = Dimensions.get("window");
 // "Venues near you" tiles — a little smaller than the other near-you cards.
 const VENUE_CARD_WIDTH = Math.min(148, Math.round((SCREEN_WIDTH - 14 - 10) * 0.37));
 const SQUAD_CARD_WIDTH = Math.min(176, Math.round((SCREEN_WIDTH - 14 - 10) * 0.44)) + 4;
-// "Teams near you" uses the wider crest + Challenge/Join card.
-const TEAM_CARD_WIDTH = Math.min(360, Math.round(SCREEN_WIDTH * 0.86));
-// Teams / Clubs / Training camps / Events rows use the same wide slot card.
-const WIDE_CARD_WIDTH = TEAM_CARD_WIDTH;
+// Teams / Clubs / Training camps / Events near you cards are exactly as wide
+// as the Games near you cards (full content width: screen minus Home's 14px
+// side padding each side).
+const GAME_CARD_WIDTH = SCREEN_WIDTH - 28;
 const SPORT_TILE_WIDTH = 56;
 // Fixed hero header: just the top bar (the promo card scrolls below it).
 const HERO_TOP_PAD = 6;
@@ -342,7 +342,7 @@ export default function HomeScreen() {
   const renderSquadCard = (item: SquadListItem, km: number | null, extra?: React.ReactNode, topRight?: React.ReactNode) => {
     const content = squadSlotContent(item, entryFees?.get(item.id));
     return (
-      <View style={{ width: WIDE_CARD_WIDTH }}>
+      <View style={{ width: GAME_CARD_WIDTH }}>
         <SlotCard
           {...content}
           location={[content.location, km !== null ? formatDistanceKm(km) : null].filter(Boolean).join(" · ") || null}
@@ -756,7 +756,7 @@ export default function HomeScreen() {
           renderItem={({ item, km }) => {
             const content = eventSlotContent(item, entryFees?.get(item.id));
             return (
-              <View style={{ width: WIDE_CARD_WIDTH }}>
+              <View style={{ width: GAME_CARD_WIDTH }}>
                 <SlotCard
                   {...content}
                   location={[content.location, km !== null ? formatDistanceKm(km) : null].filter(Boolean).join(" · ") || null}

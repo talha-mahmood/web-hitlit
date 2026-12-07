@@ -24,7 +24,11 @@ import type { EventListItem } from "../lib/api/events";
 // cards in one section are always the same size.
 
 export type SlotPerson = { key: string; name: string | null; avatar: string | null };
-export type SlotGroup = { people: SlotPerson[]; capacity: number | null };
+// fillOpen (teams, clubs, training camps, events): the empty part of the
+// row is filled with plain "+ Open" circles, up to nine circles in all (or
+// the spots actually left, when there's a limit) — never a "+N" circle for
+// open spots.
+export type SlotGroup = { people: SlotPerson[]; capacity: number | null; fillOpen?: boolean };
 
 const AVATAR = 50;
 // Each person/slot column; wide enough for a whole first name.
@@ -32,6 +36,10 @@ const SLOT_WIDTH = 70;
 // At most nine circles per card; past that the last one is "+N".
 const MAX_VISIBLE = 9;
 const PEOPLE_ROW_HEIGHT = AVATAR + 24;
+// Title (24) + gap (3) + subtitle (19).
+const HEADER_HEIGHT = 46;
+// Footer content row: fits a 30px action pill or the price/duration text.
+const FOOTER_ROW_HEIGHT = 30;
 
 function initials(name: string | null) {
   return (name ?? "?")
@@ -122,7 +130,22 @@ function MoreCircle({ count, label, onPress }: { count: number; label: string; o
 }
 
 function GroupSlots({ group, visible, onPlus, plusDisabled }: { group: SlotGroup; visible: number; onPlus?: () => void; plusDisabled?: boolean }) {
-  const open = group.capacity != null ? Math.max(0, group.capacity - group.people.length) : 0;
+  const left = group.capacity != null ? Math.max(0, group.capacity - group.people.length) : null;
+  if (group.fillOpen) {
+    const items: ReactNode[] = [];
+    // More people than fit: same "+N More" people circle as before.
+    const peopleOverflow = group.people.length > visible;
+    const shown = group.people.slice(0, peopleOverflow ? visible - 1 : visible);
+    shown.forEach((p) => items.push(<PersonCircle key={p.key} person={p} />));
+    if (peopleOverflow) {
+      items.push(<MoreCircle key="more" count={group.people.length - shown.length} label="More" onPress={onPlus} />);
+    } else {
+      const openShown = Math.min(visible - shown.length, left ?? Infinity);
+      for (let i = 0; i < openShown; i++) items.push(<OpenCircle key={`open-${i}`} onPress={onPlus} disabled={plusDisabled} />);
+    }
+    return <View className="flex-row" style={{ gap: 2 }}>{items}</View>;
+  }
+  const open = left ?? 0;
   const total = group.people.length + open;
   const items: ReactNode[] = [];
   const overflow = total > visible;
@@ -162,16 +185,18 @@ export type SlotCardProps = {
 };
 
 export default function SlotCard({ header, subtitle, location, groups, footerLeft, footerRight, topRight, onPress, onPlus, plusDisabled, style }: SlotCardProps) {
-  const nonEmpty = groups.filter((g) => g.people.length > 0 || (g.capacity ?? 0) > 0);
+  const nonEmpty = groups.filter((g) => g.people.length > 0 || (g.capacity ?? 0) > 0 || (g.fillOpen && g.capacity == null));
   const perGroup = nonEmpty.length > 1 ? Math.max(2, Math.floor(MAX_VISIBLE / nonEmpty.length)) : MAX_VISIBLE;
   const headerParts = header.split(" · ");
 
   return (
     <Bouncy onPress={onPress} scaleTo={0.98} style={[{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 22 }, style]}>
       <View className="bg-surface border border-border" style={{ borderRadius: 22, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 14 }}>
-        <View className="flex-row items-start" style={{ gap: 8 }}>
+        {/* Fixed-height header (title + subtitle, with an optional pill on
+            the right) so a pill never makes one card taller than another. */}
+        <View className="flex-row items-start" style={{ gap: 8, height: HEADER_HEIGHT }}>
           <View className="flex-1">
-            <Text className="text-ink font-extrabold" style={{ fontSize: 18 }} numberOfLines={1}>
+            <Text className="text-ink font-extrabold" style={{ fontSize: 18, lineHeight: 24 }} numberOfLines={1}>
               {headerParts.map((part, i) => (
                 <Text key={i}>
                   {i > 0 ? <Text className="text-muted" style={{ fontWeight: "400" }}> · </Text> : null}
@@ -179,7 +204,7 @@ export default function SlotCard({ header, subtitle, location, groups, footerLef
                 </Text>
               ))}
             </Text>
-            <Text className="text-ink" style={{ fontSize: 13.5, marginTop: 3 }} numberOfLines={1}>
+            <Text className="text-ink" style={{ fontSize: 13.5, lineHeight: 19, marginTop: 3 }} numberOfLines={1}>
               {subtitle || " "}
             </Text>
           </View>
@@ -215,7 +240,7 @@ export default function SlotCard({ header, subtitle, location, groups, footerLef
         {/* Footer always present so cards keep the same height. */}
         <View
             className="flex-row items-center justify-between"
-            style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border, gap: 8, minHeight: 30 }}
+            style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border, gap: 8, height: FOOTER_ROW_HEIGHT + 13 }}
           >
             {footerLeft ? (
               <Text className="text-ink font-extrabold" style={{ fontSize: 15, flexShrink: 1 }} numberOfLines={1}>
@@ -356,6 +381,7 @@ export function squadSlotContent(squad: SquadListItem, individualFee?: number | 
       {
         people: members.map((m) => ({ key: m.id, name: m.profiles?.full_name ?? null, avatar: m.profiles?.avatar ?? null })),
         capacity: squad.max_players ?? null,
+        fillOpen: true,
       },
     ],
     footerLeft:
@@ -378,6 +404,7 @@ export function eventSlotContent(event: EventListItem, individualFee?: number | 
       {
         people: members.map((m) => ({ key: m.id, name: m.profiles?.full_name ?? null, avatar: m.profiles?.avatar ?? null })),
         capacity: null,
+        fillOpen: true,
       },
     ],
     footerLeft: individualFee && individualFee > 0 ? { value: rs(individualFee), unit: "/player" } : { value: `${members.length}`, unit: "going" },
