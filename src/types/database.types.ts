@@ -4365,9 +4365,85 @@ export type Database = {
           },
         ]
       }
+      venue_owner_requests: {
+        Row: {
+          id: string
+          user_id: string
+          status: string
+          name: string
+          description: string | null
+          address: string | null
+          city: string | null
+          maps_link: string | null
+          latitude: number | null
+          longitude: number | null
+          start_time: string | null
+          end_time: string | null
+          contact_phone: string | null
+          whatsapp_number: string | null
+          rules_and_policies: string | null
+          amenities: string[]
+          venue_id: string | null
+          rejection_seen: boolean
+          reviewed_by: string | null
+          reviewed_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          status?: string
+          name: string
+          description?: string | null
+          address?: string | null
+          city?: string | null
+          maps_link?: string | null
+          latitude?: number | null
+          longitude?: number | null
+          start_time?: string | null
+          end_time?: string | null
+          contact_phone?: string | null
+          whatsapp_number?: string | null
+          rules_and_policies?: string | null
+          amenities?: string[]
+          venue_id?: string | null
+          rejection_seen?: boolean
+          reviewed_by?: string | null
+          reviewed_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          status?: string
+          name?: string
+          description?: string | null
+          address?: string | null
+          city?: string | null
+          maps_link?: string | null
+          latitude?: number | null
+          longitude?: number | null
+          start_time?: string | null
+          end_time?: string | null
+          contact_phone?: string | null
+          whatsapp_number?: string | null
+          rules_and_policies?: string | null
+          amenities?: string[]
+          venue_id?: string | null
+          rejection_seen?: boolean
+          reviewed_by?: string | null
+          reviewed_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       venues: {
         Row: {
           address: string | null
+          amenities: string[]
           boosted_until: string | null
           city: string | null
           contact_phone: string | null
@@ -4391,6 +4467,7 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          amenities?: string[]
           boosted_until?: string | null
           city?: string | null
           contact_phone?: string | null
@@ -4414,6 +4491,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          amenities?: string[]
           boosted_until?: string | null
           city?: string | null
           contact_phone?: string | null
@@ -4617,6 +4695,9 @@ export type Database = {
           user_id: string
         }[]
       }
+      approve_venue_owner_request: { Args: { request_id: string }; Returns: string }
+      ack_venue_owner_rejection: { Args: { request_id: string }; Returns: undefined }
+      reject_venue_owner_request: { Args: { request_id: string }; Returns: undefined }
       grant_venue_admin: {
         Args: { target_user_id: string; target_venue_id: string }
         Returns: undefined

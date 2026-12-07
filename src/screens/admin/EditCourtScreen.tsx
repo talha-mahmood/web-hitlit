@@ -202,10 +202,6 @@ export default function EditCourtScreen() {
   const [isactive, setIsactive] = useState(true);
   const [initialized, setInitialized] = useState(false);
 
-  const toggleAmenity = (label: string) => {
-    setAmenities((prev) => (prev.includes(label) ? prev.filter((a) => a !== label) : [...prev, label]));
-  };
-
   useEffect(() => {
     if (!initialized && (existingCourt || !isEditing)) {
       if (existingCourt) {
@@ -404,37 +400,8 @@ export default function EditCourtScreen() {
           />
         </View>
 
-        <Text className="text-muted text-xs font-semibold mb-1.5">Amenities (optional)</Text>
-        <View className="flex-row flex-wrap mb-4" style={{ gap: 10 }}>
-          {AMENITY_OPTIONS.map(({ label, icon }) => {
-            const selected = amenities.includes(label);
-            return (
-              <Pressable
-                key={label}
-                onPress={() => toggleAmenity(label)}
-                className="flex-row items-center rounded-xl px-3 py-2.5"
-                style={{
-                  width: "47%",
-                  gap: 8,
-                  borderWidth: 1.5,
-                  borderColor: selected ? colors.primary : colors.border,
-                  backgroundColor: selected ? colors.primaryLight : colors.surface,
-                }}
-              >
-                <MaterialCommunityIcons name={icon} size={20} color={selected ? colors.primary : colors.muted} />
-                <Text
-                  className="text-sm flex-1"
-                  style={{ color: selected ? colors.primary : colors.ink, fontWeight: selected ? "700" : "500" }}
-                  numberOfLines={1}
-                >
-                  {label}
-                </Text>
-                {selected && <Ionicons name="checkmark-circle" size={16} color={colors.primary} />}
-              </Pressable>
-            );
-          })}
-        </View>
-
+        {/* Amenities are now set once for the whole venue (Edit Venue), not
+            per court — a court's previously saved list is kept as-is. */}
         <Text className="text-muted text-xs font-semibold mb-1.5">Description (optional)</Text>
         <FieldInput
           value={description}

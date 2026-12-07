@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSportFilterStore } from "../../store/sportFilterStore";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
 import { BrandGameTile } from "../../components/BrandSportVisual";
@@ -55,7 +56,15 @@ export default function ChallengeTeamsScreen() {
   const { coords } = useDeviceLocation();
   const { data: sports = [], isLoading: sportsLoading } = useSports();
   const { data: managedTeams = [], refetch: refetchManagedTeams } = useMyOwnedSquads(userId);
-  const [sportId, setSportId] = useState(route.params?.sportId ?? "");
+  // App-wide, saved sport filter (sportFilterStore.ts); a sport passed in
+  // by the caller becomes the selected one.
+  const globalSportId = useSportFilterStore((s) => s.sportId);
+  const setGlobalSportId = useSportFilterStore((s) => s.setSportId);
+  const sportId = globalSportId ?? "";
+  const setSportId = (id: string) => setGlobalSportId(id || null);
+  useEffect(() => {
+    if (route.params?.sportId) setGlobalSportId(route.params.sportId);
+  }, [route.params?.sportId, setGlobalSportId]);
   const [search, setSearch] = useState("");
   const [scope, setScope] = useState<Scope>("near");
   const [selectedCity, setSelectedCity] = useState<string | null>(null);
