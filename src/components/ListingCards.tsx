@@ -2,6 +2,7 @@ import { View, Alert } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import TeamVsGameCard from "./TeamVsGameCard";
 import SlotCard, { gameSlotContent, squadSlotContent, eventSlotContent, DurationText } from "./SlotCard";
 import SelectJoinTeamModal, { type JoinableTeam } from "./SelectJoinTeamModal";
 import Bouncy from "./Bouncy";
@@ -99,6 +100,16 @@ export function GameListingCard({
       )}
     </Bouncy>
   );
+
+  // Games created "as a Team": Team A vs Team B card (logos, venue, date |
+  // time). Same tap targets and status pill as the regular card.
+  if (!isTournament && (game as { join_mode?: string | null }).join_mode === "team") {
+    return (
+      <Entrance index={index}>
+        <TeamVsGameCard game={game} topRight={actionPill} onPress={onPress} onPlus={onPlusPress} plusDisabled={isCompleted} />
+      </Entrance>
+    );
+  }
 
   return (
     <Entrance index={index}>

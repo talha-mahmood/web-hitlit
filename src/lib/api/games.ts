@@ -40,6 +40,16 @@ export type GameListItem = GameRow & {
       deleted_at?: string | null;
       profiles?: { avatar: string | null; full_name: string | null } | null;
     }[];
+    // The app team that claimed this slot with "Add Team" (if any) — its
+    // name/logo on the "Create as a Team" game card. Optional so other places
+    // that build this shape by hand still type-check.
+    filled_by_squad?: {
+      id: string;
+      name: string;
+      icon_url: string | null;
+      group_type: string;
+      sports: { name: string | null } | null;
+    } | null;
   }[];
 };
 
@@ -148,7 +158,7 @@ export type UpdateGameParams = {
 };
 
 const LIST_SELECT =
-  "*, sports(id, name), venues(id, name, city, address, latitude, longitude), profiles!games_creator_id_fkey(id, full_name, avatar), game_players(id, status, user_id, manual_name, profiles(avatar, full_name)), tournament_teams(id, name, status, sort_order, tournament_team_members(status, user_id, manual_name, deleted_at, profiles(avatar, full_name)))";
+  "*, sports(id, name), venues(id, name, city, address, latitude, longitude), profiles!games_creator_id_fkey(id, full_name, avatar), game_players(id, status, user_id, manual_name, profiles(avatar, full_name)), tournament_teams(id, name, status, sort_order, tournament_team_members(status, user_id, manual_name, deleted_at, profiles(avatar, full_name)), filled_by_squad:squads!tournament_teams_filled_by_squad_id_fkey(id, name, icon_url, group_type, sports(name)))";
 
 const DETAIL_SELECT =
   "*, sports(id, name), venues(id, name, city), profiles!games_creator_id_fkey(id, full_name, avatar), game_players(id, status, user_id, manual_name, joined_at, payment_status, skill_level, location, profiles(id, full_name, avatar))";
