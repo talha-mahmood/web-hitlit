@@ -49,6 +49,10 @@ export const SLOT_CARD_HEIGHT =
 // Half-width card (Home's Teams / Clubs / Training camps / Events rows): the
 // buttons move from the top-right into their own row under the footer.
 const COMPACT_ACTION_ROW_HEIGHT = 26;
+// Full (non-compact) card content height: header + location + people row +
+// footer, with their gaps — shared so other game cards (TeamVsGameCard)
+// come out exactly the same size.
+export const SLOT_CARD_CONTENT_HEIGHT = HEADER_HEIGHT + 8 + LOCATION_ROW_HEIGHT + 14 + PEOPLE_ROW_HEIGHT + 8 + FOOTER_ROW_HEIGHT + 9;
 export const SLOT_CARD_COMPACT_HEIGHT =
   2 + 12 + HEADER_HEIGHT + (6 + LOCATION_ROW_HEIGHT) + (10 + PEOPLE_ROW_HEIGHT) + (6 + FOOTER_ROW_HEIGHT + 9) + (8 + COMPACT_ACTION_ROW_HEIGHT) + 10;
 
