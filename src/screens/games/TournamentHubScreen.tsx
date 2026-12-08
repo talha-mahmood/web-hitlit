@@ -1,5 +1,5 @@
 // Tournament Hub — the screen "Groups & Matches List"/"Matches List" on the
-import { useDetailHeaderHeight } from "../../lib/detailHeader";
+import { useDetailHeaderHeight, TOURNAMENT_DETAIL_IMAGE_RATIO } from "../../lib/detailHeader";
 import { SunsetBackdrop } from "../../components/GradientFill";
 // Tournament Details page (TournamentTeamsSection.tsx) opens into, replacing
 // the old single-screen TournamentMatchesScreen with a tabbed hub modeled on
@@ -1527,7 +1527,8 @@ export default function TournamentHubScreen() {
   const { params } = useRoute<Route>();
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
-  const headerHeight = useDetailHeaderHeight();
+  const defaultHeaderHeight = useDetailHeaderHeight();
+  const tournamentHeaderHeight = useDetailHeaderHeight(TOURNAMENT_DETAIL_IMAGE_RATIO);
   const gameId = params.gameId;
   // Home's "Join" on a Games near you card opens straight on the JOIN tab
   // (falls back to HOME below if that tab isn't shown for this game).
@@ -1594,7 +1595,7 @@ export default function TournamentHubScreen() {
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       {/* Compact header (max ~20% of the screen): back, the game's tile,
           name and one info line, chat — then the tabs. */}
-      <BrandHeader style={{ paddingTop: insets.top + 6, paddingHorizontal: 16, minHeight: headerHeight, justifyContent: "space-between" }} coverImageUrl={game?.cover_url}>
+      <BrandHeader style={{ paddingTop: insets.top + 6, paddingHorizontal: 16, minHeight: game?.game_type === "TOURNAMENT" ? tournamentHeaderHeight : defaultHeaderHeight, justifyContent: "space-between" }} coverImageUrl={game?.cover_url}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 44 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
           {game ? <BrandGameTile id={game.id} sport={game.sports?.name} imageUrl={game.icon_url} size={40} /> : null}

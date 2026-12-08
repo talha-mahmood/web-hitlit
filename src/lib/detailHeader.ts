@@ -6,8 +6,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 // (36% of the screen width, see VenuesListScreen) below the status bar.
 export const DETAIL_IMAGE_RATIO = 0.36;
 
-export function useDetailHeaderHeight(): number {
+// Tournament details use a taller header so the uploaded banner image
+// shows properly.
+export const TOURNAMENT_DETAIL_IMAGE_RATIO = 0.5;
+
+export function useDetailHeaderHeight(ratio: number = DETAIL_IMAGE_RATIO): number {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  return Math.round(width * DETAIL_IMAGE_RATIO) + insets.top;
+  return Math.round(width * ratio) + insets.top;
 }
