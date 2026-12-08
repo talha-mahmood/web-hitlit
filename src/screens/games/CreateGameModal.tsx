@@ -402,7 +402,7 @@ export default function CreateGameModal({
         <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 6 }}>
           {createAs === "player"
             ? "Players join Team A / Team B one by one. You'll be added to Team A."
-            : "Teams join by adding one of their teams, like a tournament."}
+            : "Teams join by adding one of their teams."}
         </Text>
 
         <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} perTeam={createAs === "team"} />
