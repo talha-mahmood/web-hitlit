@@ -3,6 +3,7 @@ import { View, Text, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Bouncy from "./Bouncy";
 import GeneratedEntityVisual from "./GeneratedEntityVisual";
+import { TeamRatingWrap } from "./RatingBadge";
 import { colors, cardShadow } from "../constants/theme";
 import type { GameListItem } from "../lib/api/games";
 import { formatTime12 } from "../lib/gameFormHelpers";
@@ -36,6 +37,7 @@ function TeamSide({ team, fallbackName, onOpenSlot, openDisabled }: { team: Team
   return (
     <View className="flex-1 items-center" style={{ gap: 4 }}>
       {squad ? (
+        <TeamRatingWrap teamName={squad.group_type === "team" ? squad.name : null} sportName={squad.sports?.name ?? null} size={LOGO}>
         <View style={{ ...cardShadow, borderRadius: LOGO / 2, backgroundColor: colors.surface }}>
           <GeneratedEntityVisual
             id={squad.id}
@@ -48,6 +50,7 @@ function TeamSide({ team, fallbackName, onOpenSlot, openDisabled }: { team: Team
             style={{ borderRadius: LOGO / 2 }}
           />
         </View>
+        </TeamRatingWrap>
       ) : (
         // Slot no team has claimed yet — same as the "+ Open" circles on the
         // other game cards: opens the game's Join tab.

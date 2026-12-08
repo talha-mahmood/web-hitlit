@@ -110,6 +110,7 @@ export default function TournamentTeamDetailScreen() {
                 {joinedMembers.map((m, i) => (
                   <MemberAvatar
                     key={m.id}
+                    userId={m.user_id}
                     name={m.profiles?.full_name ?? m.manual_name ?? null}
                     avatar={m.profiles?.avatar ?? null}
                     isManual={!m.user_id}

@@ -43,6 +43,7 @@ export default function PlayerTeamSquadsList({ userId, sportId }: { userId: stri
           subtitleIcon="people-outline"
           pillLabel="Team"
           sportName={s.sports?.name ?? "cricket"}
+          ratingTeamName={s.name}
           onPress={() => navigation.navigate("SquadDetail", { squadId: s.id })}
         />
       ))}

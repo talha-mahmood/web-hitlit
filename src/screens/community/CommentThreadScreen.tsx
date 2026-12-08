@@ -38,6 +38,7 @@ import MentionText from "../../components/MentionText";
 import type { Mention } from "../../lib/mentionParser";
 import { shareComment } from "../../lib/commentShareLink";
 import PollMessageCard from "../../components/PollMessageCard";
+import { PlayerRatingWrap } from "../../components/RatingBadge";
 
 type Route = RouteProp<CommunityStackParamList, "CommentThread">;
 type Nav = NativeStackNavigationProp<CommunityStackParamList, "CommentThread">;
@@ -123,7 +124,7 @@ function CommentBubble({
     >
       <View className="flex-row items-start" style={{ gap: 10 }}>
         <Pressable onPress={onOpenProfile} hitSlop={4}>
-          <Avatar name={comment.profiles?.full_name ?? null} avatar={comment.profiles?.avatar ?? null} />
+          <PlayerRatingWrap userId={comment.user_id} size={36}><Avatar name={comment.profiles?.full_name ?? null} avatar={comment.profiles?.avatar ?? null} /></PlayerRatingWrap>
         </Pressable>
         <View className="flex-1">
           <View className="flex-row items-center justify-between">

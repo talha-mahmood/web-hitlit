@@ -9,6 +9,7 @@ import { useAuthStore } from "../store/authStore";
 import { useMyOwnedSquads } from "../hooks/useSquadTeamFill";
 import { squadMatchesSport, type MatchSport } from "./AddPlayersFromGroupModal";
 import type { SquadListItem } from "../lib/api/squads";
+import { PlayerRatingWrap } from "./RatingBadge";
 
 const MODAL_MAX_HEIGHT = Math.round(Dimensions.get("window").height * 0.86);
 
@@ -206,6 +207,7 @@ export default function AddMatchTeamModal({
                       className="flex-row items-center border rounded-xl px-3 py-2.5 mb-2"
                       style={{ borderColor: on ? colors.primary : colors.border, gap: 10 }}
                     >
+                      <PlayerRatingWrap userId={m.user_id} size={36}>
                       {m.profiles?.avatar ? (
                         <Image source={{ uri: m.profiles.avatar }} className="w-9 h-9 rounded-full" />
                       ) : (
@@ -213,6 +215,7 @@ export default function AddMatchTeamModal({
                           <Text className="text-primary font-bold text-xs">{name.charAt(0).toUpperCase()}</Text>
                         </View>
                       )}
+                      </PlayerRatingWrap>
                       <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>{name}</Text>
                       <Ionicons name={on ? "checkmark-circle" : "ellipse-outline"} size={22} color={on ? colors.primary : colors.border} />
                     </Pressable>

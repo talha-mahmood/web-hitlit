@@ -7,6 +7,7 @@ import { colors, heroShadow, primaryButtonShadow } from "../constants/theme";
 import GradientFill from "./GradientFill";
 import { useAuthStore } from "../store/authStore";
 import { useFriendsList } from "../hooks/useFriends";
+import { PlayerRatingWrap } from "./RatingBadge";
 
 // "Add Friends" on a scorecard's new-match screen — the friends twin of
 // AddPlayersFromGroupModal ("Add From a Team"): same sheet, same rows, same
@@ -104,6 +105,7 @@ export default function AddPlayersFromFriendsModal({
                         opacity: alreadyAdded ? 0.5 : 1,
                       }}
                     >
+                      <PlayerRatingWrap userId={f.userId} size={36}>
                       {f.avatar ? (
                         <Image source={{ uri: f.avatar }} className="w-9 h-9 rounded-full" />
                       ) : (
@@ -111,6 +113,7 @@ export default function AddPlayersFromFriendsModal({
                           <Text className="text-primary font-bold text-xs">{name.charAt(0).toUpperCase()}</Text>
                         </View>
                       )}
+                      </PlayerRatingWrap>
                       <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>
                         {name}
                       </Text>

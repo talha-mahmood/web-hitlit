@@ -1,6 +1,7 @@
 import { View, Text } from "react-native";
 import Image from "./images/OptimizedImage";
 import GeneratedEntityVisual from "./GeneratedEntityVisual";
+import { TeamRatingWrap } from "./RatingBadge";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors, cardShadow } from "../constants/theme";
 import Bouncy from "./Bouncy";
@@ -23,6 +24,7 @@ export default function PlayerCricketEntityCard({
   pillLabel,
   sportName = "cricket",
   onPress,
+  ratingTeamName,
 }: {
   photoUrl?: string | null;
   entityId?: string;
@@ -33,6 +35,8 @@ export default function PlayerCricketEntityCard({
   pillLabel?: string | null;
   sportName?: string;
   onPress?: () => void;
+  // A real team: shows its rating on the icon.
+  ratingTeamName?: string | null;
 }) {
   const sportPhoto = getSportImage(sportName);
   const sportGlyph = getSportIcon(sportName);
@@ -63,7 +67,9 @@ export default function PlayerCricketEntityCard({
 
         <View className="px-4" style={{ paddingRight: 72 }}>
           <View className="flex-row items-center mb-1" style={{ gap: 7 }}>
-            <GeneratedEntityVisual id={entityId ?? title} name={title} sport={sportName} kind={kind} imageUrl={photoUrl} size={22} />
+            <TeamRatingWrap teamName={ratingTeamName} sportName={sportName} size={22}>
+              <GeneratedEntityVisual id={entityId ?? title} name={title} sport={sportName} kind={kind} imageUrl={photoUrl} size={22} />
+            </TeamRatingWrap>
             <Text className="text-ink font-extrabold flex-1" style={{ fontSize: 15.5 }} numberOfLines={1}>
               {title}
             </Text>

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { LinearGradient } from "expo-linear-gradient";
 import Image from "./images/OptimizedImage";
 import GeneratedEntityVisual from "./GeneratedEntityVisual";
+import { TeamRatingWrap } from "./RatingBadge";
 import { Ionicons } from "@expo/vector-icons";
 import Bouncy from "./Bouncy";
 import { colors, cardShadow } from "../constants/theme";
@@ -268,7 +269,9 @@ export function NearbySquadCard({
         }}
       >
         <View style={{ alignItems: "center", maxWidth: CARD_TEXT_MAX_WIDTH }}>
-          <SportBadge id={squad.id} name={squad.name} sportName={squad.sports?.name ?? ""} kind="squad" iconUrl={squad.icon_url} />
+          <TeamRatingWrap teamName={squad.group_type === "team" ? squad.name : null} sportName={squad.sports?.name} size={SPORT_ICON_BADGE_SIZE}>
+            <SportBadge id={squad.id} name={squad.name} sportName={squad.sports?.name ?? ""} kind="squad" iconUrl={squad.icon_url} />
+          </TeamRatingWrap>
           <Text
             className="text-ink font-bold text-[11px] mt-2 text-center"
             numberOfLines={1}

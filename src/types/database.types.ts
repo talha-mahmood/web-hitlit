@@ -4718,6 +4718,14 @@ export type Database = {
           regular_games_played: number
         }[]
       }
+      get_player_ratings: {
+        Args: { p_user_ids: string[] }
+        Returns: {
+          matches_played: number
+          matches_won: number
+          user_id: string
+        }[]
+      }
       get_player_public_stats: {
         Args: { p_sport_id?: string; p_user_id: string }
         Returns: {

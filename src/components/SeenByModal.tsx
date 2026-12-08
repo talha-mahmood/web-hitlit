@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, heroShadow } from "../constants/theme";
 import type { SeenByUser } from "../lib/api/chatReads";
+import { PlayerRatingWrap } from "./RatingBadge";
 
 function formatSeenTime(iso: string): string {
   return new Date(iso).toLocaleTimeString("en-PK", { hour: "numeric", minute: "2-digit", hour12: true });
@@ -56,6 +57,7 @@ export default function SeenByModal({
                     className="flex-row items-center py-2.5"
                     style={{ gap: 10 }}
                   >
+                    <PlayerRatingWrap userId={u.userId} size={36}>
                     {u.avatar ? (
                       <Image source={{ uri: u.avatar }} className="w-9 h-9 rounded-full bg-primary-light" />
                     ) : (
@@ -63,6 +65,7 @@ export default function SeenByModal({
                         <Text className="text-primary font-bold text-xs">{initials}</Text>
                       </View>
                     )}
+                    </PlayerRatingWrap>
                     <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>
                       {u.fullName ?? "Player"}
                     </Text>

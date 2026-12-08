@@ -3,6 +3,7 @@ import { View, Text, Pressable } from "react-native";
 import { SunsetBackdrop } from "./GradientFill";
 import Image from "./images/OptimizedImage";
 import { BrandSquadTile, BrandEventTile, BrandGameTile, BrandCourtArt } from "./BrandSportVisual";
+import { TeamRatingWrap } from "./RatingBadge";
 import CoverImageBackdrop from "./CoverImageBackdrop";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors, cardShadow } from "../constants/theme";
@@ -312,6 +313,7 @@ export function SquadTileCard({
         {/* The team page's header image (cover), else its icon, else the
             header's sport artwork — in a round frame. */}
         <View className="items-center" style={{ gap: 5 }}>
+          <TeamRatingWrap teamName={isTeam ? squad.name : null} sportName={squad.sports?.name} size={LOGO}>
           <View style={{ ...cardShadow, width: LOGO, height: LOGO, borderRadius: LOGO / 2, backgroundColor: colors.surface }}>
             <View style={{ width: LOGO, height: LOGO, borderRadius: LOGO / 2, overflow: "hidden", backgroundColor: colors.surfaceRaised }}>
               {squad.cover_url ? (
@@ -323,6 +325,7 @@ export function SquadTileCard({
               )}
             </View>
           </View>
+          </TeamRatingWrap>
           <Text className="font-bold text-center" style={{ color: colors.ink, fontSize: 14, lineHeight: 18 }} numberOfLines={1}>
             {squad.name}
           </Text>

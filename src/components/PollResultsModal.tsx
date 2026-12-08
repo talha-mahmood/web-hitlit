@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, heroShadow } from "../constants/theme";
 import type { PollResult } from "../lib/api/polls";
+import { PlayerRatingWrap } from "./RatingBadge";
 
 // WhatsApp's poll results screen: every option, most-voted first, with the
 // avatar + name of each person who picked it — opened by tapping the vote
@@ -61,6 +62,7 @@ export default function PollResultsModal({
                     const initials = (voter.fullName ?? "?").charAt(0).toUpperCase();
                     return (
                       <View key={voter.id} className="flex-row items-center py-2" style={{ gap: 10 }}>
+                        <PlayerRatingWrap userId={voter.id} size={36}>
                         {voter.avatar ? (
                           <Image source={{ uri: voter.avatar }} className="w-9 h-9 rounded-full bg-primary-light" />
                         ) : (
@@ -68,6 +70,7 @@ export default function PollResultsModal({
                             <Text className="text-primary font-bold text-xs">{initials}</Text>
                           </View>
                         )}
+                        </PlayerRatingWrap>
                         <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>
                           {voter.fullName ?? "Player"}
                         </Text>

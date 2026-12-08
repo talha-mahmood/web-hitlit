@@ -51,6 +51,7 @@ import PollCreateModal from "../../components/PollCreateModal";
 import PollMessageCard from "../../components/PollMessageCard";
 import { useCreatePoll } from "../../hooks/usePolls";
 import { containsObjectionableContent } from "../../lib/contentFilter";
+import { PlayerRatingWrap } from "../../components/RatingBadge";
 
 type ChatRoute = RouteProp<SquadsStackParamList, "SquadChat">;
 type Nav = NativeStackNavigationProp<SquadsStackParamList, "SquadChat">;
@@ -125,6 +126,7 @@ function MessageBubble({
     >
       {!isOwn && (
         <Pressable onPress={onPressAvatar}>
+          <PlayerRatingWrap userId={message.sender_id} size={30}>
           {message.profiles?.avatar ? (
             <Image source={{ uri: message.profiles.avatar }} style={{ width: 30, height: 30, borderRadius: 15 }} />
           ) : (
@@ -132,6 +134,7 @@ function MessageBubble({
               <Text style={{ color: "#FFFFFF", fontSize: 10.5 }} className="font-extrabold">{initials}</Text>
             </View>
           )}
+          </PlayerRatingWrap>
         </Pressable>
       )}
       <View style={{ maxWidth: "76%" }}>

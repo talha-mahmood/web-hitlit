@@ -61,6 +61,7 @@ import {
   type MentionCandidate,
 } from "../../lib/mentionParser";
 import { soloAwareTeamName } from "../../lib/api/tournamentMatches";
+import { PlayerRatingWrap } from "../../components/RatingBadge";
 
 type ChatRoute = RouteProp<GamesStackParamList, "GameChat">;
 type Nav = NativeStackNavigationProp<GamesStackParamList, "GameChat">;
@@ -202,6 +203,7 @@ function MessageBubble({
     >
       {!isOwn && (
         <Pressable onPress={onPressAvatar}>
+          <PlayerRatingWrap userId={message.sender_id} size={30}>
           {message.profiles?.avatar ? (
             <Image source={{ uri: message.profiles.avatar }} style={{ width: 30, height: 30, borderRadius: 15 }} />
           ) : (
@@ -209,6 +211,7 @@ function MessageBubble({
               <Text style={{ color: "#FFFFFF", fontSize: 10.5 }} className="font-extrabold">{initials}</Text>
             </View>
           )}
+          </PlayerRatingWrap>
         </Pressable>
       )}
       <View style={{ maxWidth: "76%" }}>

@@ -28,6 +28,7 @@ import PollCreateModal from "../../components/PollCreateModal";
 import PollMessageCard from "../../components/PollMessageCard";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import { useCreatePoll } from "../../hooks/usePolls";
+import { PlayerRatingWrap } from "../../components/RatingBadge";
 
 function Avatar({ name, avatar, size = 40 }: { name: string | null; avatar: string | null; size?: number }) {
   const initials = (name ?? "?").charAt(0).toUpperCase();
@@ -98,7 +99,7 @@ function CommentCard({
     <View className="bg-surface rounded-2xl border border-border p-2.5 mb-1.5" style={cardShadow}>
       <View className="flex-row items-start" style={{ gap: 8 }}>
         <Pressable onPress={onOpenProfile} hitSlop={4}>
-          <Avatar name={comment.profiles?.full_name ?? null} avatar={comment.profiles?.avatar ?? null} size={30} />
+          <PlayerRatingWrap userId={comment.user_id} size={30}><Avatar name={comment.profiles?.full_name ?? null} avatar={comment.profiles?.avatar ?? null} size={30} /></PlayerRatingWrap>
         </Pressable>
         <View className="flex-1">
           <View className="flex-row items-center justify-between">

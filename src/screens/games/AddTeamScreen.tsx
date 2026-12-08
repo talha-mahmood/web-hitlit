@@ -20,13 +20,15 @@ import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { supabase } from "../../lib/supabase";
 import { respondToSquadInvite } from "../../lib/api/squadTeamFill";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { PlayerRatingWrap } from "../../components/RatingBadge";
 
 type Route = RouteProp<GamesStackParamList, "AddTeam">;
 type Nav = NativeStackNavigationProp<GamesStackParamList, "AddTeam">;
 
-function MemberRow({ name, avatar }: { name: string | null; avatar: string | null }) {
+function MemberRow({ userId, name, avatar }: { userId?: string | null; name: string | null; avatar: string | null }) {
   return (
     <View className="flex-row items-center border border-border rounded-xl px-3 py-2.5 mb-2" style={{ gap: 10 }}>
+      <PlayerRatingWrap userId={userId} size={36}>
       {avatar ? (
         <Image source={{ uri: avatar }} className="w-9 h-9 rounded-full" />
       ) : (
@@ -34,6 +36,7 @@ function MemberRow({ name, avatar }: { name: string | null; avatar: string | nul
           <Text className="text-primary font-bold text-xs">{(name ?? "?").charAt(0).toUpperCase()}</Text>
         </View>
       )}
+      </PlayerRatingWrap>
       <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>
         {name ?? "Member"}
       </Text>
@@ -280,7 +283,7 @@ export default function AddTeamScreen() {
                   {count}/{required} players added
                 </Text>
                 {activeMembers.map((m) => (
-                  <MemberRow key={m.id} name={m.profiles?.full_name ?? null} avatar={m.profiles?.avatar ?? null} />
+                  <MemberRow key={m.id} userId={m.user_id} name={m.profiles?.full_name ?? null} avatar={m.profiles?.avatar ?? null} />
                 ))}
                 <View className="mt-3">
                   <AddMemberByIdField
@@ -329,7 +332,7 @@ export default function AddTeamScreen() {
                   {squad.name} — {count}/{required} players
                 </Text>
                 {activeMembers.map((m) => (
-                  <MemberRow key={m.id} name={m.profiles?.full_name ?? null} avatar={m.profiles?.avatar ?? null} />
+                  <MemberRow key={m.id} userId={m.user_id} name={m.profiles?.full_name ?? null} avatar={m.profiles?.avatar ?? null} />
                 ))}
                 <Pressable
                   onPress={() => handleConfirm(activeMembers.map((m) => m.user_id))}
@@ -362,6 +365,7 @@ export default function AddTeamScreen() {
                       className="flex-row items-center border rounded-xl px-3 py-2.5 mb-2"
                       style={{ borderColor: selected ? colors.primary : colors.border, gap: 10 }}
                     >
+                      <PlayerRatingWrap userId={m.user_id} size={36}>
                       {m.profiles?.avatar ? (
                         <Image source={{ uri: m.profiles.avatar }} className="w-9 h-9 rounded-full" />
                       ) : (
@@ -369,6 +373,7 @@ export default function AddTeamScreen() {
                           <Text className="text-primary font-bold text-xs">{name.charAt(0).toUpperCase()}</Text>
                         </View>
                       )}
+                      </PlayerRatingWrap>
                       <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>
                         {name}
                       </Text>

@@ -7,6 +7,7 @@ import GradientFill from "./GradientFill";
 import { useLookupProfileByUserCode, useAddSquadMemberDirect } from "../hooks/useSquads";
 import type { UserCodeLookupResult } from "../lib/api/squads";
 import { getFriendlyErrorMessage } from "../lib/friendlyError";
+import { PlayerRatingWrap } from "./RatingBadge";
 
 // Shared "type a player's ID, add them instantly" building block — no
 // invite/accept step, a successful add goes straight into squad_members as
@@ -117,13 +118,15 @@ export default function AddMemberByIdField({
 
       {result && result !== "not_searched" && (
         <View className="border border-primary bg-primary-light rounded-xl px-4 py-3 mt-3 flex-row items-center">
+          <PlayerRatingWrap userId={result.id} size={40} style={{ marginRight: 12 }}>
           {result.avatar ? (
-            <Image source={{ uri: result.avatar }} className="w-10 h-10 rounded-full mr-3" />
+            <Image source={{ uri: result.avatar }} className="w-10 h-10 rounded-full" />
           ) : (
-            <View className="w-10 h-10 rounded-full bg-surface items-center justify-center mr-3">
+            <View className="w-10 h-10 rounded-full bg-surface items-center justify-center">
               <Text className="text-primary font-bold">{(result.full_name ?? "?").charAt(0).toUpperCase()}</Text>
             </View>
           )}
+          </PlayerRatingWrap>
           <View className="flex-1 mr-3">
             <Text className="text-ink font-semibold text-sm">{result.full_name || "No name set"}</Text>
             <Text className="text-muted text-xs mt-0.5">ID: {result.user_code}</Text>

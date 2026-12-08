@@ -45,6 +45,7 @@ import { soloAwareTeamName, type TournamentMatch, type SquadVisual, type Scoreca
 import { disambiguateRoster } from "../../lib/matchNameValidation";
 import type { TournamentPool } from "../../lib/api/tournamentPools";
 import GradientFill from "../../components/GradientFill";
+import { TeamRatingWrap } from "../../components/RatingBadge";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { SHORT_NAME_MAX_LENGTH } from "../../lib/nameValidation";
@@ -203,15 +204,33 @@ function TeamStatusIcon({ status }: { status: Database["public"]["Enums"]["tourn
 // team), since that team genuinely *is* that squad; shows that squad's own
 // name/sport/icon exactly as its own listing card does, not a reconstructed
 // lookalike. Otherwise it's just a decorative per-team icon with nothing to open.
-export function TeamIdentityIcon({ team, size = 28 }: { team: { id: string; name: string; squad: SquadVisual | null } | null; size?: number }) {
+export function TeamIdentityIcon({
+  team,
+  size = 28,
+  showRating = true,
+}: {
+  team: { id: string; name: string; squad: SquadVisual | null } | null;
+  size?: number;
+  // Off where the caller draws the rating itself (e.g. outside a clipped frame).
+  showRating?: boolean;
+}) {
   const navigation = useNavigation<Nav>();
   if (!team) return <View style={{ width: size, height: size }} />;
   const squad = team.squad;
-  const visual = squad ? (
+  const image = squad ? (
     <GeneratedEntityVisual id={squad.id} name={squad.name} sport={squad.sport} kind={squad.kind} imageUrl={squad.imageUrl} size={size} />
   ) : (
     <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={size} />
   );
+  // Rating badge for a real team (one added from the Teams section).
+  const visual =
+    squad && squad.kind === "team" && showRating ? (
+      <TeamRatingWrap teamName={squad.name} sportName={squad.sport} size={size}>
+        {image}
+      </TeamRatingWrap>
+    ) : (
+      image
+    );
   if (!squad) return visual;
   return (
     <Pressable onPress={() => navigation.navigate("SquadDetail", { squadId: squad.id })} hitSlop={6}>

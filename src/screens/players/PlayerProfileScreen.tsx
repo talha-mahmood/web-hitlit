@@ -65,6 +65,7 @@ import { OnDarkBannerContext } from "../../lib/fontPolyfill";
 import { useQuery } from "@tanstack/react-query";
 import PlayerShareModal from "../../components/playerShare/PlayerShareModal";
 import { fetchProfileVisibility, primarySportOf } from "../../lib/playerShare/playerShareData";
+import { PlayerRatingWrap } from "../../components/RatingBadge";
 
 export type ProfileTab = "profile" | "overview" | "statistics" | "matches" | "teams" | "tournaments" | "clubs" | "insights" | "compare";
 
@@ -375,6 +376,7 @@ export default function PlayerProfileScreen() {
           <View style={{ marginTop: 18 }}>
                 <View className="flex-row items-center">
                   <View className="relative mr-4">
+                    <PlayerRatingWrap userId={route.params.userId} size={72}>
                     {player?.avatar ? (
                       <Image
                         source={{ uri: player.avatar }}
@@ -390,9 +392,10 @@ export default function PlayerProfileScreen() {
                         </Text>
                       </GradientFill>
                     )}
+                    </PlayerRatingWrap>
                     <View
                       className="absolute items-center justify-center bg-surface rounded-full"
-                      style={{ width: 24, height: 24, bottom: -2, right: -2, borderWidth: 2, borderColor: colors.ember, ...cardShadow }}
+                      style={{ width: 24, height: 24, top: -2, left: -2, borderWidth: 2, borderColor: colors.ember, ...cardShadow }}
                     >
                       <MaterialCommunityIcons name="crown" size={13} color={tier.color} />
                     </View>

@@ -34,6 +34,7 @@ import SeenByModal from "../../components/SeenByModal";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import { containsObjectionableContent } from "../../lib/contentFilter";
+import { PlayerRatingWrap } from "../../components/RatingBadge";
 
 type ChatRoute = RouteProp<ProfileStackParamList, "DirectChat">;
 type Nav = NativeStackNavigationProp<ProfileStackParamList, "DirectChat">;
@@ -111,6 +112,7 @@ function MessageBubble({
     >
       {!isOwn && (
         <View>
+          <PlayerRatingWrap userId={message.sender_id} size={30}>
           {message.profiles?.avatar ? (
             <Image source={{ uri: message.profiles.avatar }} style={{ width: 30, height: 30, borderRadius: 15 }} />
           ) : (
@@ -118,6 +120,7 @@ function MessageBubble({
               <Text style={{ color: "#FFFFFF", fontSize: 10.5 }} className="font-extrabold">{initials}</Text>
             </View>
           )}
+          </PlayerRatingWrap>
         </View>
       )}
       <View style={{ maxWidth: "76%" }}>
@@ -281,6 +284,7 @@ export default function DirectChatScreen() {
           disabled={!otherUserId}
           onPress={() => otherUserId && navigation.navigate("PlayerProfile", { userId: otherUserId })}
         >
+          <PlayerRatingWrap userId={otherUserId} size={40}>
           <View className="w-10 h-10 rounded-full bg-primary-light items-center justify-center overflow-hidden">
             {resolvedParticipant?.avatar ? (
               <Image source={{ uri: resolvedParticipant.avatar }} className="w-10 h-10" />
@@ -288,6 +292,7 @@ export default function DirectChatScreen() {
               <Text className="text-primary font-black" style={{ fontSize: 23 }}>{otherUserName.charAt(0).toUpperCase()}</Text>
             )}
           </View>
+          </PlayerRatingWrap>
           <Text className="font-extrabold text-ink" style={{ fontSize: 18 }} numberOfLines={1}>
             {otherUserName}
           </Text>

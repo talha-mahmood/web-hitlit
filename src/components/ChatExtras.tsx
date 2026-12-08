@@ -15,6 +15,7 @@ import {
   type MentionCandidate,
 } from "../lib/mentionParser";
 import { pickChatImage, isChatImageExpired } from "../lib/chatImages";
+import { PlayerRatingWrap } from "./RatingBadge";
 
 // Shared by every group chat (game / tournament, team, club / training camp
 // / team group, event): the @tag dropdown (players, teams, and "@all"), the
@@ -71,6 +72,7 @@ export function ChatTagSuggestions({ options, onSelect }: { options: ChatTagOpti
               className="flex-row items-center px-3 py-2.5"
               style={{ gap: 10, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}
             >
+              <PlayerRatingWrap userId={isPlayer ? o.entityId : null} size={34}>
               {isPlayer && o.avatar ? (
                 <Image source={{ uri: o.avatar }} style={{ width: 34, height: 34, borderRadius: 17 }} />
               ) : (
@@ -78,6 +80,7 @@ export function ChatTagSuggestions({ options, onSelect }: { options: ChatTagOpti
                   <MaterialCommunityIcons name={st.icon} size={18} color={st.fg} />
                 </View>
               )}
+              </PlayerRatingWrap>
               <View className="flex-1">
                 <Text className="text-ink font-bold text-sm" numberOfLines={1}>{o.entityType === "all" ? "@all" : o.displayName}</Text>
                 <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>{o.subtitle}</Text>

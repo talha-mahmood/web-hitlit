@@ -11,6 +11,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
+import { TeamRatingWrap } from "../../components/RatingBadge";
 import { SkeletonBlock } from "../../components/Skeleton";
 import { useTeamChallenges, useTeamFixtures, useRespondToTeamChallenge, useCancelTeamChallenge } from "../../hooks/useSquads";
 import { useMyOwnedSquads, useMySquads } from "../../hooks/useSquadTeamFill";
@@ -28,7 +29,9 @@ const formatTime = (value: string) => new Intl.DateTimeFormat("en-PK", { hour: "
 function TeamBadge({ team }: { team: TeamChallenge["sender"] }) {
   return (
     <View className="flex-1 items-center" style={{ gap: 6 }}>
-      <GeneratedEntityVisual id={team.id} name={team.name} sport={team.sports?.name} kind="team" imageUrl={team.icon_url} size={28} />
+      <TeamRatingWrap teamName={team.name} sportName={team.sports?.name} size={28}>
+        <GeneratedEntityVisual id={team.id} name={team.name} sport={team.sports?.name} kind="team" imageUrl={team.icon_url} size={28} />
+      </TeamRatingWrap>
       <Text className="text-center text-ink font-semibold" numberOfLines={1} style={{ fontSize: 10.5 }}>{team.name}</Text>
     </View>
   );

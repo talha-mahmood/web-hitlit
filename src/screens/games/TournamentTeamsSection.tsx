@@ -49,6 +49,7 @@ import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import GradientFill from "../../components/GradientFill";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
+import { TeamRatingWrap, PlayerRatingWrap } from "../../components/RatingBadge";
 import { usesTournamentJoinFlow } from "../../lib/gameJoinMode";
 
 type Nav = NativeStackNavigationProp<GamesStackParamList>;
@@ -68,6 +69,7 @@ export const TEAM_STATUS_META: Record<string, { label: string }> = {
 const MEMBER_COLORS = ["#7C3AED", "#16A34A", "#D97706", "#DB2777", "#0891B2", "#4F46E5", "#65A30D", "#DC2626"];
 
 export function MemberAvatar({
+  userId,
   name,
   avatar,
   colorIndex,
@@ -76,6 +78,8 @@ export function MemberAvatar({
   onPressAvatar,
   paymentStatus,
 }: {
+  // The player shown (for their rating badge).
+  userId?: string | null;
   name: string | null;
   avatar: string | null;
   colorIndex: number;
@@ -94,6 +98,7 @@ export function MemberAvatar({
     <View className="items-center" style={{ width: 56 }}>
       <View style={{ position: "relative" }}>
         <Pressable onPress={onPressAvatar} disabled={!onPressAvatar}>
+          <PlayerRatingWrap userId={userId} size={40}>
           {isManual ? (
             <Image source={require("../../../assets/avatar.png")} className="w-10 h-10 rounded-full bg-gray-200" />
           ) : avatar ? (
@@ -106,6 +111,7 @@ export function MemberAvatar({
               <Text className="text-jazba-white font-bold text-sm">{initials}</Text>
             </View>
           )}
+          </PlayerRatingWrap>
         </Pressable>
         <View
           style={{
@@ -347,14 +353,16 @@ function TeamCard({
             <View>
             {team.squad ? (
               <Pressable onPress={() => navigation.navigate("SquadDetail", { squadId: team.squad!.id })} hitSlop={6}>
-                <GeneratedEntityVisual
-                  id={team.squad.id}
-                  name={team.squad.name}
-                  sport={team.squad.sport}
-                  kind={team.squad.kind}
-                  imageUrl={team.squad.imageUrl}
-                  size={40}
-                />
+                <TeamRatingWrap teamName={team.squad.kind === "team" ? team.squad.name : null} sportName={team.squad.sport} size={40}>
+                  <GeneratedEntityVisual
+                    id={team.squad.id}
+                    name={team.squad.name}
+                    sport={team.squad.sport}
+                    kind={team.squad.kind}
+                    imageUrl={team.squad.imageUrl}
+                    size={40}
+                  />
+                </TeamRatingWrap>
               </Pressable>
             ) : (
               <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={40} />
@@ -394,6 +402,7 @@ function TeamCard({
           {joinedMembers.map((m, i) => (
             <MemberAvatar
               key={m.id}
+              userId={m.user_id}
               name={m.profiles?.full_name ?? m.manual_name ?? null}
               avatar={m.profiles?.avatar ?? null}
               isManual={!m.user_id}

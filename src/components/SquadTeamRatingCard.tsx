@@ -1,9 +1,8 @@
 import { View, Text } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors, cardShadow } from "../constants/theme";
-import { useSquadCricketFigures } from "../hooks/useSquadCricketStats";
-import { usePlayerGenericFigures } from "./PlayerSportOverview";
-import { aggregateGeneric, classifySportKind, type GenericSport } from "../lib/genericSportStats";
+import { useQuery } from "@tanstack/react-query";
+import { fetchTeamRatingRecord } from "../lib/ratingLoaders";
 import { computeRankingRating, formatRating, getRatingTierInfo } from "../lib/playerRating";
 import type { SquadDetail } from "../lib/api/squads";
 
@@ -50,24 +49,13 @@ function RatingCard({ won, played }: { won: number; played: number }) {
   );
 }
 
-function CricketTeamRating({ squad }: { squad: SquadDetail }) {
-  const { data: figures, isLoading } = useSquadCricketFigures(squad.name, squad.sport_id);
-  if (isLoading) return null;
-  const all = figures ?? [];
-  return <RatingCard won={all.filter((f) => f.won === true).length} played={all.length} />;
-}
-
-function GenericTeamRating({ squad, sport }: { squad: SquadDetail; sport: GenericSport }) {
-  const { data: figures, isLoading } = usePlayerGenericFigures(sport, squad.name);
-  if (isLoading) return null;
-  const totals = aggregateGeneric(figures ?? []);
-  return <RatingCard won={totals.wins} played={totals.matches} />;
-}
-
 export default function SquadTeamRatingCard({ squad }: { squad: SquadDetail }) {
-  const sportKind = classifySportKind(squad.sports?.name);
-  if (sportKind === "cricket") return <CricketTeamRating squad={squad} />;
-  if (sportKind) return <GenericTeamRating squad={squad} sport={sportKind} />;
-  // Sports without scorecards have no wins to rate on — same 0 start as a new player.
-  return <RatingCard won={0} played={0} />;
+  // Same record and formula as the rating badge on this team's icon.
+  const { data, isLoading } = useQuery({
+    queryKey: ["teamRatingBadge", squad.name.trim().toLowerCase(), squad.sports?.name ?? null],
+    queryFn: () => fetchTeamRatingRecord(squad.name.trim(), squad.sports?.name ?? null),
+    staleTime: 5 * 60_000,
+  });
+  if (isLoading) return null;
+  return <RatingCard won={data?.won ?? 0} played={data?.played ?? 0} />;
 }

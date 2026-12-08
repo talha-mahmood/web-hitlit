@@ -22,6 +22,7 @@ import GradientFill from "../../components/GradientFill";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { useIncrementalList } from "../../hooks/useIncrementalList";
 import ListLoadingFooter from "../../components/ListLoadingFooter";
+import { PlayerRatingWrap } from "../../components/RatingBadge";
 
 type Nav = NativeStackNavigationProp<SuperAdminStackParamList, "AllUsersList">;
 
@@ -129,7 +130,7 @@ export default function AllUsersListScreen() {
             const isEjected = item.isactive === false;
             return (
               <View className="flex-row items-center bg-surface border border-border rounded-2xl p-4" style={{ gap: 12 }}>
-                <Avatar name={item.full_name} avatar={item.avatar} />
+                <PlayerRatingWrap userId={item.id} size={44}><Avatar name={item.full_name} avatar={item.avatar} /></PlayerRatingWrap>
                 <View className="flex-1 mr-2">
                   <View className="flex-row items-center" style={{ gap: 6 }}>
                     <Text className="text-ink font-semibold text-sm flex-1" numberOfLines={1}>

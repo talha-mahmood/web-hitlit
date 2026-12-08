@@ -15,6 +15,7 @@ import { useAcceptSquadTeamInvite, useRespondToSquadInvite } from "../hooks/useS
 import { useCreateSquadInvite } from "../hooks/useInvites";
 import { useAuthStore } from "../store/authStore";
 import { getFriendlyErrorMessage } from "../lib/friendlyError";
+import { PlayerRatingWrap } from "./RatingBadge";
 
 // Shown on a game/tournament's team card to the owner/host of the team
 // invited into that slot ("Invite Team"). The slot needs exactly
@@ -194,6 +195,7 @@ export default function TeamSlotInviteModal({
                       className="flex-row items-center rounded-xl px-3 py-2.5 mb-2"
                       style={{ gap: 10, borderWidth: 1.5, borderColor: isSelected ? colors.primary : colors.border, backgroundColor: isSelected ? colors.primaryLight : colors.surface }}
                     >
+                      <PlayerRatingWrap userId={m.userId} size={32}>
                       {m.avatar ? (
                         <Image source={{ uri: m.avatar }} style={{ width: 32, height: 32, borderRadius: 16 }} />
                       ) : (
@@ -201,6 +203,7 @@ export default function TeamSlotInviteModal({
                           <Text className="text-jazba-white font-bold text-sm">{(m.name ?? "?").charAt(0).toUpperCase()}</Text>
                         </GradientFill>
                       )}
+                      </PlayerRatingWrap>
                       <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>
                         {m.name ?? "Player"}
                       </Text>
@@ -216,6 +219,7 @@ export default function TeamSlotInviteModal({
                   className="flex-row items-center rounded-xl px-3 py-2.5 mb-2"
                   style={{ gap: 10, borderWidth: 1.5, borderColor: colors.border, opacity: 0.55 }}
                 >
+                  <PlayerRatingWrap userId={m.userId} size={32}>
                   {m.avatar ? (
                     <Image source={{ uri: m.avatar }} style={{ width: 32, height: 32, borderRadius: 16 }} />
                   ) : (
@@ -223,6 +227,7 @@ export default function TeamSlotInviteModal({
                       <Text className="text-jazba-white font-bold text-sm">{(m.name ?? "?").charAt(0).toUpperCase()}</Text>
                     </GradientFill>
                   )}
+                  </PlayerRatingWrap>
                   <View className="flex-1">
                     <Text className="text-ink text-sm font-medium" numberOfLines={1}>{m.name ?? "Player"}</Text>
                     <Text className="text-muted text-xs">Already on another team here</Text>

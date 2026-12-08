@@ -7,6 +7,7 @@ import { colors, cardShadow } from "../constants/theme";
 import type { GameListItem } from "../lib/api/games";
 import type { SquadListItem } from "../lib/api/squads";
 import type { EventListItem } from "../lib/api/events";
+import { PlayerRatingWrap } from "./RatingBadge";
 
 // The listing card used for games, tournaments, teams, clubs, training camps
 // and events (Home's "near you" rows and every listing page): a bold
@@ -23,7 +24,7 @@ import type { EventListItem } from "../lib/api/events";
 // even when some data is missing — a placeholder keeps the row's height — so
 // cards in one section are always the same size.
 
-export type SlotPerson = { key: string; name: string | null; avatar: string | null };
+export type SlotPerson = { key: string; name: string | null; avatar: string | null; userId?: string | null };
 // fillOpen (teams, clubs, training camps, events): the empty part of the
 // row is filled with plain "+ Open" circles, up to nine circles in all (or
 // the spots actually left, when there's a limit) — never a "+N" circle for
@@ -73,6 +74,7 @@ function firstName(name: string | null) {
 function PersonCircle({ person }: { person: SlotPerson }) {
   return (
     <View style={{ width: SLOT_WIDTH, alignItems: "center" }} accessible accessibilityLabel={person.name ?? "Player"}>
+      <PlayerRatingWrap userId={person.userId} size={AVATAR}>
       {person.avatar ? (
         <Image source={{ uri: person.avatar }} style={{ width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, backgroundColor: colors.border }} />
       ) : (
@@ -83,6 +85,7 @@ function PersonCircle({ person }: { person: SlotPerson }) {
           <Text className="font-extrabold" style={{ fontSize: 14.5, color: colors.primaryDark }}>{initials(person.name)}</Text>
         </View>
       )}
+      </PlayerRatingWrap>
       {/* The whole first name — a long one shrinks a little instead of
           being cut off ("Hamza", never "Hamz…"). */}
       <Text className="text-ink" style={{ fontSize: 12.5, marginTop: 5, maxWidth: SLOT_WIDTH - 2 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
@@ -377,7 +380,7 @@ export function gameSlotContent(game: GameListItem, individualFee?: number | nul
     groups = teams.map((t) => ({
       people: (t.tournament_team_members ?? [])
         .filter((m) => m.status === "JOINED" && !m.deleted_at)
-        .map((m, i) => ({ key: `${t.id}-${m.user_id ?? m.manual_name ?? i}`, name: m.profiles?.full_name ?? m.manual_name ?? null, avatar: m.profiles?.avatar ?? null })),
+        .map((m, i) => ({ key: `${t.id}-${m.user_id ?? m.manual_name ?? i}`, name: m.profiles?.full_name ?? m.manual_name ?? null, avatar: m.profiles?.avatar ?? null, userId: m.user_id ?? null })),
       capacity: game.players_per_team ?? null,
     }));
     // Each team's own count: "1/10 vs 3/10".
@@ -388,7 +391,7 @@ export function gameSlotContent(game: GameListItem, individualFee?: number | nul
     const players = game.game_players.filter((p) => p.status === "JOINED");
     groups = [
       {
-        people: players.map((p) => ({ key: p.id, name: p.profiles?.full_name ?? p.manual_name ?? null, avatar: p.profiles?.avatar ?? null })),
+        people: players.map((p) => ({ key: p.id, name: p.profiles?.full_name ?? p.manual_name ?? null, avatar: p.profiles?.avatar ?? null, userId: p.user_id ?? null })),
         capacity: game.max_players,
       },
     ];
@@ -420,7 +423,7 @@ export function squadSlotContent(squad: SquadListItem, individualFee?: number | 
     location: squad.location ?? null,
     groups: [
       {
-        people: members.map((m) => ({ key: m.id, name: m.profiles?.full_name ?? null, avatar: m.profiles?.avatar ?? null })),
+        people: members.map((m) => ({ key: m.id, name: m.profiles?.full_name ?? null, avatar: m.profiles?.avatar ?? null, userId: m.user_id ?? null })),
         capacity: squad.max_players ?? null,
         fillOpen: true,
       },
@@ -444,7 +447,7 @@ export function eventSlotContent(event: EventListItem, individualFee?: number | 
     location: event.location ?? null,
     groups: [
       {
-        people: members.map((m) => ({ key: m.id, name: m.profiles?.full_name ?? null, avatar: m.profiles?.avatar ?? null })),
+        people: members.map((m) => ({ key: m.id, name: m.profiles?.full_name ?? null, avatar: m.profiles?.avatar ?? null, userId: m.user_id ?? null })),
         capacity: null,
         fillOpen: true,
       },

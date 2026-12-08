@@ -11,6 +11,7 @@ import FieldInput from "./FieldInput";
 import { getFriendlyErrorMessage } from "../lib/friendlyError";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { cancelUserInvite, fetchPendingSentInviteUserIds, type SentInviteKind } from "../lib/api/invites";
+import { PlayerRatingWrap } from "./RatingBadge";
 
 // A percentage maxHeight ("80%") resolves against the KeyboardAvoidingView's
 // own auto-sized height (it isn't flex:1), which Yoga computes differently
@@ -164,6 +165,7 @@ export default function InviteUsersModal({
                     className="flex-row items-center py-2.5 border-b border-border"
                     style={{ gap: 10 }}
                   >
+                    <PlayerRatingWrap userId={user.id} size={40}>
                     {user.avatar ? (
                       <Image source={{ uri: user.avatar }} className="w-10 h-10 rounded-full bg-primary-light" />
                     ) : (
@@ -173,6 +175,7 @@ export default function InviteUsersModal({
                         </Text>
                       </View>
                     )}
+                    </PlayerRatingWrap>
                     <View className="flex-1">
                       <Text className="text-ink font-medium text-sm" numberOfLines={1}>
                         {user.full_name ?? "Unnamed player"}

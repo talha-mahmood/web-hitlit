@@ -7,6 +7,7 @@ import { colors, heroShadow, primaryButtonShadow } from "../constants/theme";
 import GradientFill from "./GradientFill";
 import { useMyOwnedSquads } from "../hooks/useSquadTeamFill";
 import type { SquadListItem } from "../lib/api/squads";
+import { PlayerRatingWrap } from "./RatingBadge";
 
 const GROUP_TYPE_LABEL: Record<string, string> = {
   team: "Team",
@@ -163,6 +164,7 @@ export default function SquadFillModal({
                               className="flex-row items-center border rounded-xl px-3 py-2.5"
                               style={{ borderColor: selected ? colors.primary : colors.border, gap: 10 }}
                             >
+                              <PlayerRatingWrap userId={m.user_id} size={36}>
                               {m.profiles?.avatar ? (
                                 <Image source={{ uri: m.profiles.avatar }} className="w-9 h-9 rounded-full" />
                               ) : (
@@ -170,6 +172,7 @@ export default function SquadFillModal({
                                   <Text className="text-primary font-bold text-xs">{name.charAt(0).toUpperCase()}</Text>
                                 </View>
                               )}
+                              </PlayerRatingWrap>
                               <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>
                                 {name}
                               </Text>

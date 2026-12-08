@@ -92,6 +92,7 @@ import { isCricketFamily } from "../../lib/api/sports";
 import { soloAwareTeamName, type TournamentMatch, type SquadVisual } from "../../lib/api/tournamentMatches";
 import { LinkedMatchScoreDetails } from "../../components/MatchScoreDetails";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
+import { TeamRatingWrap, PlayerRatingWrap } from "../../components/RatingBadge";
 import ChatIcon from "../../components/ChatIcon";
 import TournamentTeamsSection, { HeadToHeadMatchCard } from "./TournamentTeamsSection";
 import {
@@ -275,9 +276,15 @@ function VsMatchSide({ team, name }: { team: TournamentMatch["team_a"]; name: st
   return (
     <View className="flex-1 items-center" style={{ gap: 8 }}>
       {team ? (
-        <View style={{ ...cardShadow, width: VS_LOGO, height: VS_LOGO, borderRadius: VS_LOGO / 2, backgroundColor: colors.surface, overflow: "hidden" }}>
-          <TeamIdentityIcon team={team} size={VS_LOGO} />
-        </View>
+        <TeamRatingWrap
+          teamName={team.squad?.kind === "team" ? team.squad.name : null}
+          sportName={team.squad?.sport ?? null}
+          size={VS_LOGO}
+        >
+          <View style={{ ...cardShadow, width: VS_LOGO, height: VS_LOGO, borderRadius: VS_LOGO / 2, backgroundColor: colors.surface, overflow: "hidden" }}>
+            <TeamIdentityIcon team={team} size={VS_LOGO} showRating={false} />
+          </View>
+        </TeamRatingWrap>
       ) : (
         // No team decided for this side yet.
         <View
@@ -1019,10 +1026,16 @@ function displayTeamName(t: { name: string; tournament_team_members: { status: s
 // used where the team icon sits inside a bigger Pressable of our own (whole
 // team row/cell navigates, not just the icon), so there's no nested tap target.
 function TeamVisual({ team, size }: { team: { id: string; name: string; squad: SquadVisual | null }; size: number }) {
-  return team.squad ? (
+  if (!team.squad) return <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={size} />;
+  const image = (
     <GeneratedEntityVisual id={team.squad.id} name={team.squad.name} sport={team.squad.sport} kind={team.squad.kind} imageUrl={team.squad.imageUrl} size={size} />
+  );
+  return team.squad.kind === "team" ? (
+    <TeamRatingWrap teamName={team.squad.name} sportName={team.squad.sport} size={size}>
+      {image}
+    </TeamRatingWrap>
   ) : (
-    <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={size} />
+    image
   );
 }
 

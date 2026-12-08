@@ -9,6 +9,7 @@ import { useAuthStore } from "../store/authStore";
 import { useMySquads } from "../hooks/useSquadTeamFill";
 import { fetchSquadByCode, type SquadListItem } from "../lib/api/squads";
 import { isCricketFamily } from "../lib/api/sports";
+import { PlayerRatingWrap } from "./RatingBadge";
 
 // Which teams belong to this match's sport ("cricket" covers Hard Ball,
 // Tape Ball and every other cricket variant).
@@ -270,6 +271,7 @@ export default function AddPlayersFromGroupModal({
                               opacity: alreadyAdded ? 0.5 : 1,
                             }}
                           >
+                            <PlayerRatingWrap userId={m.user_id} size={36}>
                             {m.profiles?.avatar ? (
                               <Image source={{ uri: m.profiles.avatar }} className="w-9 h-9 rounded-full" />
                             ) : (
@@ -277,6 +279,7 @@ export default function AddPlayersFromGroupModal({
                                 <Text className="text-primary font-bold text-xs">{(name || "?").charAt(0).toUpperCase()}</Text>
                               </View>
                             )}
+                            </PlayerRatingWrap>
                             <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>
                               {name || "Unnamed player"}
                             </Text>

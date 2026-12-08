@@ -81,6 +81,7 @@ import { challengeFormatsForSport } from "../../lib/teamChallengeFormats";
 import { addMinutesWithOverflow, addDays, diffMinutes, dailyHoursForWindow } from "../../lib/gameFormHelpers";
 import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
 import EditDescriptionModal from "../../components/EditDescriptionModal";
+import { PlayerRatingWrap } from "../../components/RatingBadge";
 
 type DetailRoute = RouteProp<SquadsStackParamList, "SquadDetail">;
 type Nav = NativeStackNavigationProp<SquadsStackParamList, "SquadDetail">;
@@ -118,6 +119,7 @@ function formatTime(dateStr: string, timeStr: string): string {
 // ── sub-components ────────────────────────────────────────────────────────────
 
 function MemberAvatar({
+  userId,
   name,
   avatar,
   isOwner,
@@ -126,6 +128,8 @@ function MemberAvatar({
   onPressAvatar,
   paymentStatus,
 }: {
+  // The player shown (for their rating badge).
+  userId?: string | null;
   paymentStatus?: "pending" | "approved" | "rejected" | null;
   name: string | null;
   avatar: string | null;
@@ -144,6 +148,7 @@ function MemberAvatar({
   return (
     <View className="items-center" style={{ width: 64 }}>
       <Pressable onPress={onPressAvatar} disabled={!onPressAvatar}>
+        <PlayerRatingWrap userId={userId} size={48}>
         {avatar ? (
           <Image source={{ uri: avatar }} className="w-12 h-12 rounded-full bg-primary-light" />
         ) : (
@@ -151,6 +156,7 @@ function MemberAvatar({
             <Text className="text-primary font-bold text-base">{initials}</Text>
           </View>
         )}
+        </PlayerRatingWrap>
         <PaymentStar status={paymentStatus} size={12} style={{ right: undefined, left: -5, top: -5 }} />
         {onOpenMenu && (
           <Pressable
@@ -225,6 +231,7 @@ function SquadPendingRequestRow({
     <View className="py-3 border-b border-border">
       <View className="flex-row items-center" style={{ gap: 12 }}>
         <Pressable onPress={onPressAvatar} disabled={!onPressAvatar}>
+          <PlayerRatingWrap userId={userId} size={40}>
           {avatar ? (
             <Image source={{ uri: avatar }} className="w-10 h-10 rounded-full bg-primary-light" />
           ) : (
@@ -232,6 +239,7 @@ function SquadPendingRequestRow({
               <Text className="text-primary font-bold">{initials}</Text>
             </View>
           )}
+          </PlayerRatingWrap>
         </Pressable>
         <View className="flex-1">
           <Text className="text-ink font-medium text-sm" numberOfLines={1}>
@@ -1141,6 +1149,7 @@ export default function SquadDetailScreen() {
                   style={{ gap: 11, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}
                 >
                   <View>
+                  <PlayerRatingWrap userId={m.user_id} size={38}>
                   {m.profiles?.avatar ? (
                     <Image source={{ uri: m.profiles.avatar }} style={{ width: 38, height: 38, borderRadius: 19 }} />
                   ) : (
@@ -1148,6 +1157,7 @@ export default function SquadDetailScreen() {
                       <Text style={{ color: "#FFFFFF", fontSize: 12 }} className="font-extrabold">{ini}</Text>
                     </View>
                   )}
+                  </PlayerRatingWrap>
                   <PaymentStar status={paymentStatuses.get(m.user_id)} size={11} />
                   </View>
                   <View className="flex-1">
@@ -1347,6 +1357,7 @@ export default function SquadDetailScreen() {
                 return (
                   <MemberAvatar
                     key={m.id}
+                    userId={m.user_id}
                     name={m.profiles?.full_name ?? null}
                     avatar={m.profiles?.avatar ?? null}
                     isOwner={rowIsOwner}

@@ -8,6 +8,7 @@ import { searchUsers, type UserSearchResult } from "../lib/api/users";
 import { aggregateBatting, aggregateBowling, aggregateFielding } from "../lib/playerCricketStats";
 import { usePlayerCricketFigures } from "./PlayerCricketOverview";
 import { SkeletonCardRows } from "./Skeleton";
+import { PlayerRatingWrap } from "./RatingBadge";
 
 function CompareBar({ label, leftValue, rightValue, leftLabel, rightDisplay, leftDisplay }: { label: string; leftValue: number; rightValue: number; leftLabel?: string; rightDisplay: string; leftDisplay: string }) {
   const max = Math.max(leftValue, rightValue, 1);
@@ -84,6 +85,7 @@ function PlayerSearch({ onSelect }: { onSelect: (u: UserSearchResult) => void })
               className="flex-row items-center px-4 py-3"
               style={{ gap: 10 }}
             >
+              <PlayerRatingWrap userId={u.id} size={32}>
               {u.avatar ? (
                 <Image source={{ uri: u.avatar }} style={{ width: 32, height: 32, borderRadius: 16 }} />
               ) : (
@@ -91,6 +93,7 @@ function PlayerSearch({ onSelect }: { onSelect: (u: UserSearchResult) => void })
                   <Text className="text-jazba-white text-xs font-bold">{(u.full_name ?? "?").charAt(0).toUpperCase()}</Text>
                 </GradientFill>
               )}
+              </PlayerRatingWrap>
               <Text className="text-ink text-sm font-semibold flex-1" numberOfLines={1}>{u.full_name ?? "Player"}</Text>
             </Pressable>
           ))}

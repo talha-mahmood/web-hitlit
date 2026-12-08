@@ -4,6 +4,7 @@ import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandAvatar, brandGroupedRow } from "../../components/BrandForm";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
+import { TeamRatingWrap } from "../../components/RatingBadge";
 import GradientFill from "../../components/GradientFill";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -107,14 +108,16 @@ export default function FollowingListScreen() {
               onPress={() => navigation.navigate("SquadDetail", { squadId: item.squadId })}
               style={brandGroupedRow(index, squads.length)}
             >
-              <GeneratedEntityVisual
-                id={item.squadId}
-                name={item.name}
-                sport={item.sportName}
-                kind={item.groupType === "club" ? "squad" : "team"}
-                imageUrl={item.iconUrl}
-                size={38}
-              />
+              <TeamRatingWrap teamName={item.groupType === "team" ? item.name : null} sportName={item.sportName} size={38}>
+                <GeneratedEntityVisual
+                  id={item.squadId}
+                  name={item.name}
+                  sport={item.sportName}
+                  kind={item.groupType === "club" ? "squad" : "team"}
+                  imageUrl={item.iconUrl}
+                  size={38}
+                />
+              </TeamRatingWrap>
               <View className="flex-1">
                 <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>{item.name}</Text>
                 <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }} numberOfLines={1}>
