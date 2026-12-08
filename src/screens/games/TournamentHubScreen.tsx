@@ -253,6 +253,145 @@ function HubMatchCard({
   );
 }
 
+const VS_LOGO = 76;
+const VS_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const VS_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// "Tue 15 Dec 2026" and "9:00 AM" from a match's scheduled time (device's
+// local time, same as formatMatchSchedule).
+function vsMatchDate(iso: string | null): string {
+  if (!iso) return "Date not set";
+  const d = new Date(iso);
+  return `${VS_WEEKDAYS[d.getDay()]} ${d.getDate()} ${VS_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+function vsMatchTime(iso: string | null): string {
+  if (!iso) return "Time not set";
+  const d = new Date(iso);
+  const h = d.getHours();
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(d.getMinutes()).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+
+function VsMatchSide({ team, name }: { team: TournamentMatch["team_a"]; name: string }) {
+  return (
+    <View className="flex-1 items-center" style={{ gap: 8 }}>
+      {team ? (
+        <View style={{ ...cardShadow, width: VS_LOGO, height: VS_LOGO, borderRadius: VS_LOGO / 2, backgroundColor: colors.surface, overflow: "hidden" }}>
+          <TeamIdentityIcon team={team} size={VS_LOGO} />
+        </View>
+      ) : (
+        // No team decided for this side yet.
+        <View
+          className="items-center justify-center"
+          style={{ width: VS_LOGO, height: VS_LOGO, borderRadius: VS_LOGO / 2, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.border, backgroundColor: colors.background }}
+        >
+          <Ionicons name="add" size={30} color={colors.muted} />
+        </View>
+      )}
+      <Text className="font-bold text-center" style={{ color: colors.ink, fontSize: 15, lineHeight: 19 }} numberOfLines={1}>
+        {name}
+      </Text>
+    </View>
+  );
+}
+
+// Matches tab card: stage/group title with the match status pill, Team A
+// VS Team B logos + names, venue, date | time, then the game's team size and
+// sport. Result, run rates and score details stay below, same as before.
+function MatchVsCard({
+  match,
+  groupLabel,
+  summary,
+  nrrByTeam,
+  liveCricketMatchIds,
+  onPress,
+}: {
+  match: TournamentMatch;
+  groupLabel: string;
+  summary: string;
+  nrrByTeam?: Map<string, number>;
+  liveCricketMatchIds: Set<string>;
+  onPress: () => void;
+}) {
+  const teamAName = match.team_a?.name ?? "TBD";
+  const teamBName = match.team_b?.name ?? "Bye";
+  const isLive = !!match.cricket_match_id && liveCricketMatchIds.has(match.cricket_match_id);
+  const isCompleted = match.status === "COMPLETED";
+  const pillLabel = isCompleted ? "Completed" : isLive ? "Live" : "Upcoming";
+  const pillColor = isCompleted ? colors.primaryDark : isLive ? "#DC2626" : "#2F5BFF";
+  const pillBg = isCompleted ? colors.primaryLight : isLive ? colors.dangerLight : colors.infoLight;
+  const cell = { paddingBottom: 5, borderBottomWidth: 1, borderBottomColor: colors.border };
+  const infoText = { color: colors.ink, fontSize: 13.5, lineHeight: 18 };
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 22, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 14 }}
+    >
+      <View className="flex-row items-center justify-between" style={{ gap: 10 }}>
+        <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 24, color: colors.ink, letterSpacing: 0.3, flexShrink: 1 }} numberOfLines={1}>
+          {groupLabel.toUpperCase()}
+        </Text>
+        <View style={{ height: 34, paddingHorizontal: 14, borderRadius: 12, backgroundColor: pillBg, justifyContent: "center" }}>
+          <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 16, letterSpacing: 0.6, textTransform: "uppercase", color: pillColor }}>
+            {pillLabel}
+          </Text>
+        </View>
+      </View>
+
+      <View className="flex-row" style={{ gap: 12, marginTop: 10 }}>
+        <VsMatchSide team={match.team_a} name={teamAName} />
+        <View className="items-center justify-center" style={{ height: VS_LOGO }}>
+          <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 22, color: colors.muted, letterSpacing: 0.5 }}>VS</Text>
+        </View>
+        <VsMatchSide team={match.team_b} name={teamBName} />
+      </View>
+
+      <View style={[cell, { marginTop: 8 }]}>
+        <Text className="text-center" style={infoText} numberOfLines={1}>
+          {match.venue_name || "Venue not set"}
+        </Text>
+      </View>
+
+      <View className="flex-row" style={{ gap: 14, marginTop: 8 }}>
+        <View className="flex-1" style={cell}>
+          <Text className="text-center" style={infoText} numberOfLines={1}>{vsMatchDate(match.scheduled_at)}</Text>
+        </View>
+        <View className="flex-1" style={cell}>
+          <Text className="text-center" style={infoText} numberOfLines={1}>{vsMatchTime(match.scheduled_at)}</Text>
+        </View>
+      </View>
+
+      {summary ? (
+        <Text className="text-center" style={[infoText, { marginTop: 8 }]} numberOfLines={1}>
+          {summary}
+        </Text>
+      ) : null}
+
+      {isCompleted ? (
+        <>
+          {match.cricket_match_id && !match.manual_score && (
+            <MatchNetRunRates
+              teamAId={match.team_a?.id}
+              teamBId={match.team_b?.id}
+              teamAName={teamAName}
+              teamBName={teamBName}
+              nrrByTeam={nrrByTeam}
+            />
+          )}
+          {match.is_draw ? (
+            <Text className="font-semibold mt-1.5 text-center" style={{ color: colors.primaryDark, fontSize: 13 }}>Draw</Text>
+          ) : match.winner_team ? (
+            <Text className="font-semibold mt-1.5 text-center" style={{ color: colors.primaryDark, fontSize: 13 }}>{match.winner_team.name} won</Text>
+          ) : null}
+        </>
+      ) : (
+        match.cricket_match_id && !match.manual_score && <MatchRunRates cricketMatchId={match.cricket_match_id} />
+      )}
+      <LinkedMatchScoreDetails match={match} />
+    </Pressable>
+  );
+}
+
 // Shared by every tab that needs the tournament's core data — one hook call
 // each, same as TournamentDashboardTab already does, so every tab stays
 // perfectly in sync off the same cached queries.
@@ -1013,14 +1152,21 @@ function TournamentMatchesTab({ gameId }: { gameId: string }) {
   const matches = [...core.matches].sort((a, b) => a.round - b.round || a.sort_order - b.sort_order);
 
   if (matches.length === 0) return <EmptyNote text="No matches have been scheduled yet." />;
+  const summary = [
+    core.game?.players_per_team ? `${core.game.players_per_team} Players` : null,
+    core.game?.sports?.name ?? null,
+  ]
+    .filter(Boolean)
+    .join(" - ");
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}>
       {matches.map((m) => (
-        <HubMatchCard
+        <MatchVsCard
           key={m.id}
           match={m}
           groupLabel={groupLabelForMatch(m, poolsById)}
+          summary={summary}
           nrrByTeam={core.nrrByTeam}
           liveCricketMatchIds={core.liveCricketMatchIds}
           onPress={() => handleMatchPress(m)}
