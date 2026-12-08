@@ -24,7 +24,7 @@ export type TournamentTeam = TeamRow & {
 
 const TEAM_SELECT =
   "*, tournament_team_members(id, status, user_id, manual_name, joined_at, skill_level, location, profiles(id, full_name, avatar)), " +
-  "filled_by_squad:squads!tournament_teams_filled_by_squad_id_fkey(id, name, icon_url, group_type, sports(name))";
+  "filled_by_squad:squads!tournament_teams_filled_by_squad_id_fkey(id, name, icon_url, cover_url, group_type, sports(name))";
 
 export async function fetchTeamsForTournament(gameId: string): Promise<TournamentTeam[]> {
   const { data, error } = await supabase

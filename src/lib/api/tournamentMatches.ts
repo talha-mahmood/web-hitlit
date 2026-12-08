@@ -32,7 +32,7 @@ export type TournamentMatch = MatchRow & {
 // its icon can show that squad's real visual and link to its detail page.
 const TEAM_FIELDS =
   "id, name, tournament_team_members(status, profiles(full_name)), " +
-  "filled_by_squad:squads!tournament_teams_filled_by_squad_id_fkey(id, name, icon_url, group_type, sports(name))";
+  "filled_by_squad:squads!tournament_teams_filled_by_squad_id_fkey(id, name, icon_url, cover_url, group_type, sports(name))";
 const MATCH_SELECT = `*, team_a:tournament_teams!tournament_matches_team_a_id_fkey(${TEAM_FIELDS}), team_b:tournament_teams!tournament_matches_team_b_id_fkey(${TEAM_FIELDS}), winner_team:tournament_teams!tournament_matches_winner_team_id_fkey(${TEAM_FIELDS})`;
 
 // The exact shape of a squads(...) join via tournament_teams.filled_by_squad_id
@@ -43,6 +43,9 @@ export type JoinedSquad = {
   id: string;
   name: string;
   icon_url: string | null;
+  // The team page's header image — preferred over icon_url (most teams only
+  // have a cover, see CreateSquadScreen).
+  cover_url?: string | null;
   group_type: string;
   sports: { name: string | null } | null;
 } | null;
@@ -71,7 +74,7 @@ export function toSquadVisual(squad: JoinedSquad): SquadVisual | null {
     name: squad.name,
     sport: squad.sports?.name ?? null,
     kind: squad.group_type === "team" ? "team" : "squad",
-    imageUrl: squad.icon_url,
+    imageUrl: squad.cover_url ?? squad.icon_url,
   };
 }
 

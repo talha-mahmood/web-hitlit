@@ -42,7 +42,8 @@ function TeamSide({ team, fallbackName, onOpenSlot, openDisabled }: { team: Team
             name={squad.name}
             sport={squad.sports?.name ?? null}
             kind={squad.group_type === "team" ? "team" : "squad"}
-            imageUrl={squad.icon_url}
+            // Same picture as the team page header (cover), else its icon.
+            imageUrl={squad.cover_url ?? squad.icon_url}
             size={LOGO}
             style={{ borderRadius: LOGO / 2 }}
           />
