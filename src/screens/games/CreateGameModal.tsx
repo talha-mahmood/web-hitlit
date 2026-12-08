@@ -405,7 +405,7 @@ export default function CreateGameModal({
             : "Teams join by adding one of their teams, like a tournament."}
         </Text>
 
-        <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} />
+        <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} perTeam={createAs === "team"} />
         <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
       </BrandSheet>
 

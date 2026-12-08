@@ -15,6 +15,7 @@ import { hasSquadEnded, type SquadListItem } from "../lib/api/squads";
 import { hasEventEnded, type EventListItem } from "../lib/api/events";
 import { getFriendlyErrorMessage } from "../lib/friendlyError";
 import { useAuthStore } from "../store/authStore";
+import { usesTournamentJoinFlow } from "../lib/gameJoinMode";
 
 // The Games/Tournaments, Teams/Clubs/Training Camps and Events listing-page
 // cards, with the same buttons — shared by those listing pages and Home's
@@ -83,7 +84,7 @@ export function GameListingCard({
     <BrandPill label="Completed" kind="line" />
   ) : isFull && !hasJoined ? (
     <BrandPill label="Full" kind="mute" />
-  ) : (isTournament || (game as { join_mode?: string | null }).join_mode === "team") && !hasJoined && !hasRequested ? (
+  ) : usesTournamentJoinFlow(game) && !hasJoined && !hasRequested ? (
     // Tournament cards (and games created "as a Team") have no Join
     // button — teams join with "Add Team" on the detail page's Join tab.
     null

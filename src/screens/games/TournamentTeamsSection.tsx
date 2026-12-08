@@ -49,6 +49,7 @@ import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import GradientFill from "../../components/GradientFill";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
+import { usesTournamentJoinFlow } from "../../lib/gameJoinMode";
 
 type Nav = NativeStackNavigationProp<GamesStackParamList>;
 
@@ -249,7 +250,8 @@ function TeamCard({
   // themselves (star on each player's avatar).
   const paymentStatuses = usePaymentStatusMap("game", team.game_id);
   const captainId = teamCaptainUserId(team);
-  const teamPaymentStatus = noun === "tournament" && captainId ? paymentStatuses.get(captainId) : undefined;
+  const captainPays = noun === "tournament" || teamFlow;
+  const teamPaymentStatus = captainPays && captainId ? paymentStatuses.get(captainId) : undefined;
   // Host-only, and only while this specific team still has open slots —
   // once it's full its roster (and name) is settled.
   const canEditTeamName = isHost && !isTeamFull;
@@ -396,7 +398,7 @@ function TeamCard({
               avatar={m.profiles?.avatar ?? null}
               isManual={!m.user_id}
               colorIndex={i}
-              paymentStatus={noun === "game" && m.user_id ? paymentStatuses.get(m.user_id) : undefined}
+              paymentStatus={!captainPays && m.user_id ? paymentStatuses.get(m.user_id) : undefined}
               onRemove={
                 canHostRemoveMembers && m.user_id !== userId && onRemoveMember
                   ? () => onRemoveMember(m.id, m.profiles?.full_name ?? m.manual_name ?? null)
@@ -1279,7 +1281,7 @@ export default function TournamentTeamsSection({
               genderMismatch={genderMismatch}
               gameGenderLabel={gameGenderLabel}
               noun={noun}
-              teamFlow={!isTournament && (game as { join_mode?: string | null }).join_mode === "team"}
+              teamFlow={!isTournament && usesTournamentJoinFlow(game)}
             />
           ))
         )}

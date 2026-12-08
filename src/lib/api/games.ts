@@ -367,16 +367,13 @@ export async function createGame(params: CreateGameParams): Promise<GameRow> {
     pay_and_join: params.entryFee > 0,
   };
   // "Create as a Team" (games.join_mode, 20261208160000_games_join_mode.sql).
-  // Only sent when set; if that column isn't there yet the game is still
-  // created, as a regular player-join game.
-  let { data, error } = await supabase
+  // Never silently falls back to a player game — a team game that can't be
+  // saved as one fails with an error instead.
+  const { data, error } = await supabase
     .from("games")
     .insert(params.joinMode === "team" ? { ...row, join_mode: "team" } : row)
     .select()
     .single();
-  if (error && params.joinMode === "team" && /join_mode/i.test(error.message)) {
-    ({ data, error } = await supabase.from("games").insert(row).select().single());
-  }
   if (error || !data) {
     throw new Error(error?.message ?? "Could not create the game.");
   }

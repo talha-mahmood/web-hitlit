@@ -6,8 +6,8 @@
 --   'team'   — a whole app team claims each slot with "Add Team", exactly
 --            like a tournament's Join tab; the host isn't put on a team.
 --
--- The app still creates games if this hasn't been run yet (they just behave
--- as 'player'). Safe to re-run.
+-- Must be run before "Create as a Team" is used (without it, creating a
+-- team game shows an error). Safe to re-run.
 -- ============================================================================
 
 alter table public.games

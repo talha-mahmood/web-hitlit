@@ -106,6 +106,7 @@ import {
   computePointsSections,
 } from "./TournamentMatchesScreen";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
+import { usesTournamentJoinFlow } from "../../lib/gameJoinMode";
 
 type Route = RouteProp<GamesStackParamList, "TournamentMatches">;
 type Nav = NativeStackNavigationProp<GamesStackParamList, "TournamentMatches">;
@@ -474,8 +475,9 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   const hasEnded = new Date(`${game.end_date ?? game.game_date}T${game.end_time}+05:00`).getTime() < Date.now();
 
   const approvedTeams = (core.teamsData ?? []).filter((t) => t.status !== "REJECTED");
-  // Tournaments: the entry fee is per team, paid by each team's captain.
-  const isTournamentGame = game.game_type === "TOURNAMENT";
+  // Tournaments (and games created "as a Team"): the entry fee is per team,
+  // paid by each team's captain.
+  const isTournamentGame = usesTournamentJoinFlow(game);
   // Star on a team: its captain's receipt (tournament) — in a game, every
   // player pays for themselves, so a team is starred only once all of its
   // joined players were approved (green) or any was rejected (red).
