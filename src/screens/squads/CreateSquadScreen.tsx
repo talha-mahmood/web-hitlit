@@ -126,8 +126,8 @@ export default function CreateSquadScreen() {
   // once it's the only reason this flow exists, and every other label reads
   // "Training Camp" instead of "Squad" to match.
   const isTrainingCampLocked = lockType && groupType === "training_camp";
-  // Teams and training camps must have a banner (cover) image; clubs may skip it.
-  const coverRequired = groupType === "team" || groupType === "training_camp";
+  // Teams, clubs and training camps must all have a banner (cover) image.
+  const coverRequired = true;
   // "Squad" never appears to the user — a group is always either a Team or
   // a Club (or a Training Camp, locked from elsewhere).
   const noun = isTrainingCampLocked ? "Training Camp" : groupType === "club" ? "Club" : "Team";
