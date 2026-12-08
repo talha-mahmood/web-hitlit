@@ -10,7 +10,7 @@ import { isTimeoutError, TIMEOUT_USER_MESSAGE } from "./network/requestTimeout";
 // through untouched.
 const KNOWN_CONSTRAINT_MESSAGES: Record<string, string> = {
   tournament_teams_name_unique_per_game:
-    "A team with this name is already registered in this tournament. Please choose a different name.",
+    "Another team here already has this name. Please choose a different name.",
   games_time_check: "End time must be after the start time. Please check the times and try again.",
 };
 

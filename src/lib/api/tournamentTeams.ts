@@ -52,7 +52,7 @@ export async function createTeam(
     .single();
   if (error) {
     if (isUniqueViolation(error)) {
-      throw new Error("A team with this name already exists in this tournament. Please choose a different name.");
+      throw new Error("Another team here already has this name. Please choose a different name.");
     }
     throw new Error(error.message);
   }
@@ -192,7 +192,7 @@ export async function updateTeamName(teamId: string, name: string): Promise<void
   const { error } = await supabase.from("tournament_teams").update({ name }).eq("id", teamId);
   if (error) {
     if (isUniqueViolation(error)) {
-      throw new Error("A team with this name already exists in this tournament. Please choose a different name.");
+      throw new Error("Another team here already has this name. Please choose a different name.");
     }
     throw new Error(error.message);
   }

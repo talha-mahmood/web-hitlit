@@ -87,6 +87,23 @@ export default function AddTeamScreen() {
       return { sportId: data.sport_id as string | null, name: name ?? null };
     },
   });
+  // Teams already holding a slot in this game/tournament — one team can only
+  // play one side, so they're shown but can't be picked again.
+  const { data: usedSquadIds } = useQuery({
+    queryKey: ["addTeamUsedSquads", params.gameId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("tournament_teams")
+        .select("id, filled_by_squad_id, status")
+        .eq("game_id", params.gameId)
+        .neq("status", "REJECTED")
+        .not("filled_by_squad_id", "is", null);
+      if (error) throw new Error(error.message);
+      return new Set(
+        (data ?? []).filter((t) => t.id !== params.teamId).map((t) => t.filled_by_squad_id as string)
+      );
+    },
+  });
   const gameSportId = gameSport?.sportId ?? null;
   const sportLabel = gameSport?.name ?? null;
   const teamSquads = (ownedSquads ?? []).filter(
@@ -209,7 +226,8 @@ export default function AddTeamScreen() {
             ) : (
               <View style={{ gap: 8 }}>
                 {teamSquads.map((s) => {
-                  const eligible = genderEligible(s);
+                  const alreadyAdded = !!usedSquadIds?.has(s.id);
+                  const eligible = genderEligible(s) && !alreadyAdded;
                   const c = eligibleCountFor(s);
                   return (
                     <Pressable
@@ -227,7 +245,11 @@ export default function AddTeamScreen() {
                           {s.name}
                         </Text>
                         <Text className="text-muted text-xs mt-0.5">
-                          {eligible ? `${c}/${required} players` : `Open to ${params.gameGender} players only`}
+                          {alreadyAdded
+                            ? "Already added to this match"
+                            : eligible
+                              ? `${c}/${required} players`
+                              : `Open to ${params.gameGender} players only`}
                         </Text>
                       </View>
                       <Ionicons name="chevron-forward" size={18} color={colors.muted} />
