@@ -13,7 +13,7 @@ import { isCricketFamily } from "../lib/api/sports";
 // Which teams belong to this match's sport ("cricket" covers Hard Ball,
 // Tape Ball and every other cricket variant).
 export type MatchSport = "cricket" | "football" | "badminton" | "padel" | "tennis" | "pickleball" | "table tennis";
-function squadMatchesSport(squad: SquadListItem, sport: MatchSport | undefined): boolean {
+export function squadMatchesSport(squad: SquadListItem, sport: MatchSport | undefined): boolean {
   if (!sport) return true;
   const name = squad.sports?.name ?? null;
   if (!name) return false;

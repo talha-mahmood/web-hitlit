@@ -173,6 +173,9 @@ export default function CreateGameModal({
   const [endTime, setEndTime] = useState<string | null>(null);
   const [timePickerVisible, setTimePickerVisible] = useState(false);
   const [playersPerTeam, setPlayersPerTeam] = useState<number | null>(null);
+  // "Create as": a Player (the host starts out on Team A — the default) or
+  // only the Host (manages the game, isn't put on a team).
+  const [createAs, setCreateAs] = useState<"player" | "host">("player");
   const [submitting, setSubmitting] = useState(false);
   const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsInput>(EMPTY_PAYMENT_DETAILS);
 
@@ -302,8 +305,9 @@ export default function CreateGameModal({
       onClose();
 
       const gameTeams = await createTournamentTeamPlaceholders(game.id, ["Team A", "Team B"]);
-      // The host starts out on Team A.
-      await addHostToFirstTeam(gameTeams, userId);
+      // Created as a Player: the host starts out on Team A. Created as the
+      // Host: both teams start empty.
+      if (createAs === "player") await addHostToFirstTeam(gameTeams, userId);
       queryClient.invalidateQueries({ queryKey: ["tournamentTeams", game.id] });
     } catch (err) {
       Alert.alert(
@@ -387,6 +391,15 @@ export default function CreateGameModal({
             if (sizeIdx < playersPerTeamOptions.length - 1) setPlayersPerTeam(playersPerTeamOptions[sizeIdx + 1]);
           }}
         />
+
+        <BrandLabel style={{ marginTop: 14 }}>Create As</BrandLabel>
+        <BrandSegRow>
+          <BrandSeg label="Player" selected={createAs === "player"} onPress={() => setCreateAs("player")} style={{ flexGrow: 1 }} />
+          <BrandSeg label="Host" selected={createAs === "host"} onPress={() => setCreateAs("host")} style={{ flexGrow: 1 }} />
+        </BrandSegRow>
+        <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 6 }}>
+          {createAs === "player" ? "You'll be added to Team A." : "You'll manage the game without joining a team."}
+        </Text>
 
         <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} />
         <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />

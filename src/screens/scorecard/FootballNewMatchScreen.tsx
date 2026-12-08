@@ -13,8 +13,7 @@ import { useLinkScorecardMatch } from "../../hooks/useTournamentMatches";
 import { linkTeamFixtureScorecard } from "../../lib/api/teamChallenges";
 import { PillRow } from "../../components/GameFormControls";
 import FieldInput from "../../components/FieldInput";
-import AddPlayersFromGroupModal from "../../components/AddPlayersFromGroupModal";
-import AddPlayersFromFriendsModal from "../../components/AddPlayersFromFriendsModal";
+import AddMatchTeamModal, { AddTeamButton, AddedTeamChip, type AddedMatchTeam } from "../../components/AddMatchTeamModal";
 import GradientFill from "../../components/GradientFill";
 import { namesClash, entryCollides, hasBlockingDuplicateNames, disambiguateRoster, type NamedEntry } from "../../lib/matchNameValidation";
 import type { ScorecardStackParamList } from "../../navigation/ScorecardStackNavigator";
@@ -87,17 +86,23 @@ function AddPlayersField({
   onPlayersChange,
   playersLocked,
   otherTeamPlayers,
+  addedTeamName,
+  onTeamAdded,
+  onTeamRemoved,
 }: {
   players: PlayerEntry[];
   onPlayersChange: (players: PlayerEntry[]) => void;
   playersLocked?: boolean;
+  // "Add Team": the app team added to this side (its name is the side's name).
+  addedTeamName: string | null;
+  onTeamAdded: (team: AddedMatchTeam) => void;
+  onTeamRemoved: () => void;
   // The sibling team's current roster — a name can't be reused across
   // teams, not just within this one.
   otherTeamPlayers: PlayerEntry[];
 }) {
   const [draft, setDraft] = useState("");
-  const [showGroupModal, setShowGroupModal] = useState(false);
-  const [showFriendsModal, setShowFriendsModal] = useState(false);
+  const [showTeamModal, setShowTeamModal] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
 
   const addPlayer = () => {
@@ -151,30 +156,12 @@ function AddPlayersField({
           {addError}
         </Text>
       )}
-      {!playersLocked && (
-        <>
-          <Pressable
-            onPress={() => setShowGroupModal(true)}
-            className="flex-row items-center justify-center rounded-xl py-2.5 mt-2.5"
-            style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
-          >
-            <Ionicons name="people-outline" size={16} color={colors.primaryDark} />
-            <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
-              Add From a Team
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setShowFriendsModal(true)}
-            className="flex-row items-center justify-center rounded-xl py-2.5 mt-2"
-            style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
-          >
-            <Ionicons name="person-add-outline" size={16} color={colors.primaryDark} />
-            <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
-              Add Friends
-            </Text>
-          </Pressable>
-        </>
-      )}
+      {!playersLocked &&
+        (addedTeamName ? (
+          <AddedTeamChip name={addedTeamName} onRemove={onTeamRemoved} />
+        ) : (
+          <AddTeamButton onPress={() => setShowTeamModal(true)} />
+        ))}
       {players.length > 0 && (
         <View className="flex-row flex-wrap mt-3" style={{ gap: 8 }}>
           {players.map((p, i) => (
@@ -194,18 +181,12 @@ function AddPlayersField({
         </View>
       )}
 
-      <AddPlayersFromGroupModal
+      <AddMatchTeamModal
         sport="football"
-        visible={showGroupModal}
-        onClose={() => setShowGroupModal(false)}
-        excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
-        onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
-      />
-      <AddPlayersFromFriendsModal
-        visible={showFriendsModal}
-        onClose={() => setShowFriendsModal(false)}
-        excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
-        onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
+        visible={showTeamModal}
+        onClose={() => setShowTeamModal(false)}
+        excludedUserIds={otherTeamPlayers.map((p) => p.sourceId).filter((id): id is string => !!id)}
+        onAdd={onTeamAdded}
       />
     </>
   );
@@ -223,6 +204,9 @@ export default function FootballNewMatchScreen() {
 
   const [teamAName, setTeamAName] = useState(prefill?.teamAName ?? teamFixture?.teamAName ?? "");
   const [teamBName, setTeamBName] = useState(prefill?.teamBName ?? teamFixture?.teamBName ?? "");
+  // "Add Team" on each side — that team's name is used for the side.
+  const [teamAAdded, setTeamAAdded] = useState<string | null>(null);
+  const [teamBAdded, setTeamBAdded] = useState<string | null>(null);
   // Players come pre-filled from the tournament roster and are locked, same
   // as cricket's NewMatchScreen — each carries the real tournament member's
   // user_id as its sourceId.
@@ -320,15 +304,31 @@ export default function FootballNewMatchScreen() {
             onChangeText={setTeamAName}
             placeholder="e.g. Strikers FC"
             maxLength={40}
-            editable={!fieldsLocked}
-            containerStyle={fieldsLocked ? lockedFieldStyle() : undefined}
+            editable={!fieldsLocked && !teamAAdded}
+            containerStyle={fieldsLocked || teamAAdded ? lockedFieldStyle() : undefined}
           />
           {namesClash(teamAName, teamBName) && (
             <Text className="text-xs mt-1.5" style={{ color: colors.danger }}>
               Team A and Team B can't have the same name.
             </Text>
           )}
-          <AddPlayersField players={teamAPlayers} onPlayersChange={setTeamAPlayers} playersLocked={!!prefill} otherTeamPlayers={teamBPlayers} />
+          <AddPlayersField
+            players={teamAPlayers}
+            onPlayersChange={setTeamAPlayers}
+            playersLocked={!!prefill}
+            otherTeamPlayers={teamBPlayers}
+            addedTeamName={teamAAdded}
+            onTeamAdded={(team) => {
+              setTeamAAdded(team.name);
+              setTeamAName(team.name);
+              setTeamAPlayers(team.players.map((p) => ({ name: p.name, sourceId: p.userId })));
+            }}
+            onTeamRemoved={() => {
+              setTeamAAdded(null);
+              setTeamAName("");
+              setTeamAPlayers([]);
+            }}
+          />
         </CardSection>
 
         <CardSection icon="shirt-outline" title="Team B">
@@ -337,15 +337,31 @@ export default function FootballNewMatchScreen() {
             onChangeText={setTeamBName}
             placeholder="e.g. United FC"
             maxLength={40}
-            editable={!fieldsLocked}
-            containerStyle={fieldsLocked ? lockedFieldStyle() : undefined}
+            editable={!fieldsLocked && !teamBAdded}
+            containerStyle={fieldsLocked || teamBAdded ? lockedFieldStyle() : undefined}
           />
           {namesClash(teamAName, teamBName) && (
             <Text className="text-xs mt-1.5" style={{ color: colors.danger }}>
               Team A and Team B can't have the same name.
             </Text>
           )}
-          <AddPlayersField players={teamBPlayers} onPlayersChange={setTeamBPlayers} playersLocked={!!prefill} otherTeamPlayers={teamAPlayers} />
+          <AddPlayersField
+            players={teamBPlayers}
+            onPlayersChange={setTeamBPlayers}
+            playersLocked={!!prefill}
+            otherTeamPlayers={teamAPlayers}
+            addedTeamName={teamBAdded}
+            onTeamAdded={(team) => {
+              setTeamBAdded(team.name);
+              setTeamBName(team.name);
+              setTeamBPlayers(team.players.map((p) => ({ name: p.name, sourceId: p.userId })));
+            }}
+            onTeamRemoved={() => {
+              setTeamBAdded(null);
+              setTeamBName("");
+              setTeamBPlayers([]);
+            }}
+          />
         </CardSection>
 
         <CardSection icon="location-outline" title="Venue">

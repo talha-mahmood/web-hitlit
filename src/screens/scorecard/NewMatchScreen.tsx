@@ -22,8 +22,7 @@ import { useLinkCricketMatch } from "../../hooks/useTournamentMatches";
 import { linkTeamFixtureScorecard } from "../../lib/api/teamChallenges";
 import { PillRow } from "../../components/GameFormControls";
 import FieldInput from "../../components/FieldInput";
-import AddPlayersFromGroupModal from "../../components/AddPlayersFromGroupModal";
-import AddPlayersFromFriendsModal from "../../components/AddPlayersFromFriendsModal";
+import AddMatchTeamModal, { AddTeamButton, AddedTeamChip } from "../../components/AddMatchTeamModal";
 import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import { namesClash, entryCollides, disambiguateRoster, describeRosterIssue, type NamedEntry } from "../../lib/matchNameValidation";
 import type { ScorecardStackParamList } from "../../navigation/ScorecardStackNavigator";
@@ -244,9 +243,11 @@ function TeamCard({
   otherTeamPlayers: PlayerEntry[];
 }) {
   const [draft, setDraft] = useState("");
-  const [showGroupModal, setShowGroupModal] = useState(false);
-  const [showFriendsModal, setShowFriendsModal] = useState(false);
+  const [showTeamModal, setShowTeamModal] = useState(false);
+  // The app team added with "Add Team" (its name becomes this side's name).
+  const [addedTeamName, setAddedTeamName] = useState<string | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
+  const nameFixed = nameLocked || !!addedTeamName;
 
   const addPlayer = () => {
     const trimmed = draft.trim();
@@ -301,10 +302,10 @@ function TeamCard({
           onChangeText={onNameChange}
           placeholder={letter === "A" ? "e.g. Strikers" : "e.g. Warriors"}
           maxLength={40}
-          editable={!nameLocked}
-          containerStyle={nameLocked ? lockedFieldStyle() : undefined}
+          editable={!nameFixed}
+          containerStyle={nameFixed ? lockedFieldStyle() : undefined}
           right={
-            name.length > 0 && !nameLocked ? (
+            name.length > 0 && !nameFixed ? (
               <Pressable onPress={() => onNameChange("")} hitSlop={8}>
                 <Ionicons name="close" size={18} color={colors.muted} />
               </Pressable>
@@ -356,30 +357,19 @@ function TeamCard({
             {addError}
           </Text>
         )}
-        {!playersLocked && (
-          <>
-            <Pressable
-              onPress={() => setShowGroupModal(true)}
-              className="flex-row items-center justify-center rounded-xl py-2.5 mt-2.5"
-              style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
-            >
-              <Ionicons name="people-outline" size={16} color={colors.primaryDark} />
-              <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
-                Add From a Team
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setShowFriendsModal(true)}
-              className="flex-row items-center justify-center rounded-xl py-2.5 mt-2"
-              style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
-            >
-              <Ionicons name="person-add-outline" size={16} color={colors.primaryDark} />
-              <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
-                Add Friends
-              </Text>
-            </Pressable>
-          </>
-        )}
+        {!playersLocked &&
+          (addedTeamName ? (
+            <AddedTeamChip
+              name={addedTeamName}
+              onRemove={() => {
+                setAddedTeamName(null);
+                onNameChange("");
+                onPlayersChange([]);
+              }}
+            />
+          ) : (
+            <AddTeamButton onPress={() => setShowTeamModal(true)} />
+          ))}
         {playersLocked && players.length < 2 && (
           <Text className="text-xs mt-1" style={{ color: colors.danger }}>
             Cricket needs at least 2 players per team — add more players to this team in the tournament first.
@@ -405,18 +395,16 @@ function TeamCard({
         )}
       </View>
 
-      <AddPlayersFromGroupModal
+      <AddMatchTeamModal
         sport="cricket"
-        visible={showGroupModal}
-        onClose={() => setShowGroupModal(false)}
-        excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
-        onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
-      />
-      <AddPlayersFromFriendsModal
-        visible={showFriendsModal}
-        onClose={() => setShowFriendsModal(false)}
-        excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
-        onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
+        visible={showTeamModal}
+        onClose={() => setShowTeamModal(false)}
+        excludedUserIds={otherTeamPlayers.map((p) => p.sourceId).filter((id): id is string => !!id)}
+        onAdd={(team) => {
+          setAddedTeamName(team.name);
+          onNameChange(team.name);
+          onPlayersChange(team.players.map((p) => ({ name: p.name, sourceId: p.userId })));
+        }}
       />
     </View>
   );
