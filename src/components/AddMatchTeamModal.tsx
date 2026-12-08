@@ -47,7 +47,8 @@ export default function AddMatchTeamModal({
 }: {
   visible: boolean;
   onClose: () => void;
-  sport: MatchSport;
+  // Unset → teams of any sport are listed.
+  sport?: MatchSport;
   requiredSize?: number;
   // Players already on the other side of this match.
   excludedUserIds?: string[];

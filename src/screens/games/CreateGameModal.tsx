@@ -22,6 +22,9 @@ import { PLAYERS_PER_TEAM_OPTIONS, MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL, addMin
 import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
 import { addHostToFirstTeam, createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { squadFillTournamentTeam } from "../../lib/api/squadTeamFill";
+import AddMatchTeamModal, { AddTeamButton, AddedTeamChip, type AddedMatchTeam } from "../../components/AddMatchTeamModal";
+import type { MatchSport } from "../../components/AddPlayersFromGroupModal";
 import type { ImagePickerAsset } from "expo-image-picker";
 import { useQueryClient } from "@tanstack/react-query";
 import CreateImagePickerCard, { uploadCreatedImage } from "../../components/CreateImagePickerCard";
@@ -176,12 +179,26 @@ export default function CreateGameModal({
   // "Create as": a Player (the host starts out on Team A — the default) or
   // only the Host (manages the game, isn't put on a team).
   const [createAs, setCreateAs] = useState<"player" | "team">("player");
+  // Create as a Team: the host's own team, claimed into Team A once the game
+  // exists — same as "Add Team" on a tournament's Join tab.
+  const [hostTeam, setHostTeam] = useState<AddedMatchTeam | null>(null);
+  const [addTeamOpen, setAddTeamOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsInput>(EMPTY_PAYMENT_DETAILS);
 
   const selectedSportName = sports?.find((s) => s.id === sportId)?.name ?? null;
   const isCricketSport = isCricketFamily(selectedSportName);
   const isFootballSport = (selectedSportName ?? "").toLowerCase().includes("football");
+  const matchSport: MatchSport | undefined = isCricketSport
+    ? "cricket"
+    : (["football", "badminton", "padel", "tennis", "pickleball", "table tennis"] as const).find(
+        (s) => s === (selectedSportName ?? "").trim().toLowerCase()
+      );
+  // The picked lineup is for this sport and exactly this team size — start
+  // over if either changes.
+  useEffect(() => {
+    setHostTeam(null);
+  }, [sportId, playersPerTeam]);
   const playersPerTeamOptions = isCricketSport
     ? PLAYERS_PER_TEAM_OPTIONS.filter((n) => n !== 1 && n <= MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL)
     : !isFootballSport && selectedSportName
@@ -310,6 +327,17 @@ export default function CreateGameModal({
       // one by one. Created as a Team: both slots start empty and whole teams
       // claim them with "Add Team", like a tournament.
       if (createAs === "player") await addHostToFirstTeam(gameTeams, userId);
+      else if (hostTeam) {
+        const teamA = gameTeams.find((t) => t.name === "Team A") ?? gameTeams[0];
+        if (teamA) {
+          await squadFillTournamentTeam(
+            teamA.id,
+            hostTeam.squadId,
+            hostTeam.players.map((p) => p.userId),
+            hostTeam.name
+          );
+        }
+      }
       queryClient.invalidateQueries({ queryKey: ["tournamentTeams", game.id] });
     } catch (err) {
       Alert.alert(
@@ -404,11 +432,32 @@ export default function CreateGameModal({
             ? "Players join Team A / Team B one by one. You'll be added to Team A."
             : "Teams join by adding one of their teams."}
         </Text>
+        {createAs === "team" &&
+          (hostTeam ? (
+            <AddedTeamChip name={hostTeam.name} onRemove={() => setHostTeam(null)} />
+          ) : (
+            <AddTeamButton
+              onPress={() => {
+                if (!sportId || !playersPerTeam) {
+                  Alert.alert("Missing Info", "Please select a sport and team size first.");
+                  return;
+                }
+                setAddTeamOpen(true);
+              }}
+            />
+          ))}
 
         <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} perTeam={createAs === "team"} />
         <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
       </BrandSheet>
 
+      <AddMatchTeamModal
+        visible={addTeamOpen}
+        onClose={() => setAddTeamOpen(false)}
+        sport={matchSport}
+        requiredSize={playersPerTeam ?? undefined}
+        onAdd={setHostTeam}
+      />
       <LocationChoiceModal
         visible={locationModalVisible}
         onClose={() => setLocationModalVisible(false)}
