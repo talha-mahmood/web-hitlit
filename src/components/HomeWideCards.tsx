@@ -290,6 +290,15 @@ export function SquadTileCard({
   );
 
   const sportName = squad.sports?.name ?? squad.custom_sport_name ?? null;
+  // Training camps: the type the owner typed in (e.g. "Batting Coaching"),
+  // cut short with "…" past 18 characters so it fits its cell.
+  const campType = squad.training_camp_type?.trim() || null;
+  const kindLabel =
+    squad.group_type === "training_camp" && campType
+      ? campType.length > 18
+        ? `${campType.slice(0, 17).trimEnd()}…`
+        : campType
+      : sportName;
   const LOGO = compact ? 50 : 64;
   const cell = { flex: 1, paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: colors.border };
 
@@ -333,7 +342,7 @@ export function SquadTileCard({
           </View>
           <View style={cell}>
             <Text className="text-center" style={{ color: colors.ink, fontSize: 11.5, lineHeight: 15 }} numberOfLines={1}>
-              {sportName ?? "—"}
+              {kindLabel ?? "—"}
             </Text>
           </View>
         </View>
