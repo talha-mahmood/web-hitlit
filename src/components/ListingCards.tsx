@@ -3,6 +3,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import TeamVsGameCard from "./TeamVsGameCard";
+import TournamentCard from "./TournamentCard";
 import SlotCard, { gameSlotContent, squadSlotContent, eventSlotContent, DurationText } from "./SlotCard";
 import SelectJoinTeamModal, { type JoinableTeam } from "./SelectJoinTeamModal";
 import Bouncy from "./Bouncy";
@@ -100,6 +101,16 @@ export function GameListingCard({
       )}
     </Bouncy>
   );
+
+  // Tournaments: banner card (team size + format chips, name, entry fee,
+  // venue · date, teams count). Same tap target and status pill.
+  if (isTournament) {
+    return (
+      <Entrance index={index}>
+        <TournamentCard game={game} individualFee={individualFee} topRight={actionPill} onPress={onPress} />
+      </Entrance>
+    );
+  }
 
   // Games created "as a Team": Team A vs Team B card (logos, venue, date |
   // time). Same tap targets and status pill as the regular card.
