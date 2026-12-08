@@ -351,8 +351,9 @@ export function gameSlotContent(game: GameListItem, individualFee?: number | nul
   const isTeamBased = game.number_of_teams != null;
   const date = slotDateLabel(game.game_date);
   const time = slotTimeLabel(game.start_time);
-  const header = [date, time].filter(Boolean).join(" · ") || game.title;
-  const subtitle = [game.title, game.sports?.name].filter(Boolean).join(" · ");
+  // Name · sport on top (bold), date · time beneath it.
+  const header = [game.title, game.sports?.name].filter(Boolean).join(" · ") || game.title;
+  const subtitle = [date, time].filter(Boolean).join(" · ");
   const location = game.venues ? `${game.venues.name}${game.venues.city ? `, ${game.venues.city}` : ""}` : game.custom_venue_name ?? null;
   const duration = slotDurationLabel(game.start_time, game.end_time, isTournament ? game.game_date : null, isTournament ? game.end_date : null);
 
@@ -403,14 +404,16 @@ export function squadSlotContent(squad: SquadListItem, individualFee?: number | 
   const date = slotDateLabel(squad.start_date);
   const time = slotTimeLabel(squad.start_time);
   const isCamp = squad.group_type === "training_camp";
-  const header = isCamp && date ? [date, time].filter(Boolean).join(" · ") : squad.name;
-  const subtitle = [
+  // Camps: name · type · sport on top (bold), date · time beneath it.
+  const nameLine = [
     isCamp && date ? squad.name : null,
     GROUP_LABEL[squad.group_type ?? ""] ?? null,
     squad.sports?.name ?? squad.custom_sport_name,
   ]
     .filter(Boolean)
     .join(" · ");
+  const header = isCamp && date ? nameLine : squad.name;
+  const subtitle = isCamp && date ? [date, time].filter(Boolean).join(" · ") : nameLine;
   return {
     header,
     subtitle,
@@ -435,8 +438,9 @@ export function eventSlotContent(event: EventListItem, individualFee?: number | 
   const date = slotDateLabel(event.event_date);
   const time = slotTimeLabel(event.start_time);
   return {
-    header: [date, time].filter(Boolean).join(" · ") || event.name,
-    subtitle: [event.name, event.event_type].filter(Boolean).join(" · "),
+    // Name · type on top (bold), date · time beneath it.
+    header: [event.name, event.event_type].filter(Boolean).join(" · ") || event.name,
+    subtitle: [date, time].filter(Boolean).join(" · "),
     location: event.location ?? null,
     groups: [
       {
