@@ -60,10 +60,12 @@ const VENUE_CARD_WIDTH = HALF_CARD_WIDTH;
 // Clubs / Training camps / Events near you cards (same as commit d9993c3).
 const SQUAD_CARD_WIDTH = Math.min(176, Math.round((SCREEN_WIDTH - 14 - 10) * 0.44)) + 4;
 // "Teams near you" uses the wider crest + Challenge/Join card.
-const TEAM_CARD_WIDTH = Math.min(320, Math.round(SCREEN_WIDTH * 0.74));
 // Games / Tournaments near you cards: full content width (screen minus
 // Home's 14px side padding each side).
 const GAME_CARD_WIDTH = SCREEN_WIDTH - 28;
+// Team / club / training camp cards: two on screen at a time (the compact
+// card, its buttons in a bottom row).
+const TILE_CARD_WIDTH = HALF_CARD_WIDTH;
 const SPORT_TILE_WIDTH = 56;
 // Fixed hero header: just the top bar (the promo card scrolls below it).
 const HERO_TOP_PAD = 6;
@@ -400,7 +402,7 @@ export default function HomeScreen() {
   };
   // Clubs / Training camps cards — the Home squad card.
   const renderSquadCard = (item: SquadListItem) => (
-    <View style={{ width: SQUAD_CARD_WIDTH }}>
+    <View style={{ width: TILE_CARD_WIDTH }}>
       <HomeSquadCard
         squad={item}
         currentUserId={userId}
@@ -675,7 +677,7 @@ export default function HomeScreen() {
               !managedTeams.some((team) => team.id === item.id) &&
               !item.squad_members.some((member) => member.status === "ACTIVE" && member.user_id === userId);
             return (
-              <View style={{ width: TEAM_CARD_WIDTH }}>
+              <View style={{ width: TILE_CARD_WIDTH }}>
                 <HomeTeamNearbyCard
                   squad={item}
                   currentUserId={userId}

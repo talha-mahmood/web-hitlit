@@ -1,5 +1,5 @@
 import PullToRefresh from "../../components/PullToRefresh";
-import { SquadListingCard, useSquadCardActions } from "../../components/ListingCards";
+import { useSquadCardActions } from "../../components/ListingCards";
 import { useEntryFees } from "../../hooks/useEntryFees";
 import { useGlobalSportFilter } from "../../store/sportFilterStore";
 import { View, Text, FlatList, ScrollView, Pressable, Alert } from "react-native";
@@ -19,6 +19,7 @@ import TeamChallengeComposerModal from "../../components/challenges/TeamChalleng
 import { useSports } from "../../hooks/useSports";
 import { useDeviceLocation } from "../../hooks/useDeviceLocation";
 import { distanceKm, sortNearestFirst } from "../../lib/distance";
+import { SquadTileCard } from "../../components/HomeWideCards";
 import FieldInput from "../../components/FieldInput";
 import SelectSportModal, { OTHER_SPORT_FILTER } from "../../components/SelectSportModal";
 import SelectDistanceModal from "../../components/SelectDistanceModal";
@@ -463,20 +464,22 @@ export default function SquadsListScreen({ lockedGroupType }: { lockedGroupType?
               </View>
             )
           }
-          renderItem={({ item, index }) => (
-            <SquadListingCard
-              squad={item}
-              currentUserId={userId}
-              myGender={myGender}
-              individualFee={entryFees?.get(item.id)}
-              index={index}
-              onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
-              onJoinPress={() => squadActions.join(item)}
-              onCancelRequestPress={() => squadActions.cancelRequest(item)}
-              onChallengePress={canChallengeTeam(item) ? () => startChallenge(item) : undefined}
-              challengePending={pendingReceiverIds.has(item.id)}
-              onCancelChallengePress={() => confirmCancelChallenge(item.id, item.name)}
-            />
+          // One wide tile card per row — the same team / club / training camp
+          // card as Home's rows (wide so Challenge and Join never get cut).
+          renderItem={({ item }) => (
+            <View>
+              <SquadTileCard
+                squad={item}
+                currentUserId={userId}
+                myGender={myGender}
+                onPress={() => navigation.navigate("SquadDetail", { squadId: item.id })}
+                onJoin={() => squadActions.join(item)}
+                onCancelRequest={() => squadActions.cancelRequest(item)}
+                onChallenge={canChallengeTeam(item) ? () => startChallenge(item) : undefined}
+                challengePending={pendingReceiverIds.has(item.id)}
+                onCancelChallenge={() => confirmCancelChallenge(item.id, item.name)}
+              />
+            </View>
           )}
         />
       )}
