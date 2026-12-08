@@ -9,7 +9,7 @@ import { formatTime12 } from "../lib/gameFormHelpers";
 import { SLOT_CARD_CONTENT_HEIGHT } from "./SlotCard";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const LOGO = 40;
+const LOGO = 70;
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -68,7 +68,7 @@ function TeamSide({ team, fallbackName, onOpenSlot, openDisabled }: { team: Team
             backgroundColor: colors.background,
           }}
         >
-          <Ionicons name="add" size={20} color={colors.muted} />
+          <Ionicons name="add" size={28} color={colors.muted} />
         </Pressable>
       )}
       <Text className="font-bold text-center" style={{ color: colors.ink, fontSize: 12.5, lineHeight: 16 }} numberOfLines={1}>
@@ -125,26 +125,26 @@ export default function TeamVsGameCard({
             <TeamSide team={teams[1]} fallbackName="Team B" onOpenSlot={onPlus} openDisabled={plusDisabled} />
           </View>
 
-          <View style={{ paddingBottom: 5, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-            <Text className="text-center" style={{ color: colors.ink, fontSize: 13, lineHeight: 18 }} numberOfLines={1}>
+          <View style={{ paddingBottom: 3, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+            <Text className="text-center" style={{ color: colors.ink, fontSize: 10.75, lineHeight: 14 }} numberOfLines={1}>
               {venue}
             </Text>
           </View>
 
           <View className="flex-row" style={{ gap: 12 }}>
-            <View className="flex-1" style={{ paddingBottom: 5, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-              <Text className="text-center" style={{ color: colors.ink, fontSize: 13, lineHeight: 18 }} numberOfLines={1}>
+            <View className="flex-1" style={{ paddingBottom: 3, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+              <Text className="text-center" style={{ color: colors.ink, fontSize: 10.75, lineHeight: 14 }} numberOfLines={1}>
                 {fullDate(game.game_date)}
               </Text>
             </View>
-            <View className="flex-1" style={{ paddingBottom: 5, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-              <Text className="text-center" style={{ color: colors.ink, fontSize: 13, lineHeight: 18 }} numberOfLines={1}>
+            <View className="flex-1" style={{ paddingBottom: 3, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+              <Text className="text-center" style={{ color: colors.ink, fontSize: 10.75, lineHeight: 14 }} numberOfLines={1}>
                 {timeLabel(game.start_time)}
               </Text>
             </View>
           </View>
 
-          <Text className="text-center" style={{ color: colors.ink, fontSize: 13, lineHeight: 18 }} numberOfLines={1}>
+          <Text className="text-center" style={{ color: colors.ink, fontSize: 10.75, lineHeight: 14 }} numberOfLines={1}>
             {summary || " "}
           </Text>
         </View>
