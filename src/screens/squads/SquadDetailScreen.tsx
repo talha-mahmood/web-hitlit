@@ -67,6 +67,7 @@ import SquadTeamMatches from "../../components/SquadTeamMatches";
 import SquadTeamTournaments from "../../components/SquadTeamTournaments";
 import SquadTeamStatistics from "../../components/SquadTeamStatistics";
 import SquadTeamCompare from "../../components/SquadTeamCompare";
+import SquadTeamRatingCard from "../../components/SquadTeamRatingCard";
 import { classifySportKind } from "../../lib/genericSportStats";
 import ChatIcon from "../../components/ChatIcon";
 import { SkeletonDetailHeader } from "../../components/Skeleton";
@@ -1021,6 +1022,9 @@ export default function SquadDetailScreen() {
               </View>
             )}
           </View>
+
+          {/* Team rating — same formula as a player's rating. */}
+          {isTeamGroup && <SquadTeamRatingCard squad={squad} />}
 
           {(isOwner || hasJoined) && !hasEnded && (
             <BrandButton label="Invite" kind="out" icon="person-add-outline" onPress={() => setShowInviteModal(true)} style={{ marginTop: 12 }} />
