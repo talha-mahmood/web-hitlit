@@ -252,40 +252,40 @@ export function SquadTileCard({
   };
 
   const joinButton = hasJoined ? (
-    <BrandPill label="Joined" kind="soft" small={!compact} tiny={compact} />
+    <BrandPill label="Joined" kind="soft" tiny />
   ) : hasEnded ? (
-    <BrandPill label="Ended" kind="mute" small={!compact} tiny={compact} />
+    <BrandPill label="Ended" kind="mute" tiny />
   ) : isClosedToJoins ? (
-    <BrandPill label="Full" kind="mute" small={!compact} tiny={compact} />
+    <BrandPill label="Full" kind="mute" tiny />
   ) : isGenderRestricted ? (
-    <BrandPill label={squad.gender === "male" ? "Male Only" : "Female Only"} kind="mute" small={!compact} tiny={compact} />
+    <BrandPill label={squad.gender === "male" ? "Male Only" : "Female Only"} kind="mute" tiny />
   ) : hasRequested ? (
     onCancelRequest ? (
       <Pressable onPress={stop(onCancelRequest)} accessibilityRole="button" accessibilityLabel={`Cancel request to join ${squad.name}`}>
-        <BrandPill label="Requested · Cancel" kind="line" small={!compact} tiny={compact} />
+        <BrandPill label="Requested · Cancel" kind="line" tiny />
       </Pressable>
     ) : (
-      <BrandPill label="Requested" kind="mute" small={!compact} tiny={compact} />
+      <BrandPill label="Requested" kind="mute" tiny />
     )
   ) : onJoin ? (
     <Pressable onPress={stop(onJoin)} accessibilityRole="button" accessibilityLabel={`Join ${squad.name}`}>
-      <BrandPill label="Join" kind="pri" small={!compact} tiny={compact} />
+      <BrandPill label="Join" kind="pri" tiny />
     </Pressable>
   ) : (
-    <BrandPill label="Join" kind="mute" small={!compact} tiny={compact} />
+    <BrandPill label="Join" kind="mute" tiny />
   );
 
   const challengeButton = !isTeam || !onChallenge ? null : challengePending ? (
     onCancelChallenge ? (
       <Pressable onPress={stop(onCancelChallenge)} accessibilityRole="button" accessibilityLabel={`Cancel challenge to ${squad.name}`}>
-        <BrandPill label="Pending · Cancel" kind="line" small={!compact} tiny={compact} />
+        <BrandPill label="Pending · Cancel" kind="line" tiny />
       </Pressable>
     ) : (
-      <BrandPill label="Pending" kind="line" small={!compact} tiny={compact} />
+      <BrandPill label="Pending" kind="line" tiny />
     )
   ) : (
     <Pressable onPress={stop(onChallenge)} accessibilityRole="button" accessibilityLabel={`Challenge ${squad.name}`}>
-      <BrandPill label="Challenge" kind="outline" small={!compact} tiny={compact} />
+      <BrandPill label="Challenge" kind="outline" tiny />
     </Pressable>
   );
 
@@ -299,18 +299,10 @@ export function SquadTileCard({
   return (
     <Bouncy onPress={onPress} style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 22, flex: 1 }} scaleTo={0.98}>
       <View className="border border-border bg-surface" style={{ borderRadius: compact ? 18 : 22, paddingHorizontal: compact ? 10 : 16, paddingTop: compact ? 10 : 14, paddingBottom: compact ? 10 : 12 }}>
-        {/* Full-width cards: Challenge / Join top-right (no title). Compact
-            Home cards have them in the bottom row instead. */}
-        {compact ? null : (
-          <View className="flex-row items-center justify-end" style={{ gap: 6, minHeight: 26 }}>
-            {challengeButton}
-            {joinButton}
-          </View>
-        )}
 
         {/* The team page's header image (cover), else its icon, else the
             header's sport artwork — in a round frame. */}
-        <View className="items-center" style={{ marginTop: compact ? 0 : 6, gap: 5 }}>
+        <View className="items-center" style={{ gap: 5 }}>
           <View style={{ ...cardShadow, width: LOGO, height: LOGO, borderRadius: LOGO / 2, backgroundColor: colors.surface }}>
             <View style={{ width: LOGO, height: LOGO, borderRadius: LOGO / 2, overflow: "hidden", backgroundColor: colors.surfaceRaised }}>
               {squad.cover_url ? (
@@ -346,13 +338,13 @@ export function SquadTileCard({
           </View>
         </View>
 
-        {compact ? (
-          <View className="flex-row items-center" style={{ marginTop: 8, gap: 6, minHeight: 21 }}>
-            <View style={{ flexShrink: 1 }}>{challengeButton}</View>
-            <View style={{ flex: 1 }} />
-            <View style={{ flexShrink: 1 }}>{joinButton}</View>
-          </View>
-        ) : null}
+        {/* Challenge (teams) bottom-left, Join bottom-right — on Home and the
+            listing pages alike. */}
+        <View className="flex-row items-center" style={{ marginTop: 8, gap: 6, minHeight: 21 }}>
+          <View style={{ flexShrink: 1 }}>{challengeButton}</View>
+          <View style={{ flex: 1 }} />
+          <View style={{ flexShrink: 1 }}>{joinButton}</View>
+        </View>
       </View>
     </Bouncy>
   );
