@@ -15,7 +15,6 @@ import Bouncy from "../../components/Bouncy";
 import FieldInput from "../../components/FieldInput";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import ListLoadingFooter from "../../components/ListLoadingFooter";
-import { PlayerRatingWrap } from "../../components/RatingBadge";
 
 function PlayerRow({
   player,
@@ -45,7 +44,6 @@ function PlayerRow({
       style={{ gap: 11, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: divider ? 1 : 0, borderTopColor: colors.border }}
       accessibilityLabel={`${player.fullName ?? "Player"}, rank ${rankLabel}`}
     >
-      <PlayerRatingWrap userId={player.userId} size={38}>
       {player.avatar ? (
         <Image source={{ uri: player.avatar }} style={{ width: 38, height: 38, borderRadius: 19 }} />
       ) : (
@@ -53,7 +51,6 @@ function PlayerRow({
           <Text style={{ color: "#FFFFFF", fontSize: 12 }} className="font-extrabold">{twoInitials}</Text>
         </View>
       )}
-      </PlayerRatingWrap>
       <View className="flex-1">
         <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>
           {player.fullName ?? "Player"}
