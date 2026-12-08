@@ -1089,7 +1089,7 @@ export default function SquadDetailScreen() {
             entityType="squad"
             entityId={squad.id}
             viewerKey={`${hasJoined}-${hasRequested}`}
-            allowMonthlyRefresh={squad.group_type === "training_camp"}
+            allowMonthlyRefresh={squad.group_type === "training_camp" || squad.group_type === "club"}
           />
         )}
 

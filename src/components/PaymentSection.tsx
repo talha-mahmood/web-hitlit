@@ -197,7 +197,7 @@ export default function PaymentSection({
   // Changes whenever the viewer's membership changes (joined / requested /
   // left) so their upload access is re-checked straight away.
   viewerKey?: string;
-  // Training camps: monthly receipt refresh (toggle + date).
+  // Training camps and clubs: monthly receipt refresh (toggle + date).
   allowMonthlyRefresh?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {

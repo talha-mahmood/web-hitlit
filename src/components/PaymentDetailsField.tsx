@@ -205,7 +205,7 @@ export function PaymentDetailsInputs({
   compact?: boolean;
   showEntryFee?: boolean;
   perTeamFee?: boolean;
-  // Training camps: show the "Refresh payment receipts monthly" toggle.
+  // Training camps and clubs: show the "Refresh payment receipts monthly" toggle.
   allowMonthlyRefresh?: boolean;
 }) {
   const set = (key: keyof PaymentDetailsInput) => (text: string) => onChange({ ...value, [key]: text });
