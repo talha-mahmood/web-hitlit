@@ -39,6 +39,7 @@ const TYPE_META: Record<MentionEntityType, { icon: string; bg: string; fg: strin
   tournament: { icon: "trophy", bg: "rgb(var(--jz-amber-50))", fg: "#D97706", label: "Tournament" },
   squad: { icon: "account-group", bg: "#FDF2F8", fg: "#DB2777", label: "Group" },
   event: { icon: "calendar-star", bg: "#ECFDF5", fg: "#059669", label: "Event" },
+  team: { icon: "shield-account", bg: "#FDF2F8", fg: "#DB2777", label: "Team" },
 };
 
 // Port of MentionSuggestionsList — type filter pills + result rows, anchored
@@ -377,7 +378,7 @@ export function MentionComposer({
   );
 }
 
-const ENTITY_LABEL: Record<Mention["entityType"], string> = { player: "player", game: "game", tournament: "tournament", squad: "squad", event: "event" };
+const ENTITY_LABEL: Record<Mention["entityType"], string> = { player: "player", game: "game", tournament: "tournament", squad: "squad", event: "event", team: "team" };
 
 // Port of MentionText — plain text stays plain, each stored mention is a
 // highlighted link that first checks the entity still exists.
@@ -395,6 +396,8 @@ export function MentionText({ body, mentions, className }: { body: string; menti
         Alert.alert("No longer available", `This ${ENTITY_LABEL[mention.entityType]} has been removed or is no longer available.`);
         return;
       }
+      // A game's own team (game-chat-only tag) has no page to open, as in the app.
+      if (mention.entityType === "team") return;
       if (mention.entityType === "player") navigate(paths.player(mention.entityId));
       else if (mention.entityType === "squad") navigate(paths.squad(mention.entityId));
       else if (mention.entityType === "event") navigate(paths.event(mention.entityId));

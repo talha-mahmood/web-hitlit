@@ -13,6 +13,17 @@ import { GradientButton } from "@/components/ui/Button";
 import { useAppNavigate, useGoBack } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
 
+// Venue hours are stored as "HH:MM:SS" (24h) — shown as "6:00 AM".
+function formatOpenTime(value: string | null): string {
+  if (!value) return "";
+  const [hStr, mStr = "00"] = value.split(":");
+  const h = parseInt(hStr, 10);
+  if (Number.isNaN(h)) return value;
+  const suffix = h >= 12 ? "PM" : "AM";
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12}:${mStr.padStart(2, "0")} ${suffix}`;
+}
+
 // Local mobile numbers are stored as 03XXXXXXXXX — wa.me needs 92XXXXXXXXXX.
 function toWhatsAppUrl(raw: string): string {
   const digits = raw.replace(/\D/g, "");
@@ -136,7 +147,7 @@ export default function VenueDetailPage() {
           <span className="min-w-0 flex-1">
             <span className="block text-[13.5px] font-bold text-ink">Open hours</span>
             <span className="mt-px block text-[11.5px] text-muted">
-              {venue.start_time} – {venue.end_time}
+              {formatOpenTime(venue.start_time)} – {formatOpenTime(venue.end_time)}
             </span>
           </span>
         </div>

@@ -21,8 +21,11 @@ import { SkeletonDetailHeader } from "@/components/ui/Skeleton";
 import { BlinkingEyeIcon, ChatIcon } from "@/components/ui/Decor";
 import { BrandButton } from "@/components/ui/Button";
 import { BrandCourtArt, BrandPill } from "@/components/home/BrandVisuals";
+import { CoverImageBackdrop } from "@/components/create/CreateImagePickerCard";
+import PaymentSection from "@/components/create/PaymentSection";
 import { StickyActionBar } from "@/components/booking/BookingParts";
-import { JoinRequestModal } from "@/components/games/JoinSheets";
+import { useTournamentMatches } from "@app/hooks/useTournamentMatches";
+import { canHostDeleteGame } from "@app/lib/gameDeletion";
 import { AddManualMemberModal, InviteSquadModal, InviteUsersModal, SquadFillModal } from "@/components/games/GameModals";
 import TournamentTeamsSection from "@/components/games/TournamentTeamsSection";
 import { LocationChoiceModal, type LocationChoiceResult } from "@/components/games/HubModals";
@@ -92,7 +95,7 @@ export default function GameDetailPage() {
   const goBack = useGoBack(paths.games());
   const userId = useAuthStore((s) => s.session?.user.id);
   const [codeCopied, setCodeCopied] = useState(false);
-  const [modal, setModal] = useState<null | "join" | "invite" | "squadFill" | "manual" | "inviteSquad">(null);
+  const [modal, setModal] = useState<null | "invite" | "squadFill" | "manual" | "inviteSquad">(null);
   const [addingManual, setAddingManual] = useState(false);
   const [detailsExpanded, setDetailsExpanded] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
@@ -109,6 +112,7 @@ export default function GameDetailPage() {
   const joinGame = useJoinGame();
   const leaveGame = useLeaveGame();
   const cancelGame = useCancelGame();
+  const { data: gameMatches } = useTournamentMatches(gameId);
   const approvePlayer = useApprovePlayer(gameId);
   const addManualPlayer = useAddManualGamePlayer(gameId);
   const rejectPlayer = useRejectPlayer(gameId);
@@ -208,7 +212,14 @@ export default function GameDetailPage() {
     updateGame.mutate({ ...buildUpdateBase(), season: seasonDraft.trim() || null }, { onError: err("Could not set the season.") });
     setSeasonOpen(false);
   };
-  const joinSubtitle = game.entry_fee > 0 ? `Entry fee: Rs ${game.entry_fee.toLocaleString()} (pay at the venue). The host must approve your request before you're added.` : "The host must approve your request before you're added.";
+  // Delete stays available until scoring starts on any match — not tied to
+  // whether the venue was booked.
+  const canDelete = isCreator && gameMatches !== undefined && canHostDeleteGame(game.status, gameMatches);
+  // "Request to Join" sends the request straight away — no extra sheet.
+  const requestToJoin = () => {
+    if (!userId || joinGame.isPending) return;
+    joinGame.mutate({ gameId: game.id, userId, skillLevel: null, location: "" }, { onError: err("Could not send request. Try again.") });
+  };
 
   const copyCode = async () => {
     try {
@@ -245,7 +256,7 @@ export default function GameDetailPage() {
       {/* Hero (brandbook): court illustration with the sport cut-out, glass
           buttons, tag chips and the condensed title. */}
       <header className="relative overflow-hidden rounded-b-[26px] bg-obsidian lg:rounded-hero">
-        <BrandCourtArt sport={game.sports?.name} />
+        {game.cover_url ? <CoverImageBackdrop uri={game.cover_url} /> : <BrandCourtArt sport={game.sports?.name} />}
         <div aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,11,20,0.25) 0%, rgba(11,11,20,0.35) 45%, rgba(11,11,20,0.92) 100%)" }} />
         <div className="relative flex min-h-[calc(env(safe-area-inset-top)+250px)] flex-col justify-between px-4 pb-5 pt-[calc(env(safe-area-inset-top)+10px)] sm:min-h-[300px] lg:min-h-[340px] lg:px-8 lg:pb-8 lg:pt-6">
           <div className="flex items-center gap-2">
@@ -397,6 +408,18 @@ export default function GameDetailPage() {
             )}
           </div>
 
+          {/* Payment details + receipts (only when the host added payment details). */}
+          <PaymentSection
+            entityType="game"
+            entityId={game.id}
+            viewerKey={[
+              hasJoined,
+              hasRequested,
+              ...(tournamentTeams ?? []).flatMap((t) => t.tournament_team_members.filter((m) => m.user_id === userId).map((m) => `${t.id}:${m.status}`)),
+            ].join("|")}
+            className="self-start"
+          />
+
           {!!game.description && (
             <div className="self-start rounded-card border border-border bg-surface p-3.5 shadow-card">
               <p className="font-display text-[17px] font-black text-ink">About</p>
@@ -475,7 +498,7 @@ export default function GameDetailPage() {
                 <p className="mb-2 text-xs text-muted">Approve players before they're added to the game.</p>
                 {pending.map((p) => {
                   const name = p.profiles?.full_name ?? null;
-                  const skill = p.skill_level ? p.skill_level.charAt(0).toUpperCase() + p.skill_level.slice(1) : "Not specified";
+                  const skill = p.skill_level ? p.skill_level.charAt(0).toUpperCase() + p.skill_level.slice(1).toLowerCase() : null;
                   return (
                     <div key={p.id} className="flex items-center gap-3 border-b border-border py-3">
                       <button type="button" onClick={() => p.user_id && navigate(paths.player(p.user_id))} disabled={!p.user_id}>
@@ -483,9 +506,9 @@ export default function GameDetailPage() {
                       </button>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-ink">{name ?? "Player"}</p>
-                        <p className="mt-0.5 truncate text-xs text-muted">
-                          {skill} · {p.location ?? "Location not specified"}
-                        </p>
+                        {/* Skill level and location are no longer asked for — shown
+                            only on older requests that still carry them. */}
+                        {skill || p.location ? <p className="mt-0.5 truncate text-xs text-muted">{[skill, p.location].filter(Boolean).join(" · ")}</p> : null}
                       </div>
                       <button
                         type="button"
@@ -527,7 +550,7 @@ export default function GameDetailPage() {
           </p>
         </div>
 
-        {isCreator && isOpen && (showBookVenue || !isVenueBooked) && (
+        {((isCreator && isOpen && showBookVenue) || canDelete) && (
           <div className="mt-4 px-3.5 lg:max-w-md lg:px-0">
             {cancelGame.isPending ? (
               <div className="flex justify-center">
@@ -535,7 +558,7 @@ export default function GameDetailPage() {
               </div>
             ) : (
               <>
-                {showBookVenue && (
+                {isOpen && showBookVenue && (
                   <BrandButton
                     kind={isVenueBooked ? "mute" : "soft"}
                     icon={isVenueBooked ? undefined : "calendar-outline"}
@@ -545,17 +568,17 @@ export default function GameDetailPage() {
                     className="mb-3"
                   />
                 )}
-                {!isVenueBooked && (
+                {canDelete && (
                   <button
                     type="button"
                     onClick={() =>
-                      confirm(`Cancel ${Noun}`, `This will cancel the ${noun} for all ${isTournament ? "teams" : "players"}. This cannot be undone.`, "Keep", `Cancel ${Noun}`, () =>
-                        cancelGame.mutate(game.id, { onSuccess: goBack, onError: err("Could not cancel.") })
+                      confirm(`Delete ${Noun}`, `This will delete the ${noun} for all ${isTournament ? "teams" : "players"}. This cannot be undone.`, "Keep", `Delete ${Noun}`, () =>
+                        cancelGame.mutate(game.id, { onSuccess: goBack, onError: err("Could not delete.") })
                       )
                     }
                     className="press flex h-12 w-full items-center justify-center rounded-btn border-2 border-[rgba(225,29,72,0.5)] font-display text-[17px] font-extrabold tracking-[0.06em] text-[#F43F5E] hover:bg-[rgba(225,29,72,0.08)]"
                   >
-                    Cancel This {Noun}
+                    Delete This {Noun}
                   </button>
                 )}
               </>
@@ -597,7 +620,7 @@ export default function GameDetailPage() {
           ) : isFull ? (
             <BrandButton kind="mute" label="Game is Full" disabled />
           ) : (
-            <BrandButton icon="flash" label={game.entry_fee > 0 ? `Request to Join · Rs ${game.entry_fee.toLocaleString()}` : "Request to Join"} onClick={() => setModal("join")} />
+            <BrandButton icon="flash" label={game.entry_fee > 0 ? `Request to Join · Rs ${game.entry_fee.toLocaleString()}` : "Request to Join"} onClick={requestToJoin} />
           )}
         </StickyActionBar>
       )}
@@ -626,16 +649,6 @@ export default function GameDetailPage() {
         </>
       )}
 
-      <JoinRequestModal
-        open={modal === "join"}
-        onClose={() => setModal(null)}
-        submitting={joinGame.isPending}
-        title="Request to Join"
-        subtitle={joinSubtitle}
-        onSubmit={(skillLevel, location) =>
-          userId && joinGame.mutate({ gameId: game.id, userId, skillLevel, location }, { onSuccess: () => setModal(null), onError: err("Could not send request. Try again.") })
-        }
-      />
       {!isTeamBased && (
         <>
           <InviteUsersModal
@@ -690,6 +703,7 @@ export default function GameDetailPage() {
             open={modal === "inviteSquad"}
             onClose={() => setModal(null)}
             submitting={sendSquadInvite.isPending}
+            title="Invite a Group"
             alreadyInvitedSquadIds={(squadInvites ?? []).map((i) => i.squad_id)}
             onInvite={(squadId, squadName) =>
               userId &&

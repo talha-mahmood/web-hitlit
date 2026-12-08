@@ -3,6 +3,7 @@ import { getSportIcon } from "@app/lib/sportIcons";
 import { getSportImage } from "@app/lib/sportImages";
 import { formatDistanceKm } from "@app/lib/distance";
 import { dayLabel, timeBadgeColor } from "@app/lib/badgeColors";
+import { formatCardDateRange, formatCardTimeRange, teamFills, tournamentTeamCounts, type TeamFill } from "@app/lib/gameCardSummary";
 import type { GameListItem } from "@app/lib/api/games";
 import type { SquadListItem } from "@app/lib/api/squads";
 import type { EventListItem } from "@app/lib/api/events";
@@ -87,6 +88,8 @@ export function HomeSquadCard({
   distanceLabel,
   onChallenge,
   challengePending = false,
+  onCancelChallenge,
+  onJoin,
   onPress,
 }: {
   squad: SquadListItem;
@@ -95,6 +98,11 @@ export function HomeSquadCard({
   distanceLabel?: string;
   onChallenge?: () => void;
   challengePending?: boolean;
+  // Takes back that pending challenge.
+  onCancelChallenge?: () => void;
+  // Sends the join request straight from the card (same as the Teams/Clubs
+  // list's own Join) — turns the "Join" pill into a Blaze button.
+  onJoin?: () => void;
   onPress: () => void;
 }) {
   const active = squad.squad_members.filter((m) => m.status === "ACTIVE");
@@ -113,8 +121,11 @@ export function HomeSquadCard({
         : "Female Only"
       : hasJoined
         ? "Joined"
-        : "Join";
-  const statusKind: PillKind = isClosedToJoins || isGenderRestricted ? "mute" : "soft";
+        : hasRequested && onJoin
+          ? "Requested"
+          : "Join";
+  const statusKind: PillKind = isClosedToJoins || isGenderRestricted || statusLabel === "Requested" ? "mute" : "soft";
+  const canJoinFromCard = !!onJoin && statusLabel === "Join";
 
   return (
     <div role="link" tabIndex={0} onClick={onPress} onKeyDown={(e) => e.key === "Enter" && onPress()} className={cardCls}>
@@ -124,7 +135,7 @@ export function HomeSquadCard({
           <p className="truncate text-[13px] font-bold text-ink">{squad.name}</p>
           <p className="mt-0.5 truncate text-[11px] text-muted">
             {active.length}
-            {squad.max_players ? `/${squad.max_players}` : ""} members
+            {squad.max_players ? `/${squad.max_players}` : ""} {active.length === 1 && !squad.max_players ? "member" : "members"}
           </p>
         </div>
       </div>
@@ -135,9 +146,29 @@ export function HomeSquadCard({
         </p>
       )}
       <div className="mt-2.5 flex items-center justify-between gap-2">
-        <AvatarStack people={active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }))} size={24} />
         {onChallenge && challengePending ? (
-          <BrandPill label="Pending" kind="line" />
+          // A pending challenge swaps the member photos for a small
+          // "Pending" tag so it fits on one row with Cancel.
+          <span className="flex min-w-0 items-center gap-1 text-[11.5px] font-bold text-primary-dark">
+            <Ionicon name="time-outline" size={14} color={colors.primaryDark} />
+            <span className="truncate">Pending</span>
+          </span>
+        ) : (
+          <AvatarStack people={active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }))} size={24} fit />
+        )}
+        {onChallenge && challengePending ? (
+          onCancelChallenge ? (
+            <button
+              type="button"
+              aria-label={`Cancel challenge to ${squad.name}`}
+              onClick={(e) => (e.stopPropagation(), onCancelChallenge())}
+              className="rounded-[10px] transition hover:brightness-95"
+            >
+              <BrandPill label="Cancel" kind="line" />
+            </button>
+          ) : (
+            <BrandPill label="Pending" kind="line" />
+          )
         ) : onChallenge ? (
           <button
             type="button"
@@ -146,6 +177,15 @@ export function HomeSquadCard({
             className="rounded-[10px] transition hover:brightness-105 focus-visible:outline-offset-2"
           >
             <BrandPill label="Challenge" kind="pri" />
+          </button>
+        ) : canJoinFromCard ? (
+          <button
+            type="button"
+            aria-label={`Join ${squad.name}`}
+            onClick={(e) => (e.stopPropagation(), onJoin?.())}
+            className="rounded-[10px] transition hover:brightness-105"
+          >
+            <BrandPill label="Join" kind="pri" />
           </button>
         ) : (
           <BrandPill label={statusLabel} kind={statusKind} />
@@ -156,16 +196,30 @@ export function HomeSquadCard({
 }
 
 // Port of HomeEventCard ("Events near you").
-export function HomeEventCard({ event, currentUserId, myGender, onPress }: { event: EventListItem; currentUserId?: string; myGender?: string | null; onPress: () => void }) {
+export function HomeEventCard({
+  event,
+  currentUserId,
+  myGender,
+  onPress,
+  onJoin,
+}: {
+  event: EventListItem;
+  currentUserId?: string;
+  myGender?: string | null;
+  onPress: () => void;
+  // Same inline join as the Events list — makes "Join" a Blaze button.
+  onJoin?: () => void;
+}) {
   const active = event.event_members.filter((m) => m.status === "ACTIVE");
   const isClosed = event.join_requests_blocked;
   const hasJoined = event.event_members.some((m) => m.user_id === currentUserId && m.status === "ACTIVE");
   const hasRequested = event.event_members.some((m) => m.user_id === currentUserId && m.status === "PENDING");
   const isGenderRestricted = event.gender !== "mixed" && (!myGender || myGender !== event.gender) && !hasJoined && !hasRequested;
-  const statusLabel = isClosed ? "Closed" : isGenderRestricted ? (event.gender === "male" ? "Male Only" : "Female Only") : hasJoined ? "Joined" : "Join";
-  const statusKind: PillKind = isClosed || isGenderRestricted ? "mute" : "soft";
+  const statusLabel = isClosed ? "Closed" : isGenderRestricted ? (event.gender === "male" ? "Male Only" : "Female Only") : hasJoined ? "Joined" : hasRequested && onJoin ? "Requested" : "Join";
+  const statusKind: PillKind = isClosed || isGenderRestricted || statusLabel === "Requested" ? "mute" : "soft";
+  const canJoinFromCard = !!onJoin && statusLabel === "Join";
   return (
-    <button type="button" onClick={onPress} className={cardCls}>
+    <div role="link" tabIndex={0} onClick={onPress} onKeyDown={(e) => e.key === "Enter" && onPress()} className={cardCls}>
       <div className="flex items-center gap-2">
         <BrandEventTile id={event.id} imageUrl={event.icon_url} size={38} />
         <div className="min-w-0 flex-1">
@@ -176,34 +230,148 @@ export function HomeEventCard({ event, currentUserId, myGender, onPress }: { eve
         </div>
       </div>
       <div className="mt-2.5 flex items-center justify-between gap-2">
-        <AvatarStack people={active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }))} size={24} />
-        <BrandPill label={statusLabel} kind={statusKind} />
+        <AvatarStack people={active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }))} size={24} fit />
+        {canJoinFromCard ? (
+          <button
+            type="button"
+            aria-label={`Join ${event.name}`}
+            onClick={(e) => (e.stopPropagation(), onJoin?.())}
+            className="rounded-[10px] transition hover:brightness-105"
+          >
+            <BrandPill label="Join" kind="pri" />
+          </button>
+        ) : (
+          <BrandPill label={statusLabel} kind={statusKind} />
+        )}
       </div>
-    </button>
+    </div>
   );
 }
 
-function formatTime(startTime: string): string {
-  return new Date(`2000-01-01T${startTime}`).toLocaleTimeString("en-PK", { hour: "numeric", minute: "2-digit", hour12: true });
+// The card's count line: "2/4 teams" for a tournament, "4/11 vs 3/11" (each
+// team's players) for a team-based game, "3/10 joined" for an older
+// flat-list game.
+export function CardCountText({
+  game,
+  joinedCount,
+  tournamentCounts,
+  fills,
+}: {
+  game: GameListItem;
+  joinedCount: number;
+  tournamentCounts: { joined: number; total: number } | null;
+  fills: TeamFill[];
+}) {
+  const big = "font-sans-only text-[11.5px] font-extrabold text-ink";
+  const cls = "min-w-0 truncate text-[11px] font-semibold text-muted";
+  if (tournamentCounts)
+    return (
+      <span className={cls}>
+        <span className={big}>
+          {tournamentCounts.joined}/{tournamentCounts.total}
+        </span>{" "}
+        teams
+      </span>
+    );
+  if (fills.length > 0)
+    return (
+      <span className={`${cls} whitespace-pre`}>
+        {fills.map((f, i) => (
+          <span key={f.id}>
+            {i > 0 ? "  vs  " : ""}
+            <span className={big}>
+              {f.joined}/{f.size}
+            </span>
+          </span>
+        ))}
+      </span>
+    );
+  return (
+    <span className={cls}>
+      <span className={big}>
+        {joinedCount}/{game.max_players}
+      </span>{" "}
+      joined
+    </span>
+  );
 }
 
 // Wide row card for games and tournaments: dark sport tile, title + day
-// badge, place, time, joined avatars with a scoreboard count, status pill.
-export function HomeGameRowCard({ game, distanceKm, onPress }: { game: GameListItem; distanceKm: number | null; onPress: () => void }) {
+// badge (a date range for a multi-day tournament), place, time range, the
+// count line and a status pill — or a Blaze Join button for a game near you
+// with room left that you're not in yet.
+export function HomeGameRowCard({
+  game,
+  distanceKm,
+  onPress,
+  currentUserId,
+  onJoin,
+}: {
+  game: GameListItem;
+  distanceKm: number | null;
+  onPress: () => void;
+  currentUserId?: string;
+  onJoin?: () => void;
+}) {
+  const isTournament = game.game_type === "TOURNAMENT";
   const isTeamBased = game.number_of_teams != null;
-  const joined = game.game_players.filter((p) => p.status === "JOINED");
+  const directPlayers = game.game_players.filter((p) => p.status === "JOINED");
+  // A team-based game keeps its players on its teams — count both, each
+  // person once (an app user by id, a host-added player by their row).
+  const joined: { avatar: string | null; name: string | null }[] = [];
+  const seen = new Set<string>();
+  for (const p of directPlayers) {
+    if (p.user_id) {
+      if (seen.has(p.user_id)) continue;
+      seen.add(p.user_id);
+    }
+    joined.push({ avatar: p.profiles?.avatar ?? null, name: p.profiles?.full_name ?? p.manual_name ?? null });
+  }
+  if (isTeamBased) {
+    for (const team of game.tournament_teams ?? []) {
+      if (team.status === "REJECTED") continue;
+      for (const m of team.tournament_team_members ?? []) {
+        if (m.status !== "JOINED" || m.deleted_at) continue;
+        if (m.user_id) {
+          if (seen.has(m.user_id)) continue;
+          seen.add(m.user_id);
+        }
+        joined.push({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? m.manual_name ?? null });
+      }
+    }
+  }
   const badgeColor = timeBadgeColor(game.start_time);
   const placeName = game.venues?.name ?? game.custom_venue_name ?? "Location TBD";
   const isFull = game.status === "FULL" || (!isTeamBased && joined.length >= game.max_players);
+  const tournamentCounts = isTournament ? tournamentTeamCounts(game) : null;
+  const fills = isTeamBased && !isTournament ? teamFills(game) : [];
+  const dateRange = isTournament ? formatCardDateRange(game.game_date, game.end_date) : null;
+  const hasJoinedGame =
+    !!currentUserId &&
+    (directPlayers.some((p) => p.user_id === currentUserId) ||
+      (game.tournament_teams ?? []).some(
+        (t) => t.status !== "REJECTED" && (t.tournament_team_members ?? []).some((m) => m.user_id === currentUserId && m.status === "JOINED" && !m.deleted_at)
+      ));
+  const allTeamsFull = fills.length > 0 && fills.every((f) => f.size > 0 && f.joined >= f.size);
+  const gameIsFull = isTeamBased ? game.status === "FULL" || allTeamsFull : isFull;
+  const showJoinButton = !isTournament && !!onJoin && !hasJoinedGame && !gameIsFull;
+  const pill: { label: string; kind: PillKind } =
+    isTournament || !onJoin
+      ? { label: isTeamBased ? "View Details" : isFull ? "Full" : "Join", kind: isTeamBased ? "soft" : isFull ? "mute" : "pri" }
+      : hasJoinedGame
+        ? { label: "Joined", kind: "soft" }
+        : gameIsFull
+          ? { label: "Full", kind: "mute" }
+          : { label: "Join", kind: "pri" };
 
   return (
-    <button type="button" onClick={onPress} className="card press lift flex w-full items-center gap-3 p-3 text-left">
+    <div role="link" tabIndex={0} onClick={onPress} onKeyDown={(e) => e.key === "Enter" && onPress()} className="card press lift flex w-full cursor-pointer items-center gap-3 p-3 text-left">
       <BrandGameTile id={game.id} sport={game.sports?.name} imageUrl={game.icon_url} size={62} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <p className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-ink">{game.title}</p>
           <span className="flex h-5 shrink-0 items-center rounded-tag px-[7px] font-display text-[12px] font-extrabold tracking-[0.09em] text-white" style={{ backgroundColor: badgeColor }}>
-            {dayLabel(game.game_date)}
+            {dateRange ?? dayLabel(game.game_date)}
           </span>
         </div>
         <p className="mt-[3px] flex items-center gap-[5px] text-[11.5px] text-muted">
@@ -215,33 +383,45 @@ export function HomeGameRowCard({ game, distanceKm, onPress }: { game: GameListI
         </p>
         <p className="mt-[3px] flex items-center gap-[5px] text-[11.5px] text-muted">
           <Ionicon name="time-outline" size={12} color={colors.muted} />
-          {formatTime(game.start_time)}
+          <span className="truncate">{formatCardTimeRange(game.start_time, game.end_time)}</span>
         </p>
         <div className="mt-2 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <AvatarStack people={joined.map((p) => ({ avatar: p.profiles?.avatar ?? null, name: p.profiles?.full_name ?? null }))} size={24} />
-            <span className="truncate text-[11px] font-semibold text-muted">
-              <span className="font-display text-[17px] font-extrabold text-ink">
-                {joined.length}
-                {!isTeamBased ? `/${game.max_players}` : ""}
-              </span>{" "}
-              joined
-            </span>
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <CardCountText game={game} joinedCount={joined.length} tournamentCounts={tournamentCounts} fills={fills} />
           </div>
-          <BrandPill label={isTeamBased ? "View Details" : isFull ? "Full" : "Join"} kind={isTeamBased ? "soft" : isFull ? "mute" : "pri"} />
+          {showJoinButton ? (
+            <button type="button" aria-label={`Join ${game.title}`} onClick={(e) => (e.stopPropagation(), onJoin?.())} className="rounded-[10px] transition hover:brightness-105">
+              <BrandPill label="Join" kind="pri" />
+            </button>
+          ) : (
+            <BrandPill label={pill.label} kind={pill.kind} />
+          )}
         </div>
       </div>
-    </button>
+    </div>
   );
 }
 
-export function NearbyEmptyRow({ icon, label }: { icon: string; label: string }) {
+// Card shown in place of a "near you" row when it has nothing to show: a
+// regular card with an icon tile, the "nothing here yet" line and a hint.
+export function NearbyEmptyRow({
+  icon,
+  label,
+  hint = "Nothing here yet — check back soon or tap See all to explore more.",
+}: {
+  icon: string;
+  label: string;
+  hint?: string;
+}) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-card border border-dashed border-border bg-surface py-[22px]">
-      <span className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-surface-overlay">
-        <Ionicon name={icon} size={20} color={colors.muted} />
+    <div className="card flex items-center gap-3 px-3.5 py-4">
+      <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-2xl bg-primary-light">
+        <Ionicon name={icon} size={22} color={colors.primaryDark} />
       </span>
-      <p className="text-center text-xs font-medium text-muted">{label}</p>
+      <span className="min-w-0 flex-1">
+        <span className="font-display line-clamp-2 block text-[17px] font-extrabold leading-tight text-ink">{label}</span>
+        <span className="mt-0.5 line-clamp-2 block text-xs leading-4 text-muted">{hint}</span>
+      </span>
     </div>
   );
 }

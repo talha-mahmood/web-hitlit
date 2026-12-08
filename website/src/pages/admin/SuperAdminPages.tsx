@@ -9,6 +9,7 @@ import {
   useDeleteGameAsSuperadmin,
   useAllSquads,
   useDisbandSquadAsSuperadmin,
+  useDeleteAllAsSuperadmin,
   useAllEvents,
   useDisbandEventAsSuperadmin,
   useContentReports,
@@ -24,14 +25,16 @@ import { formatCommunityTimeAgo } from "@app/lib/communityTime";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import type { ContentReport } from "@app/lib/api/moderation";
 import type { AllUsersListItem } from "@app/lib/api/superadmin";
+import type { SquadGroupType } from "@app/lib/api/squads";
 import { Alert } from "@/lib/alert";
 import { Ionicon } from "@/components/icons/Icon";
 import { Avatar } from "@/components/ui/Avatar";
 import FieldInput from "@/components/ui/FieldInput";
+import Spinner from "@/components/ui/Spinner";
 import { SkeletonCardRows } from "@/components/ui/Skeleton";
 import { SuperAdminHeader, type SuperSection } from "@/components/admin/AdminMenus";
 import { BrandPill } from "@/components/home/BrandVisuals";
-import { AdminPageHeader, CyclingSearchField, EmptyBox, FieldLabel, GradientAction, PageBody, TextArea, useAdminPaths } from "@/components/admin/AdminParts";
+import { AdminPageHeader, CyclingSearchField, EmptyBox, FieldLabel, GlassIconButton, GradientAction, PageBody, TextArea, useAdminPaths } from "@/components/admin/AdminParts";
 import { useAppNavigate } from "@/routes/navigation";
 
 const confirmDestructive = (title: string, message: string, label: string, onConfirm: () => void) =>
@@ -47,6 +50,7 @@ function SectionShell({
   active,
   title,
   actions,
+  headerActions,
   search,
   setSearch,
   variants,
@@ -58,6 +62,8 @@ function SectionShell({
   active: SuperSection;
   title: string;
   actions?: ReactNode;
+  // Banner buttons next to the bell (Delete all).
+  headerActions?: ReactNode;
   search: string;
   setSearch: (v: string) => void;
   variants: string[];
@@ -68,7 +74,7 @@ function SectionShell({
 }) {
   return (
     <div className="pb-16">
-      <SuperAdminHeader active={active} title={title}>
+      <SuperAdminHeader active={active} title={title} actions={headerActions}>
         {actions && <div className="mb-3 flex">{actions}</div>}
         <CyclingSearchField banner value={search} onChange={setSearch} prefix="Search by " variants={variants} />
       </SuperAdminHeader>
@@ -146,6 +152,20 @@ export function AllVenuesListPage() {
   );
 }
 
+// "Delete all" in the banner (Games, Groups, Teams, Clubs, Training Camps,
+// Events — not Venues): permanently deletes every entry of that tab,
+// whatever the search says, via the same per-item delete; asks twice.
+function DeleteAllButton({ kind }: { kind: Parameters<typeof useDeleteAllAsSuperadmin>[0] }) {
+  const deleteAll = useDeleteAllAsSuperadmin(kind);
+  return deleteAll.running ? (
+    <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center" aria-label="Deleting">
+      <Spinner size={18} color={colors.danger} />
+    </span>
+  ) : (
+    <GlassIconButton icon="trash-outline" label="Delete all" onPress={() => void deleteAll.start()} />
+  );
+}
+
 function ListRow({ title, badge, sub, by, onDelete, deleteLabel }: { title: string; badge?: string; sub: string; by: string; onDelete: () => void; deleteLabel: string }) {
   return (
     <div className="flex items-center rounded-[18px] border border-border bg-surface p-3.5 shadow-card">
@@ -168,7 +188,7 @@ export function AllGamesListPage() {
   const { data: games, isLoading } = useAllGames(search || undefined);
   const deleteGame = useDeleteGameAsSuperadmin();
   return (
-    <SectionShell active="games" title="All Games" search={search} setSearch={setSearch} variants={["title", "game code"]} isLoading={isLoading} emptyIcon="trophy-outline" emptyText="No games found.">
+    <SectionShell active="games" title="All Games" headerActions={<DeleteAllButton kind="games" />} search={search} setSearch={setSearch} variants={["title", "game code"]} isLoading={isLoading} emptyIcon="trophy-outline" emptyText="No games found.">
       {(games ?? []).map((g) => (
         <ListRow
           key={g.id}
@@ -188,23 +208,46 @@ export function AllGamesListPage() {
   );
 }
 
-// Port of AllGroupsListScreen — disband any squad.
-export function AllGroupsListPage() {
+const GROUP_TYPE_LABEL: Record<string, string> = { team: "Team", club: "Club", training_camp: "Training Camp", group: "Group" };
+
+// The Groups tab lists every kind; Teams / Clubs / Training Camps are the
+// same list narrowed to one kind.
+type KindTab = { groupType: SquadGroupType; section: "teams" | "clubs" | "trainingCamps"; title: string; noun: string; plural: string; icon: string };
+const KIND_TABS: Record<"team" | "club" | "training_camp", KindTab> = {
+  team: { groupType: "team", section: "teams", title: "All Teams", noun: "team", plural: "teams", icon: "shield-outline" },
+  club: { groupType: "club", section: "clubs", title: "All Clubs", noun: "club", plural: "clubs", icon: "people-circle-outline" },
+  training_camp: { groupType: "training_camp", section: "trainingCamps", title: "All Training Camps", noun: "training camp", plural: "training camps", icon: "flame-outline" },
+};
+
+// Port of AllGroupsListScreen — disband any group (or one kind of it).
+function GroupsList({ kind }: { kind?: KindTab }) {
   const [search, setSearch] = useState("");
-  const { data: squads, isLoading } = useAllSquads(search || undefined);
+  const { data: squads, isLoading } = useAllSquads(search || undefined, kind?.groupType);
   const disband = useDisbandSquadAsSuperadmin();
+  const noun = kind?.noun ?? "group";
   return (
-    <SectionShell active="groups" title="All Squads" search={search} setSearch={setSearch} variants={["squad name", "squad code"]} isLoading={isLoading} emptyIcon="people-outline" emptyText="No squads found.">
+    <SectionShell
+      active={kind?.section ?? "groups"}
+      title={kind?.title ?? "All Groups"}
+      headerActions={<DeleteAllButton kind={kind?.section ?? "groups"} />}
+      search={search}
+      setSearch={setSearch}
+      variants={[`${noun} name`, `${noun} code`]}
+      isLoading={isLoading}
+      emptyIcon={kind?.icon ?? "people-outline"}
+      emptyText={`No ${kind?.plural ?? "groups"} found.`}
+    >
       {(squads ?? []).map((s) => (
         <ListRow
           key={s.id}
           title={s.name}
-          sub={`${s.sports?.name ?? "Sport not set"} · ${s.location ?? "Location not set"}`}
+          badge={GROUP_TYPE_LABEL[s.group_type] ?? "Group"}
+          sub={`${s.sports?.name ?? s.custom_sport_name ?? "Sport not set"} · ${s.location ?? "Location not set"}`}
           by={s.profiles ? `Owner: ${s.profiles.full_name ?? s.profiles.email}` : "Owner unknown"}
-          deleteLabel="Delete squad"
+          deleteLabel={`Delete ${noun}`}
           onDelete={() =>
-            confirmDestructive("Delete Squad", `Permanently delete "${s.name}"? This removes the squad and its members for everyone — this cannot be undone.`, "Delete", () =>
-              disband.mutate(s.id, { onError: onErr("Could not delete squad.") })
+            confirmDestructive(`Delete ${GROUP_TYPE_LABEL[kind?.groupType ?? "group"]}`, `Permanently delete "${s.name}"? This removes the ${noun} and its members for everyone — this cannot be undone.`, "Delete", () =>
+              disband.mutate(s.id, { onError: onErr(`Could not delete ${noun}.`) })
             )
           }
         />
@@ -213,13 +256,26 @@ export function AllGroupsListPage() {
   );
 }
 
+export function AllGroupsListPage() {
+  return <GroupsList />;
+}
+export function AllTeamsListPage() {
+  return <GroupsList kind={KIND_TABS.team} />;
+}
+export function AllClubsListPage() {
+  return <GroupsList kind={KIND_TABS.club} />;
+}
+export function AllTrainingCampsListPage() {
+  return <GroupsList kind={KIND_TABS.training_camp} />;
+}
+
 // Port of AllEventsListScreen — delete any event.
 export function AllEventsListPage() {
   const [search, setSearch] = useState("");
   const { data: events, isLoading } = useAllEvents(search || undefined);
   const disband = useDisbandEventAsSuperadmin();
   return (
-    <SectionShell active="events" title="All Events" search={search} setSearch={setSearch} variants={["event name", "event code"]} isLoading={isLoading} emptyIcon="calendar-outline" emptyText="No events found.">
+    <SectionShell active="events" title="All Events" headerActions={<DeleteAllButton kind="events" />} search={search} setSearch={setSearch} variants={["event name", "event code"]} isLoading={isLoading} emptyIcon="calendar-outline" emptyText="No events found.">
       {(events ?? []).map((ev) => (
         <ListRow
           key={ev.id}

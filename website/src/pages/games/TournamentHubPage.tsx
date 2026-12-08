@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { colors } from "@app/constants/theme";
 import { useGameDetail, useFavoriteGameIds, useToggleFavoriteGame, useUpdateGame, useCancelGame } from "@app/hooks/useGames";
 import { useGameChatUnreadCount } from "@app/hooks/useGameMessages";
 import { useTournamentTeams } from "@app/hooks/useTournamentTeams";
-import { useTournamentMatches, useTournamentNRR, useLiveCricketMatches } from "@app/hooks/useTournamentMatches";
+import { useTournamentMatches, useTournamentNRR, useTournamentMatchNRREntries, useLiveCricketMatches } from "@app/hooks/useTournamentMatches";
 import { useTournamentPools } from "@app/hooks/useTournamentPools";
 import { useTournamentCricketStats } from "@app/hooks/useTournamentCricketStats";
 import type { TournamentPlayerRow } from "@app/lib/tournamentCricketStats";
@@ -12,9 +12,9 @@ import { useAuthStore } from "@app/store/authStore";
 import { buildGameShareUrl, shareWithLink } from "@app/lib/shareLinks";
 import { getSportIcon } from "@app/lib/sportIcons";
 import { GAME_SKILL_COLORS, GENDER_COLORS } from "@app/lib/badgeColors";
-import { addMinutesWithOverflow, addDays, diffHours } from "@app/lib/gameFormHelpers";
+import { addMinutesWithOverflow, addDays, diffMinutes, dailyHoursForWindow } from "@app/lib/gameFormHelpers";
 import { isCricketFamily } from "@app/lib/api/sports";
-import { soloAwareTeamName, type TournamentMatch, type SquadVisual } from "@app/lib/api/tournamentMatches";
+import { soloAwareTeamName, aggregateNRRForMatches, type TournamentMatch, type SquadVisual } from "@app/lib/api/tournamentMatches";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import type { Database } from "@app/types/database.types";
 import { Alert } from "@/lib/alert";
@@ -31,6 +31,7 @@ import TournamentTeamsSection from "@/components/games/TournamentTeamsSection";
 import {
   TournamentDashboardTab,
   TournamentScoringTab,
+  GameMatchCard,
   ManageSection,
   StatusPill,
   TeamIdentityIcon,
@@ -51,6 +52,12 @@ import {
   type StatCategory,
   type StatRow,
 } from "@/components/games/HubModals";
+import { CoverImageBackdrop } from "@/components/create/CreateImagePickerCard";
+import EditDescriptionModal from "@/components/create/EditDescriptionModal";
+import PaymentSection from "@/components/create/PaymentSection";
+import { canHostDeleteGame, hasScoringStarted } from "@app/lib/gameDeletion";
+import { todayIso } from "@/components/forms/UnderlineForm";
+import Modal from "@/components/ui/Modal";
 import { useAppNavigate, useGoBack } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
 
@@ -201,6 +208,66 @@ function StatTile({ label, value, name, team }: { label: string; value: string; 
 type SkillLevel = Database["public"]["Enums"]["game_skill_level_type"];
 type GameGender = Database["public"]["Enums"]["game_gender_type"];
 
+// Host edits the date: a game picks one date; a tournament its Start and
+// End Date (the app shows these as two calendar sheets in a row).
+function EditDatesModal({
+  open,
+  onClose,
+  isTournament,
+  initialStart,
+  initialEnd,
+  submitting,
+  onConfirm,
+}: {
+  open: boolean;
+  onClose: () => void;
+  isTournament: boolean;
+  initialStart: string;
+  initialEnd: string | null;
+  submitting: boolean;
+  onConfirm: (start: string, end: string | null) => void;
+}) {
+  const [start, setStart] = useState(initialStart);
+  const [end, setEnd] = useState<string | null>(initialEnd);
+  useEffect(() => {
+    if (!open) return;
+    const today = todayIso();
+    setStart(initialStart < today ? today : initialStart);
+    setEnd(initialEnd);
+    // Reset only when the sheet opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  const endValue = end && end >= start ? end : start;
+  const inputCls = "w-full rounded-2xl border-[1.5px] border-border bg-surface px-4 py-3 font-semibold text-ink outline-none focus:border-primary";
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={isTournament ? "Select Dates" : "Select Date"}
+      maxWidth={420}
+      footer={
+        <div className="flex gap-3">
+          <BrandButton kind="out" label="Cancel" onClick={onClose} className="flex-1" />
+          <BrandButton label={submitting ? "Saving…" : "Save"} disabled={submitting || !start} onClick={() => onConfirm(start, isTournament ? endValue : null)} className="flex-1" />
+        </div>
+      }
+    >
+      <div className={`flex gap-3 pb-2 ${isTournament ? "" : "flex-col"}`}>
+        <label className="flex-1">
+          <span className="mb-1.5 block text-[10.5px] font-bold uppercase tracking-[0.13em] text-muted">{isTournament ? "Start Date" : "Date"}</span>
+          <input type="date" value={start} min={todayIso()} onChange={(e) => e.target.value && setStart(e.target.value)} className={inputCls} />
+        </label>
+        {isTournament && (
+          <label className="flex-1">
+            <span className="mb-1.5 block text-[10.5px] font-bold uppercase tracking-[0.13em] text-muted">End Date</span>
+            <input type="date" value={endValue} min={start} onChange={(e) => setEnd(e.target.value || null)} className={inputCls} />
+          </label>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
 function HomeTab({ gameId }: { gameId: string }) {
   const core = useHubCore(gameId);
   const onTeam = useTeamPress(gameId);
@@ -214,6 +281,8 @@ function HomeTab({ gameId }: { gameId: string }) {
   const [timeOpen, setTimeOpen] = useState(false);
   const [levelOpen, setLevelOpen] = useState(false);
   const [genderOpen, setGenderOpen] = useState(false);
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
 
   if (!core.game) {
     return (
@@ -223,7 +292,20 @@ function HomeTab({ gameId }: { gameId: string }) {
     );
   }
   const { game, userId } = core;
-  const isHost = !!userId && (game.creator_id === userId || (game.co_host_ids ?? []).includes(userId));
+  // Once every match has been scored the details are locked — the host sees
+  // them read-only, exactly like a member does.
+  const allMatchesScored = core.matches.length > 0 && core.matches.every((m) => m.status === "COMPLETED");
+  const isHost = !!userId && (game.creator_id === userId || (game.co_host_ids ?? []).includes(userId)) && !allMatchesScored;
+  // Time and date lock as soon as scoring has started on any match (a
+  // scorecard was opened, or a result entered; a bye doesn't count).
+  const canEditTime = isHost && !hasScoringStarted(core.matches);
+
+  // The viewer's own team/game membership — re-checks their payment
+  // receipt access the moment they join, leave or get approved.
+  const paymentViewerKey = [
+    ...(core.teamsData ?? []).flatMap((t) => t.tournament_team_members.filter((m) => m.user_id === userId).map((m) => `${t.id}:${m.status}`)),
+    ...(game.game_players ?? []).filter((p) => p.user_id === userId).map((p) => p.status),
+  ].join("|");
 
   const base = () => ({
     gameId: game.id,
@@ -254,9 +336,20 @@ function HomeTab({ gameId }: { gameId: string }) {
       },
       { onError: err("Could not set the location.") }
     );
+  // Same end-date rule as saveTime: a multi-day tournament keeps its own End
+  // Date; a single day only runs into the next day if the Start→End time
+  // window crosses midnight.
+  const saveDates = (startDate: string, pickedEndDate: string | null) => {
+    const startHm = (game.start_time ?? "09:00").slice(0, 5);
+    const endHm = (game.end_time ?? "10:00").slice(0, 5);
+    const dayEnd = addMinutesWithOverflow(startHm, diffMinutes(startHm, endHm));
+    const isMultiDay = !!pickedEndDate && pickedEndDate !== startDate;
+    const endDate = isMultiDay ? pickedEndDate : dayEnd.daysOverflow > 0 ? addDays(startDate, dayEnd.daysOverflow) : null;
+    updateGame.mutate({ ...base(), gameDate: startDate, endDate }, { onSuccess: () => setDateOpen(false), onError: err("Could not save the date.") });
+  };
   const saveTime = (startTime: string, endTime: string) => {
-    const dailyHours = diffHours(startTime, endTime);
-    const dayEnd = addMinutesWithOverflow(startTime, dailyHours * 60);
+    const dailyHours = dailyHoursForWindow(startTime, endTime);
+    const dayEnd = addMinutesWithOverflow(startTime, diffMinutes(startTime, endTime));
     const isMultiDay = !!game.end_date && game.end_date !== game.game_date;
     const endDate = isMultiDay ? game.end_date : dayEnd.daysOverflow > 0 ? addDays(game.game_date, dayEnd.daysOverflow) : null;
     updateGame.mutate({ ...base(), startTime: `${startTime}:00`, endTime: `${endTime}:00`, endDate, dailyHours }, { onError: err("Could not set the time.") });
@@ -278,9 +371,9 @@ function HomeTab({ gameId }: { gameId: string }) {
   const locationLine = game.venues?.name ?? game.custom_venue_name ?? null;
   const timeNotSet = game.daily_hours == null;
   const timeLine = `${formatTime(game.game_date, game.start_time)} – ${formatTime(game.game_date, game.end_time)}`;
-  const skillLabel = !game.skill_level ? "Select Level" : game.skill_level === "BEGINNER" ? "Beginner" : game.skill_level === "INTERMEDIATE" ? "Intermediate" : game.skill_level === "ADVANCED" ? "Advanced" : "Pro";
+  const skillLabel = !game.skill_level ? (isHost ? "Select Level" : "Any Level") : game.skill_level === "BEGINNER" ? "Beginner" : game.skill_level === "INTERMEDIATE" ? "Intermediate" : game.skill_level === "ADVANCED" ? "Advanced" : "Pro";
   const skillColor = game.skill_level ? GAME_SKILL_COLORS[game.skill_level] : isHost ? colors.primary : colors.muted;
-  const genderLabel = game.gender === "male" ? "Male Only" : game.gender === "female" ? "Female Only" : "Select Gender";
+  const genderLabel = game.gender === "male" ? "Male Only" : game.gender === "female" ? "Female Only" : isHost ? "Select Gender" : "Everyone";
   const genderColor = game.gender === "male" ? GENDER_COLORS.male : game.gender === "female" ? GENDER_COLORS.female : isHost ? colors.primary : colors.muted;
 
   const teams = (core.teamsData ?? []).filter((t) => t.status !== "REJECTED");
@@ -329,19 +422,20 @@ function HomeTab({ gameId }: { gameId: string }) {
               <span className="truncate">{locationLine ?? "Set Location"}</span>
             </button>
           )}
-          <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted">
-            <Ionicon name="calendar-outline" size={14} color={colors.muted} />
+          {/* Date and time stay editable (orange) for the host until scoring starts. */}
+          <button type="button" disabled={!canEditTime} onClick={() => setDateOpen(true)} className={`mt-1 flex items-center gap-1.5 text-left text-[13px] ${canEditTime ? "text-primary hover:underline" : "cursor-default text-muted"}`}>
+            <Ionicon name="calendar-outline" size={14} color={canEditTime ? colors.primary : colors.muted} />
             {dateRange}
-          </p>
-          {(!timeNotSet || isHost) && (
-            <button type="button" {...editable(() => setTimeOpen(true))} className={`mt-1 flex items-center gap-1.5 text-left text-[13px] ${timeNotSet ? "font-semibold text-primary" : "text-muted"} ${editable(() => {}).className}`}>
-              <Ionicon name="time-outline" size={14} color={timeNotSet ? colors.primary : colors.muted} />
+          </button>
+          {(!timeNotSet || canEditTime) && (
+            <button type="button" disabled={!canEditTime} onClick={() => setTimeOpen(true)} className={`mt-1 flex items-center gap-1.5 text-left text-[13px] ${timeNotSet ? "font-semibold text-primary" : canEditTime ? "text-primary" : "text-muted"} ${canEditTime ? "hover:underline" : "cursor-default"}`}>
+              <Ionicon name="time-outline" size={14} color={timeNotSet || canEditTime ? colors.primary : colors.muted} />
               {timeNotSet ? "Select Time" : timeLine}
             </button>
           )}
           {!!game.game_code && (
             <div className="mt-1.5 flex items-center gap-2">
-              <span className="text-xs text-muted">Tour ID: {game.game_code}</span>
+              <span className="text-xs text-muted">{game.game_type === "TOURNAMENT" ? "Tour ID" : "Game ID"}: {game.game_code}</span>
               <button type="button" onClick={copyCode} className="flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-xs font-medium text-muted hover:text-ink">
                 <Ionicon name={codeCopied ? "checkmark" : "copy-outline"} size={12} color={codeCopied ? colors.primary : colors.muted} />
                 <span className={codeCopied ? "text-primary" : ""}>{codeCopied ? "Copied" : "Copy"}</span>
@@ -367,6 +461,28 @@ function HomeTab({ gameId }: { gameId: string }) {
           )}
         </div>
       </div>
+
+      {/* Payment details + receipts (only when the host added payment details). */}
+      <PaymentSection entityType="game" entityId={game.id} viewerKey={paymentViewerKey} className="mt-4 px-4 lg:px-0" />
+
+      {/* Host-only placeholder, same as "Select Time" above — a member sees
+          nothing until the host has actually written one. */}
+      {(!!game.description || isHost) && (
+        <>
+          <div className="mx-4 mt-4 h-px bg-border lg:mx-0" />
+          <button type="button" disabled={!isHost} onClick={() => setDescriptionOpen(true)} className="block w-full px-4 pt-4 text-left lg:px-0">
+            <span className="flex items-center gap-1.5">
+              <span className="flex-1 text-xs font-bold tracking-[0.03em] text-muted">ABOUT</span>
+              {isHost && !!game.description ? <Ionicon name="create-outline" size={15} color={colors.primary} /> : null}
+            </span>
+            {game.description ? (
+              <span className="mt-1.5 block whitespace-pre-line text-[13px] leading-[19px] text-ink">{game.description}</span>
+            ) : (
+              <span className="mt-1.5 block text-[13px] text-primary hover:underline">Add Description</span>
+            )}
+          </button>
+        </>
+      )}
 
       {teams.length > 0 && (
         <section className="mt-6 px-4 lg:px-0">
@@ -422,6 +538,23 @@ function HomeTab({ gameId }: { gameId: string }) {
         description={`Set your ${game.game_type === "TOURNAMENT" ? "tournament's" : "game's"} start time and end time.`}
         submitting={updateGame.isPending}
         onConfirm={saveTime}
+      />
+      <EditDatesModal
+        open={dateOpen}
+        onClose={() => setDateOpen(false)}
+        isTournament={game.game_type === "TOURNAMENT"}
+        initialStart={game.game_date}
+        initialEnd={game.end_date}
+        submitting={updateGame.isPending}
+        onConfirm={saveDates}
+      />
+      <EditDescriptionModal
+        open={descriptionOpen}
+        onClose={() => setDescriptionOpen(false)}
+        initialDescription={game.description ?? ""}
+        description={`Tell players what this ${game.game_type === "TOURNAMENT" ? "tournament" : "game"} is about — meeting point, rules, prizes, etc.`}
+        submitting={updateGame.isPending}
+        onConfirm={(description) => updateGame.mutate({ ...base(), description }, { onSuccess: () => setDescriptionOpen(false), onError: err("Could not save the description.") })}
       />
       <OptionPickerModal<SkillLevel>
         open={levelOpen}
@@ -518,6 +651,8 @@ function MatchesTab({ gameId }: { gameId: string }) {
 
 function PointsTab({ gameId }: { gameId: string }) {
   const core = useHubCore(gameId);
+  // Each table's NRR counts only that table's own matches.
+  const { data: nrrEntriesByMatch } = useTournamentMatchNRREntries(gameId, core.matches);
   if (core.isLoading || !core.game) return <TabSpinner />;
   const { game } = core;
   const teams = (core.teamsData ?? []).filter((t) => t.status !== "REJECTED").map((t) => ({ id: t.id, name: displayTeamName(t), pool_id: t.pool_id }));
@@ -528,7 +663,7 @@ function PointsTab({ gameId }: { gameId: string }) {
   return (
     <div className="pb-10 lg:grid lg:grid-cols-2 lg:gap-x-4">
       {sections.map((s) => (
-        <StandingsPanel key={s.key} label={s.label} teams={s.teams} matches={s.matches} nrrByTeam={core.nrrByTeam} showNRR={core.isCricketSport} onShare={() => share(s.label, s.teams.map((t) => t.id))} />
+        <StandingsPanel key={s.key} label={s.label} teams={s.teams} matches={s.matches} nrrByTeam={aggregateNRRForMatches(nrrEntriesByMatch, s.matches.map((m) => m.id))} showNRR={core.isCricketSport} onShare={() => share(s.label, s.teams.map((t) => t.id))} />
       ))}
     </div>
   );
@@ -625,6 +760,7 @@ function GameManageTab({ gameId }: { gameId: string }) {
   const navigate = useAppNavigate();
   const goBack = useGoBack(paths.games());
   const { data: game, isLoading } = useGameDetail(gameId);
+  const { data: gameMatches } = useTournamentMatches(gameId);
   const cancelGame = useCancelGame();
   if (isLoading || !game) return <TabSpinner />;
   const isTeamBased = game.number_of_teams != null;
@@ -634,11 +770,14 @@ function GameManageTab({ gameId }: { gameId: string }) {
   const hasCustomVenue = !!game.custom_venue_name;
   const isVenueBooked = hasLinkedVenue ? !!game.booking_id || game.venue_contacted : hasCustomVenue;
   const showBookVenue = isTeamBased && (hasLinkedVenue || hasCustomVenue);
-  const showSetup = isOpen && (showBookVenue || !isVenueBooked);
+  // Delete stays available until scoring starts on any match — not tied to
+  // whether the venue was booked.
+  const canDelete = gameMatches !== undefined && canHostDeleteGame(game.status, gameMatches);
+  const showSetup = (isOpen && showBookVenue) || canDelete;
   const cancel = () =>
-    Alert.alert("Cancel Game", "This will cancel the game for all players. This cannot be undone.", [
+    Alert.alert("Delete Game", "This will delete the game for all players. This cannot be undone.", [
       { text: "Keep", style: "cancel" },
-      { text: "Cancel Game", style: "destructive", onPress: () => cancelGame.mutate(game.id, { onSuccess: goBack, onError: err("Could not cancel.") }) },
+      { text: "Delete Game", style: "destructive", onPress: () => cancelGame.mutate(game.id, { onSuccess: goBack, onError: err("Could not delete.") }) },
     ]);
   return (
     <div className="pb-10">
@@ -650,7 +789,7 @@ function GameManageTab({ gameId }: { gameId: string }) {
             </div>
           ) : (
             <div className="flex gap-3">
-              {showBookVenue && (
+              {isOpen && showBookVenue && (
                 <BrandButton
                   kind={isVenueBooked ? "mute" : "out"}
                   icon="location-outline"
@@ -660,11 +799,13 @@ function GameManageTab({ gameId }: { gameId: string }) {
                   className="flex-1"
                 />
               )}
-              {!isVenueBooked && <BrandButton kind="dan" icon="trash-outline" label="Cancel Game" onClick={cancel} className="flex-1" />}
+              {canDelete && <BrandButton kind="dan" icon="trash-outline" label="Delete Game" onClick={cancel} className="flex-1" />}
             </div>
           )}
         </ManageSection>
       )}
+      {/* The game's one match — same match card as a tournament's Manage tab. */}
+      {isTeamBased && game.status !== "CANCELLED" && <GameMatchCard gameId={gameId} />}
       {isTeamBased ? (
         <p className="mt-5 px-4 text-center text-xs text-muted">Invite players or fill slots from each team's card on the Home or Join tab.</p>
       ) : (
@@ -692,7 +833,14 @@ export default function TournamentHubPage() {
   const canOpenChat = isHost || isApprovedParticipant;
   const isTournament = game?.game_type === "TOURNAMENT";
   const isCompletedTournament = isTournament && game?.status === "COMPLETED";
-  const visibleTabs: readonly HubTab[] = isCompletedTournament ? HUB_TABS.filter((t) => t !== "MANAGE" && t !== "JOIN") : !isTournament && !isHost ? HUB_TABS.filter((t) => t !== "MANAGE") : HUB_TABS;
+  // A regular game is a single Team A vs Team B match, so the tournament-only
+  // tabs (TEAMS list, POINTS table, STATISTICS) aren't shown there.
+  const GAME_ONLY_HIDDEN: readonly HubTab[] = ["TEAMS", "POINTS", "STATISTICS"];
+  const visibleTabs: readonly HubTab[] = isCompletedTournament
+    ? HUB_TABS.filter((t) => t !== "MANAGE" && t !== "JOIN")
+    : !isTournament
+      ? HUB_TABS.filter((t) => !GAME_ONLY_HIDDEN.includes(t) && (isHost || t !== "MANAGE"))
+      : HUB_TABS;
   const requested = (search.get("tab") ?? "home").toUpperCase() as HubTab;
   const activeTab: HubTab = visibleTabs.includes(requested) ? requested : "HOME";
   const setTab = (t: HubTab) => setSearch(t === "HOME" ? {} : { tab: t.toLowerCase() }, { replace: true });
@@ -719,57 +867,65 @@ export default function TournamentHubPage() {
   return (
     <div className="mx-auto w-full max-w-6xl lg:px-8">
       <div className="sm:px-6 sm:pt-5 lg:px-0">
-        <header className="brand-banner rounded-b-[26px] px-4 pt-4 sm:rounded-hero sm:px-6 sm:pt-5 lg:px-8">
-          <div className="flex min-h-[38px] items-center justify-between gap-3">
-            <BackLink fallback={paths.games()} light />
-            <span className="font-sans-only min-w-0 flex-1 truncate text-center text-[11px] font-bold uppercase tracking-[0.14em] text-[#FF7A45]">
-              {[isTournament ? "Tournament" : "Game", game?.sports?.name].filter(Boolean).join(" · ")}
-            </span>
-            {canOpenChat ? (
-              <button
-                type="button"
-                aria-label="Open chat"
-                onClick={() => navigate(paths.gameChat(gameId), { state: { gameTitle: game?.title, isTournament, sportName: game?.sports?.name } })}
-                className="flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 transition hover:bg-white/15"
-              >
-                <ChatIcon size={20} unreadCount={chatUnread} />
-              </button>
-            ) : (
-              <span className="w-[38px]" />
-            )}
-          </div>
-          {game ? (
+        <header className="brand-banner relative overflow-hidden rounded-b-[26px] px-4 pt-4 sm:rounded-hero sm:px-6 sm:pt-5 lg:px-8">
+          {game?.cover_url && (
             <>
-              <div className="mt-4 flex items-center gap-3 sm:gap-4">
-                <BrandGameTile id={game.id} sport={game.sports?.name} imageUrl={game.icon_url} size={58} />
-                <div className="min-w-0 flex-1">
-                  <h1 className="line-clamp-2 font-display text-[27px] font-black leading-[1.02] text-[#F4F3F0] sm:text-[34px] lg:text-[40px]">{game.title}</h1>
-                  {(game.venues?.name ?? game.custom_venue_name) && <p className="mt-1 truncate text-[12.5px] text-white/70">{game.venues?.name ?? game.custom_venue_name}</p>}
-                </div>
-              </div>
-              {chips.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {chips.map((c) => (
-                    <span key={c.label} className={`flex h-[22px] items-center rounded-tag px-2 font-display text-[13px] font-extrabold tracking-[0.07em] ${c.cls}`}>
-                      {c.label}
-                    </span>
-                  ))}
-                </div>
-              )}
+              <CoverImageBackdrop uri={game.cover_url} />
+              <div aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,11,20,0.35) 0%, rgba(11,11,20,0.55) 45%, rgba(11,11,20,0.94) 100%)" }} />
             </>
-          ) : (
-            <div className="mt-4 h-[58px]" />
           )}
-          <div role="tablist" aria-label={isTournament ? "Tournament sections" : "Game sections"} className="no-scrollbar -mx-4 mt-4 flex gap-5 overflow-x-auto border-t border-white/10 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:gap-7 lg:px-8">
-            {visibleTabs.map((t) => {
-              const sel = t === activeTab;
-              return (
-                <button key={t} type="button" role="tab" aria-selected={sel} onClick={() => setTab(t)} className={`shrink-0 pt-3 font-display text-[15px] font-extrabold tracking-[0.09em] transition-colors ${sel ? "text-white" : "text-white/50 hover:text-white/80"}`}>
-                  {hubTabLabel(t, isHost, isTournament)}
-                  <span className={`mt-2.5 block h-[3px] rounded-sm ${sel ? "bg-blaze" : "bg-transparent"}`} />
+          <div className="relative">
+            <div className="flex min-h-[38px] items-center justify-between gap-3">
+              <BackLink fallback={paths.games()} light />
+              <span className="font-sans-only min-w-0 flex-1 truncate text-center text-[11px] font-bold uppercase tracking-[0.14em] text-[#FF7A45]">
+                {[isTournament ? "Tournament" : "Game", game?.sports?.name].filter(Boolean).join(" · ")}
+              </span>
+              {canOpenChat ? (
+                <button
+                  type="button"
+                  aria-label="Open chat"
+                  onClick={() => navigate(paths.gameChat(gameId), { state: { gameTitle: game?.title, isTournament, sportName: game?.sports?.name } })}
+                  className="flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 transition hover:bg-white/15"
+                >
+                  <ChatIcon size={20} unreadCount={chatUnread} />
                 </button>
-              );
-            })}
+              ) : (
+                <span className="w-[38px]" />
+              )}
+            </div>
+            {game ? (
+              <>
+                <div className="mt-4 flex items-center gap-3 sm:gap-4">
+                  <BrandGameTile id={game.id} sport={game.sports?.name} imageUrl={game.icon_url} size={58} />
+                  <div className="min-w-0 flex-1">
+                    <h1 className="line-clamp-2 font-display text-[27px] font-black leading-[1.02] text-[#F4F3F0] sm:text-[34px] lg:text-[40px]">{game.title}</h1>
+                    {(game.venues?.name ?? game.custom_venue_name) && <p className="mt-1 truncate text-[12.5px] text-white/70">{game.venues?.name ?? game.custom_venue_name}</p>}
+                  </div>
+                </div>
+                {chips.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {chips.map((c) => (
+                      <span key={c.label} className={`flex h-[22px] items-center rounded-tag px-2 font-display text-[13px] font-extrabold tracking-[0.07em] ${c.cls}`}>
+                        {c.label}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="mt-4 h-[58px]" />
+            )}
+            <div role="tablist" aria-label={isTournament ? "Tournament sections" : "Game sections"} className="no-scrollbar -mx-4 mt-4 flex gap-5 overflow-x-auto border-t border-white/10 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:gap-7 lg:px-8">
+              {visibleTabs.map((t) => {
+                const sel = t === activeTab;
+                return (
+                  <button key={t} type="button" role="tab" aria-selected={sel} onClick={() => setTab(t)} className={`shrink-0 pt-3 font-display text-[15px] font-extrabold tracking-[0.09em] transition-colors ${sel ? "text-white" : "text-white/50 hover:text-white/80"}`}>
+                    {hubTabLabel(t, isHost, isTournament)}
+                    <span className={`mt-2.5 block h-[3px] rounded-sm ${sel ? "bg-blaze" : "bg-transparent"}`} />
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </header>
       </div>

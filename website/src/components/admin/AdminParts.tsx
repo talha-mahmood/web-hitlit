@@ -44,10 +44,14 @@ export function adminPaths(role: AdminRole) {
     createVenue: `${base}/venues/new`,
     games: `${base}/games`,
     groups: `${base}/groups`,
+    teams: `${base}/teams`,
+    clubs: `${base}/clubs`,
+    trainingCamps: `${base}/training-camps`,
     events: `${base}/events`,
     reports: `${base}/reports`,
     users: `${base}/users`,
     importProfile: `${base}/import`,
+    importTeam: `${base}/import-team`,
   };
 }
 
@@ -172,9 +176,11 @@ export function SwitchRow({ title, subtitle, value, onChange }: { title: string;
 }
 
 // ───── Cards ─────
-export function DeltaLabel({ value, suffix = "" }: { value: number | null; suffix?: string }) {
+export function DeltaLabel({ value, suffix = "", zeroLabel = "No change vs yesterday" }: { value: number | null; suffix?: string; zeroLabel?: string }) {
   if (value === null) return null;
-  const up = value >= 0;
+  // No movement — a green up-arrow here read as growth.
+  if (value === 0) return <span className="mt-1 block text-[11px] text-muted">{zeroLabel}</span>;
+  const up = value > 0;
   return (
     <span className="mt-1 flex items-center gap-0.5 text-[11px]" style={{ color: up ? colors.primary : colors.danger }}>
       <Ionicon name={up ? "arrow-up" : "arrow-down"} size={11} color={up ? colors.primary : colors.danger} />
@@ -186,9 +192,9 @@ export function DeltaLabel({ value, suffix = "" }: { value: number | null; suffi
 
 // Brandbook stat tile: caps label + big condensed value (the app keeps the
 // icon props but no longer draws the icon).
-export function StatCard({ label, value, delta }: { icon?: string; iconBg?: string; iconColor?: string; label: string; value: string; delta?: number | null; iconSize?: number }) {
+export function StatCard({ label, value, delta, className = "" }: { icon?: string; iconBg?: string; iconColor?: string; label: string; value: string; delta?: number | null; iconSize?: number; className?: string }) {
   return (
-    <div className="rounded-[18px] border border-border bg-surface p-3 shadow-card">
+    <div className={`rounded-[18px] border border-border bg-surface p-3 shadow-card ${className}`}>
       <p className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-muted">{label}</p>
       <p className="mt-1.5 truncate font-display text-[28px] font-black uppercase italic leading-none text-ink">{value}</p>
       {delta !== undefined && <DeltaLabel value={delta} suffix="%" />}

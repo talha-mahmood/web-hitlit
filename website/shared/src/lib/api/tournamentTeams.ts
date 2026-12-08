@@ -108,6 +108,20 @@ export async function createTournamentTeamPlaceholders(
   return data;
 }
 
+// A regular (non-tournament) game's host starts out on its first team
+// ("Team A") the moment the game is created. Best-effort: if the join is
+// refused (e.g. a gender-restricted game the host doesn't match), the game
+// itself is unaffected and the host can still tap "Join Team" on any card.
+export async function addHostToFirstTeam(teams: TeamRow[], hostId: string): Promise<void> {
+  const teamA = teams.find((t) => t.name === "Team A") ?? teams[0];
+  if (!teamA) return;
+  try {
+    await requestToJoinTeam(teamA.id, hostId);
+  } catch (err) {
+    console.warn("Could not add host to Team A", err);
+  }
+}
+
 // Joining a still-forming team always inserts straight as JOINED — there's
 // no captain to approve the request, no matter who else is already on the
 // roster. Who ends up leading the team on match day is sorted out in person

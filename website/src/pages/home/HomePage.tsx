@@ -4,19 +4,20 @@ import { useProfileStore } from "@app/store/profileStore";
 import { useAuthStore } from "@app/store/authStore";
 import { useSports } from "@app/hooks/useSports";
 import { useGames } from "@app/hooks/useGames";
-import { useSquads, useTeamChallenges } from "@app/hooks/useSquads";
-import { useEvents } from "@app/hooks/useEvents";
+import { useSquads, useTeamChallenges, useConfirmCancelChallengeTo, useJoinSquad } from "@app/hooks/useSquads";
+import { useEvents, useJoinEvent } from "@app/hooks/useEvents";
+import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import { useMyOwnedSquads } from "@app/hooks/useSquadTeamFill";
 import { challengeFormatsForSport } from "@app/lib/teamChallengeFormats";
-import type { EventListItem } from "@app/lib/api/events";
+import { hasEventEnded, type EventListItem } from "@app/lib/api/events";
 import { Alert } from "@/lib/alert";
 import { TeamChallengeComposerModal, TeamManagerRequiredModal } from "@/components/challenges/ChallengeModals";
 import { useVenues } from "@app/hooks/useVenues";
 import { useDeviceLocation } from "@app/hooks/useDeviceLocation";
 import { distanceKm, formatDistanceKm } from "@app/lib/distance";
 import { isVenueBoosted, type VenueListItem } from "@app/lib/api/venues";
-import type { GameListItem } from "@app/lib/api/games";
-import type { SquadListItem } from "@app/lib/api/squads";
+import { hasGameEnded, type GameListItem } from "@app/lib/api/games";
+import { hasSquadEnded, type SquadListItem } from "@app/lib/api/squads";
 import slide2 from "@/assets/web/slide-venues.webp";
 import slide3 from "@/assets/web/slide-squads.webp";
 import slide4 from "@/assets/web/slide-fourth.webp";
@@ -78,6 +79,9 @@ function SectionHeader({ title, icon, subtitle, onSeeAll, seeAllLabel = "See all
 
 // Desktop shows a grid with this many cards, then a "view all" tile.
 const DESKTOP_GRID_COUNT = 8;
+// Home's "near you" rows show this many cards at most; "See all" has the rest
+// (on desktop the 8th grid cell is the "View all" tile).
+const NEARBY_MAX_CARDS = 7;
 
 function NearbySection<T>({
   title,
@@ -126,12 +130,12 @@ function NearbySection<T>({
         <NearbyEmptyRow icon={emptyIcon} label={emptyLabel} />
       ) : grid ? (
         <div className="grid grid-cols-4 gap-4">
-          {data.slice(0, DESKTOP_GRID_COUNT).map((entry) => (
+          {data.slice(0, Math.min(DESKTOP_GRID_COUNT, NEARBY_MAX_CARDS)).map((entry) => (
             <div key={keyOf(entry.item)} className="min-w-0">
               {render(entry)}
             </div>
           ))}
-          {data.length > DESKTOP_GRID_COUNT && (
+          {data.length > Math.min(DESKTOP_GRID_COUNT, NEARBY_MAX_CARDS) && (
             <button
               type="button"
               onClick={onSeeAll}
@@ -146,7 +150,8 @@ function NearbySection<T>({
         </div>
       ) : horizontal ? (
         <Rail>
-          {data.map((entry) => (
+          {/* At most 7 cards per "near you" row — the rest are under See all. */}
+          {data.slice(0, NEARBY_MAX_CARDS).map((entry) => (
             <div key={keyOf(entry.item)} className="w-[calc((100vw-38px)*0.48)] shrink-0 sm:w-[220px]">
               {render(entry)}
             </div>
@@ -154,7 +159,7 @@ function NearbySection<T>({
         </Rail>
       ) : (
         <div className="flex flex-col gap-3">
-          {data.slice(0, previewCount).map((entry) => (
+          {data.slice(0, Math.min(previewCount, NEARBY_MAX_CARDS)).map((entry) => (
             <div key={keyOf(entry.item)}>{render(entry)}</div>
           ))}
         </div>
@@ -177,6 +182,24 @@ export default function HomePage() {
   const [challengeOpponent, setChallengeOpponent] = useState<SquadListItem | null>(null);
   const [managerRequiredOpen, setManagerRequiredOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
+  // "Join" on a Teams/Clubs/Events near-you card sends the join request
+  // straight away — the same inline join the Teams/Clubs and Events lists use.
+  const joinSquad = useJoinSquad();
+  const joinEvent = useJoinEvent();
+  const handleJoinSquad = (squad: SquadListItem) => {
+    if (!userId || joinSquad.isPending) return;
+    joinSquad.mutate(
+      { squadId: squad.id, userId, skillLevel: null, location: "" },
+      { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")) }
+    );
+  };
+  const handleJoinEvent = (event: EventListItem) => {
+    if (!userId || joinEvent.isPending) return;
+    joinEvent.mutate(
+      { eventId: event.id, userId, location: "" },
+      { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")) }
+    );
+  };
 
   const { data: sports } = useSports();
   const { data: venues, isLoading: venuesLoading } = useVenues({ sportId: selectedSportId ?? undefined });
@@ -188,6 +211,7 @@ export default function HomePage() {
   const managedTeams = useMemo(() => ownedSquads.filter((sq) => sq.group_type === "team" && challengeFormatsForSport(sq.sports?.name).length > 0), [ownedSquads]);
   const managerIds = useMemo(() => managedTeams.map((t) => t.id).sort(), [managedTeams]);
   const { data: myTeamChallenges = [] } = useTeamChallenges(managerIds);
+  const confirmCancelChallenge = useConfirmCancelChallengeTo(managerIds, myTeamChallenges);
   // A team I manage already challenged this squad and is waiting on a reply.
   const pendingChallengeReceiverIds = useMemo(
     () => new Set(myTeamChallenges.filter((c) => c.status === "pending" && managerIds.includes(c.sender_squad_id)).map((c) => c.receiver_squad_id)),
@@ -195,16 +219,23 @@ export default function HomePage() {
   );
 
   const gameLatLng = (g: GameListItem) => ({ lat: g.venues?.latitude ?? null, lng: g.venues?.longitude ?? null });
+  // "Near you" is for things you can still take part in — a game that's
+  // completed, cancelled or already past its end time is left out here
+  // (the Games list still shows it under "Completed").
+  const activeGames = useMemo(
+    () => (games ?? []).filter((g) => g.status !== "COMPLETED" && g.status !== "CANCELLED" && !hasGameEnded(g.game_date, g.end_date, g.end_time)),
+    [games]
+  );
   const nearbyRegularGames = useMemo(
-    () => withDistance((games ?? []).filter((g) => g.game_type !== "TOURNAMENT"), coords, gameLatLng),
-    [games, coords]
+    () => withDistance(activeGames.filter((g) => g.game_type !== "TOURNAMENT"), coords, gameLatLng),
+    [activeGames, coords]
   );
   const nearbyTournaments = useMemo(
-    () => withDistance((games ?? []).filter((g) => g.game_type === "TOURNAMENT"), coords, gameLatLng),
-    [games, coords]
+    () => withDistance(activeGames.filter((g) => g.game_type === "TOURNAMENT"), coords, gameLatLng),
+    [activeGames, coords]
   );
   const nearbySquads = useMemo(
-    () => withDistance(squads ?? [], coords, (s: SquadListItem) => ({ lat: s.profiles?.latitude ?? null, lng: s.profiles?.longitude ?? null })),
+    () => withDistance((squads ?? []).filter((s) => !hasSquadEnded(s.start_date, s.end_date, s.end_time)), coords, (s: SquadListItem) => ({ lat: s.profiles?.latitude ?? null, lng: s.profiles?.longitude ?? null })),
     [squads, coords]
   );
   // Teams you could challenge: challengeable sport, not yours, not one you're in.
@@ -224,7 +255,7 @@ export default function HomePage() {
   const nearbyTeams = useMemo(() => nearbySquads.filter(({ item }) => item.group_type === "team"), [nearbySquads]);
   const nearbyClubs = useMemo(() => nearbySquads.filter(({ item }) => item.group_type === "club"), [nearbySquads]);
   const nearbyEvents = useMemo(
-    () => withDistance(events ?? [], coords, (e: EventListItem) => ({ lat: e.profiles?.latitude ?? null, lng: e.profiles?.longitude ?? null })),
+    () => withDistance((events ?? []).filter((e) => !hasEventEnded(e.event_date, e.end_date, e.end_time)), coords, (e: EventListItem) => ({ lat: e.profiles?.latitude ?? null, lng: e.profiles?.longitude ?? null })),
     [events, coords]
   );
   const nearbyVenues = useMemo(() => {
@@ -337,6 +368,7 @@ export default function HomePage() {
               distanceLabel={km !== null ? formatDistanceKm(km) : undefined}
               onChallenge={managedTeams.some((t) => t.id === item.id) ? undefined : () => beginChallenge(item)}
               challengePending={pendingChallengeReceiverIds.has(item.id)}
+              onCancelChallenge={() => confirmCancelChallenge(item.id, item.name)}
               onPress={() => navigate(paths.squad(item.id))}
             />
           )}
@@ -352,7 +384,7 @@ export default function HomePage() {
           emptyIcon="people-outline"
           emptyLabel="No teams near you yet"
           keyOf={(s: SquadListItem) => s.id}
-          render={({ item }) => <HomeSquadCard squad={item} currentUserId={userId} myGender={profile?.gender} onPress={() => navigate(paths.squad(item.id))} />}
+          render={({ item }) => <HomeSquadCard squad={item} currentUserId={userId} myGender={profile?.gender} onJoin={() => handleJoinSquad(item)} onPress={() => navigate(paths.squad(item.id))} />}
           onSeeAll={() => navigate(paths.exploreTeams)}
         />
 
@@ -365,7 +397,7 @@ export default function HomePage() {
           emptyIcon="people-outline"
           emptyLabel="No clubs near you yet"
           keyOf={(s: SquadListItem) => s.id}
-          render={({ item }) => <HomeSquadCard squad={item} currentUserId={userId} myGender={profile?.gender} onPress={() => navigate(paths.squad(item.id))} />}
+          render={({ item }) => <HomeSquadCard squad={item} currentUserId={userId} myGender={profile?.gender} onJoin={() => handleJoinSquad(item)} onPress={() => navigate(paths.squad(item.id))} />}
           onSeeAll={() => navigate(paths.exploreClubs)}
         />
 
@@ -379,7 +411,17 @@ export default function HomePage() {
             emptyIcon="tennisball-outline"
             emptyLabel="No games near you yet"
             keyOf={(g: GameListItem) => g.id}
-            render={({ item, km }) => <HomeGameRowCard game={item} distanceKm={km} onPress={() => navigate(item.number_of_teams != null ? paths.tournamentMatches(item.id) : paths.game(item.id))} />}
+            render={({ item, km }) => (
+              <HomeGameRowCard
+                game={item}
+                distanceKm={km}
+                currentUserId={userId}
+                onPress={() => navigate(item.number_of_teams != null ? paths.tournamentMatches(item.id) : paths.game(item.id))}
+                // A team-based game opens straight on its Join tab to pick a
+                // team; an older flat-list game joins from its detail page.
+                onJoin={() => navigate(item.number_of_teams != null ? `${paths.tournamentMatches(item.id)}?tab=join` : paths.game(item.id))}
+              />
+            )}
             onSeeAll={() => navigate(paths.games())}
           />
           <NearbySection
@@ -405,7 +447,7 @@ export default function HomePage() {
           emptyIcon="calendar-outline"
           emptyLabel="No events near you yet"
           keyOf={(e: EventListItem) => e.id}
-          render={({ item }) => <HomeEventCard event={item} currentUserId={userId} myGender={profile?.gender} onPress={() => navigate(paths.event(item.id))} />}
+          render={({ item }) => <HomeEventCard event={item} currentUserId={userId} myGender={profile?.gender} onJoin={() => handleJoinEvent(item)} onPress={() => navigate(paths.event(item.id))} />}
           onSeeAll={() => navigate(paths.events())}
         />
 

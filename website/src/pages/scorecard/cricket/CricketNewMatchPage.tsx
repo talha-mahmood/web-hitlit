@@ -15,7 +15,8 @@ import FieldInput from "@/components/ui/FieldInput";
 import { PillRow } from "@/components/forms/FormControls";
 import SportNewMatchHeader from "@/components/scorecard/SportNewMatchHeader";
 import AddPlayersFromGroupModal from "@/components/scorecard/AddPlayersFromGroupModal";
-import { CardSection, StartMatchButton } from "@/components/scorecard/NewMatchParts";
+import AddPlayersFromFriendsModal from "@/components/scorecard/AddPlayersFromFriendsModal";
+import { AddFriendsButton, CardSection, StartMatchButton } from "@/components/scorecard/NewMatchParts";
 import { useAppNavigate, useGoBack } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
 
@@ -24,6 +25,7 @@ const OVERS_PRESETS = ["2", "5", "10", "20", "50"];
 function TeamCard({ letter, players, name, onNameChange, onPlayersChange, otherTeamName, otherTeamPlayers }: { letter: "A" | "B"; players: NamedEntry[]; name: string; onNameChange: (v: string) => void; onPlayersChange: (p: NamedEntry[]) => void; otherTeamName: string; otherTeamPlayers: NamedEntry[] }) {
   const [draft, setDraft] = useState("");
   const [groupOpen, setGroupOpen] = useState(false);
+  const [friendsOpen, setFriendsOpen] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   const addPlayer = () => {
     const trimmed = draft.trim();
@@ -94,6 +96,7 @@ function TeamCard({ letter, players, name, onNameChange, onPlayersChange, otherT
           <Ionicon name="people-outline" size={16} color={colors.primaryDark} />
           Add From a Team
         </button>
+        <AddFriendsButton onPress={() => setFriendsOpen(true)} />
         {players.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-2">
             {players.map((p, i) => (
@@ -110,6 +113,12 @@ function TeamCard({ letter, players, name, onNameChange, onPlayersChange, otherT
       <AddPlayersFromGroupModal
         open={groupOpen}
         onClose={() => setGroupOpen(false)}
+        excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
+        onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
+      />
+      <AddPlayersFromFriendsModal
+        open={friendsOpen}
+        onClose={() => setFriendsOpen(false)}
         excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
         onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
       />

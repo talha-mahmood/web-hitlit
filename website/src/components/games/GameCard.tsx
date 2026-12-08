@@ -2,7 +2,8 @@ import type { MouseEvent } from "react";
 import { colors } from "@app/constants/theme";
 import type { GameListItem } from "@app/lib/api/games";
 import { timeBadgeColor } from "@app/lib/badgeColors";
-import { AvatarStack } from "../ui/Avatar";
+import { teamFills } from "@app/lib/gameCardSummary";
+import { CardCountText } from "../home/HomeCards";
 import { Ionicon } from "../icons/Icon";
 import { BrandGameTile, BrandPill } from "../home/BrandVisuals";
 
@@ -101,11 +102,12 @@ export default function GameCard({
         </p>
         <div className="mt-2 flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            <AvatarStack people={joined.map((p) => ({ avatar: p.profiles?.avatar ?? null, name: p.profiles?.full_name ?? p.manual_name ?? null }))} size={24} />
-            <span className="truncate text-[11px] font-semibold text-muted">
-              <span className="font-display text-[17px] font-extrabold text-ink">{isTeamBased ? `${approvedTeams.length}/${requiredTeams}` : `${joined.length}/${game.max_players}`}</span>{" "}
-              {isTeamBased ? "teams" : "joined"}
-            </span>
+            <CardCountText
+              game={game}
+              joinedCount={joined.length}
+              tournamentCounts={isTournament ? { joined: approvedTeams.length, total: requiredTeams } : null}
+              fills={isTeamBased && !isTournament ? teamFills(game) : []}
+            />
           </div>
           <div className="shrink-0">
             {isMyGame ? (

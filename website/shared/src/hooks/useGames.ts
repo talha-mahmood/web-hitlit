@@ -143,7 +143,7 @@ export function useJoinGame() {
     }: {
       gameId: string;
       userId: string;
-      skillLevel: Database["public"]["Enums"]["skill_level_type"];
+      skillLevel: Database["public"]["Enums"]["skill_level_type"] | null;
       location: string;
     }) => joinGame(gameId, userId, skillLevel, location),
     onSuccess: (_, vars) => {

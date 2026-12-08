@@ -14,13 +14,15 @@ import {
   useUpdateSquad,
 } from "@app/hooks/useSquads";
 import { useSquadChatUnreadCount } from "@app/hooks/useSquadMessages";
+import { useSquadFollowState, useToggleSquadFollow } from "@app/hooks/useSquadFollows";
 import { usePendingSquadInvites, useRespondToSquadInvite } from "@app/hooks/useSquadTeamFill";
 import { useMyPendingSquadInvite, useCreateSquadInvite, useAcceptSquadInvite, useDeclineSquadInvite } from "@app/hooks/useInvites";
 import { useDismissedInvites } from "@app/lib/useDismissedInvites";
 import { useAuthStore } from "@app/store/authStore";
 import { useProfileStore } from "@app/store/profileStore";
 import { hasSquadEnded } from "@app/lib/api/squads";
-import { addMinutesWithOverflow, addDays, diffHours } from "@app/lib/gameFormHelpers";
+import { fetchTeamInviteAddTeamParams } from "@app/lib/api/squadTeamFill";
+import { addMinutesWithOverflow, addDays, diffMinutes, dailyHoursForWindow } from "@app/lib/gameFormHelpers";
 import { reverseGeocodeViaNominatim } from "@app/lib/locationPicker";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import { classifySportKind } from "@app/lib/genericSportStats";
@@ -34,6 +36,9 @@ import { SkeletonDetailHeader } from "@/components/ui/Skeleton";
 import { ChatIcon } from "@/components/ui/Decor";
 import { BrandButton } from "@/components/ui/Button";
 import { BrandCourtArt, BrandPill } from "@/components/home/BrandVisuals";
+import { CoverImageBackdrop } from "@/components/create/CreateImagePickerCard";
+import EditDescriptionModal from "@/components/create/EditDescriptionModal";
+import PaymentSection from "@/components/create/PaymentSection";
 import { StickyActionBar } from "@/components/booking/BookingParts";
 import { JoinRequestModal } from "@/components/games/JoinSheets";
 import { InviteUsersModal } from "@/components/games/GameModals";
@@ -83,7 +88,7 @@ export default function SquadDetailPage() {
   const userId = useAuthStore((s) => s.session?.user.id);
   const myGender = useProfileStore((s) => s.profile?.gender);
   const [codeCopied, setCodeCopied] = useState(false);
-  const [modal, setModal] = useState<null | "join" | "invite" | "addById" | "location" | "level" | "gender" | "time">(null);
+  const [modal, setModal] = useState<null | "join" | "invite" | "addById" | "location" | "level" | "gender" | "time" | "description">(null);
   const [teamTab, setTeamTab] = useState<SquadTeamTab>(initialTab === "manage" ? "manage" : "detail");
   const [confirmingLocation, setConfirmingLocation] = useState(false);
 
@@ -105,6 +110,26 @@ export default function SquadDetailPage() {
   const declineInvite = useDeclineSquadInvite(squadId);
   const { data: gameInvites } = usePendingSquadInvites(squadId);
   const respondToGameInvite = useRespondToSquadInvite(squadId);
+  const { data: followState } = useSquadFollowState(userId, squadId);
+  const toggleFollow = useToggleSquadFollow(squadId, userId);
+  const [openingInvite, setOpeningInvite] = useState(false);
+
+  // "Invite Team" (one team slot of a game/tournament): accepting opens the
+  // same Add Team steps as the slot's own Add Team button, with this team
+  // already picked; the invite is marked accepted once the team is added.
+  const acceptTeamSlotInvite = async (inviteId: string) => {
+    if (openingInvite) return;
+    setOpeningInvite(true);
+    try {
+      const { gameType: _gameType, ...addTeamParams } = await fetchTeamInviteAddTeamParams(inviteId);
+      void _gameType;
+      navigate(paths.addTeam(addTeamParams.gameId), { state: { addTeam: addTeamParams } });
+    } catch (e) {
+      Alert.alert("Invite", getFriendlyErrorMessage(e, "Could not open this invite."));
+    } finally {
+      setOpeningInvite(false);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -126,6 +151,7 @@ export default function SquadDetailPage() {
 
   const screenLabel = squad.group_type === "team" ? "Team" : squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Squad";
   const nounLower = screenLabel.toLowerCase();
+  const isFollowable = squad.group_type === "team" || squad.group_type === "club";
   const activeMembers = squad.squad_members.filter((m) => m.status === "ACTIVE");
   const emptySlots = squad.max_players ? Math.max(0, squad.max_players - activeMembers.length) : 0;
   const isFull = !!squad.max_players && activeMembers.length >= squad.max_players;
@@ -194,8 +220,8 @@ export default function SquadDetailPage() {
   };
   const saveTime = (startTime: string, endTime: string) => {
     const baseDate = squad.start_date ?? todayIso();
-    const dailyHours = diffHours(startTime, endTime);
-    const dayEnd = addMinutesWithOverflow(startTime, dailyHours * 60);
+    const dailyHours = dailyHoursForWindow(startTime, endTime);
+    const dayEnd = addMinutesWithOverflow(startTime, diffMinutes(startTime, endTime));
     const isMultiDay = !!squad.end_date && squad.end_date !== baseDate;
     const endDateValue = isMultiDay ? squad.end_date : dayEnd.daysOverflow > 0 ? addDays(baseDate, dayEnd.daysOverflow) : null;
     updateSquad.mutate({ ...buildUpdateBase(), startDate: baseDate, startTime: `${startTime}:00`, endTime: `${endTime}:00`, endDate: endDateValue, dailyHours }, { onError: err("Could not save the time.") });
@@ -250,13 +276,13 @@ export default function SquadDetailPage() {
 
   const heroChips = [
     hasEnded ? { label: "Ended", bg: "#5E5E73" } : isClosedToJoins ? { label: "Full", bg: "#B45309" } : { label: "Open", bg: "#15803D" },
-    { label: [screenLabel, squad.sports?.name, squad.training_camp_type].filter(Boolean).join(" · "), bg: "rgba(11,11,20,0.7)", outline: true },
+    { label: [screenLabel, squad.sports?.name ?? squad.custom_sport_name, squad.training_camp_type].filter(Boolean).join(" · "), bg: "rgba(11,11,20,0.7)", outline: true },
   ];
 
   return (
     <div className="mx-auto max-w-5xl lg:px-8 lg:pt-6">
       <header className="relative overflow-hidden rounded-b-[26px] bg-obsidian lg:rounded-hero">
-        <BrandCourtArt sport={squad.sports?.name} />
+        {squad.cover_url ? <CoverImageBackdrop uri={squad.cover_url} /> : <BrandCourtArt sport={squad.sports?.name} />}
         <div aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,11,20,0.3) 0%, rgba(11,11,20,0.45) 40%, rgba(11,11,20,0.94) 100%)" }} />
         <div className="relative px-4 pt-[calc(env(safe-area-inset-top)+10px)] lg:px-8 lg:pt-6">
           <div className="flex items-center gap-2">
@@ -264,6 +290,23 @@ export default function SquadDetailPage() {
               <Ionicon name="chevron-back" size={20} color="#F4F3F0" />
             </button>
             <span className="flex-1" />
+            {isFollowable && !isOwner && !!userId && (
+              <button
+                type="button"
+                onClick={() => toggleFollow.mutate(!followState?.isFollowing, { onError: (e) => Alert.alert("Error", getFriendlyErrorMessage(e, "Could not update follow.")) })}
+                disabled={toggleFollow.isPending}
+                aria-label={followState?.isFollowing ? `Unfollow ${nounLower}` : `Follow ${nounLower}`}
+                className={`flex h-[38px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold text-white transition ${followState?.isFollowing ? "border border-white/[0.12] bg-[rgba(11,11,20,0.55)] backdrop-blur-sm hover:bg-[rgba(11,11,20,0.75)]" : "font-sans-only bg-brand hover:brightness-105"}`}
+              >
+                {toggleFollow.isPending ? (
+                  <Spinner size={16} color="#FFFFFF" />
+                ) : followState?.isFollowing ? (
+                  <><Ionicon name="checkmark" size={15} color="#FFFFFF" />Following</>
+                ) : (
+                  <><Ionicon name="add" size={15} color="#FFFFFF" />Follow</>
+                )}
+              </button>
+            )}
             {(isOwner || hasJoined) && (
               <button
                 type="button"
@@ -330,6 +373,12 @@ export default function SquadDetailPage() {
                       <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted">Spots Left</p>
                     </div>
                   )}
+                  {isFollowable && (
+                    <div className="flex-1 rounded-[18px] border border-border bg-surface p-3 shadow-card">
+                      <p className="font-display text-[28px] font-black leading-none text-ink">{followState?.followerCount ?? 0}</p>
+                      <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted">{(followState?.followerCount ?? 0) === 1 ? "Follower" : "Followers"}</p>
+                    </div>
+                  )}
                 </div>
 
                 {(isOwner || hasJoined) && !hasEnded && <BrandButton label="Invite" kind="out" icon="person-add-outline" onClick={() => setModal("invite")} className="mt-3" />}
@@ -367,11 +416,26 @@ export default function SquadDetailPage() {
                 </div>
                 {!!dateRange && <p className="mt-2 text-[11.5px] text-muted">{dateRange}</p>}
 
-                {!!squad.description && (
-                  <div className="mt-6 rounded-[18px] border border-border bg-surface p-3.5 shadow-card">
-                    <p className="text-[17px] font-black text-ink">About this {nounLower}</p>
-                    <p className="mt-1.5 whitespace-pre-line text-[13px] leading-[19px] text-ink">{squad.description}</p>
-                  </div>
+                {/* Payment details + receipts (only when the host added payment details). */}
+                {squad.group_type !== "team" && <PaymentSection entityType="squad" entityId={squad.id} viewerKey={`${hasJoined}-${hasRequested}`} className="mt-6" />}
+
+                {(!!squad.description || canManage) && (
+                  <button
+                    type="button"
+                    disabled={!canManage}
+                    onClick={() => setModal("description")}
+                    className="mt-6 block w-full rounded-[18px] border border-border bg-surface p-3.5 text-left shadow-card transition enabled:hover:border-primary/50"
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className="flex-1 text-[17px] font-black text-ink">About this {nounLower}</span>
+                      {canManage && !!squad.description ? <Ionicon name="create-outline" size={17} color={colors.primaryDark} /> : null}
+                    </span>
+                    {squad.description ? (
+                      <span className="mt-1.5 block whitespace-pre-line text-[13px] leading-[19px] text-ink">{squad.description}</span>
+                    ) : (
+                      <span className="mt-1.5 block text-[13px] font-bold text-primary-dark">Add Description</span>
+                    )}
+                  </button>
                 )}
               </div>
 
@@ -481,10 +545,13 @@ export default function SquadDetailPage() {
                 <div key={invite.id} className="mb-2 flex items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2.5">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-ink">{invite.games?.title ?? "Game"}</p>
-                    <p className="mt-0.5 text-xs text-muted">{invite.games?.game_type === "TOURNAMENT" ? "Tournament" : "Game"}</p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {invite.games?.game_type === "TOURNAMENT" ? "Tournament" : "Game"}
+                      {invite.team_id && invite.games?.players_per_team ? ` · ${invite.games.players_per_team} players needed` : ""}
+                    </p>
                   </div>
-                  <BrandButton small kind="mute" label="Decline" disabled={respondToGameInvite.isPending} onClick={() => respondToGameInvite.mutate({ inviteId: invite.id, accept: false }, { onError: err("Could not respond to invite.") })} className="!w-auto" />
-                  <BrandButton small label="Accept" disabled={respondToGameInvite.isPending} onClick={() => respondToGameInvite.mutate({ inviteId: invite.id, accept: true }, { onError: err("Could not respond to invite.") })} className="!w-auto" />
+                  <BrandButton small kind="mute" label="Decline" disabled={respondToGameInvite.isPending || openingInvite} onClick={() => respondToGameInvite.mutate({ inviteId: invite.id, accept: false }, { onError: err("Could not respond to invite.") })} className="!w-auto" />
+                  <BrandButton small label="Accept" disabled={respondToGameInvite.isPending || openingInvite} onClick={() => (invite.team_id ? void acceptTeamSlotInvite(invite.id) : respondToGameInvite.mutate({ inviteId: invite.id, accept: true }, { onError: err("Could not respond to invite.") }))} className="!w-auto" />
                 </div>
               ))}
             </section>
@@ -572,6 +639,7 @@ export default function SquadDetailPage() {
         disabledReason={isFull ? `This ${nounLower} is full.` : undefined}
       />
       <InviteUsersModal
+        sentInvite={{ kind: "squad", targetId: squad.id }}
         open={modal === "invite"}
         onClose={() => setModal(null)}
         title={`Invite Players · ${squad.name}`}
@@ -609,6 +677,16 @@ export default function SquadDetailPage() {
             ]}
             value={squad.gender}
             onChange={saveGender}
+          />
+          <EditDescriptionModal
+            open={modal === "description"}
+            onClose={() => setModal(null)}
+            initialDescription={squad.description ?? ""}
+            description={`Tell players what this ${nounLower} is about.`}
+            submitting={updateSquad.isPending}
+            onConfirm={(description) =>
+              updateSquad.mutate({ ...buildUpdateBase(), description }, { onSuccess: () => setModal(null), onError: err("Could not save the description.") })
+            }
           />
           {isTrainingCamp && (
             <SelectTimeRangeModal

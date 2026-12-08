@@ -175,16 +175,20 @@ const SECTIONS = [
   { key: "venues", label: "Venues", icon: "business-outline" },
   { key: "games", label: "Games", icon: "trophy-outline" },
   { key: "groups", label: "Groups", icon: "people-outline" },
+  { key: "teams", label: "Teams", icon: "shield-outline" },
+  { key: "clubs", label: "Clubs", icon: "people-circle-outline" },
+  { key: "trainingCamps", label: "Training Camps", icon: "flame-outline" },
   { key: "events", label: "Events", icon: "calendar-outline" },
   { key: "moderation", label: "Reports", icon: "flag-outline" },
   { key: "users", label: "Users", icon: "person-outline" },
   { key: "import", label: "Import Profile", icon: "cloud-upload-outline" },
+  { key: "importTeam", label: "Import Team", icon: "people-circle-outline" },
 ] as const;
 export type SuperSection = (typeof SECTIONS)[number]["key"];
 
 function useSectionPath() {
   const p = useAdminPaths();
-  return (key: SuperSection) => ({ venues: p.home, games: p.games, groups: p.groups, events: p.events, moderation: p.reports, users: p.users, import: p.importProfile })[key];
+  return (key: SuperSection) => ({ venues: p.home, games: p.games, groups: p.groups, teams: p.teams, clubs: p.clubs, trainingCamps: p.trainingCamps, events: p.events, moderation: p.reports, users: p.users, import: p.importProfile, importTeam: p.importTeam })[key];
 }
 
 function SectionList({ active }: { active: SuperSection | null }) {
@@ -235,7 +239,7 @@ export function SuperAdminSignOutPill() {
 
 // Brandbook superadmin header: Blaze "SUPERADMIN" caption + condensed title,
 // bell, Sign Out, the section pills, then `children` (actions / search).
-export function SuperAdminHeader({ active, title, children }: { active: SuperSection; title: string; children?: ReactNode }) {
+export function SuperAdminHeader({ active, title, actions, children }: { active: SuperSection; title: string; actions?: ReactNode; children?: ReactNode }) {
   const p = useAdminPaths();
   const navigate = useAppNavigate();
   const userId = useAuthStore((s) => s.session?.user.id);
@@ -248,6 +252,7 @@ export function SuperAdminHeader({ active, title, children }: { active: SuperSec
             <p className="text-[10.5px] font-bold tracking-[0.15em] text-blaze">SUPERADMIN</p>
             <h1 className="truncate font-display text-[24px] font-black uppercase italic leading-[1.05] text-white sm:text-[30px]">{title}</h1>
           </div>
+          {actions}
           <GlassIconButton icon="notifications-outline" label="Notifications" badge={unreadCount || null} onPress={() => navigate(p.notifications)} />
           <SuperAdminSignOutPill />
         </div>
@@ -267,6 +272,14 @@ export function SuperAdminLayout() {
     ? "games"
     : pathname.startsWith(p.groups)
       ? "groups"
+      : pathname.startsWith(p.teams)
+      ? "teams"
+      : pathname.startsWith(p.clubs)
+      ? "clubs"
+      : pathname.startsWith(p.trainingCamps)
+      ? "trainingCamps"
+      : pathname.startsWith(p.importTeam)
+      ? "importTeam"
       : pathname.startsWith(p.events)
         ? "events"
         : pathname.startsWith(p.reports)

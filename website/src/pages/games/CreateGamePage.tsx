@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { colors } from "@app/constants/theme";
 import { useSports } from "@app/hooks/useSports";
 import { useVenues } from "@app/hooks/useVenues";
 import { useCreateGame } from "@app/hooks/useGames";
 import { isCricketFamily } from "@app/lib/api/sports";
-import { createTournamentTeamPlaceholders } from "@app/lib/api/tournamentTeams";
+import { addHostToFirstTeam, createTournamentTeamPlaceholders } from "@app/lib/api/tournamentTeams";
 import { createPools } from "@app/lib/api/tournamentPools";
 import { generateMatches, generatePoolMatches } from "@app/lib/api/tournamentMatches";
 import { useAuthStore } from "@app/store/authStore";
@@ -13,7 +14,6 @@ import { useProfileStore } from "@app/store/profileStore";
 import type { Database } from "@app/types/database.types";
 import { reverseGeocodeViaNominatim } from "@app/lib/locationPicker";
 import { saveGeneratedVisualAsset } from "@app/services/assets/assetGenerator";
-import GeneratedEntityVisual from "@/components/GeneratedEntityVisual";
 import { getSportImage } from "@app/lib/sportImages";
 import {
   TIME_SLOTS,
@@ -21,14 +21,15 @@ import {
   DURATIONS,
   NUMBER_OF_TEAMS_OPTIONS,
   PLAYERS_PER_TEAM_OPTIONS,
+  MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL,
   NUMBER_OF_GROUPS_OPTIONS,
   addMinutesWithOverflow,
   addDays,
   isTimeSlotPast,
 } from "@app/lib/gameFormHelpers";
 import { computeKnockoutFixtures, distributeTeamsIntoGroups, leagueRoundsAndMatchesPerTeam } from "@app/lib/tournamentFixtures";
-import { isValidName, NAME_REQUIREMENT_HINT } from "@app/lib/nameValidation";
-import { pickImages, uploadImage } from "@app/lib/upload";
+import { isValidName, NAME_REQUIREMENT_HINT, TITLE_MAX_LENGTH } from "@app/lib/nameValidation";
+import { EMPTY_PAYMENT_DETAILS, savePaymentDetailsAfterCreate, type PaymentDetailsInput } from "@app/lib/api/paymentReceipts";
 import { supabase } from "@app/lib/supabase";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import { Alert } from "@/lib/alert";
@@ -40,6 +41,9 @@ import { PillRow, SectionLabel } from "@/components/forms/FormControls";
 import VenueSearchField from "@/components/forms/VenueSearchField";
 import LocationMapPicker from "@/components/maps/LocationMapPicker";
 import { HomeSportTile } from "@/components/home/HomeCards";
+import { BrandGameTile } from "@/components/home/BrandVisuals";
+import CreateImagePickerCard, { uploadCreatedImage, type CreateImageAsset } from "@/components/create/CreateImagePickerCard";
+import PaymentDetailsField, { EntryFeeField } from "@/components/create/PaymentDetailsField";
 import { useAppNavigate, useGoBack } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
 
@@ -145,11 +149,14 @@ export default function CreateGamePage() {
   const userId = useAuthStore((s) => s.session?.user.id);
   const myGender = useProfileStore((s) => s.profile?.gender);
   const createGame = useCreateGame();
+  const queryClient = useQueryClient();
   const { data: sports } = useSports();
   const forcedTournament = params.get("type") === "TOURNAMENT";
 
   const [title, setTitle] = useState("");
-  const [icon, setIcon] = useState<{ uri: string; mimeType?: string; fileName?: string; file?: File } | null>(null);
+  // Optional cover photo (the banner on the detail page). The icon is
+  // always the generated badge.
+  const [coverAsset, setCoverAsset] = useState<CreateImageAsset | null>(null);
   // No Game Type field any more: fixed by the route the host came through
   // (Host Game vs Host Tournament).
   const gameType: GameType = forcedTournament ? "TOURNAMENT" : "REGULAR";
@@ -179,7 +186,7 @@ export default function CreateGamePage() {
   const [skillLevel, setSkillLevel] = useState<SkillLevel | null>(null);
   const [gender, setGender] = useState<Gender>("mixed");
   const [description, setDescription] = useState("");
-  const [entryFee, setEntryFee] = useState("0");
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsInput>(EMPTY_PAYMENT_DETAILS);
 
   // Step tracker follows the scroll position (tournaments only).
   const sectionRefs = useRef<Record<StepKey, HTMLDivElement | null>>({ details: null, format: null, teams: null, review: null });
@@ -282,7 +289,12 @@ export default function CreateGamePage() {
         : [{ label: "Everyone", value: "mixed" }];
   const isCricket = isCricketFamily(sportName);
   const isFootball = (sportName ?? "").toLowerCase().includes("football");
-  const playersPerTeamOptions = isCricket ? PLAYERS_PER_TEAM_OPTIONS.filter((n) => n !== 1) : !isFootball && sportName ? PLAYERS_PER_TEAM_OPTIONS.slice(0, 2) : PLAYERS_PER_TEAM_OPTIONS;
+  // A cricket or football side is at most 11 players.
+  const playersPerTeamOptions = isCricket
+    ? PLAYERS_PER_TEAM_OPTIONS.filter((n) => n !== 1 && n <= MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL)
+    : !isFootball && sportName
+      ? PLAYERS_PER_TEAM_OPTIONS.slice(0, 2)
+      : PLAYERS_PER_TEAM_OPTIONS.filter((n) => n <= MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL);
   const noun = isTournament ? "tournament" : "game";
 
   const handleCreate = async () => {
@@ -340,7 +352,9 @@ export default function CreateGamePage() {
         visibility: "public",
         gender,
         description: description.trim(),
-        entryFee: parseInt(entryFee, 10) || 0,
+        // The old per-person/team fee field is gone (as in the app's create
+        // pop-ups); the fee is the optional Individual Entry Fee below.
+        entryFee: 0,
         gameType,
         numberOfTeams: isTournament ? teams : 2,
         playersPerTeam: perTeam,
@@ -348,6 +362,7 @@ export default function CreateGamePage() {
         dailyHours: isTournament ? hoursPerDay : null,
         poolQualifiersPerGroup: isTournament && tournamentFormat === "POOL" ? qualifiersPerGroup : null,
       });
+      await savePaymentDetailsAfterCreate("game", game.id, paymentDetails, noun);
       // Open the detail page as soon as the core row exists: teams, matches
       // and the icon finish in the background while it fills in live.
       navigate(paths.tournamentMatches(game.id), { replace: true });
@@ -373,13 +388,25 @@ export default function CreateGamePage() {
           await generateMatches(game.id, tournamentFormat!, created.map((t) => ({ id: t.id, name: t.name })));
         }
       } else {
-        await createTournamentTeamPlaceholders(game.id, ["Team A", "Team B"]);
+        const gameTeams = await createTournamentTeamPlaceholders(game.id, ["Team A", "Team B"]);
+        // The host starts out on Team A.
+        await addHostToFirstTeam(gameTeams, userId);
       }
-      if (icon) {
-        const { publicUrl } = await uploadImage(icon, { bucket: "game-icons", pathPrefix: game.id });
-        await supabase.from("games").update({ icon_url: publicUrl }).eq("id", game.id);
-      } else {
+      // The cover uploads once the game exists (game-icons RLS checks the
+      // creator via this row). A failed upload doesn't undo the create.
+      if (coverAsset) {
         try {
+          const coverUrl = await uploadCreatedImage(coverAsset, "game-icons", game.id);
+          const { error: coverError } = await supabase.from("games").update({ cover_url: coverUrl }).eq("id", game.id);
+          if (coverError) throw new Error(coverError.message);
+          queryClient.invalidateQueries({ queryKey: ["games"] });
+          queryClient.invalidateQueries({ queryKey: ["game", game.id] });
+        } catch (coverErr) {
+          Alert.alert("Image not uploaded", getFriendlyErrorMessage(coverErr, `Your ${noun} was created, but the cover image couldn't be uploaded.`));
+        }
+      }
+      // The icon is always the generated badge, saved so lists can show it.
+      try {
           const publicUrl = await saveGeneratedVisualAsset(
             { id: game.id, name: game.title, sport: sportName, kind: isTournament ? "tournament" : "game" },
             { bucket: "game-icons", folder: game.id }
@@ -389,12 +416,11 @@ export default function CreateGamePage() {
         } catch {
           // The same deterministic local badge still renders without it.
         }
-      }
     } catch (err) {
       Alert.alert(
         "Error",
         navigatedAway
-          ? getFriendlyErrorMessage(err, `The ${noun} was created, but finishing setup (teams/matches${icon ? "/icon" : ""}) failed. You can keep going from its detail page.`)
+          ? getFriendlyErrorMessage(err, `The ${noun} was created, but finishing setup (teams/matches) failed. You can keep going from its detail page.`)
           : getFriendlyErrorMessage(err, `Could not create ${noun}. Please try again.`)
       );
     }
@@ -451,52 +477,21 @@ export default function CreateGamePage() {
 
       <form className="px-3.5 pb-16 lg:px-0" onSubmit={(e) => (e.preventDefault(), handleCreate())}>
         <div ref={mark("details")} />
-        <button
-          type="button"
-          onClick={async () => {
-            const assets = await pickImages({});
-            if (assets[0]) setIcon(assets[0]);
-          }}
-          className="press relative mb-1 mt-3 flex min-h-28 w-full items-center overflow-hidden rounded-card bg-brand text-left shadow-card"
-        >
-          <Ionicon name="ribbon" size={90} color="white" style={{ position: "absolute", right: -6, top: 4, opacity: 0.15, transform: "rotate(18deg)" }} />
-          <Ionicon name="trophy" size={54} color="#F5B400" style={{ position: "absolute", right: 34, top: 18, transform: "rotate(-6deg)" }} />
-          <Ionicon name="sparkles" size={14} color="white" style={{ position: "absolute", right: 108, top: 14, opacity: 0.6 }} />
-          <Ionicon name="sparkles" size={10} color="white" style={{ position: "absolute", right: 90, top: 50, opacity: 0.5 }} />
-          <span className="flex flex-1 items-center gap-3 px-4 py-4">
-            <span className="relative flex h-[52px] w-[52px] items-center justify-center rounded-full border-[1.5px] border-dashed border-white/60">
-              {icon ? (
-                <img src={icon.uri} alt="" className="h-11 w-11 rounded-full object-cover" />
-              ) : (
-                <GeneratedEntityVisual
-                  id={title.trim() || `${noun}-${sportName ?? "sport"}`}
-                  name={title.trim() || (isTournament ? "Your Tournament" : "Your Game")}
-                  sport={sportName}
-                  kind={isTournament ? "tournament" : "game"}
-                  size={44}
-                  style={{ borderRadius: 22 }}
-                />
-              )}
-              <span className="absolute bottom-0 right-0 flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 border-[#07301D] bg-brand">
-                <Ionicon name="add" size={11} color="white" />
-              </span>
-            </span>
-            <span className="max-w-[62%]">
-              <span className="flex flex-wrap items-center gap-1">
-                <span className="text-base font-bold text-white">{icon ? "Change icon" : "Upload custom icon"}</span>
-                <span className="text-xs text-white/65">(optional)</span>
-              </span>
-              <span className="mt-1 block text-xs text-white/65">A generated {isTournament ? "tournament emblem" : "game badge"} is included. You can upload your own.</span>
-            </span>
-          </span>
-        </button>
+        <div className="mt-3">
+          <CreateImagePickerCard
+            asset={coverAsset}
+            onChange={setCoverAsset}
+            title={title.trim() || (isTournament ? "Your Tournament" : "Your Game")}
+            preview={<BrandGameTile id={title.trim() || (isTournament ? "new-tournament" : "new-game")} sport={sportName} size={64} />}
+          />
+        </div>
 
         <SectionLabel title={isTournament ? "Tournament Title" : "Game Title"} required icon="pencil-outline" compact />
         <FieldInput
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="e.g. Saturday morning football"
-          maxLength={80}
+          maxLength={TITLE_MAX_LENGTH}
           right={
             title ? (
               <button type="button" aria-label="Clear title" onClick={() => setTitle("")}>
@@ -703,26 +698,6 @@ export default function CreateGamePage() {
         <SectionLabel title="Open To" icon="people-outline" compact />
         <PillRow<Gender> options={genderOptions} value={gender} onChange={setGender} />
 
-        <p className="mb-2 mt-3 flex items-center text-sm font-semibold text-ink">
-          <MCIcon name="cash-multiple" size={16} color={colors.primary} style={{ marginRight: 6 }} />
-          {isTournament ? "Entry Fee per Team (Rs)" : "Entry Fee per Person (Rs)"}
-        </p>
-        <FieldInput
-          value={entryFee}
-          onChange={(e) => setEntryFee(e.target.value.replace(/[^0-9]/g, ""))}
-          inputMode="numeric"
-          placeholder="0"
-          left={<span className="mr-2 text-muted">Rs</span>}
-          right={
-            entryFee !== "0" && entryFee ? (
-              <button type="button" aria-label="Reset fee" onClick={() => setEntryFee("0")}>
-                <Ionicon name="close" size={18} color={colors.muted} />
-              </button>
-            ) : undefined
-          }
-        />
-        <p className="mt-1 text-xs text-muted">{isTournament ? "Enter 0 for a free tournament" : "Enter 0 for a free game"}</p>
-
         <SectionLabel title="Description" icon="document-text-outline" compact />
         <div className="relative">
           <textarea
@@ -736,6 +711,10 @@ export default function CreateGamePage() {
           <span className="absolute bottom-2 right-3 text-xs text-muted">{description.length}/500</span>
         </div>
         <p className="mt-1 text-xs text-muted">Add any additional details (meeting point, rules, prizes, etc.).</p>
+
+        {/* Payment Details (optional) */}
+        <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} />
+        <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
 
         {isTournament && (
           <div className="mt-6 rounded-card bg-primary-light p-4">

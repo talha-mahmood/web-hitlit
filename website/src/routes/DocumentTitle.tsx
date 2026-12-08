@@ -53,6 +53,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/profile\/settings$/, "Account Settings"],
   [/^\/profile\/blocked$/, "Blocked Users"],
   [/^\/profile\/friends$/, "Friends"],
+  [/^\/players\/[^/]+\/following$/, "Following"],
   [/^\/profile\/help$/, "Help & User Guide"],
   [/^\/profile$/, "Profile"],
   // Venue admin (owner: /admin/…, superadmin: /superadmin/…).
@@ -73,11 +74,15 @@ const TITLES: [RegExp, string][] = [
   [/^\/(super)?admin\/notifications$/, "Notifications"],
   [/^\/admin$/, "My Venues"],
   [/^\/superadmin\/games$/, "All Games"],
-  [/^\/superadmin\/groups$/, "All Squads"],
+  [/^\/superadmin\/groups$/, "All Groups"],
+  [/^\/superadmin\/teams$/, "All Teams"],
+  [/^\/superadmin\/clubs$/, "All Clubs"],
+  [/^\/superadmin\/training-camps$/, "All Training Camps"],
   [/^\/superadmin\/events$/, "All Events"],
   [/^\/superadmin\/reports$/, "Reports"],
   [/^\/superadmin\/users$/, "All Users"],
   [/^\/superadmin\/import$/, "Import Profile"],
+  [/^\/superadmin\/import-team$/, "Import Team"],
   [/^\/superadmin$/, "All Venues"],
 ];
 

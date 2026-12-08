@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { colors } from "@app/constants/theme";
-import { DAYS, TIME_SLOTS, isTimeSlotPast } from "@app/lib/gameFormHelpers";
+import { DAYS, TIME_SLOTS, isTimeSlotPast, formatTime12 } from "@app/lib/gameFormHelpers";
+import { LocationChoiceModal, SelectTimeRangeModal } from "./HubModals";
 import { Ionicon } from "../icons/Icon";
 import FieldInput from "../ui/FieldInput";
 import Modal from "../ui/Modal";
@@ -62,8 +63,10 @@ export function SelectScorerModal({
   );
 }
 
-// Port of SetMatchTimeModal: date + time chips (past slots hidden), plus an
-// optional free-text venue name shown on the match card.
+// Port of SetMatchTimeModal: date chips, then the same Time field as Create
+// Game (start/end on the Select Time picker; the match keeps its start time)
+// and the same Location picker as Create Tournament for the optional venue —
+// only the picked place's name is kept on the match card; nothing is booked.
 export function SetMatchTimeModal({
   open,
   onClose,
@@ -71,6 +74,7 @@ export function SetMatchTimeModal({
   initialVenueName,
   onConfirm,
   submitting,
+  sportId,
 }: {
   open: boolean;
   onClose: () => void;
@@ -78,10 +82,16 @@ export function SetMatchTimeModal({
   initialVenueName?: string | null;
   onConfirm: (iso: string, venueName: string | null) => void;
   submitting?: boolean;
+  // Narrows the "App's Venue" list to this sport, same as Create Tournament.
+  sportId?: string | null;
 }) {
   const [dateIso, setDateIso] = useState(DAYS[0].iso);
   const [timeValue, setTimeValue] = useState<string | null>(null);
+  // Shown with the start time in the Time field; the match keeps its start time only.
+  const [endTimeValue, setEndTimeValue] = useState<string | null>(null);
   const [venueName, setVenueName] = useState("");
+  const [timeOpen, setTimeOpen] = useState(false);
+  const [locationOpen, setLocationOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -89,15 +99,19 @@ export function SetMatchTimeModal({
       const d = new Date(initialIso);
       setDateIso(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
       setTimeValue(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`);
+      setEndTimeValue(`${String((d.getHours() + 1) % 24).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`);
     } else {
       setDateIso(DAYS[0].iso);
       setTimeValue(null);
+      setEndTimeValue(null);
     }
+    setTimeOpen(false);
     setVenueName(initialVenueName ?? "");
   }, [open, initialIso, initialVenueName]);
 
-  const times = TIME_SLOTS.filter((t) => !isTimeSlotPast(dateIso, t.value));
-  const canConfirm = !!timeValue && times.some((t) => t.value === timeValue);
+  const canConfirm = !!timeValue && !isTimeSlotPast(dateIso, timeValue);
+  const boxCls = "flex min-h-[46px] w-full items-center gap-[9px] rounded-[13px] border border-border bg-surface px-[13px] text-left transition hover:border-primary/50";
+  const labelCls = "mb-[7px] text-[10.5px] font-bold uppercase tracking-[0.13em] text-muted";
 
   return (
     <Modal
@@ -126,7 +140,10 @@ export function SetMatchTimeModal({
               type="button"
               onClick={() => {
                 setDateIso(d.iso);
-                if (timeValue && isTimeSlotPast(d.iso, timeValue)) setTimeValue(null);
+                if (timeValue && isTimeSlotPast(d.iso, timeValue)) {
+                  setTimeValue(null);
+                  setEndTimeValue(null);
+                }
               }}
               className={`flex shrink-0 flex-col items-center rounded-card border-[1.5px] px-3 py-2.5 ${selected ? "border-transparent bg-brand text-white" : "border-border text-ink"}`}
             >
@@ -136,21 +153,46 @@ export function SetMatchTimeModal({
           );
         })}
       </div>
-      <p className="mb-2 mt-4 text-xs font-bold text-ink">Time</p>
-      <div className="flex flex-wrap gap-2">
-        {times.map((t) => (
-          <button
-            key={t.value}
-            type="button"
-            onClick={() => setTimeValue(t.value)}
-            className={`rounded-card border-[1.5px] px-3.5 py-2.5 text-sm font-medium ${timeValue === t.value ? "border-transparent bg-brand text-white" : "border-border text-ink hover:border-primary/40"}`}
-          >
-            {t.label}
+      <p className={`${labelCls} mt-3.5`}>
+        Time <span className="text-primary-dark">*</span>
+      </p>
+      <button type="button" onClick={() => setTimeOpen(true)} className={boxCls}>
+        <Ionicon name="time-outline" size={17} color={colors.primaryDark} />
+        <span className={`truncate text-[13.5px] ${timeValue ? "text-ink" : "text-muted"}`}>
+          {timeValue ? (endTimeValue ? `${formatTime12(timeValue)} – ${formatTime12(endTimeValue)}` : formatTime12(timeValue)) : "Select Time"}
+        </span>
+      </button>
+      {timeValue && isTimeSlotPast(dateIso, timeValue) ? <p className="mt-1.5 text-xs text-danger">This time has already passed — pick a later time.</p> : null}
+      <p className={`${labelCls} mt-3.5`}>Venue (optional)</p>
+      <div className={boxCls}>
+        <button type="button" onClick={() => setLocationOpen(true)} className="flex min-w-0 flex-1 items-center gap-[9px] self-stretch text-left">
+          <Ionicon name="location-outline" size={17} color={colors.primaryDark} />
+          <span className={`truncate text-[13.5px] ${venueName.trim() ? "text-ink" : "text-muted"}`}>{venueName.trim() || "Tap to set location"}</span>
+        </button>
+        {venueName.trim() ? (
+          <button type="button" onClick={() => setVenueName("")} aria-label="Clear venue">
+            <Ionicon name="close-circle" size={18} color={colors.muted} />
           </button>
-        ))}
+        ) : null}
       </div>
-      <p className="mb-2 mt-4 text-xs font-bold text-ink">Venue (optional)</p>
-      <FieldInput value={venueName} onChange={(e) => setVenueName(e.target.value)} placeholder="e.g. Liberty Ground, Court 2" maxLength={80} aria-label="Venue (optional)" />
+      <div className="pb-2" />
+      <SelectTimeRangeModal
+        open={timeOpen}
+        onClose={() => setTimeOpen(false)}
+        initialStartTime={timeValue ?? "09:00"}
+        initialEndTime={endTimeValue ?? "10:00"}
+        onConfirm={(start, end) => {
+          setTimeValue(start);
+          setEndTimeValue(end);
+          setTimeOpen(false);
+        }}
+      />
+      <LocationChoiceModal
+        open={locationOpen}
+        onClose={() => setLocationOpen(false)}
+        sportId={sportId ?? null}
+        onConfirm={(result) => setVenueName((result.kind === "venue" ? result.label : result.name).slice(0, 80))}
+      />
     </Modal>
   );
 }

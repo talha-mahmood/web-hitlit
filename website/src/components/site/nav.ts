@@ -40,13 +40,6 @@ export const NAV: NavEntry[] = [
   { label: "Scorecard", to: paths.scorecard, icon: "stats-chart-outline", match: starts("/scorecard", "/matches") },
 ];
 
-export const CREATE_LINKS: NavLink[] = [
-  { label: "Create a Game", to: paths.createGame(), icon: "add-circle-outline", description: "Organise a game or tournament", match: () => false },
-  { label: "Host an Event", to: paths.hostEvent, icon: "calendar-number-outline", description: "Bring people together", match: () => false },
-  { label: "Create a Squad", to: paths.createSquad, icon: "people-circle-outline", description: "Start a team or group", match: () => false },
-  { label: "Score a Match", to: paths.scorecard, icon: "stats-chart-outline", description: "Live scoring for any sport", match: () => false },
-];
-
 export const ACCOUNT_LINKS: NavLink[] = [
   { label: "My Profile", to: paths.profile, icon: "person-circle-outline", match: (p) => p === "/profile" },
   ...(ONLINE_BOOKING_ENABLED ? [{ label: "My Bookings", to: paths.myBookings, icon: "receipt-outline", match: starts("/profile/bookings") }] : []),

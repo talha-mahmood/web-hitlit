@@ -17,7 +17,10 @@ export type AddTeamReturnTo = {
 // button) and present when arriving back from CreateSquadScreen's
 // returnTo — AddTeamScreen shows its own squad picker in the first case and
 // skips straight to the add-players flow in the second.
-export type AddTeamParams = AddTeamReturnTo & { squadId?: string };
+// inviteId: opened from accepting a team-slot invite ("Invite Team") — the
+// invited team is pre-picked, and the invite is marked accepted once the
+// team has been added.
+export type AddTeamParams = AddTeamReturnTo & { squadId?: string; inviteId?: string };
 
 export type CreateSquadRouteParams =
   | { presetType?: SquadGroupType; lockType?: boolean; presetSportId?: string; lockSport?: boolean; returnTo?: AddTeamReturnTo }

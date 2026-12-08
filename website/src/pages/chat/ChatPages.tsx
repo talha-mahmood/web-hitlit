@@ -20,6 +20,7 @@ import { useAppNavigate } from "@/routes/navigation";
 import { getSportIcon } from "@app/lib/sportIcons";
 import { MCIcon } from "@/components/icons/Icon";
 import ChatRoom, { type ChatMessage } from "@/components/chat/ChatRoom";
+import { useGameTagOptions } from "@/components/chat/ChatTagging";
 import { paths } from "@/routes/paths";
 
 type ChatState = { gameTitle?: string; isTournament?: boolean; sportName?: string; teamName?: string; squadName?: string; eventName?: string } | null;
@@ -43,15 +44,23 @@ export function GameChatPage() {
   const title = state?.gameTitle ?? game?.title;
   const memberLabel = isTournament ? "tournament members" : "game members";
   const sport = getSportIcon(sportName ?? "");
+  const navigate = useAppNavigate();
+  const userId = useAuthStore((s) => s.session?.user.id);
+  const tagOptions = useGameTagOptions(gameId, userId);
   return (
     <ChatRoom
       kind="game"
+      tagOptions={tagOptions}
+      onPressMention={(mention) => {
+        if (mention.entityType === "player") navigate(paths.player(mention.entityId));
+        else if (mention.entityType === "team") navigate(paths.tournamentTeam(gameId, mention.entityId));
+      }}
       contextId={gameId}
       title={isTournament ? "Tournament Chat" : "Game Chat"}
       subtitle={title}
       subtitleIcon={<MCIcon name={sport.icon} size={13} color={sport.fg} />}
       watermarkIcon={<SportWatermark sportName={sportName} />}
-      placeholder={`Message the ${memberLabel}...`}
+      placeholder={`Message the ${memberLabel}... (@ to tag)`}
       emptyText={`No messages yet. Say hi to the ${memberLabel}!`}
       fallbackName="Player"
       reportSource="game_message"
@@ -152,7 +161,7 @@ export function DirectChatPage() {
   const navigate = useAppNavigate();
   const viewerId = useAuthStore((s) => s.session?.user.id);
   const paramUserId = search.get("user") ?? undefined;
-  const { data: participant } = useOtherParticipant(friendshipId, viewerId, !paramUserId);
+  const { data: participant } = useOtherParticipant(friendshipId, viewerId, true);
   const otherUserId = paramUserId ?? participant?.userId;
   const otherUserName = search.get("name") ?? participant?.fullName ?? "Player";
   return (

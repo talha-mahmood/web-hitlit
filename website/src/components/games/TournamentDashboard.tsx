@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { SHORT_NAME_MAX_LENGTH } from "@app/lib/nameValidation";
 import { colors } from "@app/constants/theme";
 import { useGameDetail, useCancelGame } from "@app/hooks/useGames";
 import { useTournamentTeams, useSetTeamManualStatus } from "@app/hooks/useTournamentTeams";
@@ -37,6 +38,7 @@ import Modal from "@/components/ui/Modal";
 import { LinkedMatchScoreDetails } from "@/components/games/MatchScoreDetails";
 import { useGoToScorecard } from "@/components/games/TournamentTeamsSection";
 import { SelectScorerModal, SetMatchTimeModal, type ScorerCandidate } from "@/components/games/FixtureModals";
+import { canHostDeleteGame } from "@app/lib/gameDeletion";
 import GeneratedEntityVisual from "@/components/GeneratedEntityVisual";
 import { BrandButton } from "@/components/ui/Button";
 import { useAppNavigate, useGoBack } from "@/routes/navigation";
@@ -895,6 +897,7 @@ function useDashboardCore(gameId: string, readyMessage: string) {
         initialIso={scheduleMatch?.scheduled_at ?? null}
         initialVenueName={scheduleMatch?.venue_name ?? null}
         submitting={updateSchedule.isPending}
+        sportId={game.sport_id}
         onConfirm={(iso, venueName) =>
           scheduleMatchId && updateSchedule.mutate({ matchId: scheduleMatchId, scheduledAt: iso, venueName }, { onSuccess: () => setScheduleMatchId(null), onError: err("Could not set match time.") })
         }
@@ -903,6 +906,23 @@ function useDashboardCore(gameId: string, readyMessage: string) {
   );
 
   return { loading: false as const, matchesLoading, game, teams, active, all, pools: pools ?? [], liveMatches, isHost, userId, h, modals, navigate };
+}
+
+// A regular game's one Team A vs Team B match on the Hub's Manage tab —
+// the same match card as a tournament's Manage tab (Select Scorer, Go To
+// Scorecard, Enter Score Manually, set time).
+export function GameMatchCard({ gameId }: { gameId: string }) {
+  const core = useDashboardCore(gameId, "Both teams need their full roster filled and approved before you can start scoring.");
+  if (core.loading) return null;
+  const match = core.all[0] ?? null;
+  return (
+    <div className="mx-4 mt-5 lg:mx-0">
+      <div className="h-px bg-border" />
+      <p className="mb-3 pt-4 text-xs font-bold tracking-[0.03em] text-muted">MATCHES</p>
+      {match ? <MatchRow match={match} matchNumber={1} h={core.h} /> : <p className="text-sm text-muted">The match shows here once both teams are set.</p>}
+      {core.modals}
+    </div>
+  );
 }
 
 // The Tournament Hub's host "Manage" tab — port of the app's
@@ -924,14 +944,17 @@ export function TournamentDashboardTab({ gameId }: { gameId: string }) {
   const hasEnded = new Date(`${game.end_date ?? game.game_date}T${game.end_time}+05:00`).getTime() < Date.now();
   const isOpen = (game.status === "OPEN" || game.status === "FULL") && !hasEnded;
   const showBookVenue = !!game.venue_id || !!game.custom_venue_name;
-  const showSetup = isHost && isOpen && (showBookVenue || !isVenueBooked);
+  // Delete stays available until scoring starts on any match — not tied to
+  // whether the venue was booked.
+  const canDelete = isHost && !core.matchesLoading && canHostDeleteGame(game.status, all);
+  const showSetup = (isHost && isOpen && showBookVenue) || canDelete;
   const manualTeams = active.map((t) => ({ id: t.id, name: t.name, manualStatus: t.manual_status, poolId: t.pool_id }));
   const startedTeamIds = new Set(all.filter((m) => m.status === "COMPLETED" || !!m.cricket_match_id || !!m.manual_score).flatMap((m) => [m.team_a_id, m.team_b_id]).filter((id): id is string => !!id));
 
   const handleCancel = () =>
-    Alert.alert("Cancel Tournament", "This will cancel the tournament for all players. This cannot be undone.", [
+    Alert.alert("Delete Tournament", "This will delete the tournament for all players. This cannot be undone.", [
       { text: "Keep", style: "cancel" },
-      { text: "Cancel Tournament", style: "destructive", onPress: () => cancelGame.mutate(game.id, { onSuccess: goBack, onError: err("Could not cancel.") }) },
+      { text: "Delete Tournament", style: "destructive", onPress: () => cancelGame.mutate(game.id, { onSuccess: goBack, onError: err("Could not delete.") }) },
     ]);
 
   return (
@@ -966,7 +989,7 @@ export function TournamentDashboardTab({ gameId }: { gameId: string }) {
             </div>
           ) : (
             <div className="flex gap-3">
-              {showBookVenue && (
+              {isOpen && showBookVenue && (
                 <BrandButton
                   kind={isVenueBooked ? "mute" : "out"}
                   icon="location-outline"
@@ -976,7 +999,7 @@ export function TournamentDashboardTab({ gameId }: { gameId: string }) {
                   className="flex-1"
                 />
               )}
-              {!isVenueBooked && <BrandButton kind="dan" icon="trash-outline" label="Cancel Tournament" onClick={handleCancel} className="flex-1" />}
+              {canDelete && <BrandButton kind="dan" icon="trash-outline" label="Delete Tournament" onClick={handleCancel} className="flex-1" />}
             </div>
           )}
         </ManageSection>
@@ -1368,7 +1391,7 @@ function ManualMatchesPanel({ gameId, teams, pools, isHost, h, statusFilter, sta
           <div className="no-scrollbar mb-2 flex gap-1.5 overflow-x-auto">
             {MANUAL_STAGE_PRESETS.map((preset) => chip(preset, preset, newStageName === preset, () => setNewStageName(preset), { disabled: preset.toLowerCase() === "final" && finalHasMatch }))}
           </div>
-          <FieldInput value={newStageName} onChange={(e) => setNewStageName(e.target.value)} placeholder="Or type a custom stage name" aria-label="Stage name" />
+          <FieldInput maxLength={SHORT_NAME_MAX_LENGTH} value={newStageName} onChange={(e) => setNewStageName(e.target.value)} placeholder="Or type a custom stage name" aria-label="Stage name" />
         </div>
       )}
       {finalLimitReached ? (

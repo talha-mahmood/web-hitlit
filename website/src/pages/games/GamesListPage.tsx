@@ -20,7 +20,9 @@ import FilterPill from "@/components/filters/FilterPill";
 import { SelectDistanceSheet, SelectLocationSheet, SelectSportSheet } from "@/components/filters/FilterSheets";
 import DateRangeSheet, { type DateSelection } from "@/components/filters/DateRangeSheet";
 import GameCard from "@/components/games/GameCard";
-import { JoinRequestModal, SelectJoinTeamModal, type JoinableTeam } from "@/components/games/JoinSheets";
+import { SelectJoinTeamModal, type JoinableTeam } from "@/components/games/JoinSheets";
+import { useIncrementalList } from "@app/hooks/useIncrementalList";
+import ListLoadingFooter from "@/components/ui/ListLoadingFooter";
 import { useAppNavigate } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
 
@@ -107,10 +109,19 @@ export default function GamesListPage() {
     }
     return list;
   }, [gamesData, debouncedSearch, locationTags, listFilter, userId, timeRange, distanceKmFilter, myCoords]);
+  // Cards appear 10 at a time as the list is scrolled.
+  const listPage = useIncrementalList(games);
 
-  const [joinTarget, setJoinTarget] = useState<GameListItem | null>(null);
   const [teamJoinTarget, setTeamJoinTarget] = useState<GameListItem | null>(null);
   const joinGame = useJoinGame();
+  // "Join" sends the request straight away — no extra sheet.
+  const handleJoin = (target: GameListItem) => {
+    if (!userId || joinGame.isPending) return;
+    joinGame.mutate(
+      { gameId: target.id, userId, skillLevel: null, location: "" },
+      { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")) }
+    );
+  };
   const requestToJoinTeam = useRequestToJoinTeam(teamJoinTarget?.id ?? "");
   const joinableTeams: JoinableTeam[] = teamJoinTarget
     ? teamJoinTarget.tournament_teams
@@ -221,19 +232,20 @@ export default function GamesListPage() {
           )
         ) : (
           <div className="grid gap-2.5 pb-5 pt-1 md:grid-cols-2 md:gap-3 xl:grid-cols-3">
-            {games.map((g, i) => (
+            {listPage.visible.map((g, i) => (
               <GameCard
                 key={g.id}
                 game={g}
                 index={i}
                 currentUserId={userId}
                 onPress={() => navigate(g.number_of_teams != null ? paths.tournamentMatches(g.id) : paths.game(g.id))}
-                onJoinPress={() => setJoinTarget(g)}
+                onJoinPress={() => handleJoin(g)}
                 onTeamJoinPress={() => setTeamJoinTarget(g)}
               />
             ))}
           </div>
         )}
+        <ListLoadingFooter hasMore={!isLoading && listPage.hasMore} onLoadMore={listPage.loadMore} count={listPage.visible.length} />
       </div>
 
       <SelectDistanceSheet
@@ -254,24 +266,6 @@ export default function GamesListPage() {
         onClear={() => (setTimeRange(null), setSheet(null))}
       />
 
-      <JoinRequestModal
-        open={!!joinTarget}
-        onClose={() => setJoinTarget(null)}
-        submitting={joinGame.isPending}
-        title="Request to Join"
-        subtitle={
-          joinTarget && joinTarget.entry_fee > 0
-            ? `Entry fee: Rs ${joinTarget.entry_fee.toLocaleString()} (pay at the venue). The host must approve your request before you're added.`
-            : "The host must approve your request before you're added."
-        }
-        onSubmit={(skillLevel, location) => {
-          if (!userId || !joinTarget) return;
-          joinGame.mutate(
-            { gameId: joinTarget.id, userId, skillLevel, location },
-            { onSuccess: () => setJoinTarget(null), onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")) }
-          );
-        }}
-      />
       <SelectJoinTeamModal
         open={!!teamJoinTarget}
         onClose={() => setTeamJoinTarget(null)}

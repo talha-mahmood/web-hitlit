@@ -18,6 +18,8 @@ import {
   squadWinLossRecord,
   type RosterAggregateRow,
 } from "@app/lib/squadCricketStats";
+import { mergeTeamOverview, type ImportedTeamStats } from "@app/lib/importedTeamStats";
+import { useImportedTeamStatsRows } from "@app/hooks/useImportedTeamStats";
 import { aggregateGeneric, classifySportKind, genericRecentForm, SPORT_CONFIGS, type GenericMatchRow, type GenericSport } from "@app/lib/genericSportStats";
 import type { CricketMatchDetail } from "@app/lib/api/cricket";
 import type { SquadDetail, SquadListItem } from "@app/lib/api/squads";
@@ -131,7 +133,8 @@ function CricketOverview({ squad }: { squad: SquadDetail }) {
   if (isLoading) return <Loading />;
   const all = figures ?? [];
   const record = squadWinLossRecord(all, filter, 20);
-  const lostPercent = 100 - record.winPercent;
+  // With no matches played there's nothing lost either — 0%, not 100%.
+  const lostPercent = record.matches > 0 ? 100 - record.winPercent : 0;
   const recent5 = all.slice(0, 5);
   const memberNames = squad.squad_members.map((m) => m.profiles?.full_name).filter((n): n is string => !!n);
   const topPerformers = squadTopPerformers(squadPlayerFigures((matches ?? []).filter((m) => recent5.some((f) => f.matchId === m.id)), memberNames), 3);
@@ -490,10 +493,15 @@ function RankedTable({ rows, columns, nameLabel = "Player" }: { rows: { rank: nu
 
 type TeamSub = "Overview" | "Chased" | "Defended" | "Partnerships";
 
-function TeamSection({ matches, teamName }: { matches: CricketMatchDetail[]; teamName: string }) {
+// `imported`: career numbers a superadmin imported for this team (Import
+// Team) — merged into the Overview numbers.
+function TeamSection({ matches, teamName, imported }: { matches: CricketMatchDetail[]; teamName: string; imported: ImportedTeamStats | null }) {
   const [sub, setSub] = useState<TeamSub>("Overview");
   const figures = useMemo(() => computeSquadFigures(matches, teamName), [matches, teamName]);
-  const o = useMemo(() => squadTeamOverviewStats(figures), [figures]);
+  const o = useMemo(
+    () => mergeTeamOverview(squadTeamOverviewStats(figures), squadWinLossRecord(figures, "batFirst"), squadWinLossRecord(figures, "bowlFirst"), imported),
+    [figures, imported]
+  );
   const cd = useMemo(() => squadChasedDefended(figures), [figures]);
   const partnerships = useMemo(() => squadPartnerships(matches, teamName), [matches, teamName]);
   const heading = (t: string) => <p className="mt-4 text-center text-base font-bold text-ink">{t}</p>;
@@ -510,6 +518,7 @@ function TeamSection({ matches, teamName }: { matches: CricketMatchDetail[]; tea
           <div className="flex gap-2.5">
             <StatBox label="Lost" value={o.lost} />
             <StatBox label="Tie" value={o.tied} />
+            {imported ? <StatBox label="Draw" value={o.draw} /> : null}
             <StatBox label="NR" value={o.noResult} />
           </div>
           {heading("Team Score")}
@@ -665,6 +674,9 @@ export function SquadTeamStatistics({ squad }: { squad: SquadDetail }) {
   const [bowlMetric, setBowlMetric] = useState<keyof typeof BOWL>("Most Wickets");
   const [fieldMetric, setFieldMetric] = useState<keyof typeof FIELD>("Catches");
   const { data: matches, isLoading } = useSquadCricketMatches(squad.name, squad.sport_id);
+  const { data: importedRows } = useImportedTeamStatsRows(squad.id);
+  // The imported sheet for this team's own sport (Hard Ball / Tape Ball).
+  const imported = useMemo(() => (importedRows ?? []).find((r) => r.sport_id === squad.sport_id)?.stats ?? null, [importedRows, squad.sport_id]);
   const memberNames = useMemo(() => squad.squad_members.filter((m) => m.status === "ACTIVE").map((m) => m.profiles?.full_name).filter((n): n is string => !!n), [squad.squad_members]);
   const roster = useMemo(() => (matches ? squadRosterAggregates(matches, memberNames) : []), [matches, memberNames]);
   if (isLoading) return <Loading />;
@@ -675,7 +687,7 @@ export function SquadTeamStatistics({ squad }: { squad: SquadDetail }) {
   return (
     <div>
       <SegmentBar value={tab} options={["TEAM", "BAT", "BOWL", "FIELD", "MVP"] as StatTab[]} onChange={setTab} />
-      {tab === "TEAM" && <TeamSection matches={matches} teamName={squad.name} />}
+      {tab === "TEAM" && <TeamSection matches={matches} teamName={squad.name} imported={imported} />}
       {tab === "BAT" && (
         <div className="mt-4">
           <PillRow value={batMetric} options={Object.keys(BAT) as (keyof typeof BAT)[]} onChange={setBatMetric} />

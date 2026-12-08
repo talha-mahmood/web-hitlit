@@ -48,7 +48,8 @@ import Modal from "@/components/ui/Modal";
 import { PillRow } from "@/components/forms/FormControls";
 import SportNewMatchHeader from "@/components/scorecard/SportNewMatchHeader";
 import AddPlayersFromGroupModal from "@/components/scorecard/AddPlayersFromGroupModal";
-import { CardSection, InfoBox, NumberPresetSection, StartMatchButton, LOCKED_FIELD, DUPLICATE_PLAYERS_REASON } from "@/components/scorecard/NewMatchParts";
+import AddPlayersFromFriendsModal from "@/components/scorecard/AddPlayersFromFriendsModal";
+import { AddFriendsButton, CardSection, InfoBox, NumberPresetSection, StartMatchButton, LOCKED_FIELD, DUPLICATE_PLAYERS_REASON } from "@/components/scorecard/NewMatchParts";
 import { LiveMark, OfflineScoringBanner, ScoreHeader, ScoringCodeBadge, TEAM_A_COLOR, TEAM_B_BRAND, TEAM_B_COLOR, TEAM_B_LIGHT } from "@/components/scorecard/ScorecardParts";
 import { BrandButton } from "@/components/ui/Button";
 import { LiveLoading, RacketCompleteView, useLiveMatchChannel } from "@/components/scorecard/RacketLive";
@@ -63,6 +64,7 @@ const STANDARD_EXTRA_TIME_TOTAL_MINUTES = 30;
 function AddPlayersField({ players, onPlayersChange, playersLocked, otherTeamPlayers, team }: { players: NamedEntry[]; onPlayersChange: (p: NamedEntry[]) => void; playersLocked?: boolean; otherTeamPlayers: NamedEntry[]; team: "A" | "B" }) {
   const [draft, setDraft] = useState("");
   const [groupOpen, setGroupOpen] = useState(false);
+  const [friendsOpen, setFriendsOpen] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
 
   const addPlayer = () => {
@@ -99,10 +101,13 @@ function AddPlayersField({ players, onPlayersChange, playersLocked, otherTeamPla
       )}
       {addError && <p className="mt-1.5 text-xs text-danger">{addError}</p>}
       {!playersLocked && (
-        <button type="button" onClick={() => setGroupOpen(true)} className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-sm font-semibold text-primary-dark hover:bg-primary-light/50">
-          <Ionicon name="people-outline" size={16} color={colors.primaryDark} />
-          Add From a Team
-        </button>
+        <>
+          <button type="button" onClick={() => setGroupOpen(true)} className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-sm font-semibold text-primary-dark hover:bg-primary-light/50">
+            <Ionicon name="people-outline" size={16} color={colors.primaryDark} />
+            Add From a Team
+          </button>
+          <AddFriendsButton onPress={() => setFriendsOpen(true)} />
+        </>
       )}
       {players.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -121,6 +126,12 @@ function AddPlayersField({ players, onPlayersChange, playersLocked, otherTeamPla
       <AddPlayersFromGroupModal
         open={groupOpen}
         onClose={() => setGroupOpen(false)}
+        excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
+        onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
+      />
+      <AddPlayersFromFriendsModal
+        open={friendsOpen}
+        onClose={() => setFriendsOpen(false)}
         excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
         onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
       />

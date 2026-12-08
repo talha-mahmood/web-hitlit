@@ -1,5 +1,5 @@
 import { useEffect, useState, type MouseEvent } from "react";
-import type { SquadGroupType, SquadListItem } from "@app/lib/api/squads";
+import { hasSquadEnded, type SquadGroupType, type SquadListItem } from "@app/lib/api/squads";
 import Modal, { ClearApplyFooter } from "../ui/Modal";
 import { Ionicon } from "../icons/Icon";
 import { BrandGameTile, BrandPill } from "../home/BrandVisuals";
@@ -14,12 +14,14 @@ export const GROUP_TYPE_LABELS: Record<SquadGroupType, string> = {
 const GROUP_TYPE_OPTIONS: SquadGroupType[] = ["team", "club"];
 
 // Port of SquadsListScreen's SquadCard (brandbook list card): sport tile ·
-// condensed name · type / sport / members line · status pill (Join /
-// Requested open the join sheet; Joined / Full / gender-only are inert).
+// condensed name · type / sport / members line · status pill (Join sends
+// the request; Requested has a Cancel beside it; Joined / Full / Ended /
+// gender-only are inert).
 export default function SquadCard({
   squad,
   onPress,
   onJoinPress,
+  onCancelRequestPress,
   currentUserId,
   myGender,
   index = 0,
@@ -27,6 +29,8 @@ export default function SquadCard({
   squad: SquadListItem;
   onPress: () => void;
   onJoinPress: () => void;
+  // Withdraws the user's own pending join request.
+  onCancelRequestPress: () => void;
   currentUserId?: string;
   myGender?: string | null;
   index?: number;
@@ -38,6 +42,8 @@ export default function SquadCard({
   const hasJoined = squad.squad_members.some((m) => m.user_id === currentUserId && m.status === "ACTIVE");
   const hasRequested = squad.squad_members.some((m) => m.user_id === currentUserId && m.status === "PENDING");
   const isGenderRestricted = squad.gender !== "mixed" && (!myGender || myGender !== squad.gender) && !hasJoined && !hasRequested;
+  // A training camp past its last day can no longer be joined.
+  const hasEnded = hasSquadEnded(squad.start_date, squad.end_date, squad.end_time);
   const sportName = squad.sports?.name ?? "";
   const typeLabel = squad.group_type === "team" ? "Team" : squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Squad";
 
@@ -60,19 +66,28 @@ export default function SquadCard({
         <p className="truncate text-[17px] font-black text-ink">{squad.name}</p>
         <p className="mt-0.5 truncate text-[11.5px] text-muted">
           {typeLabel}
-          {squad.sports ? ` · ${squad.sports.name}` : ""} · {active.length}
-          {squad.max_players ? `/${squad.max_players}` : ""}
+          {squad.sports ? ` · ${squad.sports.name}` : squad.custom_sport_name ? ` · ${squad.custom_sport_name}` : ""} · {active.length}
+          {squad.max_players ? `/${squad.max_players}` : ""} {active.length === 1 && !squad.max_players ? "member" : "members"}
         </p>
         <div className="mt-2 flex">
-          {isClosedToJoins && !hasJoined ? (
+          {hasEnded ? (
+            <BrandPill label="Ended" kind="mute" />
+          ) : isClosedToJoins && !hasJoined ? (
             <BrandPill label="Full" kind="mute" />
           ) : !isMySquad && isGenderRestricted ? (
             <BrandPill label={squad.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
           ) : hasJoined || isMySquad ? (
             <BrandPill label="Joined" kind="soft" />
+          ) : hasRequested ? (
+            <span className="flex gap-1.5">
+              <BrandPill label="Requested" kind="mute" />
+              <button type="button" aria-label={`Cancel request to join ${squad.name}`} onClick={stop(onCancelRequestPress)} className="transition active:scale-95">
+                <BrandPill label="Cancel" kind="line" />
+              </button>
+            </span>
           ) : (
-            <button type="button" onClick={stop(onJoinPress)} className="transition active:scale-95">
-              <BrandPill label={hasRequested ? "Requested" : "Join"} kind={hasRequested ? "mute" : "soft"} />
+            <button type="button" aria-label={`Join ${squad.name}`} onClick={stop(onJoinPress)} className="transition active:scale-95">
+              <BrandPill label="Join" kind="pri" />
             </button>
           )}
         </div>

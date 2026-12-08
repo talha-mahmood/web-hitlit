@@ -30,6 +30,9 @@ export function notificationPath(payload: unknown, options: { isAdmin?: boolean 
     case "SquadDetail":
       // A join request opens the captain's Manage tab, as in the app.
       return target.params.initialTab === "manage" ? `${paths.squad(target.params.squadId)}?tab=manage` : paths.squad(target.params.squadId);
+    case "SquadTeamInvite":
+      // The team's Manage tab lists the invite with Accept / Decline.
+      return `${paths.squad(target.params.squadId)}?tab=manage`;
     case "EventDetail":
       return paths.event(target.params.eventId);
     case "VenueDetail":

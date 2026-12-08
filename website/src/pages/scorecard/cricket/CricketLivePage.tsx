@@ -32,12 +32,11 @@ import { Alert } from "@/lib/alert";
 import { downloadBlob } from "@/lib/download";
 import { Ionicon, MCIcon } from "@/components/icons/Icon";
 import Spinner from "@/components/ui/Spinner";
-import { BrandButton } from "@/components/ui/Button";
-import { CornerAccents, LiveMark, OfflineScoringBanner, ScoreHeader, ScoringCodeBadge, TeamCrest, TEAM_A_COLOR, TEAM_B_COLOR } from "@/components/scorecard/ScorecardParts";
+import { CornerAccents, OfflineScoringBanner, ScoreHeader, ScoringCodeBadge, TeamCrest, TEAM_A_COLOR, TEAM_B_COLOR } from "@/components/scorecard/ScorecardParts";
 import { BrandPill } from "@/components/home/BrandVisuals";
 import { LiveLoading } from "@/components/scorecard/RacketLive";
 import { ballLabel, BallsTab, InfoTab, InningsCard, PlayerInitialAvatar, SegmentedPill, SummaryTab } from "@/components/cricket/CricketTabs";
-import { ConfirmDialog, RunOutPanel, SelectPlayerPanel, type RunOutResult } from "@/components/cricket/CricketPanels";
+import { ConfirmDialog, KeypadCell, KeypadRow, RunOutPanel, SelectPlayerPanel, type RunOutResult } from "@/components/cricket/CricketPanels";
 import MatchSummaryShareCard, { type ShareCardInningsEntry } from "@/components/cricket/MatchSummaryShareCard";
 import { useGoBack } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
@@ -89,7 +88,7 @@ type Dialog = "ABANDON" | "END_INNINGS" | "TARGET_BLOCKED" | "RAIN_DL" | "RAIN_D
 // Outlined choice button on the green keypad sheet.
 function SheetChip({ onPress, children, className = "px-4 py-3", active }: { onPress: () => void; children: ReactNode; className?: string; active?: boolean }) {
   return (
-    <button type="button" onClick={onPress} className={`rounded-xl border-[1.5px] border-white/60 text-sm font-bold text-white transition hover:bg-white/10 ${active ? "!bg-[#111827]" : ""} ${className}`}>
+    <button type="button" onClick={onPress} className={`rounded-xl border-[1.5px] border-white/60 text-sm font-bold text-white transition hover:bg-white/10 ${active ? "!bg-[#111827] !text-white" : ""} ${className}`}>
       {children}
     </button>
   );
@@ -581,37 +580,30 @@ export default function CricketLivePage() {
     }
     if (panel === null) {
       return (
-        // Brandbook keypad: 4-column tiles — runs, 4 (Court blue), 6 (Blaze),
-        // Out (red), then extras and tools. Same actions as before.
-        <div className="grid grid-cols-4 gap-2">
-          {(
-            [
-              { key: "dot", label: "0", aria: "Dot ball", onPress: () => handleRuns(DOT_BALL) },
-              ...RUN_OPTIONS.filter((n) => n !== 4 && n !== 6).map((n) => ({ key: `r${n}`, label: String(n), aria: `${n} run${n === 1 ? "" : "s"}`, onPress: () => handleRuns(n) })),
-              { key: "r4", label: "4", aria: "4 runs", onPress: () => handleRuns(4), cls: "bg-[#2F5BFF] text-white" },
-              { key: "r6", label: "6", aria: "6 runs", onPress: () => handleRuns(6), cls: "bg-blaze text-[#0B0B14]" },
-              { key: "out", label: "Out", onPress: () => setPanel("WICKET"), cls: "bg-[#E11D48] text-white" },
-              { key: "more", label: "More", onPress: () => setPanel("MORE_MENU"), small: true },
-              { key: "wide", label: "Wide", onPress: () => setPanel("WIDE"), small: true },
-              { key: "nb", label: "NB", onPress: () => setPanel("NOBALL"), small: true },
-              { key: "bye", label: "Bye", onPress: () => setPanel("BYE"), small: true },
-              { key: "lb", label: "LB", onPress: () => setPanel("LEGBYE"), small: true },
-              { key: "bonus", label: "Bonus", aria: "Bonus runs", onPress: () => setPanel("BONUS_RUNS"), small: true },
-              { key: "moreRuns", label: "4 5 6 7", aria: "More runs", onPress: () => setPanel("MORE_RUNS"), small: true },
-              { key: "undo", label: "Undo", onPress: handleUndo, small: true, disabled: ballEvents.length === 0 || deleteLastBall.isPending },
-            ] as { key: string; label: string; aria?: string; onPress: () => void; cls?: string; small?: boolean; disabled?: boolean }[]
-          ).map((k) => (
-            <button
-              key={k.key}
-              type="button"
-              onClick={k.onPress}
-              disabled={k.disabled}
-              aria-label={k.aria}
-              className={`flex h-[52px] items-center justify-center rounded-xl font-display font-black uppercase italic shadow-card transition hover:brightness-105 active:scale-95 disabled:opacity-50 ${k.small ? "text-[18px]" : "text-[26px]"} ${k.cls ?? "border border-border bg-surface text-ink"}`}
-            >
-              {k.label}
-            </button>
-          ))}
+        // App 1.2.0 keypad: a 5-column grid with hairline dividers on the
+        // orange panel — runs, then extras + dot, then tools + Out.
+        <div className="border-t border-white/25">
+          <KeypadRow bottomBorder>
+            {RUN_OPTIONS.map((n) => (
+              <KeypadCell key={n} onPress={() => handleRuns(n)} label={`${n} run${n === 1 ? "" : "s"}`}>
+                <span className="font-sans-only text-lg font-bold text-white">{n}</span>
+              </KeypadCell>
+            ))}
+          </KeypadRow>
+          <KeypadRow bottomBorder>
+            <KeypadCell onPress={() => setPanel("LEGBYE")} label="Leg byes"><span className="font-sans-only text-sm font-bold text-white">LB</span></KeypadCell>
+            <KeypadCell onPress={() => setPanel("BYE")} label="Byes"><span className="font-sans-only text-sm font-bold text-white">Bye</span></KeypadCell>
+            <KeypadCell onPress={() => setPanel("WIDE")} label="Wide"><span className="font-sans-only text-sm font-bold text-white">Wide</span></KeypadCell>
+            <KeypadCell onPress={() => setPanel("NOBALL")} label="No ball"><span className="font-sans-only text-sm font-bold text-white">NB</span></KeypadCell>
+            <KeypadCell onPress={() => handleRuns(DOT_BALL)} label="Dot ball"><span className="h-[7px] w-[7px] rounded-full bg-[#0B0B14]" /></KeypadCell>
+          </KeypadRow>
+          <KeypadRow>
+            <KeypadCell onPress={() => setPanel("MORE_MENU")} label="More"><span className="font-sans-only text-sm font-bold text-white">More</span></KeypadCell>
+            <KeypadCell onPress={() => setPanel("BONUS_RUNS")} label="Bonus runs"><MCIcon name="cricket" size={18} color="white" /></KeypadCell>
+            <KeypadCell onPress={() => setPanel("MORE_RUNS")} label="More runs"><span className="font-sans-only text-xs font-bold text-white">4 5 6 7</span></KeypadCell>
+            <KeypadCell onPress={handleUndo} disabled={ballEvents.length === 0 || deleteLastBall.isPending} label="Undo"><span className="font-sans-only text-sm font-bold text-white">Undo</span></KeypadCell>
+            <KeypadCell onPress={() => setPanel("WICKET")} label="Out"><span className="font-sans-only text-sm font-bold text-white">Out</span></KeypadCell>
+          </KeypadRow>
         </div>
       );
     }
@@ -826,67 +818,24 @@ export default function CricketLivePage() {
       <ScoreHeader
         sticky
         title="Match Centre"
-        subtitle={`${match.team_a_name ?? ""} vs ${match.team_b_name ?? ""}`}
         onBack={back}
         right={
           <>
             <ScoringCodeBadge code={match.scoring_code} variant="dark" />
-            {match.status === "IN_PROGRESS" ? <LiveMark light /> : isMatchCompleted ? <BrandPill label="Completed" kind="line" /> : null}
+            {match.status === "IN_PROGRESS" ? (
+              <span className="font-sans-only flex items-center gap-1 rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                <span className="h-[5px] w-[5px] rounded-full bg-white" />
+                LIVE
+              </span>
+            ) : isMatchCompleted ? <BrandPill label="Completed" kind="line" /> : null}
           </>
         }
       >
-        {tab === "scoring" && hasActiveInnings ? (
-          <div className="mt-3.5 rounded-2xl border border-white/10 bg-[rgba(11,11,20,0.55)] p-3">
-            <div className="flex items-center justify-between gap-3 text-[10.5px] font-bold tracking-[0.12em] text-white/70">
-              <span className="min-w-0 flex-1 truncate">
-                {(battingTeamName ?? "").toUpperCase()} · {currentInnings?.innings_number === 2 ? "2ND INN" : "1ST INN"}
-              </span>
-              <span>CRR {runRate.toFixed(2)}</span>
-            </div>
-            <div className="mt-2 flex items-end justify-between">
-              <div className="flex items-center gap-[5px]">
-                {(() => {
-                  const runs = String(inningsState?.runs ?? 0).split("");
-                  const tile = (ch: string, key: string, accent?: boolean) => (
-                    <span key={key} className={`flex h-12 min-w-9 items-center justify-center rounded-[9px] border border-white/[0.12] bg-white/[0.08] px-1 font-display text-[34px] font-black italic ${accent ? "text-blaze" : "text-white"}`}>
-                      {ch}
-                    </span>
-                  );
-                  return [
-                    ...runs.map((ch, i) => tile(ch, `r${i}`, i === runs.length - 1 && runs.length > 1)),
-                    <span key="slash" className="font-display text-[30px] font-black italic text-white/35">/</span>,
-                    tile(String(inningsState?.wickets ?? 0), "w"),
-                  ];
-                })()}
-              </div>
-              <div className="text-right">
-                <p className="font-display text-2xl font-black italic text-white">{formatOvers(inningsState?.legalBalls ?? 0)}</p>
-                <p className="text-[10px] font-bold tracking-[0.12em] text-white/60">OVERS / {match.overs_limit}</p>
-              </div>
-            </div>
-            <p className="mt-2 text-[11px] text-white/70">
-              Extras <b className="text-white">{extrasTotal}</b>
-              <span className="ml-3">Partnership </span>
-              <b className="text-white">
-                {partnershipRuns} ({partnershipBalls})
-              </b>
-              {target ? (
-                <>
-                  <span className="ml-3">Target </span>
-                  <b className="text-white">{target}</b>
-                  <span className="ml-3">RRR </span>
-                  <b className="text-white">{requiredRunRate !== null ? requiredRunRate.toFixed(1) : "—"}</b>
-                  {runsNeeded !== null && ballsLeft !== null ? <span className="ml-3">Need {runsNeeded} off {ballsLeft}</span> : null}
-                </>
-              ) : null}
-            </p>
-          </div>
-        ) : null}
-        <div role="tablist" className="no-scrollbar -mx-4 mt-3.5 flex gap-[18px] overflow-x-auto border-t border-white/10 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <div role="tablist" className="no-scrollbar -mx-4 mt-2 flex gap-[22px] overflow-x-auto px-4 pt-2 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
           {tabs.map((t) => (
-            <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`shrink-0 pt-3 font-display text-[15px] font-extrabold uppercase italic tracking-[0.09em] transition ${tab === t.key ? "text-white" : "text-white/50 hover:text-white/80"}`}>
+            <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`shrink-0 pb-3 text-sm font-semibold transition ${tab === t.key ? "text-white" : "text-white/50 hover:text-white/80"}`}>
               {t.label}
-              <span className={`mt-[9px] block h-[3px] rounded-sm ${tab === t.key ? "bg-blaze" : "bg-transparent"}`} />
+              <span className={`mt-1.5 block h-[2.5px] rounded-sm ${tab === t.key ? "bg-white" : "bg-transparent"}`} />
             </button>
           ))}
         </div>
@@ -896,7 +845,41 @@ export default function CricketLivePage() {
         <div className="lg:mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6">
           <div className="px-4 pt-2 lg:px-0 lg:pt-0">
             <OfflineScoringBanner isOnline={isOnline} pendingCount={pendingBallCount} unit="ball" />
-            <div className="h-2" />
+
+            {/* Score card */}
+            {hasActiveInnings && (
+              <>
+                <div className="mt-2 flex flex-col items-center">
+                  <p className="font-sans-only w-full truncate text-center text-lg font-extrabold text-ink">{(battingTeamName ?? "").toUpperCase()}</p>
+                  <p className="mt-0.5 text-sm font-bold text-muted">{currentInnings?.innings_number === 2 ? "2nd Innings" : "1st Innings"}</p>
+                  <p className="font-sans-only text-[52px] font-extrabold leading-[56px] text-primary" style={{ marginTop: -2 }}>
+                    {inningsState?.runs ?? 0}-{inningsState?.wickets ?? 0}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-x-[18px] text-sm font-bold text-muted">
+                  <span>Extras - {extrasTotal}</span>
+                  <span>
+                    Overs - {formatOvers(inningsState?.legalBalls ?? 0)} / {match.overs_limit}
+                  </span>
+                  <span>CRR - {runRate.toFixed(1)}</span>
+                </div>
+                <p className="mt-1 text-center text-sm font-bold text-muted">
+                  Partnership - {partnershipRuns}({partnershipBalls})
+                </p>
+                {target ? (
+                  <div className="mt-1 flex flex-wrap items-center justify-center gap-x-[18px] text-sm text-muted">
+                    <span>Target - {target}</span>
+                    <span>RRR - {requiredRunRate !== null ? requiredRunRate.toFixed(1) : "—"}</span>
+                    {runsNeeded !== null && ballsLeft !== null ? (
+                      <span>
+                        Need {runsNeeded} off {ballsLeft}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+              </>
+            )}
+            <div className="mb-1 mt-4 h-px bg-border" />
 
             {(inningsOver || !hasActiveInnings) && !isMatchCompleted ? (
               <div className="flex flex-col items-center py-6">
@@ -904,11 +887,15 @@ export default function CricketLivePage() {
                 <p className="mt-2 text-lg font-bold text-ink">{currentInnings?.innings_number === 1 || isBetweenInnings ? "Innings Complete" : "Match Complete"}</p>
                 {currentInnings?.innings_number === 1 || isBetweenInnings ? (
                   isScorer && (
-                    <BrandButton label="Start 2nd Innings" kind="soft" onClick={handleStartSecondInnings} disabled={markInningsComplete.isPending || startSecondInnings.isPending} className="mt-4 w-full max-w-sm" />
+                    <button type="button" onClick={handleStartSecondInnings} disabled={markInningsComplete.isPending || startSecondInnings.isPending} className="press mt-4 rounded-xl bg-brand px-5 py-3 font-semibold text-white shadow-cta disabled:opacity-60">
+                      Start 2nd Innings
+                    </button>
                   )
                 ) : hasActiveInnings ? (
                   isScorer && (
-                    <BrandButton label="Finish Match" kind="out" onClick={handleFinishMatch} disabled={markInningsComplete.isPending || completeMatch.isPending} className="mt-4 w-full max-w-sm" />
+                    <button type="button" onClick={handleFinishMatch} disabled={markInningsComplete.isPending || completeMatch.isPending} className="press mt-4 rounded-xl bg-brand px-5 py-3 font-semibold text-white shadow-cta disabled:opacity-60">
+                      Finish Match
+                    </button>
                   )
                 ) : (
                   <button type="button" onClick={() => setTab("scorecard")} className="mt-4 text-sm font-semibold text-primary hover:underline">
@@ -960,7 +947,7 @@ export default function CricketLivePage() {
                               <span
                                 key={i}
                                 className="flex items-center justify-center rounded-full text-center font-bold"
-                                style={{ width: size, height: size, fontSize: label.length > 2 ? 10 : 12, backgroundColor: b.isWicket ? colors.danger : isLast ? "#2F5BFF" : colors.border, color: b.isWicket || isLast ? "white" : colors.ink }}
+                                style={{ width: size, height: size, fontSize: label.length > 2 ? 10 : 12, backgroundColor: b.isWicket ? colors.danger : isLast ? "#2563EB" : colors.border, color: b.isWicket || isLast ? "white" : colors.ink }}
                               >
                                 {label}
                               </span>
@@ -976,7 +963,7 @@ export default function CricketLivePage() {
           </div>
 
           {showSheet && (
-            <aside className={`sticky bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] z-10 mt-3 pb-[18px] lg:bottom-auto lg:top-[calc(var(--header-h)+144px)] lg:mt-0 lg:self-start ${readyToScore && panel === null ? "bg-app/95 px-3.5 pt-2.5 backdrop-blur lg:rounded-3xl lg:bg-transparent lg:px-0 lg:backdrop-blur-none" : "rounded-t-3xl bg-banner px-5 pt-2 lg:rounded-3xl lg:shadow-hero"} ${addBall.isPending ? "pointer-events-none" : ""}`}>
+            <aside className={`sticky bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] z-10 mt-3 pb-[18px] lg:bottom-auto lg:top-[calc(var(--header-h)+144px)] lg:mt-0 lg:self-start bg-brand px-5 pt-2 lg:overflow-hidden lg:rounded-3xl lg:shadow-hero ${addBall.isPending ? "pointer-events-none" : ""}`}>
               {scoringSheet}
             </aside>
           )}
@@ -1053,7 +1040,7 @@ export default function CricketLivePage() {
           {tab === "info" && <InfoTab match={match} />}
           {tab === "stats" && (
             <div className="rounded-2xl border border-border bg-surface p-4 shadow-card lg:max-w-xl">
-              <p className="mb-3 text-[19px] font-black text-ink">This Innings</p>
+              <p className="mb-3 text-base font-bold text-ink">This Innings</p>
               {[
                 { label: "Run rate", value: runRate.toFixed(2) },
                 { label: "Extras", value: String(extrasTotal) },

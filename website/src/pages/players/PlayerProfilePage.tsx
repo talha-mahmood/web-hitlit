@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { colors } from "@app/constants/theme";
 import { usePlayerPublicProfile } from "@app/hooks/usePlayers";
-import { useFollowState, useToggleFollow } from "@app/hooks/usePlayerFollows";
+import { useFollowState, useToggleFollow, useFollowingList } from "@app/hooks/usePlayerFollows";
 import { useBlockUser, useBlockedUserIds, useReportMessage } from "@app/hooks/useModeration";
 import {
   useFriendStatus,
@@ -88,6 +88,9 @@ export default function PlayerProfilePage() {
   // only returns the selected one).
   const { data: allSportsProfile } = usePlayerPublicProfile(userId);
   const { data: followState } = useFollowState(viewerId, userId);
+  // Players, teams and clubs this player follows — the "Following" button.
+  const { data: following } = useFollowingList(userId);
+  const followingCount = (following?.players.length ?? 0) + (following?.teams.length ?? 0) + (following?.clubs.length ?? 0);
   const toggleFollow = useToggleFollow(userId, viewerId);
   const reportMessage = useReportMessage();
   const blockUser = useBlockUser(viewerId);
@@ -241,14 +244,15 @@ export default function PlayerProfilePage() {
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate pt-0.5 font-display text-[26px] font-black uppercase italic leading-tight text-white sm:text-[32px]">{name}</p>
-              <p className="mt-1 text-xs text-white/75">Play Together, Stay Active</p>
+              <p className="mt-1 text-xs text-white/75">Play Together, Stay Connected</p>
             </div>
           </div>
         )}
 
         {/* Friend + follow pills, reachable from every tab. */}
-        {!isOwnProfile && (
-          <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
+        <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
+          {!isOwnProfile && (
+            <>
             {friendStatus?.state === "request_received" && !isBlockedByViewer && (
               <>
                 <button type="button" onClick={handleRejectFriendRequest} disabled={friendActionPending} className={`${pillBase} border-[1.5px] border-danger bg-surface text-danger`}>
@@ -286,8 +290,13 @@ export default function PlayerProfilePage() {
                 <><Ionicon name="add" size={14} color="#FFFFFF" />Follow</>
               )}
             </button>
-          </div>
-        )}
+            </>
+          )}
+          <button type="button" onClick={() => navigate(paths.following(userId, player?.fullName))} aria-label="See who this player follows" className={`${pillBase} border-[1.5px] border-border bg-surface text-ink`}>
+            <Ionicon name="heart-outline" size={14} color={colors.ink} />
+            {followingCount} Following
+          </button>
+        </div>
 
         {!isLoading && player ? (
           <div role="tablist" className="no-scrollbar -mx-4 mt-4 flex gap-[18px] overflow-x-auto border-t border-white/10 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
@@ -352,7 +361,7 @@ export default function PlayerProfilePage() {
               {activeTab === "compare" && <PlayerSportCompare sport={genericSport} fullName={player.fullName} displayName={player.fullName} />}
             </>
           ) : activeTab !== "profile" ? (
-            <SelectSportPrompt />
+            <SelectSportPrompt onPickSport={() => setSportSheetOpen(true)} />
           ) : (
             <PlayerStatCards
               data={{

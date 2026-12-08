@@ -83,7 +83,7 @@ export function InningsCard({ teamName, inningsNumber, color, state, balls, allP
           </div>
         </div>
         <div className="text-right">
-          <p className="text-[22px] font-extrabold text-ink">
+          <p className="font-sans-only text-[22px] font-extrabold text-ink">
             {state.runs}/{state.wickets}
           </p>
           <p className="text-xs text-muted">
@@ -473,7 +473,7 @@ export function BallsTab({ match, scorecardInnings, selectedInningsNumber, onSel
 export function InfoTab({ match }: { match: CricketMatchDetail }) {
   const rows = [
     { label: "Venue", value: match.venue || "Not set" },
-    { label: "Overs", value: `${match.overs_limit} overs` },
+    { label: "Overs", value: `${match.overs_limit} ${match.overs_limit === 1 ? "over" : "overs"}` },
     { label: "Toss", value: match.toss_winner ? `${match.toss_winner} chose to ${match.toss_decision ?? "—"}` : "—" },
     { label: "Last Man Stand", value: match.last_man_stand ? "On" : "Off" },
     { label: "Scoring Code", value: match.scoring_code ?? "—" },

@@ -59,6 +59,10 @@ function RoundIcon({ name, selected }: { name: string; selected: boolean }) {
   );
 }
 
+// Filter value for "a sport typed in by hand" (clubs only — e.g. MMA), i.e.
+// rows with no sport_id but a custom_sport_name.
+export const OTHER_SPORT_FILTER = "__other__";
+
 export function SelectSportSheet({
   open,
   onClose,
@@ -66,6 +70,7 @@ export function SelectSportSheet({
   selectedSportId,
   onApply,
   subtitle = "Choose a sport to filter games",
+  showOther = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -73,6 +78,8 @@ export function SelectSportSheet({
   selectedSportId: string | undefined;
   onApply: (sportId: string | undefined) => void;
   subtitle?: string;
+  // Adds an "Other" row (OTHER_SPORT_FILTER) for hand-typed club sports.
+  showOther?: boolean;
 }) {
   const [draft, setDraft] = useDraft(open, selectedSportId);
   return (
@@ -101,6 +108,20 @@ export function SelectSportSheet({
           );
         })}
       </div>
+      {showOther && sports.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setDraft(draft === OTHER_SPORT_FILTER ? undefined : OTHER_SPORT_FILTER)}
+          aria-pressed={draft === OTHER_SPORT_FILTER}
+          className="mt-3 flex w-full items-center gap-2.5 border-t border-border px-0.5 py-3 text-left"
+        >
+          <span className="flex h-[30px] w-[30px] items-center justify-center">
+            <MCIcon name="plus-circle-outline" size={20} color={colors.muted} />
+          </span>
+          <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ink">Other</span>
+          <span className="h-5 w-5 rounded-full" style={{ border: `${draft === OTHER_SPORT_FILTER ? 6 : 2}px solid ${draft === OTHER_SPORT_FILTER ? colors.primary : colors.border}` }} />
+        </button>
+      )}
       {sports.length === 0 && <p className="py-6 text-center text-sm text-muted">No sports found.</p>}
     </Modal>
   );
