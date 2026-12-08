@@ -357,8 +357,11 @@ export default function PaymentSection({
                 {teamMode ? "Team Entry Fee" : "Individual Entry Fee"}
               </Text>
               <View className="flex-row items-baseline" style={{ gap: 6 }}>
-                <Text style={{ flexShrink: 1, fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 24, lineHeight: 28, color: colors.onPrimary }} numberOfLines={1} adjustsFontSizeToFit>
-                  Rs {entryFee.toLocaleString()}
+                {/* Non-breaking space + right padding: Android under-measures this
+                    italic font, which wrapped the amount onto a hidden 2nd line
+                    and left only "Rs" visible. */}
+                <Text style={{ flexShrink: 1, fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 24, lineHeight: 28, paddingRight: 4, color: colors.onPrimary }} numberOfLines={1} adjustsFontSizeToFit>
+                  {`Rs ${entryFee.toLocaleString()}`}
                 </Text>
                 <Text className="font-semibold" style={{ fontSize: 11, color: colors.onPrimary }}>{teamMode ? "per team" : "per player"}</Text>
               </View>
