@@ -146,10 +146,16 @@ export const brandHeaderSearchStyle: ViewStyle = {
 };
 
 // Search field on the page background, right under a list screen's header.
+// Colours are getters (read when the style is used, not once at import), so
+// the field follows the current light/dark theme instead of staying white.
 export const listSearchStyle: ViewStyle = {
   height: 46,
   borderRadius: 14,
-  backgroundColor: colors.surface,
-  borderColor: colors.border,
+  get backgroundColor() {
+    return colors.surface;
+  },
+  get borderColor() {
+    return colors.border;
+  },
   borderWidth: 1,
 };
