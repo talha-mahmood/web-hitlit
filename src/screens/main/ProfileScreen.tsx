@@ -57,7 +57,6 @@ import type { ProfileStackParamList } from "../../navigation/ProfileStackNavigat
 import type { Database } from "../../types/database.types";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { useGlobalSportFilter } from "../../store/sportFilterStore";
-import { PlayerRatingWrap } from "../../components/RatingBadge";
 
 type SkillLevel = Database["public"]["Enums"]["skill_level_type"];
 
@@ -358,7 +357,6 @@ export default function ProfileScreen() {
           {/* Compact header (max ~20% of the screen): the identity sits in
               the top row instead of a separate block. */}
           <Pressable onPress={handleChangeAvatar} disabled={uploadingAvatar} className="relative">
-            <PlayerRatingWrap userId={profile?.id} size={42}>
             {profile?.avatar ? (
               <Image source={{ uri: profile.avatar }} style={{ width: 42, height: 42, borderRadius: 21, borderWidth: 2, borderColor: colors.blaze }} />
             ) : (
@@ -368,7 +366,6 @@ export default function ProfileScreen() {
                 </Text>
               </GradientFill>
             )}
-            </PlayerRatingWrap>
             <View
               className="absolute items-center justify-center bg-surface rounded-full"
               style={{ width: 16, height: 16, top: -3, left: -3, borderWidth: 1.5, borderColor: colors.ember }}

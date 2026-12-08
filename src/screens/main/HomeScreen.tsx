@@ -51,7 +51,6 @@ import TeamChallengeComposerModal from "../../components/challenges/TeamChalleng
 import LitText from "../../components/LitText";
 import CreateFab from "../../components/CreateFab";
 import { SquadIcon, FindPlayersIcon, ChallengeIcon, TrophyIcon, TurfIcon, WhistleIcon, EventsIcon } from "../../components/CommunityIcons";
-import { PlayerRatingWrap } from "../../components/RatingBadge";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 // Venues near you shows two cards at a time: half the content width (screen
@@ -607,7 +606,6 @@ export default function HomeScreen() {
               className="items-center justify-center"
               style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: colors.blaze }}
             >
-              <PlayerRatingWrap userId={profile?.id} size={32}>
               {profile?.avatar ? (
                 <Image source={{ uri: profile.avatar }} style={{ width: 28, height: 28, borderRadius: 14 }} />
               ) : (
@@ -624,7 +622,6 @@ export default function HomeScreen() {
                   )}
                 </LinearGradient>
               )}
-              </PlayerRatingWrap>
             </Pressable>
           </View>
         </View>
