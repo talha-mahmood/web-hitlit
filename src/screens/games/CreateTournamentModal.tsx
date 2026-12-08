@@ -275,6 +275,10 @@ export default function CreateTournamentModal({
       Alert.alert("Missing Info", "Groups + Knockout needs at least 4 teams.");
       return;
     }
+    if (!imageAsset) {
+      Alert.alert("Missing Info", "Please upload a banner image for your tournament.");
+      return;
+    }
     setSubmitting(true);
 
     // Daily timing isn't collected in this simplified form, so the last day
@@ -403,6 +407,7 @@ export default function CreateTournamentModal({
             onChange={setImageAsset}
             title={title.trim() || "Your Tournament"}
             preview={<BrandGameTile id={title.trim() || "new-tournament"} sport={selectedSportName} size={64} />}
+            required
           />
         </View>
         <BrandLabel required>Tournament Name</BrandLabel>
