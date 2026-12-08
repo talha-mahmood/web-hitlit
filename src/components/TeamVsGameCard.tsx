@@ -11,12 +11,16 @@ import { SLOT_CARD_CONTENT_HEIGHT } from "./SlotCard";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const LOGO = 40;
 
-// "2026-12-08" → "08 Dec 2026"
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+// "2026-12-15" → "Tue 15 Dec 2026" (weekday worked out from the date itself, in
+// UTC, so the device's timezone can't shift it to the wrong day).
 function fullDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   const [y, m, d] = iso.split("-").map((n) => parseInt(n, 10));
   if (!y || !m || !d) return "—";
-  return `${String(d).padStart(2, "0")} ${MONTHS[m - 1]} ${y}`;
+  const weekday = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return `${weekday} ${d} ${MONTHS[m - 1]} ${y}`;
 }
 
 // "19:00:00" → "7:00 PM"
@@ -113,6 +117,10 @@ export default function TeamVsGameCard({
 
           <View className="flex-row" style={{ gap: 12 }}>
             <TeamSide team={teams[0]} fallbackName="Team A" onOpenSlot={onPlus} openDisabled={plusDisabled} />
+            {/* "VS" centred on the two logos. */}
+            <View className="items-center justify-center" style={{ height: LOGO }}>
+              <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 18, color: colors.muted, letterSpacing: 0.5 }}>VS</Text>
+            </View>
             <TeamSide team={teams[1]} fallbackName="Team B" onOpenSlot={onPlus} openDisabled={plusDisabled} />
           </View>
 
