@@ -161,6 +161,7 @@ function TeamCard({
   genderMismatch,
   gameGenderLabel,
   noun,
+  teamFlow = false,
   gameClosed = false,
 }: {
   team: TournamentTeam;
@@ -212,6 +213,9 @@ function TeamCard({
   // default to 2 teams — copy that mentions "the tournament" needs to say
   // "the game" there instead.
   noun: "tournament" | "game";
+  // A game created "as a Team" (games.join_mode = 'team'): its cards work
+  // like a tournament's — whole teams claim a slot with "Add Team".
+  teamFlow?: boolean;
   // The game/tournament is completed — nobody can join or recruit any more,
   // so a still-FORMING team reads "Closed" instead of "Recruiting" and its
   // (now empty) join/progress area isn't rendered.
@@ -293,7 +297,7 @@ function TeamCard({
 
   // Regular (non-tournament) games get their own "Join Team" + "Invite a
   // Player" pair on every team card, for the host and everyone else alike.
-  const isGameCard = noun === "game";
+  const isGameCard = noun === "game" && !teamFlow;
   // "Join Team" (games only) — straight onto this team, same one-tap join
   // as before; hidden once the user is on a team already (leave it first).
   const showJoinTeam = isGameCard && canJoinTeam && !gameClosed && !!onJoinTeam;
@@ -1275,6 +1279,7 @@ export default function TournamentTeamsSection({
               genderMismatch={genderMismatch}
               gameGenderLabel={gameGenderLabel}
               noun={noun}
+              teamFlow={!isTournament && (game as { join_mode?: string | null }).join_mode === "team"}
             />
           ))
         )}

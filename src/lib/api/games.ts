@@ -74,6 +74,8 @@ export function toPlaceholderGameDetail(item: GameListItem): GameDetail {
 
 export type CreateGameParams = {
   creatorId: string;
+  // Regular games only: "team" = whole teams claim the slots ("Add Team").
+  joinMode?: "player" | "team";
   title: string;
   sportId: string;
   // Exactly one of these is set (or both null pre-selection) — a real,
@@ -333,43 +335,50 @@ export async function markGameVenueContacted(gameId: string): Promise<void> {
 }
 
 export async function createGame(params: CreateGameParams): Promise<GameRow> {
-  const { data, error } = await supabase
+  const row: Database["public"]["Tables"]["games"]["Insert"] = {
+    creator_id: params.creatorId,
+    title: params.title,
+    sport_id: params.sportId,
+    venue_id: params.venueId,
+    custom_venue_name: params.customVenueName,
+    custom_venue_lat: params.customVenueLat,
+    custom_venue_lng: params.customVenueLng,
+    game_date: params.gameDate,
+    end_date: params.endDate,
+    start_time: params.startTime,
+    end_time: params.endTime,
+    max_players: params.maxPlayers,
+    min_players: 2,
+    skill_level: params.skillLevel,
+    visibility: params.visibility,
+    gender: params.gender,
+    description: params.description || null,
+    entry_fee: params.entryFee,
+    status: "OPEN",
+    game_type: params.gameType,
+    number_of_teams: params.numberOfTeams,
+    players_per_team: params.playersPerTeam,
+    tournament_format: params.tournamentFormat,
+    daily_hours: params.dailyHours,
+    pool_qualifiers_per_group: params.poolQualifiersPerGroup,
+    season: params.season ?? null,
+    bring_equipment: false,
+    cost_shared: false,
+    pay_and_join: params.entryFee > 0,
+  };
+  // "Create as a Team" (games.join_mode, 20261208160000_games_join_mode.sql).
+  // Only sent when set; if that column isn't there yet the game is still
+  // created, as a regular player-join game.
+  let { data, error } = await supabase
     .from("games")
-    .insert({
-      creator_id: params.creatorId,
-      title: params.title,
-      sport_id: params.sportId,
-      venue_id: params.venueId,
-      custom_venue_name: params.customVenueName,
-      custom_venue_lat: params.customVenueLat,
-      custom_venue_lng: params.customVenueLng,
-      game_date: params.gameDate,
-      end_date: params.endDate,
-      start_time: params.startTime,
-      end_time: params.endTime,
-      max_players: params.maxPlayers,
-      min_players: 2,
-      skill_level: params.skillLevel,
-      visibility: params.visibility,
-      gender: params.gender,
-      description: params.description || null,
-      entry_fee: params.entryFee,
-      status: "OPEN",
-      game_type: params.gameType,
-      number_of_teams: params.numberOfTeams,
-      players_per_team: params.playersPerTeam,
-      tournament_format: params.tournamentFormat,
-      daily_hours: params.dailyHours,
-      pool_qualifiers_per_group: params.poolQualifiersPerGroup,
-      season: params.season ?? null,
-      bring_equipment: false,
-      cost_shared: false,
-      pay_and_join: params.entryFee > 0,
-    })
+    .insert(params.joinMode === "team" ? { ...row, join_mode: "team" } : row)
     .select()
     .single();
-  if (error) {
-    throw new Error(error.message);
+  if (error && params.joinMode === "team" && /join_mode/i.test(error.message)) {
+    ({ data, error } = await supabase.from("games").insert(row).select().single());
+  }
+  if (error || !data) {
+    throw new Error(error?.message ?? "Could not create the game.");
   }
 
   // Creator automatically joins their own game

@@ -1880,6 +1880,7 @@ export type Database = {
       }
       games: {
         Row: {
+          join_mode: string
           cover_url: string | null
           booking_id: string | null
           bring_equipment: boolean
@@ -1929,6 +1930,7 @@ export type Database = {
           visibility: Database["public"]["Enums"]["game_visibility_type"]
         }
         Insert: {
+          join_mode?: string
           cover_url?: string | null
           booking_id?: string | null
           bring_equipment?: boolean
@@ -1978,6 +1980,7 @@ export type Database = {
           visibility?: Database["public"]["Enums"]["game_visibility_type"]
         }
         Update: {
+          join_mode?: string
           cover_url?: string | null
           booking_id?: string | null
           bring_equipment?: boolean

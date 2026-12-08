@@ -175,7 +175,7 @@ export default function CreateGameModal({
   const [playersPerTeam, setPlayersPerTeam] = useState<number | null>(null);
   // "Create as": a Player (the host starts out on Team A — the default) or
   // only the Host (manages the game, isn't put on a team).
-  const [createAs, setCreateAs] = useState<"player" | "host">("player");
+  const [createAs, setCreateAs] = useState<"player" | "team">("player");
   const [submitting, setSubmitting] = useState(false);
   const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsInput>(EMPTY_PAYMENT_DETAILS);
 
@@ -279,6 +279,7 @@ export default function CreateGameModal({
         tournamentFormat: null,
         dailyHours: dailyHoursValue,
         poolQualifiersPerGroup: null,
+        joinMode: createAs,
       });
 
       // Optional custom image — uploaded once the game exists (game-icons
@@ -305,8 +306,9 @@ export default function CreateGameModal({
       onClose();
 
       const gameTeams = await createTournamentTeamPlaceholders(game.id, ["Team A", "Team B"]);
-      // Created as a Player: the host starts out on Team A. Created as the
-      // Host: both teams start empty.
+      // Created as a Player: the host starts out on Team A and players join
+      // one by one. Created as a Team: both slots start empty and whole teams
+      // claim them with "Add Team", like a tournament.
       if (createAs === "player") await addHostToFirstTeam(gameTeams, userId);
       queryClient.invalidateQueries({ queryKey: ["tournamentTeams", game.id] });
     } catch (err) {
@@ -394,11 +396,13 @@ export default function CreateGameModal({
 
         <BrandLabel style={{ marginTop: 14 }}>Create As</BrandLabel>
         <BrandSegRow>
-          <BrandSeg label="Player" selected={createAs === "player"} onPress={() => setCreateAs("player")} style={{ flexGrow: 1 }} />
-          <BrandSeg label="Host" selected={createAs === "host"} onPress={() => setCreateAs("host")} style={{ flexGrow: 1 }} />
+          <BrandSeg label="Create as a Player" selected={createAs === "player"} onPress={() => setCreateAs("player")} style={{ flexGrow: 1 }} />
+          <BrandSeg label="Create as a Team" selected={createAs === "team"} onPress={() => setCreateAs("team")} style={{ flexGrow: 1 }} />
         </BrandSegRow>
         <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 6 }}>
-          {createAs === "player" ? "You'll be added to Team A." : "You'll manage the game without joining a team."}
+          {createAs === "player"
+            ? "Players join Team A / Team B one by one. You'll be added to Team A."
+            : "Teams join by adding one of their teams, like a tournament."}
         </Text>
 
         <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} />
