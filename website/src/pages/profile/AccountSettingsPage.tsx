@@ -56,10 +56,18 @@ function SettingsRow({ icon, label, value, onPress, isLast }: { icon: string; la
   );
 }
 
-const signOut = async () => {
-  await signOutGoogle();
-  signOutWithPushCleanup();
-};
+const signOut = () =>
+  Alert.alert("Log Out", "Are you sure you want to log out?", [
+    { text: "Cancel", style: "cancel" },
+    {
+      text: "Log Out",
+      style: "destructive",
+      onPress: async () => {
+        await signOutGoogle();
+        signOutWithPushCleanup();
+      },
+    },
+  ]);
 
 // Port of AccountSettingsScreen (brandbook): Logout in the banner; the
 // Account group (email, Help, Blocked Users); display name, jersey number,

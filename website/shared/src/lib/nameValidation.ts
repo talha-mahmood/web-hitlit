@@ -10,6 +10,14 @@ export function isValidName(value: string): boolean {
 
 export const NAME_REQUIREMENT_HINT = "at least 3 letters long";
 
+// Upper limits for name/title fields — long enough for any real long name
+// ("Lahore Gymkhana Cricket Club Under-19 Summer Premier League" is 58), so
+// nobody can paste an endless string. Fields that already had a limit keep it
+// (venue name 80, team/person name 60, scorecard names 40, group name 40).
+export const TITLE_MAX_LENGTH = 80; // game, tournament, event, team/club/camp title
+export const NAME_MAX_LENGTH = 60; // person, team, event type, camp type
+export const SHORT_NAME_MAX_LENGTH = 40; // scorecard player names, stage names
+
 // Applied at submit time to every name/title field covered by isValidName
 // above, so the stored value always starts with a capital letter without
 // forcing the user to type it that way.

@@ -9,6 +9,8 @@ import { Avatar } from "@/components/ui/Avatar";
 import FieldInput from "@/components/ui/FieldInput";
 import Spinner from "@/components/ui/Spinner";
 import { SelectSportSheet } from "@/components/filters/FilterSheets";
+import { useIncrementalList } from "@app/hooks/useIncrementalList";
+import ListLoadingFooter from "@/components/ui/ListLoadingFooter";
 
 const AVATAR_COLORS = ["#2F5BFF", "#C2370A", "#15803D", "#6D28D9", "#B45309", "#0369A1", "#BE185D"];
 
@@ -74,10 +76,14 @@ export default function PlayersDashboardContent({ onPressPlayer }: { onPressPlay
     const withRank = ranked.map((player, i) => ({ player, rank: i + 1 }));
     return q ? withRank.filter(({ player }) => (player.fullName ?? "").toLowerCase().includes(q) || (player.userCode ?? "").toLowerCase().includes(q)) : withRank;
   }, [ranked, search]);
+  // Rows appear 10 at a time as the list is scrolled.
+  const listPage = useIncrementalList(visible);
 
   return (
     <div className="mx-auto w-full max-w-3xl px-3.5 pb-10 pt-1 lg:px-0">
-      <div className="pt-3.5">
+      {/* Search with the sport filter on its right. */}
+      <div className="mb-2.5 flex items-center gap-2.5 pt-3.5">
+        <div className="min-w-0 flex-1">
         <FieldInput
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -93,17 +99,16 @@ export default function PlayersDashboardContent({ onPressPlayer }: { onPressPlay
             ) : undefined
           }
         />
-        <div className="mb-2.5 mt-3 flex justify-end">
-          <button
-            type="button"
-            onClick={() => setSportSheetOpen(true)}
-            aria-label="Filter by sport"
-            className="flex h-[34px] items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 shadow-card hover:bg-gray-50"
-          >
-            <Ionicon name="options-outline" size={14} color={colors.primaryDark} />
-            <span className="text-[12.5px] font-bold text-ink-secondary">{selectedSport?.name ?? "Sport"}</span>
-          </button>
         </div>
+        <button
+          type="button"
+          onClick={() => setSportSheetOpen(true)}
+          aria-label="Filter by sport"
+          className="flex h-[34px] max-w-[140px] shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 shadow-card hover:bg-gray-50"
+        >
+          <Ionicon name="options-outline" size={14} color={colors.primaryDark} />
+          <span className="truncate text-[12.5px] font-bold text-ink-secondary">{selectedSport?.name ?? "Sport"}</span>
+        </button>
       </div>
 
       {visible.length === 0 ? (
@@ -123,11 +128,12 @@ export default function PlayersDashboardContent({ onPressPlayer }: { onPressPlay
       ) : (
         // Rows read as one grouped white card (brandbook).
         <div className="overflow-hidden rounded-[18px] border border-border">
-          {visible.map(({ player, rank }, i) => (
+          {listPage.visible.map(({ player, rank }, i) => (
             <PlayerRow key={player.userId} player={player} rank={rank} divider={i > 0} onPress={() => onPressPlayer(player.userId, selectedSport)} />
           ))}
         </div>
       )}
+      <ListLoadingFooter hasMore={listPage.hasMore} onLoadMore={listPage.loadMore} count={listPage.visible.length} />
 
       <SelectSportSheet
         open={sportSheetOpen}

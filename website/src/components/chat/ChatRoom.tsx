@@ -17,6 +17,8 @@ import Modal from "../ui/Modal";
 import Spinner from "../ui/Spinner";
 import { ChatIcon } from "../ui/Decor";
 import { PollCreateModal, PollMessageCard } from "./Polls";
+import { TagSuggestions, TaggedMessageText, type TagOption } from "./ChatTagging";
+import { computeMentions, findActiveMentionTrigger, insertMention, rankByQuery, type Mention, type MentionCandidate } from "@app/lib/mentionParser";
 
 // The shape every chat (game / team / squad) shares.
 export type ChatMessage = {
@@ -29,9 +31,11 @@ export type ChatMessage = {
   poll_id?: string | null;
   deleted_at: string | null;
   profiles: { full_name: string | null; avatar: string | null } | null;
+  /** @tagged players / teams (game chat only). */
+  mentions?: Mention[] | null;
 };
 
-type SendVars = { senderId: string; message: string; parentId?: string; pollId?: string };
+type SendVars = { senderId: string; message: string; parentId?: string; pollId?: string; mentions?: Mention[] };
 
 const REPORT_REASONS = ["Spam", "Harassment or abuse", "Inappropriate content", "Other"];
 
@@ -72,6 +76,7 @@ function MessageBubble({
   onDelete,
   onJumpToParent,
   onPressAvatar,
+  onPressMention,
 }: {
   m: ChatMessage;
   isOwn: boolean;
@@ -84,6 +89,7 @@ function MessageBubble({
   onDelete: () => void;
   onJumpToParent: () => void;
   onPressAvatar: () => void;
+  onPressMention?: (mention: Mention) => void;
 }) {
   const name = m.profiles?.full_name ?? fallbackName;
   const deleted = !!m.deleted_at;
@@ -121,7 +127,11 @@ function MessageBubble({
                       </span>
                     </button>
                   )}
-                  <p className={`whitespace-pre-wrap break-words text-sm ${isOwn ? "text-white" : "text-ink"}`}>{m.message}</p>
+                  {m.mentions && m.mentions.length > 0 && onPressMention ? (
+                    <TaggedMessageText body={m.message} mentions={m.mentions} isOwn={isOwn} onPressMention={onPressMention} />
+                  ) : (
+                    <p className={`whitespace-pre-wrap break-words text-sm ${isOwn ? "text-white" : "text-ink"}`}>{m.message}</p>
+                  )}
                 </>
               )}
             </div>
@@ -176,6 +186,8 @@ export default function ChatRoom({
   backFallback,
   titleContent,
   allowPolls = true,
+  tagOptions,
+  onPressMention,
 }: {
   kind: "game" | "team" | "squad" | "event" | "direct";
   contextId: string;
@@ -196,6 +208,9 @@ export default function ChatRoom({
   titleContent?: ReactNode;
   /** Direct messages have no polls. */
   allowPolls?: boolean;
+  /** Who can be @tagged (game chat only); leaving it out turns tagging off. */
+  tagOptions?: TagOption[];
+  onPressMention?: (mention: Mention) => void;
 }) {
   const navigate = useAppNavigate();
   const goBack = useGoBack(backFallback);
@@ -208,6 +223,13 @@ export default function ChatRoom({
   const [replyTarget, setReplyTarget] = useState<ChatMessage | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [seenByTarget, setSeenByTarget] = useState<ChatMessage | null>(null);
+  // @tagging: where the cursor is (to find the "@name" being typed), which
+  // players/teams were actually picked from the list, and a cursor move to
+  // apply after inserting a tag. The text box itself stays plain.
+  const [cursor, setCursor] = useState(0);
+  const [confirmedTags, setConfirmedTags] = useState<MentionCandidate[]>([]);
+  const [justInsertedEnd, setJustInsertedEnd] = useState<number | null>(null);
+  const pendingSelection = useRef<number | null>(null);
 
   const { data: all, isLoading, error } = messagesQuery;
   const createPoll = useCreatePoll();
@@ -236,6 +258,32 @@ export default function ChatRoom({
     el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
   }, [draft]);
 
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el || pendingSelection.current === null) return;
+    el.setSelectionRange(pendingSelection.current, pendingSelection.current);
+    pendingSelection.current = null;
+  }, [draft]);
+
+  const rawTrigger = tagOptions ? findActiveMentionTrigger(draft, cursor) : null;
+  const cursorInConfirmedTag = !!rawTrigger && computeMentions(draft, confirmedTags).some((t) => t.startIndex === rawTrigger.atIndex);
+  const tagTrigger = rawTrigger && (cursor === justInsertedEnd || cursorInConfirmedTag) ? null : rawTrigger;
+  const tagQuery = tagTrigger?.query.trim() ?? "";
+  const visibleTagOptions = !tagTrigger || !tagOptions
+    ? []
+    : (tagQuery ? rankByQuery(tagOptions.filter((o) => o.displayName.toLowerCase().includes(tagQuery.toLowerCase())), tagQuery) : tagOptions).slice(0, 20);
+
+  const handleSelectTag = (option: TagOption) => {
+    if (!tagTrigger) return;
+    const result = insertMention(draft, tagTrigger, inputRef.current?.selectionEnd ?? cursor, option);
+    pendingSelection.current = result.cursor;
+    setDraft(result.text);
+    setCursor(result.cursor);
+    setJustInsertedEnd(result.cursor);
+    setConfirmedTags((prev) => [...prev, { entityType: option.entityType, entityId: option.entityId, displayName: option.displayName }]);
+    inputRef.current?.focus();
+  };
+
   const handleSend = () => {
     const text = draft.trim();
     if (!text || !userId) return;
@@ -243,15 +291,21 @@ export default function ChatRoom({
       Alert.alert("Message not sent", "Your message contains language that violates our community guidelines.");
       return;
     }
+    // Worked out against the trimmed text, since trimming shifts positions.
+    const mentions = tagOptions ? computeMentions(text, confirmedTags) : [];
+    const tagsBeforeSend = confirmedTags;
+    setConfirmedTags([]);
+    setJustInsertedEnd(null);
     setDraft("");
     const parentId = replyTarget?.id;
     setReplyTarget(null);
     send.mutate(
-      { senderId: userId, message: text, parentId },
+      { senderId: userId, message: text, parentId, ...(mentions.length > 0 ? { mentions } : {}) },
       {
         onError: (err) => {
           Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send message."));
           setDraft(text);
+          setConfirmedTags(tagsBeforeSend);
         },
       }
     );
@@ -375,6 +429,7 @@ export default function ChatRoom({
               }
               onJumpToParent={() => m.parent_id && jumpTo(m.parent_id)}
               onPressAvatar={() => navigate(paths.player(m.sender_id))}
+              onPressMention={onPressMention}
             />
           ))
         )}
@@ -393,6 +448,9 @@ export default function ChatRoom({
         </div>
       )}
 
+      {/* @tag suggestions — players and teams. */}
+      <TagSuggestions options={visibleTagOptions} onSelect={handleSelectTag} />
+
       <div className="relative flex items-end gap-2 rounded-t-[22px] bg-surface px-3 py-2.5 shadow-card lg:mb-4 lg:rounded-[22px] lg:border lg:border-border">
         {allowPolls && (
           <button type="button" onClick={() => setPollOpen(true)} aria-label="Create poll" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-light hover:brightness-95">
@@ -402,7 +460,12 @@ export default function ChatRoom({
         <textarea
           ref={inputRef}
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setCursor(e.target.selectionStart ?? e.target.value.length);
+            setJustInsertedEnd(null);
+          }}
+          onSelect={(e) => setCursor(e.currentTarget.selectionStart ?? 0)}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
           aria-label={placeholder}

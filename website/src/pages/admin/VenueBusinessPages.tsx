@@ -17,6 +17,7 @@ import { toLocalDateStr } from "@app/lib/slots";
 import { exportCsv } from "@app/lib/exportCsv";
 import { BOOKING_CSV_HEADER, formatBookingRowForCsv, toSafeFilenameSegment } from "@app/lib/bookingCsv";
 import { isVenueBoosted } from "@app/lib/api/venues";
+import { collapseNotifications } from "@app/lib/collapseNotifications";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import { Alert } from "@/lib/alert";
 import { Ionicon } from "@/components/icons/Icon";
@@ -512,9 +513,11 @@ export function AdminNotificationsPage() {
   const deleteNotif = useDeleteNotification(userId);
   const deleteAll = useDeleteAllNotifications(userId);
   const hasUnread = (notifications ?? []).some((n) => !n.is_read);
+  // Back-to-back duplicates show as one row; reading or deleting it covers the whole group.
+  const { visible: visibleNotifications, group } = useMemo(() => collapseNotifications(notifications), [notifications]);
 
   const open = (n: NotificationRow) => {
-    if (!n.is_read) markRead.mutate(n.id);
+    for (const d of group(n)) if (!d.is_read) markRead.mutate(d.id);
     const data = (n.data ?? {}) as Record<string, unknown>;
     const venueId = data.venueId ?? data.venue_id;
     if (typeof venueId === "string") navigate(p.bookings(venueId));
@@ -554,9 +557,9 @@ export function AdminNotificationsPage() {
             <p className="px-8 text-sm text-muted">You'll see updates here when your venues get new bookings or cancellations.</p>
           </div>
         ) : (
-          notifications!.map((n) => {
+          visibleNotifications.map((n) => {
             const meta = TYPE_META[n.type ?? ""] ?? { icon: "notifications", color: colors.muted, bg: "bg-surface-raised" };
-            const unread = !n.is_read;
+            const unread = group(n).some((d) => !d.is_read);
             return (
               <div
                 key={n.id}
@@ -581,7 +584,7 @@ export function AdminNotificationsPage() {
                   onClick={() => {
                     Alert.alert("Delete Notification", "Remove this notification?", [
                       { text: "Cancel", style: "cancel" },
-                      { text: "Delete", style: "destructive", onPress: () => deleteNotif.mutate(n.id) },
+                      { text: "Delete", style: "destructive", onPress: () => group(n).forEach((d) => deleteNotif.mutate(d.id)) },
                     ]);
                   }}
                   className="relative z-10 -mr-1 -mt-1 p-1"

@@ -15,7 +15,7 @@ import { imageUrl } from "@/lib/cn";
 import { Ionicon, MCIcon } from "@/components/icons/Icon";
 import Modal from "@/components/ui/Modal";
 import { SkeletonCardRows } from "@/components/ui/Skeleton";
-import { EmptyBox, GlassIconButton, Loading, RevenueBarChart, ScaleToggle, SectionCard, SportIconBadge, StatCard, StatusBadge, useAdminPaths } from "@/components/admin/AdminParts";
+import { DeltaLabel, EmptyBox, GlassIconButton, Loading, RevenueBarChart, ScaleToggle, SectionCard, SportIconBadge, StatCard, StatusBadge, useAdminPaths } from "@/components/admin/AdminParts";
 import FilterPill from "@/components/filters/FilterPill";
 import { BrandButton } from "@/components/ui/Button";
 import { VenueMenuOverlay } from "@/components/admin/AdminMenus";
@@ -167,6 +167,9 @@ export default function AdminDashboardPage() {
           <div className="min-w-0">
             <p className="text-[10px] font-bold tracking-[0.12em] text-muted">TODAY'S REVENUE</p>
             <p className="mt-1 truncate font-display text-[28px] font-black uppercase italic leading-none text-ink">Rs {stats.todaysRevenue.toLocaleString()}</p>
+            {/* Revenue's day-over-day change lives here — the grid below no
+                longer repeats "Today's Revenue" as a second tile. */}
+            <DeltaLabel value={stats.revenueDelta} suffix="%" />
           </div>
           <BrandButton label="Bookings" icon="calendar-outline" small className="!w-auto shrink-0 px-4" onClick={() => navigate(p.bookings(venueId))} />
         </div>
@@ -208,11 +211,10 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
           <StatCard icon="calendar" iconBg={colors.primaryLight} iconColor={colors.primaryDark} label="Today's Bookings" value={String(stats.todaysBookingsCount)} delta={stats.bookingsDelta} />
-          <StatCard icon="wallet" iconBg="rgb(var(--jz-purple-100))" iconColor="#7C3AED" label="Today's Revenue" value={`Rs ${stats.todaysRevenue.toLocaleString()}`} delta={stats.revenueDelta} />
           <StatCard icon="pie-chart" iconBg="#E5EBFF" iconColor="#2F5BFF" label="Occupancy Rate" value={`${stats.occupancyRate}%`} delta={stats.occupancyDelta} />
-          <StatCard icon="time" iconBg="rgb(var(--jz-orange-100))" iconColor="#EA580C" label="Pending Bookings" value={String(stats.pendingCount)} />
+          <StatCard icon="time" iconBg="rgb(var(--jz-orange-100))" iconColor="#EA580C" label="Pending Bookings" value={String(stats.pendingCount)} className="col-span-2 lg:col-span-1" />
         </div>
 
         <div className="mt-6 lg:grid lg:grid-cols-2 lg:gap-5">
@@ -273,7 +275,9 @@ export default function AdminDashboardPage() {
                   <p className="text-xs text-muted">Total Revenue ({revenue.periodLabel})</p>
                   <p className="mt-1 font-display text-[28px] font-black uppercase italic leading-none text-ink">Rs {revenue.total.toLocaleString()}</p>
                 </div>
-                {revenue.deltaPct !== null && (
+                {revenue.deltaPct === 0 ? (
+                  <span className="text-[11px] text-muted">No change vs previous {revenue.periodLabel.replace("last ", "")}</span>
+                ) : revenue.deltaPct !== null && (
                   <span className="flex items-center gap-0.5 text-[11px]" style={{ color: revenue.deltaPct >= 0 ? colors.primary : colors.danger }}>
                     <Ionicon name={revenue.deltaPct >= 0 ? "arrow-up" : "arrow-down"} size={11} color={revenue.deltaPct >= 0 ? colors.primary : colors.danger} />
                     {Math.abs(revenue.deltaPct)}% vs previous {revenue.periodLabel.replace("last ", "")}

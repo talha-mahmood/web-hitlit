@@ -62,6 +62,8 @@ export type CreateSquadParams = {
   endTime?: string | null;
   dailyHours?: number | null;
   trainingCampType?: string | null;
+  // Club-only free-text sport (e.g. MMA) when it isn't one of the app's sports.
+  customSportName?: string | null;
 };
 
 // Sport is intentionally excluded — same reasoning as games' UpdateGameParams:
@@ -119,12 +121,14 @@ const SUPERADMIN_LIST_SELECT =
 // Superadmin-only: every group regardless of owner — squads_select_all
 // already lets anyone see non-deleted squads, so this only adds search +
 // the superadmin-shaped select (owner email, for identifying who made it).
-export async function fetchAllSquads(search?: string): Promise<AllSquadsListItem[]> {
+export async function fetchAllSquads(search?: string, groupType?: SquadGroupType): Promise<AllSquadsListItem[]> {
   let query = supabase
     .from("squads")
     .select(SUPERADMIN_LIST_SELECT)
     .is("deleted_at", null)
     .order("created_at", { ascending: false });
+  // Superadmin Teams / Clubs / Training Camps tabs — one kind only.
+  if (groupType) query = query.eq("group_type", groupType);
 
   const term = search ? sanitizeSearchTerm(search) : "";
   if (term) {
@@ -244,6 +248,9 @@ export async function createSquad(params: CreateSquadParams): Promise<SquadRow> 
       end_time: params.endTime ?? null,
       daily_hours: params.dailyHours ?? null,
       training_camp_type: params.trainingCampType ?? null,
+      // Only sent when set, so creating a normal team/club never depends on
+      // the custom_sport_name column existing.
+      ...(params.customSportName ? { custom_sport_name: params.customSportName } : {}),
     })
     .select()
     .single();
@@ -302,7 +309,7 @@ export async function setSquadJoinBlocked(squadId: string, blocked: boolean): Pr
 export async function joinSquad(
   squadId: string,
   userId: string,
-  skillLevel: Database["public"]["Enums"]["skill_level_type"],
+  skillLevel: Database["public"]["Enums"]["skill_level_type"] | null,
   location: string
 ): Promise<void> {
   const { error } = await supabase.from("squad_members").insert({

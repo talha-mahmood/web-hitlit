@@ -22,6 +22,10 @@ const VenueBookingsPage = lazy(() => import("@/pages/admin/VenueBusinessPages").
 const AllEventsListPage = lazy(() => import("@/pages/admin/SuperAdminPages").then((m) => ({ default: m.AllEventsListPage })));
 const AllGamesListPage = lazy(() => import("@/pages/admin/SuperAdminPages").then((m) => ({ default: m.AllGamesListPage })));
 const AllGroupsListPage = lazy(() => import("@/pages/admin/SuperAdminPages").then((m) => ({ default: m.AllGroupsListPage })));
+const AllTeamsListPage = lazy(() => import("@/pages/admin/SuperAdminPages").then((m) => ({ default: m.AllTeamsListPage })));
+const AllClubsListPage = lazy(() => import("@/pages/admin/SuperAdminPages").then((m) => ({ default: m.AllClubsListPage })));
+const AllTrainingCampsListPage = lazy(() => import("@/pages/admin/SuperAdminPages").then((m) => ({ default: m.AllTrainingCampsListPage })));
+const ImportTeamStatsPage = lazy(() => import("@/pages/admin/ImportTeamStatsPage"));
 const AllUsersListPage = lazy(() => import("@/pages/admin/SuperAdminPages").then((m) => ({ default: m.AllUsersListPage })));
 const AllVenuesListPage = lazy(() => import("@/pages/admin/SuperAdminPages").then((m) => ({ default: m.AllVenuesListPage })));
 const CreateVenuePage = lazy(() => import("@/pages/admin/SuperAdminPages").then((m) => ({ default: m.CreateVenuePage })));
@@ -79,10 +83,14 @@ export default function AdminRoutes({ role }: { role: AdminRole }) {
               <Route path="venues/:venueId/admins" element={<AssignAdminPage />} />
               <Route path="games" element={<AllGamesListPage />} />
               <Route path="groups" element={<AllGroupsListPage />} />
+              <Route path="teams" element={<AllTeamsListPage />} />
+              <Route path="clubs" element={<AllClubsListPage />} />
+              <Route path="training-camps" element={<AllTrainingCampsListPage />} />
               <Route path="events" element={<AllEventsListPage />} />
               <Route path="reports" element={<ModerationPage />} />
               <Route path="users" element={<AllUsersListPage />} />
               <Route path="import" element={<ImportPlayerProfilePage />} />
+              <Route path="import-team" element={<ImportTeamStatsPage />} />
               <Route path="notifications" element={<AdminNotificationsPage />} />
             </Route>
             {venueRoutes("superadmin")}

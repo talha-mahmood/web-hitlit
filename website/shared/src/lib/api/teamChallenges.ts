@@ -178,3 +178,48 @@ export async function linkTeamFixtureScorecard(fixtureId: string, scorecardMatch
   });
   if (error) throw new Error(error.message);
 }
+
+// Sender/receiver team names for a set of challenges — lets the
+// notification list name the teams even though the stored notification
+// text is generic ("A team has challenged your team to a match.").
+export async function fetchChallengeTeamNames(
+  challengeIds: string[]
+): Promise<Record<string, { sender: string; receiver: string }>> {
+  const ids = [...new Set(challengeIds)].filter(Boolean);
+  if (ids.length === 0) return {};
+  const { data: challenges, error } = await supabase
+    .from("team_challenges")
+    .select("id, sender_squad_id, receiver_squad_id")
+    .in("id", ids);
+  if (error) throw new Error(error.message);
+  const squadIds = [...new Set((challenges ?? []).flatMap((c) => [c.sender_squad_id, c.receiver_squad_id]))];
+  const { data: squads } = squadIds.length
+    ? await supabase.from("squads").select("id, name").in("id", squadIds)
+    : { data: [] as { id: string; name: string }[] };
+  const nameOf = new Map((squads ?? []).map((s) => [s.id, s.name]));
+  const out: Record<string, { sender: string; receiver: string }> = {};
+  for (const c of challenges ?? []) {
+    const sender = nameOf.get(c.sender_squad_id);
+    const receiver = nameOf.get(c.receiver_squad_id);
+    if (sender && receiver) out[c.id] = { sender, receiver };
+  }
+  return out;
+}
+
+// Calls off a confirmed fixture (and its auto-created game) — see the
+// cancel_team_fixture function in supabase/migrations.
+export async function cancelTeamFixture(fixtureId: string): Promise<void> {
+  const { error } = await supabase.rpc("cancel_team_fixture" as never, { p_fixture_id: fixtureId } as never);
+  if (error) throw new Error(error.message);
+}
+
+// Every still-scheduled fixture a team is part of — cancelled before the
+// team itself is deleted, so its match game doesn't stay live.
+export async function cancelScheduledFixturesForSquad(squadId: string): Promise<void> {
+  const [home, away] = await Promise.all([
+    supabase.from("team_fixtures").select("id").eq("home_squad_id", squadId).eq("status", "scheduled"),
+    supabase.from("team_fixtures").select("id").eq("away_squad_id", squadId).eq("status", "scheduled"),
+  ]);
+  const ids = [...(home.data ?? []), ...(away.data ?? [])].map((f) => f.id);
+  for (const id of ids) await cancelTeamFixture(id);
+}

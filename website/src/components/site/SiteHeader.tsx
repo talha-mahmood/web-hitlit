@@ -12,7 +12,8 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Ionicon } from "@/components/icons/Icon";
 import ThemeToggle from "@/components/ThemeToggle";
 import { paths } from "@/routes/paths";
-import { ACCOUNT_LINKS, CREATE_LINKS, NAV, isEntryActive, type NavLink } from "./nav";
+import { ACCOUNT_LINKS, NAV, isEntryActive, type NavLink } from "./nav";
+import CreateMenu from "./CreateMenu";
 import BrandMark from "./BrandMark";
 
 // Same sign-out as Account Settings, behind the confirmation the venue
@@ -243,7 +244,9 @@ function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => void })
           <Section title="Explore" links={main} />
           <Section title="Play" links={NAV.flatMap((e) => ("items" in e && e.label === "Play" ? e.items : []))} />
           <Section title="Community" links={NAV.flatMap((e) => ("items" in e && e.label === "Community" ? e.items : []))} />
-          <Section title="Create" links={CREATE_LINKS} />
+          <div className="mx-1 mb-5">
+            <CreateMenu onDone={onClose} />
+          </div>
           <Section title="Account" links={ACCOUNT_LINKS} />
           <div className="mx-1 flex items-center justify-between rounded-2xl bg-gray-50 px-3 py-2.5">
             <span className="text-sm font-semibold text-ink">Theme</span>
@@ -338,7 +341,7 @@ export default function SiteHeader() {
             <Dropdown
               label="Create menu"
               align="right"
-              width={300}
+              width={400}
               trigger={(open) => (
                 <span className="flex h-10 items-center gap-1.5 rounded-btn bg-brand px-4 text-[17px] font-bold text-white shadow-cta transition hover:brightness-105">
                   <Ionicon name="add" size={18} color="white" />
@@ -347,13 +350,7 @@ export default function SiteHeader() {
                 </span>
               )}
             >
-              {(close) => (
-                <div className="flex flex-col gap-0.5">
-                  {CREATE_LINKS.map((l) => (
-                    <MenuLink key={l.label} link={l} onClick={close} />
-                  ))}
-                </div>
-              )}
+              {(close) => <CreateMenu onDone={close} />}
             </Dropdown>
           </div>
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { colors } from "@app/constants/theme";
-import { useJoinSquad, useSquads } from "@app/hooks/useSquads";
+import { useJoinSquad, useLeaveSquad, useSquads } from "@app/hooks/useSquads";
+import { useIncrementalList } from "@app/hooks/useIncrementalList";
 import { useSports } from "@app/hooks/useSports";
 import { useDeviceLocation } from "@app/hooks/useDeviceLocation";
 import type { SquadGroupType, SquadListItem } from "@app/lib/api/squads";
@@ -16,8 +17,8 @@ import PlainHeader, { BannerCreateButton, BannerPillRow, BannerSearch } from "@/
 import { BrandButton } from "@/components/ui/Button";
 import { SkeletonCardRows } from "@/components/ui/Skeleton";
 import FilterPill from "@/components/filters/FilterPill";
-import { SelectDistanceSheet, SelectLocationSheet, SelectSportSheet } from "@/components/filters/FilterSheets";
-import { JoinRequestModal } from "@/components/games/JoinSheets";
+import { OTHER_SPORT_FILTER, SelectDistanceSheet, SelectLocationSheet, SelectSportSheet } from "@/components/filters/FilterSheets";
+import ListLoadingFooter from "@/components/ui/ListLoadingFooter";
 import SquadCard, { GROUP_TYPE_LABELS, SelectGroupTypeSheet } from "@/components/squads/SquadCard";
 import { useAppNavigate } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
@@ -52,10 +53,12 @@ export default function SquadsListPage({ lockedGroupType }: { lockedGroupType?: 
   }, [searchInput]);
 
   const { data: sports } = useSports();
-  const { data: squadsData, isLoading } = useSquads({ search: debouncedSearch || undefined, sportId: selectedSportId });
+  const { data: squadsData, isLoading } = useSquads({ search: debouncedSearch || undefined, sportId: selectedSportId === OTHER_SPORT_FILTER ? undefined : selectedSportId });
 
   const squads = useMemo(() => {
     let list = squadsData ?? [];
+    // "Other" = clubs whose sport was typed in by hand (no sport_id).
+    if (selectedSportId === OTHER_SPORT_FILTER) list = list.filter((s) => !s.sport_id && !!s.custom_sport_name);
     if (locationTags.length > 0) list = list.filter((s) => matchesLocationQuery([s.location], locationTags));
     if (myOnly) list = list.filter((s) => s.squad_owner_id === userId || s.squad_members.some((m) => m.user_id === userId && m.status === "ACTIVE"));
     const typeFilters = lockedGroupType ? [lockedGroupType] : groupTypeFilters;
@@ -68,10 +71,35 @@ export default function SquadsListPage({ lockedGroupType }: { lockedGroupType?: 
       });
     }
     return list;
-  }, [squadsData, locationTags, myOnly, userId, groupTypeFilters, lockedGroupType, distanceKmFilter, myCoords]);
+  }, [squadsData, selectedSportId, locationTags, myOnly, userId, groupTypeFilters, lockedGroupType, distanceKmFilter, myCoords]);
 
-  const [joinTarget, setJoinTarget] = useState<SquadListItem | null>(null);
   const joinSquad = useJoinSquad();
+  const leaveSquad = useLeaveSquad();
+  // "Join" sends the request straight away — no extra sheet.
+  const handleJoin = (target: SquadListItem) => {
+    if (!userId || joinSquad.isPending) return;
+    joinSquad.mutate(
+      { squadId: target.id, userId, skillLevel: null, location: "" },
+      { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")) }
+    );
+  };
+  const handleCancelRequest = (squad: SquadListItem) => {
+    if (!userId) return;
+    Alert.alert("Cancel Request", `Withdraw your request to join "${squad.name}"?`, [
+      { text: "Keep Request", style: "cancel" },
+      {
+        text: "Withdraw",
+        style: "destructive",
+        onPress: () =>
+          leaveSquad.mutate(
+            { squadId: squad.id, userId },
+            { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not withdraw. Try again.")) }
+          ),
+      },
+    ]);
+  };
+  // Cards appear 10 at a time as the list is scrolled.
+  const listPage = useIncrementalList(squads);
 
   const hasFilters = !!debouncedSearch || locationTags.length > 0 || !!selectedSportId || myOnly || distanceKmFilter != null || groupTypeFilters.length > 0;
   const createLink = () => navigate(lockedGroupType ? paths.createSquadWith({ presetType: lockedGroupType, lockType: true }) : paths.createSquad);
@@ -158,11 +186,21 @@ export default function SquadsListPage({ lockedGroupType }: { lockedGroupType?: 
           )
         ) : (
           <div className="grid gap-2 pb-5 pt-1 md:grid-cols-2 md:gap-3 xl:grid-cols-3">
-            {squads.map((s, i) => (
-              <SquadCard key={s.id} squad={s} index={i} currentUserId={userId} myGender={myGender} onPress={() => navigate(paths.squad(s.id))} onJoinPress={() => setJoinTarget(s)} />
+            {listPage.visible.map((s, i) => (
+              <SquadCard
+                key={s.id}
+                squad={s}
+                index={i}
+                currentUserId={userId}
+                myGender={myGender}
+                onPress={() => navigate(paths.squad(s.id))}
+                onJoinPress={() => handleJoin(s)}
+                onCancelRequestPress={() => handleCancelRequest(s)}
+              />
             ))}
           </div>
         )}
+        <ListLoadingFooter hasMore={!isLoading && listPage.hasMore} onLoadMore={listPage.loadMore} count={listPage.visible.length} />
       </div>
 
       <SelectDistanceSheet
@@ -175,22 +213,8 @@ export default function SquadsListPage({ lockedGroupType }: { lockedGroupType?: 
       />
       <SelectLocationSheet open={sheet === "location"} onClose={() => setSheet(null)} value={locationTags} onApply={(l) => (setLocationTags(l), setSheet(null))} />
       <SelectGroupTypeSheet open={sheet === "groupType"} onClose={() => setSheet(null)} value={groupTypeFilters} onApply={(t) => (setGroupTypeFilters(t), setSheet(null))} />
-      <SelectSportSheet open={sheet === "sport"} onClose={() => setSheet(null)} sports={sports ?? []} selectedSportId={selectedSportId} onApply={(id) => (setSelectedSportId(id), setSheet(null))} />
+      <SelectSportSheet open={sheet === "sport"} onClose={() => setSheet(null)} sports={sports ?? []} selectedSportId={selectedSportId} showOther={lockedGroupType === "club" || !lockedGroupType} onApply={(id) => (setSelectedSportId(id), setSheet(null))} />
 
-      <JoinRequestModal
-        open={!!joinTarget}
-        onClose={() => setJoinTarget(null)}
-        submitting={joinSquad.isPending}
-        title="Request to Join"
-        subtitle="The squad captain will see this and can approve or reject your request."
-        onSubmit={(skillLevel, location) => {
-          if (!userId || !joinTarget) return;
-          joinSquad.mutate(
-            { squadId: joinTarget.id, userId, skillLevel, location },
-            { onSuccess: () => setJoinTarget(null), onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")) }
-          );
-        }}
-      />
     </div>
   );
 }

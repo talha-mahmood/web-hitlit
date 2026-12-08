@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { colors } from "@app/constants/theme";
-import { useEvents, useJoinEvent } from "@app/hooks/useEvents";
+import { useEvents, useJoinEvent, useLeaveEvent } from "@app/hooks/useEvents";
+import { useIncrementalList } from "@app/hooks/useIncrementalList";
 import { useDeviceLocation } from "@app/hooks/useDeviceLocation";
 import { hasEventEnded, isEventLive, type EventListItem } from "@app/lib/api/events";
 import { matchesLocationQuery } from "@app/lib/locationFilter";
@@ -17,7 +18,7 @@ import { BrandGameTile, BrandPill } from "@/components/home/BrandVisuals";
 import { SkeletonCardRows } from "@/components/ui/Skeleton";
 import FilterPill from "@/components/filters/FilterPill";
 import { SelectDistanceSheet, SelectLocationSheet } from "@/components/filters/FilterSheets";
-import { EventJoinRequestModal } from "@/components/games/JoinSheets";
+import ListLoadingFooter from "@/components/ui/ListLoadingFooter";
 import { useAppNavigate } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
 
@@ -26,8 +27,26 @@ type ListFilter = "all" | "upcoming" | "live" | "completed" | "mine";
 
 // Port of ExploreEventsScreen's EventCard (brandbook list card): tile ·
 // condensed name · type / place / members line · status pill (Join /
-// Requested open the join sheet; Joined / Closed / gender-only are inert).
-export function EventCard({ event, onPress, onJoinPress, currentUserId, myGender, index = 0 }: { event: EventListItem; onPress: () => void; onJoinPress: () => void; currentUserId?: string; myGender?: string | null; index?: number }) {
+// Join sends the request; Requested has a Cancel beside it; Joined / Ended /
+// Closed / gender-only are inert).
+export function EventCard({
+  event,
+  onPress,
+  onJoinPress,
+  onCancelRequestPress,
+  currentUserId,
+  myGender,
+  index = 0,
+}: {
+  event: EventListItem;
+  onPress: () => void;
+  onJoinPress: () => void;
+  // Withdraws the user's own pending join request.
+  onCancelRequestPress: () => void;
+  currentUserId?: string;
+  myGender?: string | null;
+  index?: number;
+}) {
   const active = event.event_members.filter((m) => m.status === "ACTIVE");
   const isClosed = event.join_requests_blocked;
   const isMine = event.event_owner_id === currentUserId;
@@ -52,15 +71,24 @@ export function EventCard({ event, onPress, onJoinPress, currentUserId, myGender
           {event.location ? ` · ${event.location}` : ""} · {active.length} member{active.length !== 1 ? "s" : ""}
         </p>
         <div className="mt-2 flex">
-          {isClosed && !hasJoined ? (
+          {hasEventEnded(event.event_date, event.end_date, event.end_time) ? (
+            <BrandPill label="Ended" kind="mute" />
+          ) : isClosed && !hasJoined ? (
             <BrandPill label="Closed" kind="mute" />
           ) : !isMine && isGenderRestricted ? (
             <BrandPill label={event.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
           ) : hasJoined || isMine ? (
             <BrandPill label="Joined" kind="soft" />
+          ) : hasRequested ? (
+            <span className="flex gap-1.5">
+              <BrandPill label="Requested" kind="mute" />
+              <button type="button" aria-label={`Cancel request to join ${event.name}`} onClick={stop(onCancelRequestPress)} className="transition active:scale-95">
+                <BrandPill label="Cancel" kind="line" />
+              </button>
+            </span>
           ) : (
-            <button type="button" onClick={stop(onJoinPress)} className="transition active:scale-95">
-              <BrandPill label={hasRequested ? "Requested" : "Join"} kind={hasRequested ? "mute" : "pri"} />
+            <button type="button" aria-label={`Join ${event.name}`} onClick={stop(onJoinPress)} className="transition active:scale-95">
+              <BrandPill label="Join" kind="pri" />
             </button>
           )}
         </div>
@@ -83,8 +111,25 @@ export default function ExploreEventsPage() {
   const [distanceKmFilter, setDistanceKmFilter] = useState<number | null>(null);
   const [sheet, setSheet] = useState<null | "location" | "distance">(null);
   const { coords: myCoords, status: locationStatus, requestLocation } = useDeviceLocation();
-  const [joinTarget, setJoinTarget] = useState<EventListItem | null>(null);
   const joinEvent = useJoinEvent();
+  const leaveEvent = useLeaveEvent();
+  // "Join" sends the request straight away — no extra sheet.
+  const handleJoin = (target: EventListItem) => {
+    if (!userId || joinEvent.isPending) return;
+    joinEvent.mutate({ eventId: target.id, userId, location: "" }, { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")) });
+  };
+  const handleCancelRequest = (event: EventListItem) => {
+    if (!userId) return;
+    Alert.alert("Cancel Request", `Withdraw your request to join "${event.name}"?`, [
+      { text: "Keep Request", style: "cancel" },
+      {
+        text: "Withdraw",
+        style: "destructive",
+        onPress: () =>
+          leaveEvent.mutate({ eventId: event.id, userId }, { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not withdraw. Try again.")) }),
+      },
+    ]);
+  };
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
@@ -108,6 +153,8 @@ export default function ExploreEventsPage() {
     }
     return list;
   }, [eventsData, locationTags, listFilter, userId, distanceKmFilter, myCoords]);
+  // Cards appear 10 at a time as the list is scrolled.
+  const listPage = useIncrementalList(events);
 
   const hasFilters = !!debouncedSearch || locationTags.length > 0 || listFilter !== "all" || distanceKmFilter != null;
   const emptyMessage =
@@ -185,11 +232,21 @@ export default function ExploreEventsPage() {
           )
         ) : (
           <div className="grid gap-2 pb-6 pt-1 md:grid-cols-2 md:gap-3 xl:grid-cols-3">
-            {events.map((e, i) => (
-              <EventCard key={e.id} event={e} index={i} currentUserId={userId} myGender={myGender} onPress={() => navigate(paths.event(e.id))} onJoinPress={() => setJoinTarget(e)} />
+            {listPage.visible.map((e, i) => (
+              <EventCard
+                key={e.id}
+                event={e}
+                index={i}
+                currentUserId={userId}
+                myGender={myGender}
+                onPress={() => navigate(paths.event(e.id))}
+                onJoinPress={() => handleJoin(e)}
+                onCancelRequestPress={() => handleCancelRequest(e)}
+              />
             ))}
           </div>
         )}
+        <ListLoadingFooter hasMore={!isLoading && listPage.hasMore} onLoadMore={listPage.loadMore} count={listPage.visible.length} />
       </div>
 
       <SelectLocationSheet open={sheet === "location"} onClose={() => setSheet(null)} value={locationTags} onApply={(l) => (setLocationTags(l), setSheet(null))} />
@@ -200,18 +257,6 @@ export default function ExploreEventsPage() {
         selectedKm={distanceKmFilter}
         locationDenied={locationStatus === "denied"}
         onApply={(km) => (setDistanceKmFilter(km), setSheet(null))}
-      />
-      <EventJoinRequestModal
-        open={!!joinTarget}
-        onClose={() => setJoinTarget(null)}
-        submitting={joinEvent.isPending}
-        title="Request to Join"
-        subtitle="The event host will see this and can approve or reject your request."
-        onSubmit={(location) =>
-          userId &&
-          joinTarget &&
-          joinEvent.mutate({ eventId: joinTarget.id, userId, location }, { onSuccess: () => setJoinTarget(null), onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")) })
-        }
       />
     </div>
   );

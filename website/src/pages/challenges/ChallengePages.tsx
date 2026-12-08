@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { colors } from "@app/constants/theme";
-import { useSquads, useTeamChallenges, useTeamFixtures, useTeamFixture, useRespondToTeamChallenge, useCancelTeamChallenge } from "@app/hooks/useSquads";
+import { useSquads, useTeamChallenges, useTeamFixtures, useTeamFixture, useRespondToTeamChallenge, useCancelTeamChallenge, useConfirmCancelChallengeTo } from "@app/hooks/useSquads";
+import { useIncrementalList } from "@app/hooks/useIncrementalList";
 import { useMyOwnedSquads, useMySquads } from "@app/hooks/useSquadTeamFill";
 import { useSports } from "@app/hooks/useSports";
 import { useDeviceLocation } from "@app/hooks/useDeviceLocation";
 import { useAuthStore } from "@app/store/authStore";
 import { distanceKm, formatDistanceKm } from "@app/lib/distance";
 import { challengeFormatsForSport } from "@app/lib/teamChallengeFormats";
-import { linkTeamFixtureScorecard, type TeamChallenge, type TeamFixturePrefill } from "@app/lib/api/teamChallenges";
+import { cancelTeamFixture, linkTeamFixtureScorecard, type TeamChallenge, type TeamFixturePrefill } from "@app/lib/api/teamChallenges";
 import type { SquadListItem } from "@app/lib/api/squads";
 import { fetchMatchesForTournament, type ScorecardPrefill } from "@app/lib/api/tournamentMatches";
 import { fetchTeamsForTournament } from "@app/lib/api/tournamentTeams";
@@ -17,10 +19,13 @@ import { isCricketFamily } from "@app/lib/api/sports";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import { Alert } from "@/lib/alert";
 import { Ionicon } from "@/components/icons/Icon";
+import { BrandButton } from "@/components/ui/Button";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import PlainHeader, { BannerPillRow, BannerSearch } from "@/components/ui/PlainHeader";
 import FilterPill from "@/components/filters/FilterPill";
 import GeneratedEntityVisual from "@/components/GeneratedEntityVisual";
+import { BrandGameTile, BrandPill } from "@/components/home/BrandVisuals";
+import ListLoadingFooter from "@/components/ui/ListLoadingFooter";
 import { SelectCitySheet, SelectSportSheet } from "@/components/filters/FilterSheets";
 import { TeamChallengeComposerModal, TeamManagerRequiredModal } from "@/components/challenges/ChallengeModals";
 import { useAppNavigate } from "@/routes/navigation";
@@ -81,7 +86,6 @@ export function ChallengeTeamsPage() {
   const [selectedCity, setSelectedCity] = useState<string | null>(null);
   const [cityOpen, setCityOpen] = useState(false);
   const [sportOpen, setSportOpen] = useState(false);
-  const [expanded, setExpanded] = useState(true);
   const [opponent, setOpponent] = useState<SquadListItem | null>(null);
   const [managerOpen, setManagerOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -90,6 +94,7 @@ export function ChallengeTeamsPage() {
   const { data: squads = [], isLoading, error } = useSquads({ search, sportId: sportId || undefined });
   const managerIds = useMemo(() => managedTeams.map((t) => t.id).sort(), [managedTeams]);
   const { data: myChallenges = [] } = useTeamChallenges(managerIds);
+  const confirmCancelChallenge = useConfirmCancelChallengeTo(managerIds, myChallenges);
   const pendingReceiverIds = useMemo(
     () => new Set(myChallenges.filter((c) => c.status === "pending" && managerIds.includes(c.sender_squad_id)).map((c) => c.receiver_squad_id)),
     [myChallenges, managerIds]
@@ -139,6 +144,9 @@ export function ChallengeTeamsPage() {
       });
   }, [coords, managedTeams, opponent?.id, opponentParam, scope, selectedCity, squads, userId]);
 
+  // Cards appear 10 at a time as the list is scrolled.
+  const listPage = useIncrementalList(teams);
+
   const startChallenge = (team: SquadListItem) => {
     setOpponent(team);
     if (managedTeams.some((m) => m.group_type === "team" && m.sport_id === team.sport_id)) setComposerOpen(true);
@@ -150,29 +158,30 @@ export function ChallengeTeamsPage() {
       <PlainHeader
         crumbs={[{ label: "Home", to: "/" }]}
         title="Challenge a Team"
-        subtitle="Pick a team and send a match request"
+        subtitle="Pick a team to challenge"
         backFallback={paths.home}
         right={
-          <button type="button" onClick={() => setExpanded((v) => !v)} aria-label={expanded ? "Collapse filters" : "Expand filters"} className="flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 transition hover:bg-white/15">
-            <Ionicon name={expanded ? "chevron-up" : "chevron-down"} size={19} color="#F4F3F0" />
+          <button
+            type="button"
+            onClick={() => navigate(paths.teamChallenges())}
+            className="flex h-9 items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/10 px-3.5 text-[13px] font-bold text-white transition hover:bg-white/15"
+          >
+            <Ionicon name="list-outline" size={16} color="#FF7A45" />
+            My Challenges
           </button>
         }
       >
-        {expanded && (
-          <div className="mt-4">
-            <BannerSearch value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Team name or ID..." aria-label="Search teams" />
-            <BannerPillRow className="mt-3">
-              <FilterPill icon="list-outline" label="My Challenges" active={false} onPress={() => navigate(paths.teamChallenges())} />
-              <FilterPill icon="options-outline" label={sport?.name ?? "Sport"} active={!!sportId} onPress={() => setSportOpen(true)} />
-              <FilterPill icon="navigate-outline" label="Near me" active={scope === "near"} onPress={() => (setScope("near"), setSelectedCity(null))} />
-              <FilterPill icon="business-outline" label={selectedCity ?? "City"} active={!!selectedCity} onPress={() => setCityOpen(true)} />
-            </BannerPillRow>
-          </div>
-        )}
+        <div className="mt-4">
+          <BannerSearch value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Team name or ID..." aria-label="Search teams" />
+          <BannerPillRow className="mt-3">
+            <FilterPill icon="navigate-outline" label="Near me" active={scope === "near"} onPress={() => (setScope("near"), setSelectedCity(null))} />
+            <FilterPill label={selectedCity ?? "City"} trailingIcon="chevron-down" active={!!selectedCity} onPress={() => setCityOpen(true)} />
+            <FilterPill label={sport?.name ?? "Sports"} trailingIcon="chevron-down" active={!!sportId} onPress={() => setSportOpen(true)} />
+          </BannerPillRow>
+        </div>
       </PlainHeader>
       <div className="mx-auto w-full max-w-3xl">
-        <h2 className="section-title px-4 pb-3 pt-5">Pick a team to challenge</h2>
-        <div className="px-3 pb-10">
+        <div className="px-3.5 pb-10 pt-4">
           {sportsLoading || isLoading ? (
             Array.from({ length: 6 }, (_, i) => <TeamRowSkeleton key={i} />)
           ) : (
@@ -185,30 +194,55 @@ export function ChallengeTeamsPage() {
                   <p className="mt-1 text-muted">Try another name, sport, or location filter.</p>
                 </div>
               ) : (
-                teams.map(({ team, km }) => (
-                  <div key={team.id} className="mb-1.5 flex min-h-14 items-center rounded-card border border-border bg-surface px-2 py-1.5 shadow-card">
-                    <button type="button" onClick={() => navigate(paths.squad(team.id))} className="flex min-w-0 flex-1 items-center text-left">
-                      <GeneratedEntityVisual id={team.id} name={team.name} sport={team.sports?.name} kind="team" imageUrl={team.icon_url} size={36} />
-                      <span className="ml-2 mr-1.5 min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold text-ink">{team.name}</span>
-                        <span className="mt-0.5 flex items-center text-[11.5px] text-muted">
-                          <Ionicon name="location" size={12} color={colors.muted} />
-                          <span className="ml-1 truncate">
-                            {team.location || team.profiles?.city || "Location not set"}
-                            {km !== null ? ` · ${formatDistanceKm(km)}` : ""}
-                          </span>
-                        </span>
-                      </span>
-                    </button>
-                    {pendingReceiverIds.has(team.id) ? (
-                      <span className="flex min-h-8 items-center rounded-lg border border-border bg-surface-raised px-2.5 text-[11.5px] font-bold text-muted">Pending</span>
-                    ) : (
-                      <button type="button" onClick={() => startChallenge(team)} className="min-h-8 rounded-[10px] bg-brand px-2.5 text-[13px] font-display font-extrabold tracking-[0.05em] text-obsidian hover:brightness-105">
-                        Challenge
-                      </button>
-                    )}
-                  </div>
-                ))
+                <div className="grid gap-2.5">
+                  {listPage.visible.map(({ team, km }) => {
+                    const n = team.squad_members.filter((m) => m.status === "ACTIVE").length;
+                    const members = `${n}${team.max_players ? `/${team.max_players}` : ""} ${n === 1 && !team.max_players ? "member" : "members"}`;
+                    return (
+                      <div
+                        key={team.id}
+                        role="link"
+                        tabIndex={0}
+                        onClick={() => navigate(paths.squad(team.id))}
+                        onKeyDown={(e) => e.key === "Enter" && navigate(paths.squad(team.id))}
+                        className="lift flex cursor-pointer items-center gap-3 rounded-[18px] border border-border bg-surface p-3 shadow-card"
+                      >
+                        <BrandGameTile id={team.id} sport={team.sports?.name} imageUrl={team.icon_url} size={60} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[17px] font-black text-ink">{team.name}</p>
+                          <p className="mt-0.5 truncate text-[11.5px] text-muted">
+                            {[team.sports?.name, members, km !== null ? formatDistanceKm(km) : team.location || team.profiles?.city].filter(Boolean).join(" · ")}
+                          </p>
+                          <div className="mt-2 flex gap-1.5">
+                            {pendingReceiverIds.has(team.id) ? (
+                              <>
+                                <BrandPill label="Pending" kind="line" />
+                                <button
+                                  type="button"
+                                  aria-label={`Cancel challenge to ${team.name}`}
+                                  onClick={(e) => (e.stopPropagation(), confirmCancelChallenge(team.id, team.name))}
+                                  className="transition active:scale-95"
+                                >
+                                  <BrandPill label="Cancel" kind="line" />
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                aria-label={`Challenge ${team.name}`}
+                                onClick={(e) => (e.stopPropagation(), startChallenge(team))}
+                                className="transition hover:brightness-105 active:scale-95"
+                              >
+                                <BrandPill label="Challenge" kind="pri" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <ListLoadingFooter hasMore={listPage.hasMore} onLoadMore={listPage.loadMore} count={listPage.visible.length} />
+                </div>
               )}
             </>
           )}
@@ -268,6 +302,8 @@ function ChallengeCardSkeleton() {
   );
 }
 
+const FIXTURE_GRACE_MS = 3 * 60 * 60 * 1000;
+
 type ChallengeTab = "received" | "sent" | "fixtures" | "history";
 
 // Port of TeamChallengesScreen: Received / Sent / Fixtures / History for the
@@ -318,15 +354,56 @@ export function TeamChallengesPage() {
       Alert.alert("Could not update challenge", getFriendlyErrorMessage(err, "Please try again."));
     }
   };
-  const cancelPending = async (c: TeamChallenge) => {
-    try {
-      await cancel.mutateAsync(c.id);
-    } catch (err) {
-      Alert.alert("Could not cancel challenge", getFriendlyErrorMessage(err, "Please try again."));
-    }
+  const cancelPending = (c: TeamChallenge) => {
+    Alert.alert("Cancel Challenge", "Cancel this challenge? The other team will be told it's off.", [
+      { text: "Keep", style: "cancel" },
+      {
+        text: "Cancel",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await cancel.mutateAsync(c.id);
+          } catch (err) {
+            Alert.alert("Could not cancel challenge", getFriendlyErrorMessage(err, "Please try again."));
+          }
+        },
+      },
+    ]);
   };
+  // A fixture is "upcoming" until a few hours after its start time (time to
+  // play and score it); after that, or once it's no longer scheduled, it
+  // moves to History instead of sitting under Fixtures forever.
+  const { upcomingFixtures, pastFixtures } = useMemo(() => {
+    const now = Date.now();
+    const isUpcoming = (f: (typeof fixtures)[number]) => f.status === "scheduled" && new Date(f.scheduled_at).getTime() + FIXTURE_GRACE_MS > now;
+    return { upcomingFixtures: fixtures.filter(isUpcoming), pastFixtures: fixtures.filter((f) => !isUpcoming(f)) };
+  }, [fixtures]);
   const busy = respond.isPending || cancel.isPending;
-  const loading = !userId || teamsLoading || membershipsLoading || (tab === "fixtures" ? fixturesLoading : managerIds.length > 0 && isLoading);
+  const loading = !userId || teamsLoading || membershipsLoading || (tab === "fixtures" ? fixturesLoading : (tab === "history" && fixturesLoading) || (managerIds.length > 0 && isLoading));
+
+  const renderFixture = (f: (typeof fixtures)[number]) => (
+    <button key={f.id} type="button" onClick={() => navigate(paths.teamFixture(f.id))} className="mb-2 block w-full rounded-xl border border-border bg-surface p-2.5 text-left hover:border-primary/40">
+      <span className="flex items-center">
+        <span className="flex-1 truncate text-center font-bold text-ink">{f.home.name}</span>
+        <span className="px-3">
+          <Ionicon name="trophy" size={19} color={colors.primary} />
+        </span>
+        <span className="flex-1 truncate text-center font-bold text-ink">{f.away.name}</span>
+      </span>
+      <span className="mt-2 block text-center text-[11px] font-bold text-primary">
+        {f.status === "completed" ? "Completed" : f.status === "cancelled" ? "Cancelled" : "Confirmed fixture"} · {f.sportName} · {f.match_format}
+      </span>
+      <span className="mt-2 flex items-center gap-1.5 text-[13px] text-muted">
+        <Ionicon name="location-outline" size={14} color={colors.primary} />
+        <span className="truncate">{f.venue}</span>
+      </span>
+      <span className="mt-1.5 flex items-center gap-1.5 text-xs text-muted">
+        <Ionicon name="calendar-outline" size={14} color={colors.primary} />
+        {formatDate(f.scheduled_at)} · {formatTime(f.scheduled_at)}
+      </span>
+      {f.result && <span className="mt-2 block text-center font-bold text-ink">{f.result}</span>}
+    </button>
+  );
 
   const empty = (title: string, body: string) => (
     <div className="flex flex-col items-center py-16 text-center">
@@ -360,37 +437,17 @@ export function TeamChallengesPage() {
               </button>
             </div>
           ) : tab === "fixtures" ? (
-            fixtures.length === 0 ? (
+            upcomingFixtures.length === 0 ? (
               empty("No confirmed fixtures yet", "Fixtures involving your sports teams will appear here.")
             ) : (
-              fixtures.map((f) => (
-                <button key={f.id} type="button" onClick={() => navigate(paths.teamFixture(f.id))} className="mb-2 block w-full rounded-xl border border-border bg-surface p-2.5 text-left hover:border-primary/40">
-                  <span className="flex items-center">
-                    <span className="flex-1 truncate text-center font-bold text-ink">{f.home.name}</span>
-                    <span className="px-3">
-                      <Ionicon name="trophy" size={19} color={colors.primary} />
-                    </span>
-                    <span className="flex-1 truncate text-center font-bold text-ink">{f.away.name}</span>
-                  </span>
-                  <span className="mt-2 block text-center text-[11px] font-bold text-primary">
-                    {f.status === "completed" ? "Completed" : "Confirmed fixture"} · {f.sportName} · {f.match_format}
-                  </span>
-                  <span className="mt-2 flex items-center gap-1.5 text-[13px] text-muted">
-                    <Ionicon name="location-outline" size={14} color={colors.primary} />
-                    <span className="truncate">{f.venue}</span>
-                  </span>
-                  <span className="mt-1.5 flex items-center gap-1.5 text-xs text-muted">
-                    <Ionicon name="calendar-outline" size={14} color={colors.primary} />
-                    {formatDate(f.scheduled_at)} · {formatTime(f.scheduled_at)}
-                  </span>
-                  {f.result && <span className="mt-2 block text-center font-bold text-ink">{f.result}</span>}
-                </button>
-              ))
+              upcomingFixtures.map(renderFixture)
             )
-          ) : visible.length === 0 ? (
+          ) : visible.length === 0 && !(tab === "history" && pastFixtures.length > 0) ? (
             empty(`No ${tab} challenges yet`, "Challenges to your managed teams will show here.")
           ) : (
-            visible.map((c) => {
+            <>
+            {tab === "history" && pastFixtures.map(renderFixture)}
+            {visible.map((c) => {
               const received = managerIds.includes(c.receiver_squad_id);
               return (
                 <div
@@ -433,7 +490,7 @@ export function TeamChallengesPage() {
                           </button>
                         </>
                       ) : (
-                        <button type="button" disabled={busy} onClick={() => void cancelPending(c)} className="min-h-8 flex-1 rounded-lg border border-border bg-surface-raised text-[11px] font-bold text-ink">
+                        <button type="button" disabled={busy} onClick={() => cancelPending(c)} className="min-h-8 flex-1 rounded-lg border border-border bg-surface-raised text-[11px] font-bold text-ink">
                           Cancel challenge
                         </button>
                       )}
@@ -449,7 +506,8 @@ export function TeamChallengesPage() {
                   ) : null}
                 </div>
               );
-            })
+            })}
+            </>
           )}
         </div>
       </div>
@@ -538,14 +596,23 @@ export function TeamChallengeDetailsPage() {
       Alert.alert("Could not update challenge", getFriendlyErrorMessage(err, "Please try again."));
     }
   };
-  const handleCancel = async () => {
+  const handleCancel = () => {
     if (!challenge) return;
-    try {
-      await cancel.mutateAsync(challenge.id);
-      navigate(-1);
-    } catch (err) {
-      Alert.alert("Could not cancel challenge", getFriendlyErrorMessage(err, "Please try again."));
-    }
+    Alert.alert("Cancel Challenge", "Cancel this challenge? The other team will be told it's off.", [
+      { text: "Keep", style: "cancel" },
+      {
+        text: "Cancel",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await cancel.mutateAsync(challenge.id);
+            navigate(-1);
+          } catch (err) {
+            Alert.alert("Could not cancel challenge", getFriendlyErrorMessage(err, "Please try again."));
+          }
+        },
+      },
+    ]);
   };
 
   return (
@@ -598,7 +665,7 @@ export function TeamChallengeDetailsPage() {
               </div>
             )}
             {challenge.status === "pending" && isSender && (
-              <button type="button" disabled={cancel.isPending} onClick={() => void handleCancel()} className="mt-4 w-full rounded-card border border-border bg-surface-raised py-4 font-bold text-ink">
+              <button type="button" disabled={cancel.isPending} onClick={handleCancel} className="mt-4 w-full rounded-card border border-border bg-surface-raised py-4 font-bold text-ink">
                 Cancel challenge
               </button>
             )}
@@ -627,6 +694,33 @@ export function TeamFixtureDetailsPage() {
   const linkedTable = fixture?.scorecard_table ?? (fixture?.football_match_id ? "football_matches" : null);
   const linkedMatchId = fixture?.scorecard_match_id ?? fixture?.football_match_id ?? null;
   const [starting, setStarting] = useState(false);
+  const queryClient = useQueryClient();
+  const [cancellingFixture, setCancellingFixture] = useState(false);
+  const handleCancelFixture = () => {
+    if (!fixture) return;
+    Alert.alert("Cancel Fixture", "Call off this match? The other team will be told, and the match game will be cancelled.", [
+      { text: "Keep", style: "cancel" },
+      {
+        text: "Cancel Fixture",
+        style: "destructive",
+        onPress: async () => {
+          setCancellingFixture(true);
+          try {
+            await cancelTeamFixture(fixture.id);
+            await queryClient.invalidateQueries({ queryKey: ["teamFixture", fixture.id] });
+            queryClient.invalidateQueries({ queryKey: ["teamFixtures"] });
+            queryClient.invalidateQueries({ queryKey: ["teamChallenges"] });
+            queryClient.invalidateQueries({ queryKey: ["games"] });
+            navigate(-1);
+          } catch (err) {
+            Alert.alert("Could not cancel fixture", getFriendlyErrorMessage(err, "Please try again."));
+          } finally {
+            setCancellingFixture(false);
+          }
+        },
+      },
+    ]);
+  };
 
   const handleStart = async () => {
     if (!fixture || starting) return;
@@ -727,6 +821,9 @@ export function TeamFixtureDetailsPage() {
               </button>
             ) : isManager && fixture.status === "scheduled" ? (
               <p className="mt-5 text-center text-xs text-muted">The match scorecard will be available at the scheduled time.</p>
+            ) : null}
+            {isManager && fixture.status === "scheduled" && !linkedMatchId ? (
+              <BrandButton kind="dan" label={cancellingFixture ? "Cancelling…" : "Cancel Fixture"} disabled={cancellingFixture} onClick={handleCancelFixture} className="mt-3" />
             ) : null}
           </div>
         )}

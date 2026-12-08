@@ -12,7 +12,11 @@ import FieldInput from "@/components/ui/FieldInput";
 import PlainHeader from "@/components/ui/PlainHeader";
 import { SkeletonCardRows } from "@/components/ui/Skeleton";
 import FilterPill from "@/components/filters/FilterPill";
-import { BrandCourtArt } from "@/components/home/BrandVisuals";
+import { getVenuePhoto } from "@app/lib/venuePhotos";
+import { getSportImage } from "@app/lib/sportImages";
+import { useIncrementalList } from "@app/hooks/useIncrementalList";
+import { imageUrl } from "@/lib/cn";
+import ListLoadingFooter from "@/components/ui/ListLoadingFooter";
 import {
   SelectDistanceSheet,
   SelectLocationSheet,
@@ -34,61 +38,52 @@ const PRICE_RANGES: readonly PriceRange[] = [
 ];
 const MAX_SPORT_CHIPS = 2;
 
-// The Venues list's own card (the app's brandbook VenueListCard): banner
-// photo — or the court illustration when there's no uploaded photo — with
-// the rating and a sunset distance chip pinned on it, name + "from" price,
-// address · city, up to two sport tags (+N), and a "View" pill.
+// The Venues list's own card (the app's VenueListCard): banner photo — an
+// uploaded photo, else the curated photo for this venue, else a photo of its
+// sport — with the rating and a Blaze distance chip pinned on it, name,
+// address · city, then up to two sport tags (+N) beside a sunset "View" pill.
 function VenueListCard({ venue, onPress, distanceLabel, index }: { venue: VenueListItem; onPress: () => void; distanceLabel?: string; index: number }) {
   const coverImage = [...venue.venue_images].sort((a, b) => a.display_order - b.display_order).at(0)?.image_url;
   const sportNames = Array.from(new Set(venue.court.map((c) => c.sports?.name).filter(Boolean))) as string[];
-  const prices = venue.court.map((c) => c.price_per_hour).filter((n): n is number => typeof n === "number" && n > 0);
-  const minPrice = prices.length ? Math.min(...prices) : null;
+  const fallbackImage = imageUrl(getVenuePhoto(venue.id) ?? getSportImage(sportNames[0] ?? ""));
 
   return (
     <button
       type="button"
       onClick={onPress}
-      className="press lift block w-full animate-fadeUp overflow-hidden rounded-card border border-border bg-surface text-left shadow-card"
+      className="press lift block w-full animate-fadeUp overflow-hidden rounded-[20px] border border-border bg-surface text-left shadow-card"
       style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}
     >
-      <div className="relative aspect-[2/1] w-full overflow-hidden bg-[#1A6B33] sm:aspect-[5/2]">
-        {coverImage ? <img src={coverImage} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" /> : <BrandCourtArt sport={sportNames[0]} />}
+      <div className="relative aspect-[25/9] w-full overflow-hidden bg-primary-light">
+        {coverImage || fallbackImage ? <img src={coverImage ?? fallbackImage ?? undefined} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" /> : null}
         <span className="absolute left-2 top-2 flex h-6 items-center gap-1 rounded-lg bg-[rgba(11,11,20,0.72)] px-2 text-xs font-bold text-white">
           <Ionicon name="star" size={11} color="#FFC21A" />
           {venue.rating > 0 ? venue.rating.toFixed(1) : "New"}
         </span>
         {distanceLabel ? (
-          <span className="absolute bottom-2 right-2 flex h-6 items-center rounded-lg bg-brand px-2 font-display text-[14px] font-extrabold tracking-[0.03em] text-obsidian">{distanceLabel}</span>
+          <span className="absolute bottom-2 right-2 flex h-6 items-center rounded-lg bg-blaze px-2 font-display text-[14px] font-extrabold tracking-[0.03em] text-obsidian">{distanceLabel}</span>
         ) : null}
       </div>
-      <div className="px-3.5 py-3">
-        <div className="flex items-center gap-2">
-          <p className="min-w-0 flex-1 truncate text-[15px] font-bold text-ink">{venue.name}</p>
-          {minPrice != null && (
-            <p className="shrink-0 text-ink">
-              <span className="font-display text-[18px] font-black">Rs {minPrice.toLocaleString()}</span>
-              <span className="text-[10px] text-muted"> /hr</span>
-            </p>
-          )}
-        </div>
-        <p className="mt-[3px] flex items-center gap-1 text-[11.5px] text-muted sm:text-[12.5px]">
+      <div className="px-3.5 pb-3.5 pt-3">
+        <p className="mb-1 truncate text-[15px] font-extrabold text-ink">{venue.name}</p>
+        <p className="mb-1 flex items-center gap-1 text-[11.5px] text-muted sm:text-[12.5px]">
           <Ionicon name="location-outline" size={12} color={colors.muted} />
           <span className="truncate">{[venue.address, venue.city].filter(Boolean).join(" · ") || "Location not set"}</span>
         </p>
-        <div className="mt-[9px] flex flex-wrap items-center gap-1.5">
-          {sportNames.slice(0, MAX_SPORT_CHIPS).map((name) => (
-            <span key={name} className="flex h-[22px] items-center truncate rounded-tag bg-surface-raised px-2 text-[10.5px] font-bold text-ink">
-              {name}
-            </span>
-          ))}
-          {sportNames.length > MAX_SPORT_CHIPS && (
-            <span className="flex h-[22px] items-center rounded-tag bg-surface-raised px-2 text-[10.5px] font-bold text-ink">+{sportNames.length - MAX_SPORT_CHIPS}</span>
-          )}
-        </div>
-        <div className="mt-2 flex justify-end">
-          <span className="flex h-[30px] items-center gap-[5px] rounded-[10px] bg-primary-light px-[11px] font-display text-[14.5px] font-extrabold tracking-[0.05em] text-primary-dark">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-[5px]">
+            {sportNames.slice(0, MAX_SPORT_CHIPS).map((name) => (
+              <span key={name} className="min-w-0 truncate rounded-md bg-surface-raised px-2 py-0.5 text-[10.5px] font-bold text-ink">
+                {name}
+              </span>
+            ))}
+            {sportNames.length > MAX_SPORT_CHIPS && (
+              <span className="shrink-0 rounded-md bg-surface-raised px-2 py-0.5 text-[10.5px] font-bold text-ink">+{sportNames.length - MAX_SPORT_CHIPS}</span>
+            )}
+          </div>
+          <span className="flex shrink-0 items-center gap-[3px] rounded-2xl bg-brand px-2 py-1 text-[11.5px] font-bold text-white shadow-cta">
             View
-            <Ionicon name="arrow-forward" size={13} color={colors.primaryDark} />
+            <Ionicon name="arrow-forward" size={11} color="#FFFFFF" />
           </span>
         </div>
       </div>
@@ -142,7 +137,7 @@ export default function VenuesListPage() {
           return distanceKm(myCoords.latitude, myCoords.longitude, v.latitude, v.longitude) <= distanceKmFilter;
         })
       : venuesData;
-  const venues =
+  const filteredVenues =
     priceRangeFilter != null
       ? (byDistance ?? []).filter((v) => {
           const prices = v.court.map((c) => c.price_per_hour).filter((p): p is number => p != null);
@@ -152,6 +147,22 @@ export default function VenuesListPage() {
           return startingPrice >= priceRangeFilter.min && (priceRangeFilter.max == null || startingPrice < priceRangeFilter.max);
         })
       : byDistance;
+  // With no filter/search applied, list venues nearest → farthest from the
+  // user (once their location is known); venues without coordinates go
+  // last. Any active filter keeps the list in its normal order.
+  const noFilterApplied = !search.trim() && !selectedSportId && locationTags.length === 0 && distanceKmFilter == null && priceRangeFilter == null;
+  const venues =
+    noFilterApplied && myCoords && filteredVenues
+      ? [...filteredVenues]
+          .map((v) => ({
+            v,
+            d: v.latitude != null && v.longitude != null ? distanceKm(myCoords.latitude, myCoords.longitude, v.latitude, v.longitude) : Infinity,
+          }))
+          .sort((a, b) => a.d - b.d)
+          .map(({ v }) => v)
+      : filteredVenues;
+  // Cards appear 10 at a time as the list is scrolled.
+  const listPage = useIncrementalList(venues ?? []);
 
   return (
     <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
@@ -205,7 +216,7 @@ export default function VenuesListPage() {
           </p>
         ) : (
           <div className="grid gap-3 pb-5 pt-1 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
-            {(venues ?? []).map((v, i) => (
+            {listPage.visible.map((v, i) => (
               <VenueListCard
                 key={v.id}
                 venue={v}
@@ -220,6 +231,7 @@ export default function VenuesListPage() {
             ))}
           </div>
         )}
+        <ListLoadingFooter hasMore={!isLoading && listPage.hasMore} onLoadMore={listPage.loadMore} count={listPage.visible.length} />
       </div>
 
       <SelectDistanceSheet

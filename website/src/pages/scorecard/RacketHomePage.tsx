@@ -25,6 +25,7 @@ import { replayInnings, formatOvers } from "@app/lib/cricketScoring";
 import { Alert } from "@/lib/alert";
 import { Ionicon } from "@/components/icons/Icon";
 import { BrandCrest, LiveBadge, ScoreHeader, ViewScoringPanel } from "@/components/scorecard/ScorecardParts";
+import { BrandPill } from "@/components/home/BrandVisuals";
 import { BrandButton } from "@/components/ui/Button";
 import { SkeletonCardRows } from "@/components/ui/Skeleton";
 import { useAppNavigate, useGoBack } from "@/routes/navigation";
@@ -42,6 +43,8 @@ const TABS: { key: TabKey; label: string }[] = [
 type CardModel = {
   id: string;
   live: boolean;
+  // football: full time reached but no result yet — shown instead of LIVE
+  awaitingLabel?: string;
   completed: boolean;
   aName: string;
   bName: string;
@@ -71,7 +74,7 @@ function MatchCard({ m, onPress, onDelete }: { m: CardModel; onPress: () => void
       className="press group relative cursor-pointer overflow-hidden rounded-[18px] border border-border bg-surface shadow-card transition-shadow hover:shadow-hero"
     >
       <div className="flex items-center justify-between px-4 pb-2 pt-3">
-        <LiveBadge live={m.live} />
+        {m.awaitingLabel ? <BrandPill label={m.awaitingLabel} kind="line" /> : <LiveBadge live={m.live} />}
         <span className="flex items-center gap-2.5">
           {(m.tag || m.tagChevron) && (
             <span className="flex items-center gap-1 text-sm text-muted">
@@ -203,7 +206,7 @@ function RacketHomeView({
             <span className="mb-2.5 flex h-[52px] w-[52px] items-center justify-center rounded-2xl bg-primary-light">
               <Ionicon name="trophy-outline" size={24} color={colors.primaryDark} />
             </span>
-            <p className="font-display text-[21px] font-black uppercase italic text-ink">No more matches yet</p>
+            <p className="font-display text-[21px] font-black uppercase italic text-ink">No matches yet</p>
             <p className="mt-1.5 text-xs leading-[17px] text-muted">Create a new match to start keeping score and track your games here.</p>
             <BrandButton label="New Match" icon="add" small onClick={newMatch} className="mt-3.5 !w-auto px-[18px]" />
           </div>
@@ -343,14 +346,18 @@ export function FootballHomePage() {
     const goals = [...m.football_goals].sort((a, b) => a.seq - b.seq).map(goalRowToEvent);
     const score = computeScoreSummary(goals, m.phase as Phase, !!m.extra_time_first_kickoff_at).current;
     const live = m.status === "IN_PROGRESS";
+    // Full time reached but the scorer hasn't ended the match (or started
+    // extra time) yet — not really "live", so it isn't labelled that way.
+    const awaitingResult = live && (m.phase === "FULL_TIME" || m.phase === "EXTRA_TIME_FULL_TIME");
     return {
       id: m.id,
       live,
+      awaitingLabel: awaitingResult ? "Full-Time" : undefined,
       completed: m.status === "COMPLETED",
       aName: m.team_a_name,
       bName: m.team_b_name,
       tally: `${score.a} - ${score.b}`,
-      tag: live ? (FOOTBALL_PHASE_SHORT[m.phase as Phase] ?? "") : null,
+      tag: live ? (awaitingResult ? "Result pending" : FOOTBALL_PHASE_SHORT[m.phase as Phase] ?? "") : null,
       tagChevron: false,
       resultSummary: m.result_summary,
       createdAt: m.created_at,
@@ -394,7 +401,7 @@ export function CricketHomePage() {
       tally: score ? `${score.runs} - ${score.wickets}` : "0 - 0",
       breakdown: score ? `${score.oversLabel} overs` : "0.0 overs",
       formatPill: m.format === "ODI" ? "OD" : m.format,
-      tag: `${m.overs_limit} overs`,
+      tag: `${m.overs_limit} ${m.overs_limit === 1 ? "over" : "overs"}`,
       tagChevron: true,
       resultSummary: m.result_summary,
       createdAt: m.created_at,

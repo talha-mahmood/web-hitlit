@@ -86,7 +86,7 @@ export default function PlayerStatCards({
           <Ionicon name="star" size={16} color="#FACC15" style={{ marginTop: -13 }} />
         </div>
         <p className="mb-2 flex items-center gap-1 text-xs text-muted">
-          {tier.nextLabel ? `${tier.remaining} points to ${tier.nextLabel}` : "Top tier"}
+          {tier.nextLabel ? `${tier.remaining} ${tier.remaining === 1 ? "point" : "points"} to ${tier.nextLabel}` : "Top tier"}
           <Ionicon name="information-circle-outline" size={13} color={colors.muted} />
         </p>
         <div className="h-2 rounded bg-gray-100">

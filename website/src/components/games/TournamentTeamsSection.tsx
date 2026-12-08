@@ -14,6 +14,7 @@ import {
 import { usePlayerTeamSquads } from "@app/hooks/useSquads";
 import { useCreateTeamInvite, usePendingTeamInviteCount } from "@app/hooks/useInvites";
 import { useTeamChatUnreadCount } from "@app/hooks/useTeamMessages";
+import { useSendGameSquadInvite, useGameSquadInvitesForGame, useConfirmCancelGameSquadInvite } from "@app/hooks/useSquadTeamFill";
 import { useSetMatchScorer, useTournamentMatches } from "@app/hooks/useTournamentMatches";
 import { manualSportForName } from "@app/lib/manualScore";
 import { isCricketFamily } from "@app/lib/api/sports";
@@ -32,8 +33,7 @@ import { Ionicon } from "../icons/Icon";
 import { ChatIcon } from "../ui/Decor";
 import GeneratedEntityVisual from "../GeneratedEntityVisual";
 import { LinkedMatchScoreDetails } from "./MatchScoreDetails";
-import { SelectJoinTeamModal, type JoinableTeam } from "./JoinSheets";
-import { AddManualMemberModal, CreateTeamModal, InviteUsersModal, RenameTeamModal } from "./GameModals";
+import { AddManualMemberModal, CreateTeamModal, InviteSquadModal, InviteUsersModal, RenameTeamModal } from "./GameModals";
 import { SelectScorerModal, type ScorerCandidate } from "./FixtureModals";
 import { SkeletonCardRows } from "../ui/Skeleton";
 
@@ -105,17 +105,22 @@ function TeamCard({
   disabled,
   hasActiveTeamElsewhere,
   isVenueBooked,
+  hasCustomVenue = false,
   onLeave,
   onApprove,
   onReject,
   onOpenChat,
   onInvitePlayer,
   onAddTeam,
+  onInviteTeam,
+  invitedTeamName,
+  onCancelTeamInvite,
   onAddManually,
   onJoinTeam,
   onRemoveMember,
   genderMismatch,
   noun,
+  gameClosed = false,
 }: {
   team: TournamentTeam;
   requiredSize: number;
@@ -124,17 +129,28 @@ function TeamCard({
   disabled: boolean;
   hasActiveTeamElsewhere: boolean;
   isVenueBooked: boolean;
+  // Game uses a typed-in location rather than an app venue.
+  hasCustomVenue?: boolean;
   onLeave: () => void;
   onApprove: () => void;
   onReject: () => void;
   onOpenChat: () => void;
   onInvitePlayer?: () => void;
   onAddTeam?: () => void;
+  // Host-only: invite another app team into this still-empty slot; its owner
+  // accepts from the team's page and goes through the same steps as Add Team.
+  onInviteTeam?: () => void;
+  // Team already invited into this slot (waiting for a reply).
+  invitedTeamName?: string | null;
+  onCancelTeamInvite?: () => void;
   onAddManually?: () => void;
   onJoinTeam?: () => void;
   onRemoveMember?: (memberId: string, name: string | null) => void;
   genderMismatch: boolean;
   noun: "tournament" | "game";
+  // Completed game/tournament: a still-FORMING team reads "Closed" and its
+  // join/recruit area isn't rendered.
+  gameClosed?: boolean;
 }) {
   const navigate = useAppNavigate();
   const joined = team.tournament_team_members.filter((m) => m.status === "JOINED");
@@ -143,7 +159,7 @@ function TeamCard({
   const isRosterEditable = team.status === "FORMING";
   const isPendingApproval = team.status === "PENDING_HOST_APPROVAL";
   const playersNeeded = Math.max(requiredSize - joined.length, 0);
-  const badge = TEAM_STATUS_META[team.status];
+  const badge = gameClosed && team.status === "FORMING" ? { label: "Closed" } : TEAM_STATUS_META[team.status];
   const isJoinedMember = myMembership?.status === "JOINED";
   const { data: chatUnread } = useTeamChatUnreadCount(isJoinedMember ? team.id : undefined, userId);
   const { data: pendingInviteCount } = usePendingTeamInviteCount(team.id);
@@ -151,7 +167,11 @@ function TeamCard({
   const [renameOpen, setRenameOpen] = useState(false);
   const canEditName = isHost && !isTeamFull;
   const activeStatus = team.status === "FORMING" || team.status === "PENDING_HOST_APPROVAL" || team.status === "APPROVED";
-  const canLeave = activeStatus && !isVenueBooked;
+  // A typed-in location counts as "booked" from creation, so for those games
+  // only the server's own lock applies: a still-FORMING team stays open to
+  // leave/remove.
+  const rosterLockedByVenue = isVenueBooked && !(hasCustomVenue && team.status === "FORMING");
+  const canLeave = activeStatus && !rosterLockedByVenue;
   const canManageRecruiting = isRosterEditable && !isTeamFull && (isHost || isJoinedMember);
   // A squad-filled team only takes joins from members of that squad.
   const { data: myTeamSquads } = usePlayerTeamSquads(userId);
@@ -160,7 +180,18 @@ function TeamCard({
   const canJoin = isRosterEditable && !isTeamFull && !hasActiveTeamElsewhere && !isJoinedMember && !genderMismatch && belongsToFillingSquad;
   // Once a team is APPROVED its roster is locked — the host can only pull a
   // member off while it's still FORMING / awaiting approval (app parity).
-  const canHostRemove = isHost && (team.status === "FORMING" || team.status === "PENDING_HOST_APPROVAL") && !isVenueBooked;
+  const canHostRemove = isHost && (team.status === "FORMING" || team.status === "PENDING_HOST_APPROVAL") && !rosterLockedByVenue;
+
+  // Regular games: "Join Team" + "Invite a Player" on every team card, for the
+  // host and everyone else alike.
+  const isGameCard = noun === "game";
+  const showJoinTeam = isGameCard && canJoin && !gameClosed && !!onJoinTeam;
+  // Tournament: only a joined (non-host) member invites players (the host uses
+  // Add Team). Game: the host gets it on every card too.
+  const showInvitePlayer = (isGameCard || !isHost) && canManageRecruiting && !gameClosed && !!onInvitePlayer;
+  const inviteInJoinRow = isGameCard && showInvitePlayer;
+  // "Add Team" — claim this still-empty slot with one of my own teams (tournaments only).
+  const showAddTeam = !isGameCard && isEmpty && !!onAddTeam && isRosterEditable && !isTeamFull && !gameClosed && (isHost ? canManageRecruiting : true);
 
   return (
     <div className="overflow-hidden rounded-card border border-border bg-surface shadow-card">
@@ -213,6 +244,8 @@ function TeamCard({
           </div>
         )}
 
+        {gameClosed && joined.length === 0 && <p className="mt-1 text-xs text-muted">No players joined this team.</p>}
+
         {team.status === "REJECTED" && <p className="mt-2 text-xs text-danger">Removed from the {noun} by the host.</p>}
 
         {isPendingApproval && (
@@ -240,19 +273,11 @@ function TeamCard({
           </div>
         )}
 
-        {isRosterEditable && (
+        {isRosterEditable && !gameClosed && isJoinedMember && (
           <div className="mt-4">
-            {isJoinedMember && (
-              <p className={`rounded-xl py-2.5 text-center text-xs font-semibold ${isTeamFull ? "bg-green-50 text-green-700" : "bg-gray-100 text-muted"}`}>
-                {isTeamFull ? `Team full — joining ${noun}…` : `${joined.length}/${requiredSize || "—"} Players — Need ${playersNeeded} More`}
-              </p>
-            )}
-            {!isHost && canJoin && onJoinTeam && (
-              <button type="button" onClick={onJoinTeam} disabled={disabled} className="press mt-3 flex w-full items-center justify-center gap-2 h-12 rounded-btn bg-brand font-display text-[16px] font-extrabold tracking-[0.05em] text-obsidian">
-                <Ionicon name="add" size={17} color="white" />
-                Join Team
-              </button>
-            )}
+            <p className={`rounded-xl py-2.5 text-center text-xs font-semibold ${isTeamFull ? "bg-green-50 text-green-700" : "bg-gray-100 text-muted"}`}>
+              {isTeamFull ? `Team full — joining ${noun}…` : `${joined.length}/${requiredSize || "—"} Players — Need ${playersNeeded} More`}
+            </p>
           </div>
         )}
 
@@ -262,22 +287,65 @@ function TeamCard({
           </button>
         )}
 
-        {canManageRecruiting && (onInvitePlayer || (isEmpty && onAddTeam)) && (
+        {(showJoinTeam || inviteInJoinRow) && (
           <div className="mt-3 flex gap-2">
-            {onInvitePlayer && (
+            {showJoinTeam && (
+              <button type="button" onClick={onJoinTeam} disabled={disabled} className="press flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-brand font-display text-[14px] font-extrabold tracking-[0.05em] text-obsidian">
+                <Ionicon name="enter-outline" size={15} color={colors.onPrimary} />
+                Join Team
+              </button>
+            )}
+            {inviteInJoinRow && (
               <button type="button" onClick={onInvitePlayer} disabled={disabled} className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-primary py-3 text-xs font-bold text-primary hover:bg-primary-light">
                 <Ionicon name="person-add-outline" size={15} color={colors.primary} />
                 Invite a Player
               </button>
             )}
-            {isEmpty && onAddTeam && (
-              <button type="button" onClick={onAddTeam} disabled={disabled} className="press flex flex-1 items-center justify-center gap-1.5 h-11 rounded-[10px] bg-brand font-display text-[14px] font-extrabold tracking-[0.05em] text-obsidian">
-                <Ionicon name="people-outline" size={15} color="white" />
+          </div>
+        )}
+        {((showInvitePlayer && !inviteInJoinRow) || showAddTeam) && (
+          <div className="mt-3 flex gap-2">
+            {showInvitePlayer && !inviteInJoinRow && (
+              <button type="button" onClick={onInvitePlayer} disabled={disabled} className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-primary py-3 text-xs font-bold text-primary hover:bg-primary-light">
+                <Ionicon name="person-add-outline" size={15} color={colors.primary} />
+                Invite a Player
+              </button>
+            )}
+            {showAddTeam && (
+              <button type="button" onClick={onAddTeam} disabled={disabled} className="press flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-brand font-display text-[14px] font-extrabold tracking-[0.05em] text-obsidian">
+                <Ionicon name="people-outline" size={15} color={colors.onPrimary} />
                 Add Team
               </button>
             )}
           </div>
         )}
+        {/* Host-only — invite a whole app team into this empty slot, or the
+            pending invite with a way to take it back. A regular game no
+            longer offers "Invite Team", but an invite sent before that still
+            shows here so it can be cancelled. */}
+        {isHost && canManageRecruiting && isEmpty && (invitedTeamName || (onInviteTeam && !isGameCard)) &&
+          (invitedTeamName ? (
+            <div className="mt-2 flex items-center gap-2 rounded-xl bg-primary-light px-3 py-2.5">
+              <Ionicon name="time-outline" size={16} color={colors.primaryDark} />
+              <p className="line-clamp-2 flex-1 text-xs font-semibold text-primary-dark">Invited "{invitedTeamName}" · waiting for their reply</p>
+              {onCancelTeamInvite ? (
+                <button
+                  type="button"
+                  onClick={onCancelTeamInvite}
+                  disabled={disabled}
+                  aria-label={`Cancel invite to ${invitedTeamName}`}
+                  className="shrink-0 rounded-full border border-danger bg-surface px-3 py-1.5 text-xs font-bold text-danger hover:bg-red-50"
+                >
+                  Cancel Invite
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <button type="button" onClick={onInviteTeam} disabled={disabled} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-full border border-primary py-3 text-xs font-bold text-primary hover:bg-primary-light">
+              <Ionicon name="people-outline" size={15} color={colors.primary} />
+              Invite Team
+            </button>
+          ))}
         {isHost && canManageRecruiting && onAddManually && (
           <button type="button" onClick={onAddManually} disabled={disabled} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-full border border-border py-3 text-xs font-bold text-muted hover:bg-gray-50">
             <Ionicon name="person-add-outline" size={15} color={colors.muted} />
@@ -490,7 +558,7 @@ export default function TournamentTeamsSection({ game, isGameHost, hideMatchesLi
   const isTournament = game.game_type === "TOURNAMENT";
   const noun: "tournament" | "game" = isTournament ? "tournament" : "game";
   const [showCreate, setShowCreate] = useState(false);
-  const [showJoinTeam, setShowJoinTeam] = useState(false);
+  const [inviteTeamSlotId, setInviteTeamSlotId] = useState<string | null>(null);
   const [invitePlayerTeamId, setInvitePlayerTeamId] = useState<string | null>(null);
   const [addingManually, setAddingManually] = useState(false);
   const [addManuallyTeamId, setAddManuallyTeamId] = useState<string | null>(null);
@@ -504,6 +572,9 @@ export default function TournamentTeamsSection({ game, isGameHost, hideMatchesLi
   const removeTeamMember = useRemoveTeamMember(game.id);
   const createTeamInvite = useCreateTeamInvite(game.id);
   const addManualMember = useAddManualTeamMember(game.id);
+  const sendSquadInvite = useSendGameSquadInvite(game.id);
+  const { data: squadInvites } = useGameSquadInvitesForGame(game.id);
+  const confirmCancelSquadInvite = useConfirmCancelGameSquadInvite(game.id);
 
   if (isLoading) {
     return (
@@ -530,9 +601,6 @@ export default function TournamentTeamsSection({ game, isGameHost, hideMatchesLi
   const addManuallyTeam = teams.find((t) => t.id === addManuallyTeamId) ?? null;
   const addManuallyRemainingSlots = addManuallyTeam && requiredSize > 0 ? Math.max(0, requiredSize - addManuallyTeam.tournament_team_members.filter((m) => m.status === "JOINED").length) : null;
   const joinedElsewhere = activeTeams.flatMap((t) => t.tournament_team_members.filter((m) => m.status === "JOINED" && m.user_id).map((m) => m.user_id as string));
-  const joinableTeams: JoinableTeam[] = activeTeams
-    .map((t) => ({ id: t.id, name: t.name, joinedCount: t.tournament_team_members.filter((m) => m.status === "JOINED").length, requiredSize }))
-    .filter((t) => requiredSize <= 0 || t.joinedCount < requiredSize);
   const err = (fallback: string) => (e: unknown) => Alert.alert("Error", getFriendlyErrorMessage(e, fallback));
 
   return (
@@ -561,12 +629,6 @@ export default function TournamentTeamsSection({ game, isGameHost, hideMatchesLi
           Teams ({activeTeams.length}/{requiredTeams || "—"})
         </h2>
         <div className="flex gap-2">
-          {isHost && !myTeam && !isCompleted && (
-            <button type="button" onClick={() => setShowJoinTeam(true)} className="press flex h-[30px] items-center gap-1.5 rounded-[10px] bg-brand px-3 font-display text-[14px] font-extrabold tracking-[0.05em] text-obsidian">
-              <Ionicon name="person-add-outline" size={16} color="white" />
-              Add Myself
-            </button>
-          )}
           {canCreateTeam && (
             <button type="button" onClick={() => setShowCreate(true)} className="press flex items-center gap-1 h-[30px] px-3 rounded-[10px] bg-brand font-display text-[14px] font-extrabold tracking-[0.05em] text-obsidian">
               <Ionicon name="add" size={14} color="white" />
@@ -599,6 +661,8 @@ export default function TournamentTeamsSection({ game, isGameHost, hideMatchesLi
               disabled={disabled}
               hasActiveTeamElsewhere={!!myTeam && myTeam.id !== team.id}
               isVenueBooked={isVenueBooked}
+              hasCustomVenue={!game.venue_id && !!game.custom_venue_name}
+              gameClosed={isCompleted}
               onLeave={() =>
                 userId &&
                 Alert.alert("Leave Team", "Are you sure you want to leave this team?", [
@@ -628,6 +692,12 @@ export default function TournamentTeamsSection({ game, isGameHost, hideMatchesLi
                       })
                   : undefined
               }
+              onInviteTeam={userId && !isCompleted ? () => setInviteTeamSlotId(team.id) : undefined}
+              invitedTeamName={(squadInvites ?? []).find((i) => i.team_id === team.id && i.status === "pending")?.squads?.name ?? null}
+              onCancelTeamInvite={() => {
+                const invite = (squadInvites ?? []).find((i) => i.team_id === team.id && i.status === "pending");
+                confirmCancelSquadInvite.confirm(invite?.id, invite?.squads?.name ?? "this team");
+              }}
               onAddManually={userId && !isCompleted ? () => setAddManuallyTeamId(team.id) : undefined}
               onJoinTeam={userId && !isCompleted ? () => requestToJoinTeam.mutate({ teamId: team.id, userId }, { onError: err("Could not join this team.") }) : undefined}
               onRemoveMember={(memberId, name) =>
@@ -650,12 +720,31 @@ export default function TournamentTeamsSection({ game, isGameHost, hideMatchesLi
         onSubmit={(name) => userId && createTeam.mutate({ creatorId: userId, name }, { onSuccess: () => setShowCreate(false), onError: err("Could not create team.") })}
       />
       {isHost && (
-        <SelectJoinTeamModal
-          open={showJoinTeam}
-          onClose={() => setShowJoinTeam(false)}
-          teams={joinableTeams}
-          submitting={requestToJoinTeam.isPending}
-          onSelect={(teamId) => userId && requestToJoinTeam.mutate({ teamId, userId }, { onSuccess: () => setShowJoinTeam(false), onError: err("Could not join this team.") })}
+        <InviteSquadModal
+          open={!!inviteTeamSlotId}
+          onClose={() => setInviteTeamSlotId(null)}
+          title="Invite a Team"
+          sportId={game.sport_id}
+          description={`Invite a ${game.sports?.name ? `${game.sports.name} ` : ""}team into ${
+            teams.find((t) => t.id === inviteTeamSlotId)?.name ?? "this slot"
+          }. Every member of the team is notified. Its owner accepts from the team's page and adds the team here, just like "Add Team".`}
+          submitting={sendSquadInvite.isPending}
+          alreadyInvitedSquadIds={(squadInvites ?? []).filter((i) => i.status !== "declined").map((i) => i.squad_id)}
+          cancellableSquadIds={(squadInvites ?? []).filter((i) => i.status === "pending").map((i) => i.squad_id)}
+          onCancelInvite={(squadId, squadName) => confirmCancelSquadInvite.confirm((squadInvites ?? []).find((i) => i.squad_id === squadId && i.status === "pending")?.id, squadName)}
+          onInvite={(squadId, squadName) => {
+            if (!userId || !inviteTeamSlotId) return;
+            sendSquadInvite.mutate(
+              { squadId, invitedBy: userId, teamId: inviteTeamSlotId },
+              {
+                onSuccess: () => {
+                  setInviteTeamSlotId(null);
+                  Alert.alert("Invite sent", `"${squadName}" has been invited. Every member of the team is notified, and its owner can accept from the team's page.`);
+                },
+                onError: err("Could not send invite."),
+              }
+            );
+          }}
         />
       )}
       <InviteUsersModal

@@ -19,7 +19,7 @@ import { useDismissedInvites } from "@app/lib/useDismissedInvites";
 import { useAuthStore } from "@app/store/authStore";
 import { useProfileStore } from "@app/store/profileStore";
 import { hasEventEnded } from "@app/lib/api/events";
-import { addMinutesWithOverflow, addDays, diffHours } from "@app/lib/gameFormHelpers";
+import { addMinutesWithOverflow, addDays, diffMinutes, dailyHoursForWindow } from "@app/lib/gameFormHelpers";
 import { reverseGeocodeViaNominatim } from "@app/lib/locationPicker";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import type { Database } from "@app/types/database.types";
@@ -33,10 +33,12 @@ import { ChatIcon } from "@/components/ui/Decor";
 import { BrandButton } from "@/components/ui/Button";
 import { BackLink } from "@/components/ui/PlainHeader";
 import { BrandGameTile, BrandPill } from "@/components/home/BrandVisuals";
-import { EventJoinRequestModal } from "@/components/games/JoinSheets";
 import { InviteUsersModal } from "@/components/games/GameModals";
 import { InviteBanner } from "@/components/games/DetailParts";
 import { OptionPickerModal, SelectTimeRangeModal } from "@/components/games/HubModals";
+import { CoverImageBackdrop } from "@/components/create/CreateImagePickerCard";
+import EditDescriptionModal from "@/components/create/EditDescriptionModal";
+import PaymentSection from "@/components/create/PaymentSection";
 import LocationMapPicker from "@/components/maps/LocationMapPicker";
 import { InfoCardRow, ManageActionRow, ManageMemberAvatar, MemberListRow, PendingRequestRow } from "@/components/squads/SquadManageParts";
 import { useAppNavigate, useGoBack } from "@/routes/navigation";
@@ -62,7 +64,7 @@ export default function EventDetailPage() {
   const userId = useAuthStore((s) => s.session?.user.id);
   const myGender = useProfileStore((s) => s.profile?.gender);
   const [codeCopied, setCodeCopied] = useState(false);
-  const [modal, setModal] = useState<null | "join" | "invite" | "location" | "gender" | "time">(null);
+  const [modal, setModal] = useState<null | "invite" | "location" | "gender" | "time" | "description">(null);
   const [confirmingLocation, setConfirmingLocation] = useState(false);
 
   const { data: event, isLoading, error } = useEventDetail(eventId);
@@ -117,7 +119,7 @@ export default function EventDetailPage() {
   const timeNotSet = event.daily_hours == null;
   const timeLine = `${formatTime(event.event_date, event.start_time)} – ${formatTime(event.event_date, event.end_time)}`;
   const dateRange = event.end_date && event.end_date !== event.event_date ? `${formatDateOnly(event.event_date)} – ${formatDateOnly(event.end_date)}` : formatDateOnly(event.event_date);
-  const genderLabel = event.gender === "male" ? "Male Only" : event.gender === "female" ? "Female Only" : "Select Gender";
+  const genderLabel = event.gender === "male" ? "Male Only" : event.gender === "female" ? "Female Only" : canManage ? "Select Gender" : "Everyone";
 
   const tabs: Tab[] = canManage ? ["HOME", "MANAGE"] : ["HOME"];
   const requested = (search.get("tab") ?? "home").toUpperCase() as Tab;
@@ -161,8 +163,8 @@ export default function EventDetailPage() {
     setModal(null);
   };
   const saveTime = (startTime: string, endTime: string) => {
-    const dailyHours = diffHours(startTime, endTime);
-    const dayEnd = addMinutesWithOverflow(startTime, dailyHours * 60);
+    const dailyHours = dailyHoursForWindow(startTime, endTime);
+    const dayEnd = addMinutesWithOverflow(startTime, diffMinutes(startTime, endTime));
     const isMultiDay = !!event.end_date && event.end_date !== event.event_date;
     const endDateValue = isMultiDay ? event.end_date : dayEnd.daysOverflow > 0 ? addDays(event.event_date, dayEnd.daysOverflow) : null;
     updateEvent.mutate({ ...buildUpdateBase(), startTime: `${startTime}:00`, endTime: `${endTime}:00`, endDate: endDateValue, dailyHours });
@@ -219,59 +221,69 @@ export default function EventDetailPage() {
   };
 
   const chips = [
-    event.join_requests_blocked ? { label: "Closed", bg: "#5E5E73" } : { label: "Open", bg: "#15803D" },
+    hasEventEnded(event.event_date, event.end_date, event.end_time) ? { label: "Ended", bg: "#5E5E73" } : event.join_requests_blocked ? { label: "Closed", bg: "#5E5E73" } : { label: "Open", bg: "#15803D" },
     { label: event.gender === "male" ? "Male Only" : event.gender === "female" ? "Female Only" : "Everyone", bg: "rgba(255,255,255,0.12)" },
   ];
 
   return (
     <div className="mx-auto max-w-5xl lg:px-8 lg:pt-6">
-      <header className="brand-banner rounded-b-[26px] px-4 pt-[calc(env(safe-area-inset-top)+12px)] lg:rounded-hero lg:px-8 lg:pt-6">
-        <div className="flex min-h-[38px] items-center justify-between gap-3">
-          <BackLink fallback={paths.events()} light />
-          <span className="font-sans-only flex-1 text-center text-[11px] font-bold uppercase tracking-[0.14em] text-[#FF7A45]">Event</span>
-          {canOpenChat ? (
-            <button
-              type="button"
-              aria-label="Open chat"
-              onClick={() => navigate(paths.eventChat(event.id), { state: { eventName: event.name } })}
-              className="flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 transition hover:bg-white/15"
-            >
-              <ChatIcon size={20} unreadCount={chatUnreadCount} />
-            </button>
-          ) : (
-            <span className="w-[38px]" />
-          )}
-        </div>
-        <div className="mt-4 flex items-center gap-3 sm:gap-4">
-          <BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={54} />
-          <div className="min-w-0 flex-1">
-            <h1 className="line-clamp-2 pt-[3px] font-display text-[26px] font-black uppercase leading-none text-white sm:text-[34px]">{event.name}</h1>
-            <p className="mt-[3px] truncate text-[11.5px] text-white/70">{[formatDateOnly(event.event_date), event.location].filter(Boolean).join(" · ")}</p>
-          </div>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {chips.map((c) => (
-            <span key={c.label} className="flex h-5 items-center rounded-tag px-[7px] font-display text-[12px] font-extrabold uppercase tracking-[0.09em] text-white" style={{ backgroundColor: c.bg }}>
-              {c.label}
-            </span>
-          ))}
-        </div>
-        <div role="tablist" aria-label="Event sections" className="-mx-4 mt-4 flex gap-5 border-t border-white/10 px-4 lg:-mx-8 lg:gap-7 lg:px-8">
-          {tabs.map((t) => {
-            const sel = t === activeTab;
-            return (
-              <button key={t} type="button" role="tab" aria-selected={sel} onClick={() => setTab(t)} className={`pt-3 font-display text-[15px] font-extrabold tracking-[0.09em] transition-colors ${sel ? "text-white" : "text-white/50 hover:text-white/80"}`}>
-                {t}
-                <span className={`mt-2.5 block h-[3px] rounded-sm ${sel ? "bg-blaze" : "bg-transparent"}`} />
+      <header className="brand-banner relative overflow-hidden rounded-b-[26px] px-4 pt-[calc(env(safe-area-inset-top)+12px)] lg:rounded-hero lg:px-8 lg:pt-6">
+        {event.cover_url && (
+          <>
+            <CoverImageBackdrop uri={event.cover_url} />
+            <div aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,11,20,0.35) 0%, rgba(11,11,20,0.55) 45%, rgba(11,11,20,0.94) 100%)" }} />
+          </>
+        )}
+        <div className="relative">
+          <div className="flex min-h-[38px] items-center justify-between gap-3">
+            <BackLink fallback={paths.events()} light />
+            <span className="font-sans-only flex-1 text-center text-[11px] font-bold uppercase tracking-[0.14em] text-[#FF7A45]">Event</span>
+            {canOpenChat ? (
+              <button
+                type="button"
+                aria-label="Open chat"
+                onClick={() => navigate(paths.eventChat(event.id), { state: { eventName: event.name } })}
+                className="flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 transition hover:bg-white/15"
+              >
+                <ChatIcon size={20} unreadCount={chatUnreadCount} />
               </button>
-            );
-          })}
+            ) : (
+              <span className="w-[38px]" />
+            )}
+          </div>
+          <div className="mt-4 flex items-center gap-3 sm:gap-4">
+            <BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={54} />
+            <div className="min-w-0 flex-1">
+              <h1 className="line-clamp-2 pt-[3px] font-display text-[26px] font-black uppercase leading-none text-white sm:text-[34px]">{event.name}</h1>
+              <p className="mt-[3px] truncate text-[11.5px] text-white/70">{[formatDateOnly(event.event_date), event.location].filter(Boolean).join(" · ")}</p>
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {chips.map((c) => (
+              <span key={c.label} className="flex h-5 items-center rounded-tag px-[7px] font-display text-[12px] font-extrabold uppercase tracking-[0.09em] text-white" style={{ backgroundColor: c.bg }}>
+                {c.label}
+              </span>
+            ))}
+          </div>
+          <div role="tablist" aria-label="Event sections" className="-mx-4 mt-4 flex gap-5 border-t border-white/10 px-4 lg:-mx-8 lg:gap-7 lg:px-8">
+            {tabs.map((t) => {
+              const sel = t === activeTab;
+              return (
+                <button key={t} type="button" role="tab" aria-selected={sel} onClick={() => setTab(t)} className={`pt-3 font-display text-[15px] font-extrabold tracking-[0.09em] transition-colors ${sel ? "text-white" : "text-white/50 hover:text-white/80"}`}>
+                  {t}
+                  <span className={`mt-2.5 block h-[3px] rounded-sm ${sel ? "bg-blaze" : "bg-transparent"}`} />
+                </button>
+              );
+            })}
+          </div>
         </div>
       </header>
 
       {activeTab === "HOME" && (
         <div className="pb-10">
-          {myEventInvite && !isDismissed(myEventInvite.id) && (
+          {/* No Accept/Decline once the event is over, or for a player the
+              event's gender rule keeps out. */}
+          {myEventInvite && !isDismissed(myEventInvite.id) && !hasEnded && !isGenderRestricted && (
             <InviteBanner
               text={`${myEventInvite.profiles?.full_name ?? "The host"} invited you to this event`}
               sub="Accept to join instantly — no approval needed."
@@ -309,11 +321,26 @@ export default function EventDetailPage() {
                   />
                 )}
               </div>
-              {!!event.description && (
-                <div className="mt-6 rounded-[18px] border border-border bg-surface p-3.5 shadow-card">
-                  <p className="text-[17px] font-black text-ink">About this event</p>
-                  <p className="mt-1.5 whitespace-pre-line text-[13px] leading-[19px] text-ink">{event.description}</p>
-                </div>
+              {/* Payment details + receipts (only when the host added payment details). */}
+              <PaymentSection entityType="event" entityId={event.id} viewerKey={`${hasJoined}-${hasRequested}`} className="mt-6" />
+
+              {(!!event.description || canManage) && (
+                <button
+                  type="button"
+                  disabled={!canManage}
+                  onClick={() => setModal("description")}
+                  className="mt-6 block w-full rounded-[18px] border border-border bg-surface p-3.5 text-left shadow-card transition enabled:hover:border-primary/50"
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="flex-1 text-[17px] font-black text-ink">About this event</span>
+                    {canManage && !!event.description ? <Ionicon name="create-outline" size={17} color={colors.primaryDark} /> : null}
+                  </span>
+                  {event.description ? (
+                    <span className="mt-1.5 block whitespace-pre-line text-[13px] leading-[19px] text-ink">{event.description}</span>
+                  ) : (
+                    <span className="mt-1.5 block text-[13px] font-bold text-primary-dark">Add Description</span>
+                  )}
+                </button>
               )}
             </div>
 
@@ -375,7 +402,7 @@ export default function EventDetailPage() {
                       This event is open to {event.gender === "male" ? "male" : "female"} players only, so you can't request to join.
                     </p>
                   ) : (
-                    <BrandButton label="Request to Join" onClick={() => userId && setModal("join")} />
+                    <BrandButton label="Request to Join" loading={joinEvent.isPending} onClick={() => userId && !joinEvent.isPending && joinEvent.mutate({ eventId: event.id, userId, location: "" }, { onError: err("Could not send request. Try again.") })} />
                   )}
                 </div>
               )}
@@ -444,19 +471,12 @@ export default function EventDetailPage() {
         </div>
       )}
 
-      <EventJoinRequestModal
-        open={modal === "join"}
-        onClose={() => setModal(null)}
-        submitting={joinEvent.isPending}
-        title="Request to Join"
-        subtitle="The host must approve your request before you're added."
-        onSubmit={(location) => userId && joinEvent.mutate({ eventId: event.id, userId, location }, { onSuccess: () => setModal(null), onError: err("Could not send request. Try again.") })}
-      />
       <InviteUsersModal
+        sentInvite={{ kind: "event", targetId: event.id }}
         open={modal === "invite"}
         onClose={() => setModal(null)}
         title={`Invite Players · ${event.name}`}
-        excludeIds={[event.event_owner_id, ...event.event_members.map((m) => m.user_id)]}
+        excludeIds={[event.event_owner_id, ...event.event_members.filter((m) => m.status === "ACTIVE" || m.status === "PENDING").map((m) => m.user_id)]}
         onInvite={async (user) => {
           if (!userId) return;
           await createInvite.mutateAsync({ invitedUserId: user.id, invitedBy: userId });
@@ -478,6 +498,16 @@ export default function EventDetailPage() {
             ]}
             value={event.gender}
             onChange={saveGender}
+          />
+          <EditDescriptionModal
+            open={modal === "description"}
+            onClose={() => setModal(null)}
+            initialDescription={event.description ?? ""}
+            description="Tell players what this event is about."
+            submitting={updateEvent.isPending}
+            onConfirm={(description) =>
+              updateEvent.mutate({ ...buildUpdateBase(), description }, { onSuccess: () => setModal(null), onError: err("Could not save the description.") })
+            }
           />
           <SelectTimeRangeModal
             open={modal === "time"}

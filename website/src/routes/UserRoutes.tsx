@@ -22,6 +22,7 @@ const NotificationsPage = lazy(() => import("@/pages/notifications/Notifications
 const CommunityPage = lazy(() => import("@/pages/community/CommunityPage"));
 const CommentThreadPage = lazy(() => import("@/pages/community/CommentThreadPage"));
 const PlayerProfilePage = lazy(() => import("@/pages/players/PlayerProfilePage"));
+const FollowingListPage = lazy(() => import("@/pages/profile/FollowingListPage"));
 const GamesListPage = lazy(() => import("@/pages/games/GamesListPage"));
 const GameDetailPage = lazy(() => import("@/pages/games/GameDetailPage"));
 const CreateGamePage = lazy(() => import("@/pages/games/CreateGamePage"));
@@ -111,6 +112,7 @@ export default function UserRoutes() {
         <Route path="fixtures/:fixtureId" element={<TeamFixtureDetailsPage />} />
         <Route path="players" element={<Navigate to="/community/players" replace />} />
         <Route path="players/:userId" element={<PlayerProfilePage />} />
+        <Route path="players/:userId/following" element={<FollowingListPage />} />
         <Route path="messages/:friendshipId" element={<DirectChatPage />} />
 
         <Route path="scorecard/*" element={<ScorecardRoutes />} />

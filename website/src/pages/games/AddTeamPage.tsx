@@ -1,4 +1,8 @@
 import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCreateSquadInvite } from "@app/hooks/useInvites";
+import { respondToSquadInvite } from "@app/lib/api/squadTeamFill";
+import { InviteUsersModal } from "@/components/games/GameModals";
 import { Navigate, useLocation, useParams } from "react-router";
 import { colors } from "@app/constants/theme";
 import { useMyOwnedSquads, useSquadFillTournamentTeam } from "@app/hooks/useSquadTeamFill";
@@ -47,15 +51,34 @@ function AddTeamFlow({ params }: { params: AddTeamParams }) {
   const { data: ownedSquads, isLoading: squadsLoading } = useMyOwnedSquads(userId);
   const { data: squad, isLoading: squadLoading } = useSquadDetail(selectedSquadId ?? "");
   const squadFillTeam = useSquadFillTournamentTeam(params.gameId);
+  const qc = useQueryClient();
+  // "Invite Player" — search any app player by name or ID and send them an
+  // invite to this team (accepting adds them as an active member).
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const createInvite = useCreateSquadInvite(selectedSquadId ?? "");
 
   const required = params.requiredSize;
   const excludeSet = new Set(params.excludeUserIds);
   const genderEligible = (s: SquadListItem) => params.gameGender === "mixed" || s.gender === params.gameGender;
   const eligibleCountFor = (s: SquadListItem) => s.squad_members.filter((m) => m.status === "ACTIVE" && !excludeSet.has(m.user_id)).length;
-  const teamSquads = (ownedSquads ?? []).filter((s) => s.group_type === "team");
+  // Only teams of the game's/tournament's own sport can be added.
+  const { data: gameSport, isLoading: gameSportLoading } = useQuery({
+    queryKey: ["addTeamGameSport", params.gameId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("games").select("sport_id, sports(name)").eq("id", params.gameId).single();
+      if (error) throw new Error(error.message);
+      const sports = data.sports as { name: string } | { name: string }[] | null;
+      const name = Array.isArray(sports) ? sports[0]?.name : sports?.name;
+      return { sportId: data.sport_id as string | null, name: name ?? null };
+    },
+  });
+  const gameSportId = gameSport?.sportId ?? null;
+  const sportLabel = gameSport?.name ?? null;
+  const teamSquads = (ownedSquads ?? []).filter((s) => s.group_type === "team" && (!gameSportId || s.sports?.id === gameSportId));
 
   const handleCreateTeam = () =>
-    navigate(paths.createSquadWith({ presetType: "team", lockType: true }), {
+    // A new team is created with the game's/tournament's sport, fixed.
+    navigate(paths.createSquadWith({ presetType: "team", lockType: true, ...(gameSportId ? { presetSportId: gameSportId, lockSport: true } : {}) }), {
       state: { returnTo: { gameId: params.gameId, teamId: params.teamId, requiredSize: params.requiredSize, excludeUserIds: params.excludeUserIds, gameGender: params.gameGender } },
     });
 
@@ -73,6 +96,13 @@ function AddTeamFlow({ params }: { params: AddTeamParams }) {
       { teamId: params.teamId, squadId: squad.id, memberUserIds, teamName: squad.name },
       {
         onSuccess: async () => {
+          // Accepting a team-slot invite: the team is in — mark the invite
+          // accepted (this notifies the host and every member of the team).
+          if (params.inviteId) {
+            await respondToSquadInvite(params.inviteId, true).catch(() => undefined);
+            qc.invalidateQueries({ queryKey: ["gameSquadInvites"] });
+            qc.invalidateQueries({ queryKey: ["pendingSquadInvites"] });
+          }
           Alert.alert("Team Added", `"${squad.name}" has been added to this match.`);
           const { data: gameRow } = await supabase.from("games").select("game_type").eq("id", params.gameId).single();
           navigate(gameRow?.game_type === "TOURNAMENT" ? paths.tournamentMatches(params.gameId) : paths.game(params.gameId), { replace: true });
@@ -118,15 +148,15 @@ function AddTeamFlow({ params }: { params: AddTeamParams }) {
           <p className="mt-6 text-center text-sm text-muted">Team size isn't set for this match.</p>
         ) : !selectedSquadId ? (
           <>
-            <p className="mb-3 text-sm font-bold text-ink">Select one of your teams</p>
-            {squadsLoading ? (
+            <p className="mb-3 text-sm font-bold text-ink">{sportLabel ? `Select one of your ${sportLabel} teams` : "Select one of your teams"}</p>
+            {squadsLoading || gameSportLoading ? (
               <div className="mt-4 flex justify-center">
                 <Spinner />
               </div>
             ) : teamSquads.length === 0 ? (
               <div className="flex flex-col items-center rounded-xl border border-dashed border-border p-6">
                 <Ionicon name="people-outline" size={28} color={colors.border} />
-                <p className="mb-4 mt-2 text-center text-sm text-muted">You don't have a team yet.</p>
+                <p className="mb-4 mt-2 text-center text-sm text-muted">{sportLabel ? `You don't have a ${sportLabel} team yet.` : "You don't have a team yet."}</p>
                 <button type="button" onClick={handleCreateTeam} className="press rounded-btn bg-brand px-5 py-3 font-display text-[16px] font-extrabold tracking-[0.05em] text-obsidian shadow-cta">
                   Create Team
                 </button>
@@ -182,6 +212,32 @@ function AddTeamFlow({ params }: { params: AddTeamParams }) {
                 <div className="mt-3">
                   <AddMemberByIdField squadId={squad.id} excludeUserIds={[squad.squad_owner_id, ...squad.squad_members.map((m) => m.user_id)]} />
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setInviteOpen(true)}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] border-primary py-3 text-sm font-bold text-primary-dark hover:bg-primary-light"
+                >
+                  <Ionicon name="paper-plane-outline" size={16} color={colors.primaryDark} />
+                  Invite Player
+                </button>
+                <p className="mt-2 text-center text-xs text-muted">Search a player by name or ID and send an invite — they join your team when they accept.</p>
+                <InviteUsersModal
+                  open={inviteOpen}
+                  onClose={() => setInviteOpen(false)}
+                  title={`Invite Players · ${squad.name}`}
+                  sentInvite={{ kind: "squad", targetId: squad.id }}
+                  excludeIds={[
+                    ...new Set([
+                      squad.squad_owner_id,
+                      ...squad.squad_members.filter((m) => m.status === "ACTIVE" || m.status === "PENDING").map((m) => m.user_id),
+                      ...params.excludeUserIds,
+                    ]),
+                  ]}
+                  onInvite={async (user) => {
+                    if (!userId) return;
+                    await createInvite.mutateAsync({ invitedUserId: user.id, invitedBy: userId });
+                  }}
+                />
               </>
             ) : count === required ? (
               <>

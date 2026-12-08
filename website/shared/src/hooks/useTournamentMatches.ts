@@ -16,6 +16,7 @@ import {
   setMatchScorer,
   updateMatchSchedule,
   computeTournamentTeamNRR,
+  computeTournamentMatchNRREntries,
   type ScorecardSport,
   type TournamentMatch,
 } from "../lib/api/tournamentMatches";
@@ -114,6 +115,21 @@ export function useTournamentNRR(gameId: string, matches: TournamentMatch[] | un
   return useQuery({
     queryKey: ["tournamentNRR", gameId, cricketMatchIds],
     queryFn: () => computeTournamentTeamNRR(matches ?? []),
+    enabled: cricketMatchIds.length > 0,
+    staleTime: 30_000,
+  });
+}
+
+// Same inputs as useTournamentNRR, but kept per match so a points table for
+// one group/stage can total only its own matches (aggregateNRRForMatches).
+export function useTournamentMatchNRREntries(gameId: string, matches: TournamentMatch[] | undefined) {
+  const cricketMatchIds = (matches ?? [])
+    .filter((m) => m.status === "COMPLETED" && m.cricket_match_id)
+    .map((m) => m.cricket_match_id as string)
+    .sort();
+  return useQuery({
+    queryKey: ["tournamentMatchNRREntries", gameId, cricketMatchIds],
+    queryFn: () => computeTournamentMatchNRREntries(matches ?? []),
     enabled: cricketMatchIds.length > 0,
     staleTime: 30_000,
   });

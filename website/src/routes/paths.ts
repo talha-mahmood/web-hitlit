@@ -89,6 +89,7 @@ export const paths = {
   accountSettings: "/profile/settings",
   blockedUsers: "/profile/blocked",
   friends: "/profile/friends",
+  following: (userId: string, name?: string | null) => `/players/${userId}/following${name ? `?name=${encodeURIComponent(name)}` : ""}`,
   helpGuide: "/profile/help",
   authCallback: "/auth/callback",
   admin: "/admin",

@@ -7,6 +7,7 @@ import FieldInput from "../ui/FieldInput";
 import { BrandButton } from "../ui/Button";
 import { PillRow } from "../forms/FormControls";
 import AddPlayersFromGroupModal from "./AddPlayersFromGroupModal";
+import AddPlayersFromFriendsModal from "./AddPlayersFromFriendsModal";
 
 export type PlayMode = "SINGLES" | "DOUBLES";
 export type PlayerPair = [NamedEntry, NamedEntry];
@@ -60,6 +61,16 @@ function AddFromGroupButton({ onPress }: { onPress: () => void }) {
   );
 }
 
+// "Add Friends" — sits under "Add From a Team" and opens AddPlayersFromFriendsModal.
+export function AddFriendsButton({ onPress }: { onPress: () => void }) {
+  return (
+    <button type="button" onClick={onPress} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-sm font-semibold text-primary-dark hover:bg-primary-light/50">
+      <Ionicon name="person-add-outline" size={16} color={colors.primaryDark} />
+      Add Friends
+    </button>
+  );
+}
+
 function Label({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <p className={`mb-2 text-sm font-semibold text-ink ${className}`}>
@@ -102,6 +113,7 @@ export function TeamCard({
 }) {
   const isDoubles = playMode === "DOUBLES";
   const [groupOpen, setGroupOpen] = useState(false);
+  const [friendsOpen, setFriendsOpen] = useState(false);
   const emptySlots = players.filter((p) => !p.name.trim()).length;
   const nameClash = namesClash(name, otherTeamName);
   const dup0 = isDoubles && !!players[0].name.trim() && entryCollides(players[0], [players[1], ...otherTeamPlayers]);
@@ -154,13 +166,23 @@ export function TeamCard({
           containerClassName={locked ? LOCKED_FIELD : ""}
         />
         {nameClash && <p className="mt-1.5 text-xs text-danger">{isDoubles ? "Team A and Team B can't have the same name." : "Player A and Player B can't have the same name."}</p>}
-        {!isDoubles && !locked && <AddFromGroupButton onPress={() => setGroupOpen(true)} />}
+        {!isDoubles && !locked && (
+          <>
+            <AddFromGroupButton onPress={() => setGroupOpen(true)} />
+            <AddFriendsButton onPress={() => setFriendsOpen(true)} />
+          </>
+        )}
 
         {isDoubles && (
           <>
             {playerField(0, "e.g. Alex", dup0)}
             {playerField(1, player2Placeholder, dup1)}
-            {!locked && emptySlots > 0 && <AddFromGroupButton onPress={() => setGroupOpen(true)} />}
+            {!locked && emptySlots > 0 && (
+              <>
+                <AddFromGroupButton onPress={() => setGroupOpen(true)} />
+                <AddFriendsButton onPress={() => setFriendsOpen(true)} />
+              </>
+            )}
             {onServerIndexChange && (
               <>
                 <p className="mb-2 mt-4 text-sm font-semibold text-ink">Serves for {name.trim() || `Team ${letter}`}</p>
@@ -178,6 +200,13 @@ export function TeamCard({
       <AddPlayersFromGroupModal
         open={groupOpen}
         onClose={() => setGroupOpen(false)}
+        excludedUserIds={isDoubles ? [...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id) : []}
+        maxSelect={isDoubles ? emptySlots : 1}
+        onAdd={(picked) => (isDoubles ? addFromGroup(picked) : onNameChange(picked[0].name))}
+      />
+      <AddPlayersFromFriendsModal
+        open={friendsOpen}
+        onClose={() => setFriendsOpen(false)}
         excludedUserIds={isDoubles ? [...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id) : []}
         maxSelect={isDoubles ? emptySlots : 1}
         onAdd={(picked) => (isDoubles ? addFromGroup(picked) : onNameChange(picked[0].name))}

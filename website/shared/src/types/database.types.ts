@@ -841,6 +841,51 @@ export type Database = {
           },
         ]
       }
+      entity_payment_details: {
+        Row: {
+          account_number: string | null
+          account_title: string | null
+          bank_name: string | null
+          created_at: string
+          created_by: string
+          entity_id: string
+          entity_type: string
+          individual_entry_fee: number | null
+          updated_at: string
+          wallet_account_title: string | null
+          wallet_name: string | null
+          wallet_number: string | null
+        }
+        Insert: {
+          account_number?: string | null
+          account_title?: string | null
+          bank_name?: string | null
+          created_at?: string
+          created_by?: string
+          entity_id: string
+          entity_type: string
+          individual_entry_fee?: number | null
+          updated_at?: string
+          wallet_account_title?: string | null
+          wallet_name?: string | null
+          wallet_number?: string | null
+        }
+        Update: {
+          account_number?: string | null
+          account_title?: string | null
+          bank_name?: string | null
+          created_at?: string
+          created_by?: string
+          entity_id?: string
+          entity_type?: string
+          individual_entry_fee?: number | null
+          updated_at?: string
+          wallet_account_title?: string | null
+          wallet_name?: string | null
+          wallet_number?: string | null
+        }
+        Relationships: []
+      }
       event_chat_reads: {
         Row: {
           event_id: string
@@ -988,6 +1033,7 @@ export type Database = {
       }
       events: {
         Row: {
+          cover_url: string | null
           created_at: string
           daily_hours: number | null
           deleted_at: string | null
@@ -1008,6 +1054,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          cover_url?: string | null
           created_at?: string
           daily_hours?: number | null
           deleted_at?: string | null
@@ -1028,6 +1075,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          cover_url?: string | null
           created_at?: string
           daily_hours?: number | null
           deleted_at?: string | null
@@ -1610,6 +1658,7 @@ export type Database = {
           deleted_at: string | null
           game_id: string
           id: string
+          mentions: Json | null
           message: string
           parent_id: string | null
           poll_id: string | null
@@ -1622,6 +1671,7 @@ export type Database = {
           deleted_at?: string | null
           game_id: string
           id?: string
+          mentions?: Json | null
           message: string
           parent_id?: string | null
           poll_id?: string | null
@@ -1634,6 +1684,7 @@ export type Database = {
           deleted_at?: string | null
           game_id?: string
           id?: string
+          mentions?: Json | null
           message?: string
           parent_id?: string | null
           poll_id?: string | null
@@ -1747,6 +1798,7 @@ export type Database = {
           invited_by: string
           squad_id: string
           status: Database["public"]["Enums"]["game_invite_status_type"]
+          team_id: string | null
           updated_at: string
         }
         Insert: {
@@ -1756,6 +1808,7 @@ export type Database = {
           invited_by: string
           squad_id: string
           status?: Database["public"]["Enums"]["game_invite_status_type"]
+          team_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -1765,6 +1818,7 @@ export type Database = {
           invited_by?: string
           squad_id?: string
           status?: Database["public"]["Enums"]["game_invite_status_type"]
+          team_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -1793,6 +1847,7 @@ export type Database = {
       }
       games: {
         Row: {
+          cover_url: string | null
           booking_id: string | null
           bring_equipment: boolean
           co_host_ids: string[]
@@ -1841,6 +1896,7 @@ export type Database = {
           visibility: Database["public"]["Enums"]["game_visibility_type"]
         }
         Insert: {
+          cover_url?: string | null
           booking_id?: string | null
           bring_equipment?: boolean
           co_host_ids?: string[]
@@ -1889,6 +1945,7 @@ export type Database = {
           visibility?: Database["public"]["Enums"]["game_visibility_type"]
         }
         Update: {
+          cover_url?: string | null
           booking_id?: string | null
           bring_equipment?: boolean
           co_host_ids?: string[]
@@ -2204,6 +2261,56 @@ export type Database = {
             columns: ["match_id"]
             isOneToOne: false
             referencedRelation: "padel_matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_receipts: {
+        Row: {
+          created_at: string
+          entity_id: string
+          entity_type: string
+          id: string
+          image_url: string
+          reject_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          entity_id: string
+          entity_type: string
+          id?: string
+          image_url: string
+          reject_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          entity_id?: string
+          entity_type?: string
+          id?: string
+          image_url?: string
+          reject_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_receipts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -2794,6 +2901,87 @@ export type Database = {
           },
         ]
       }
+      squad_follows: {
+        Row: {
+          created_at: string
+          follower_id: string
+          squad_id: string
+        }
+        Insert: {
+          created_at?: string
+          follower_id: string
+          squad_id: string
+        }
+        Update: {
+          created_at?: string
+          follower_id?: string
+          squad_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "squad_follows_follower_id_fkey"
+            columns: ["follower_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "squad_follows_squad_id_fkey"
+            columns: ["squad_id"]
+            isOneToOne: false
+            referencedRelation: "squads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      squad_imported_cricket_stats: {
+        Row: {
+          created_at: string
+          id: string
+          imported_by: string | null
+          source_file_name: string | null
+          sport_id: string
+          squad_id: string
+          stats: Json
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          imported_by?: string | null
+          source_file_name?: string | null
+          sport_id: string
+          squad_id: string
+          stats: Json
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          imported_by?: string | null
+          source_file_name?: string | null
+          sport_id?: string
+          squad_id?: string
+          stats?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "squad_imported_cricket_stats_squad_id_fkey"
+            columns: ["squad_id"]
+            isOneToOne: false
+            referencedRelation: "squads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "squad_imported_cricket_stats_sport_id_fkey"
+            columns: ["sport_id"]
+            isOneToOne: false
+            referencedRelation: "sports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       squad_invites: {
         Row: {
           created_at: string
@@ -2983,6 +3171,7 @@ export type Database = {
       }
       squads: {
         Row: {
+          cover_url: string | null
           created_at: string
           daily_hours: number | null
           deleted_at: string | null
@@ -3005,9 +3194,11 @@ export type Database = {
           start_date: string | null
           start_time: string | null
           training_camp_type: string | null
+          custom_sport_name: string | null
           updated_at: string
         }
         Insert: {
+          cover_url?: string | null
           created_at?: string
           daily_hours?: number | null
           deleted_at?: string | null
@@ -3030,9 +3221,11 @@ export type Database = {
           start_date?: string | null
           start_time?: string | null
           training_camp_type?: string | null
+          custom_sport_name?: string | null
           updated_at?: string
         }
         Update: {
+          cover_url?: string | null
           created_at?: string
           daily_hours?: number | null
           deleted_at?: string | null
@@ -3055,6 +3248,7 @@ export type Database = {
           start_date?: string | null
           start_time?: string | null
           training_camp_type?: string | null
+          custom_sport_name?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -4244,6 +4438,36 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cancel_payment_receipt: {
+        Args: { p_id: string; p_type: string }
+        Returns: undefined
+      }
+      payment_viewer_role: {
+        Args: { p_id: string; p_type: string }
+        Returns: string
+      }
+      review_payment_receipt: {
+        Args: { p_approve: boolean; p_reason: string | null; p_receipt_id: string }
+        Returns: undefined
+      }
+      save_payment_details: {
+        Args: {
+          p_account_number: string
+          p_account_title: string
+          p_bank_name: string
+          p_id: string
+          p_individual_entry_fee?: number | null
+          p_type: string
+          p_wallet_account_title: string
+          p_wallet_name: string
+          p_wallet_number: string
+        }
+        Returns: undefined
+      }
+      submit_payment_receipt: {
+        Args: { p_id: string; p_image_url: string; p_type: string }
+        Returns: undefined
+      }
       accept_friend_request: {
         Args: { p_request_id: string }
         Returns: undefined
@@ -4251,6 +4475,10 @@ export type Database = {
       accept_event_invite: { Args: { p_invite_id: string }; Returns: undefined }
       accept_game_invite: { Args: { p_invite_id: string }; Returns: undefined }
       accept_squad_invite: { Args: { p_invite_id: string }; Returns: undefined }
+      accept_squad_team_invite: {
+        Args: { p_invite_id: string; p_member_user_ids: string[]; p_manual_names?: string[] }
+        Returns: undefined
+      }
       accept_team_invite: { Args: { p_invite_id: string }; Returns: undefined }
       add_manual_game_player: {
         Args: { p_game_id: string; p_name: string }
@@ -4268,6 +4496,18 @@ export type Database = {
       cancel_team_challenge: {
         Args: { p_challenge_id: string }
         Returns: undefined
+      }
+      cancel_game_squad_invite: {
+        Args: { p_invite_id: string }
+        Returns: undefined
+      }
+      cancel_user_invite: {
+        Args: { p_kind: string; p_target_id: string; p_user_id: string }
+        Returns: undefined
+      }
+      my_pending_sent_invite_user_ids: {
+        Args: { p_kind: string; p_target_id: string }
+        Returns: string[]
       }
       create_notification: {
         Args: {

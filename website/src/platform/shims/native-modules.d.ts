@@ -20,7 +20,20 @@ declare module "expo-apple-authentication" {
   export function signInAsync(options: unknown): Promise<AppleAuthenticationCredential>;
 }
 
-declare module "expo-image-picker";
+declare module "expo-image-picker" {
+  export type ImagePickerAsset = {
+    uri: string;
+    width: number;
+    height: number;
+    mimeType?: string | null;
+    fileName?: string | null;
+    fileSize?: number | null;
+  };
+  export const UIImagePickerPreferredAssetRepresentationMode: { Compatible: string; Current: string; Automatic: string };
+  export function requestMediaLibraryPermissionsAsync(): Promise<{ granted: boolean }>;
+  export function launchImageLibraryAsync(options: unknown): Promise<{ canceled: boolean; assets: ImagePickerAsset[] }>;
+}
+declare module "expo-image-manipulator";
 declare module "expo-sharing";
 declare module "expo-file-system";
 declare module "expo-print";

@@ -162,7 +162,15 @@ export async function searchMentionCandidates(
 // queries, only ever run for the one mention actually tapped.
 export async function mentionEntityExists(entityType: MentionEntityType, entityId: string): Promise<boolean> {
   const table =
-    entityType === "player" ? "profiles" : entityType === "squad" ? "squads" : entityType === "event" ? "events" : "games";
+    entityType === "player"
+      ? "profiles"
+      : entityType === "squad"
+        ? "squads"
+        : entityType === "event"
+          ? "events"
+          : entityType === "team"
+            ? "tournament_teams"
+            : "games";
   const { data, error } = await supabase.from(table).select("id").eq("id", entityId).is("deleted_at", null).maybeSingle();
   if (error) throw new Error(error.message);
   return !!data;

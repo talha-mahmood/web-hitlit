@@ -48,9 +48,17 @@ export function useDirectMessages(friendshipId: string) {
 }
 
 export function useSendDirectMessage(friendshipId: string) {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ senderId, message, parentId }: { senderId: string; message: string; parentId?: string }) =>
       sendDirectMessage(friendshipId, senderId, message, parentId),
+    // Don't rely only on the realtime INSERT to show the sender's own
+    // message — when that event doesn't arrive the message was saved but
+    // stayed invisible until the chat was reopened. Refetching is harmless
+    // when realtime did deliver it (the list is de-duplicated by id).
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["directMessages", friendshipId] });
+    },
   });
 }
 

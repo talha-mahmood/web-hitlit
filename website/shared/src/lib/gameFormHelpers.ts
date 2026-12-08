@@ -77,6 +77,22 @@ export function diffDays(startIso: string, endIso: string): number {
 // that's numerically earlier than the start time (an overnight game whose
 // end_time wrapped past midnight) is treated as having crossed into the
 // next day rather than as a negative duration.
+// Exact length of a Start→End window in minutes (wrapping past midnight).
+export function diffMinutes(startTime: string, endTime: string): number {
+  const [sh, sm] = startTime.split(":").map(Number);
+  const [eh, em] = endTime.split(":").map(Number);
+  let minutes = eh * 60 + em - (sh * 60 + sm);
+  if (minutes < 0) minutes += 24 * 60;
+  return minutes;
+}
+
+// daily_hours is an integer column, so a half-hour window (e.g. 9:30–11:00)
+// is stored rounded up to whole hours; the real start/end times are saved
+// separately and are what the app displays.
+export function dailyHoursForWindow(startTime: string, endTime: string): number {
+  return Math.ceil(diffMinutes(startTime, endTime) / 60);
+}
+
 export function diffHours(startTime: string, endTime: string): number {
   const [sh, sm] = startTime.split(":").map(Number);
   const [eh, em] = endTime.split(":").map(Number);
@@ -98,7 +114,16 @@ export const TOURNAMENT_DURATIONS_DAYS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as cons
 export const MAX_PLAYERS_OPTIONS = Array.from({ length: 29 }, (_, i) => i + 2); // 2..30
 export const NUMBER_OF_TEAMS_OPTIONS = Array.from({ length: 31 }, (_, i) => i + 2); // 2..32
 export const PLAYERS_PER_TEAM_OPTIONS = Array.from({ length: 20 }, (_, i) => i + 1); // 1..20
+// A cricket or football side is at most 11 players, in games and tournaments.
+export const MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL = 11;
 // Pool format's group count — odd counts are fine (distributeTeamsIntoGroups
 // balances an uneven split), so this just caps how many groups a host can
 // pick from, not which ones are valid for a given team count.
 export const NUMBER_OF_GROUPS_OPTIONS = Array.from({ length: 7 }, (_, i) => i + 2); // 2..8
+
+// "HH:MM" (24-hour) → "9:30 AM" — for showing a picked Start/End time.
+export function formatTime12(time: string): string {
+  const [h, m] = time.split(":").map(Number);
+  const hh = h % 12 === 0 ? 12 : h % 12;
+  return `${hh}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+}

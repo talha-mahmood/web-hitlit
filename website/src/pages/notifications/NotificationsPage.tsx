@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { colors } from "@app/constants/theme";
 import { useAuthStore } from "@app/store/authStore";
 import { useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications, useDeleteNotification, useDeleteAllNotifications } from "@app/hooks/useNotifications";
@@ -11,6 +12,8 @@ import {
   useSquadInviteStatuses,
 } from "@app/hooks/useInvites";
 import type { NotificationRow } from "@app/lib/api/notifications";
+import { fetchChallengeTeamNames } from "@app/lib/api/teamChallenges";
+import { collapseNotifications } from "@app/lib/collapseNotifications";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import { Alert } from "@/lib/alert";
 import { Ionicon } from "@/components/icons/Icon";
@@ -54,6 +57,22 @@ const TYPE_META: Record<string, { icon: string; color: string; bg: string }> = {
   team_challenge_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
   team_challenge_cancelled: { icon: "remove-circle", color: "#DC2626", bg: "bg-red-50" },
   team_fixture_confirmed: { icon: "calendar", color: colors.primary, bg: "bg-primary-light" },
+  new_follower: { icon: "person-add", color: colors.primary, bg: "bg-primary-light" },
+  squad_new_follower: { icon: "person-add", color: colors.primary, bg: "bg-primary-light" },
+  squad_team_invite: { icon: "mail", color: "#4F72FF", bg: "bg-blue-50" },
+  squad_team_invite_accepted: { icon: "checkmark-circle", color: "#16A34A", bg: "bg-green-50" },
+  squad_team_invite_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
+  game_mention: { icon: "at", color: colors.primary, bg: "bg-primary-light" },
+  followed_activity: { icon: "pulse", color: colors.primary, bg: "bg-primary-light" },
+};
+
+const challengeIdOf = (n: NotificationRow): string | undefined => {
+  const data = (n.data ?? {}) as Record<string, unknown>;
+  for (const key of ["challengeId", "challenge_id"]) {
+    const v = data[key];
+    if (typeof v === "string" && v.trim()) return v.trim();
+  }
+  return undefined;
 };
 const DEFAULT_META = { icon: "notifications", color: colors.muted, bg: "bg-gray-50" };
 
@@ -162,16 +181,64 @@ export default function NotificationsPage() {
   const { data: teamStatuses } = useTeamInviteStatuses(idsOf("team_invite"));
   const { data: squadStatuses } = useSquadInviteStatuses(idsOf("squad_invite"));
   const hasUnread = (notifications ?? []).some((n) => !n.is_read);
+  const queryClient = useQueryClient();
+
+  // Back-to-back identical notifications show as one entry (see
+  // collapseNotifications); reading or deleting it covers the whole group.
+  const { visible: visibleNotifications, group } = useMemo(() => collapseNotifications(notifications), [notifications]);
+  const isGroupUnread = (n: NotificationRow) => group(n).some((d) => !d.is_read);
+  // Team names for challenge notifications — the stored text is generic.
+  const challengeIds = useMemo(
+    () =>
+      visibleNotifications
+        .filter((n) => (n.type ?? "").startsWith("team_challenge"))
+        .map(challengeIdOf)
+        .filter((id): id is string => !!id)
+        .sort(),
+    [visibleNotifications]
+  );
+  const { data: challengeNames } = useQuery({
+    queryKey: ["challengeTeamNames", challengeIds],
+    queryFn: () => fetchChallengeTeamNames(challengeIds),
+    enabled: challengeIds.length > 0,
+    staleTime: 60_000,
+  });
+  const withChallengeNames = (n: NotificationRow): NotificationRow => {
+    const id = challengeIdOf(n);
+    const names = id ? challengeNames?.[id] : undefined;
+    if (!names) return n;
+    // A cancelled confirmed fixture can be called off by either team, and its
+    // server text already names the team that did it.
+    const data = n.data as { fixtureId?: unknown } | null | undefined;
+    if (n.type === "team_challenge_cancelled" && data && typeof data === "object" && data.fixtureId) return n;
+    const body =
+      n.type === "team_challenge_received"
+        ? `${names.sender} challenged your team ${names.receiver} to a match.`
+        : n.type === "team_challenge_accepted"
+          ? `${names.receiver} accepted the challenge from ${names.sender}.`
+          : n.type === "team_challenge_declined"
+            ? `${names.receiver} declined the challenge from ${names.sender}.`
+            : n.type === "team_challenge_cancelled"
+              ? `${names.sender} cancelled its challenge to ${names.receiver}.`
+              : n.body;
+    return { ...n, body };
+  };
 
   // Same payload → destination rules as the app (chats, fixtures,
   // challenges, tournament fixtures, events, venues…).
   const navigateToTarget = (n: NotificationRow) => {
+    // A team-slot invite: refresh the team's invite list first so a just-sent
+    // invite is never hidden behind a cached copy.
+    if (n.type === "squad_team_invite") {
+      const squadId = (n.data as { squadId?: string; squad_id?: string } | null)?.squadId ?? (n.data as { squad_id?: string } | null)?.squad_id;
+      if (squadId) queryClient.invalidateQueries({ queryKey: ["pendingSquadInvites", squadId] });
+    }
     const to = notificationPath(n.data);
     if (to) navigate(to);
   };
 
   const handlePress = (n: NotificationRow) => {
-    if (!n.is_read) markRead.mutate(n.id);
+    for (const d of group(n)) if (!d.is_read) markRead.mutate(d.id);
     navigateToTarget(n);
   };
 
@@ -238,7 +305,7 @@ export default function NotificationsPage() {
         </div>
       ) : (
         <div className="pb-6 sm:px-1.5">
-          {(notifications ?? []).map((item) => {
+          {visibleNotifications.map((item) => {
             const inviteId = inviteIdOf(item);
             const isInvite = item.type === "team_invite" || item.type === "squad_invite";
             const dbStatus = !inviteId ? undefined : item.type === "squad_invite" ? squadStatuses?.[inviteId] : teamStatuses?.[inviteId];
@@ -250,12 +317,12 @@ export default function NotificationsPage() {
             return (
               <NotificationCard
                 key={item.id}
-                notification={item}
+                notification={withChallengeNames(isGroupUnread(item) ? { ...item, is_read: false } : item)}
                 onPress={() => handlePress(item)}
                 onDelete={() =>
                   Alert.alert("Delete Notification", "Remove this notification?", [
                     { text: "Cancel", style: "cancel" },
-                    { text: "Delete", style: "destructive", onPress: () => deleteNotif.mutate(item.id) },
+                    { text: "Delete", style: "destructive", onPress: () => group(item).forEach((d) => deleteNotif.mutate(d.id)) },
                   ])
                 }
                 inviteActions={pending ? { onApprove: () => respond(item, inviteId!, true), onDecline: () => respond(item, inviteId!, false), isResponding } : undefined}

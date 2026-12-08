@@ -4,7 +4,7 @@ import { useProfileStore } from "@app/store/profileStore";
 import { useAuthStore } from "@app/store/authStore";
 import { useProfileStats } from "@app/hooks/useProfileStats";
 import { usePlayerPublicProfile } from "@app/hooks/usePlayers";
-import { useFollowState } from "@app/hooks/usePlayerFollows";
+import { useFollowState, useFollowingList } from "@app/hooks/usePlayerFollows";
 import { useFriendsList } from "@app/hooks/useFriends";
 import { useSports } from "@app/hooks/useSports";
 import { computeRating, computeRankingRating, getRatingTierInfo } from "@app/lib/playerRating";
@@ -80,6 +80,8 @@ export default function ProfilePage() {
   const { data: allSportsProfile } = usePlayerPublicProfile(userId);
   const { data: followState } = useFollowState(userId, userId);
   const { data: friends } = useFriendsList(userId);
+  const { data: following } = useFollowingList(userId);
+  const followingCount = (following?.players.length ?? 0) + (following?.teams.length ?? 0) + (following?.clubs.length ?? 0);
   const sportKind: "cricket" | GenericSport | null = filterSportName ? classifySportKind(filterSportName) : null;
   const genericSport: GenericSport | null = sportKind && sportKind !== "cricket" ? sportKind : null;
   // With a sport filtered, the Player Profile tab's numbers come from the
@@ -198,6 +200,13 @@ export default function ProfilePage() {
                 {friendCount} friend{friendCount === 1 ? "" : "s"}
                 <Ionicon name="chevron-forward" size={10} color="rgba(255,255,255,0.75)" />
               </button>
+              {!!userId && (
+                <button type="button" onClick={() => navigate(paths.following(userId, profile?.full_name))} className="mt-1 flex items-center gap-1 text-[10px] hover:underline">
+                  <Ionicon name="heart-outline" size={10} color="rgba(255,255,255,0.75)" />
+                  {followingCount} following
+                  <Ionicon name="chevron-forward" size={10} color="rgba(255,255,255,0.75)" />
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -236,7 +245,7 @@ export default function ProfilePage() {
             {tab === "compare" && <PlayerSportCompare sport={genericSport} fullName={player.fullName} displayName={player.fullName} />}
           </>
         ) : tab !== "profile" ? (
-          <SelectSportPrompt />
+          <SelectSportPrompt onPickSport={() => setSportSheetOpen(true)} />
         ) : (
           <PlayerStatCards
             data={{

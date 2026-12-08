@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { colors } from "@app/constants/theme";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUserSearch } from "@app/hooks/useInvites";
+import { cancelUserInvite, fetchPendingSentInviteUserIds, type SentInviteKind } from "@app/lib/api/invites";
 import { useSquads } from "@app/hooks/useSquads";
 import { useMyOwnedSquads, useMySquads } from "@app/hooks/useSquadTeamFill";
 import type { UserSearchResult } from "@app/lib/api/users";
@@ -84,7 +86,31 @@ function SquadInitialRow({ s }: { s: SquadListItem }) {
   );
 }
 
-export function InviteUsersModal({ open, onClose, excludeIds, onInvite, title = "Invite Players" }: { open: boolean; onClose: () => void; excludeIds: string[]; onInvite: (user: UserSearchResult) => Promise<void>; title?: string }) {
+export function InviteUsersModal({
+  open,
+  onClose,
+  excludeIds,
+  onInvite,
+  title = "Invite Players",
+  sentInvite,
+}: {
+  open: boolean;
+  onClose: () => void;
+  excludeIds: string[];
+  onInvite: (user: UserSearchResult) => Promise<void>;
+  title?: string;
+  // What these invites are into — anyone already invited (now or earlier)
+  // shows "Invited" with a Cancel button to take the invite back.
+  sentInvite?: { kind: SentInviteKind; targetId: string };
+}) {
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const pendingKey = ["pendingSentInvites", sentInvite?.kind, sentInvite?.targetId];
+  const { data: pendingIds } = useQuery({
+    queryKey: pendingKey,
+    queryFn: () => fetchPendingSentInviteUserIds(sentInvite!.kind, sentInvite!.targetId),
+    enabled: open && !!sentInvite,
+  });
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [invitingId, setInvitingId] = useState<string | null>(null);
@@ -100,8 +126,37 @@ export function InviteUsersModal({ open, onClose, excludeIds, onInvite, title = 
       setDebounced("");
       setInvitingId(null);
       setInvitedIds(new Set());
+      setCancellingId(null);
     }
   }, [open]);
+
+  const cancelInvite = (user: UserSearchResult) => {
+    if (!sentInvite) return;
+    Alert.alert("Cancel Invite", `Cancel your invite to ${user.full_name ?? "this player"}?`, [
+      { text: "Keep", style: "cancel" },
+      {
+        text: "Cancel Invite",
+        style: "destructive",
+        onPress: async () => {
+          setCancellingId(user.id);
+          try {
+            await cancelUserInvite(sentInvite.kind, sentInvite.targetId, user.id);
+            setInvitedIds((prev) => {
+              const next = new Set(prev);
+              next.delete(user.id);
+              return next;
+            });
+            await queryClient.invalidateQueries({ queryKey: pendingKey });
+            if (sentInvite.kind === "team") queryClient.invalidateQueries({ queryKey: ["pendingTeamInviteCount", sentInvite.targetId] });
+          } catch (err) {
+            Alert.alert("Error", getFriendlyErrorMessage(err, "Could not cancel the invite."));
+          } finally {
+            setCancellingId(null);
+          }
+        },
+      },
+    ]);
+  };
 
   const { data: results, isLoading } = useUserSearch(debounced, excludeIds);
 
@@ -140,7 +195,7 @@ export function InviteUsersModal({ open, onClose, excludeIds, onInvite, title = 
           <p className="mt-6 text-center text-sm text-muted">No players found for "{debounced}".</p>
         ) : (
           (results ?? []).map((user) => {
-            const invited = invitedIds.has(user.id);
+            const invited = invitedIds.has(user.id) || (pendingIds ?? []).includes(user.id);
             const inviting = invitingId === user.id;
             return (
               <div key={user.id} className="flex items-center gap-2.5 border-b border-border py-2.5">
@@ -164,6 +219,17 @@ export function InviteUsersModal({ open, onClose, excludeIds, onInvite, title = 
                     "Invite"
                   )}
                 </button>
+                {invited && sentInvite ? (
+                  <button
+                    type="button"
+                    onClick={() => cancelInvite(user)}
+                    disabled={cancellingId === user.id}
+                    aria-label={`Cancel invite to ${user.full_name ?? "player"}`}
+                    className="flex items-center rounded-lg border border-border px-3 py-2 text-xs font-semibold text-danger hover:bg-red-50"
+                  >
+                    {cancellingId === user.id ? <Spinner size={14} color={colors.muted} /> : "Cancel"}
+                  </button>
+                ) : null}
               </div>
             );
           })
@@ -431,29 +497,49 @@ export function RenameTeamModal({ open, initialName, onClose, onSubmit, submitti
   );
 }
 
+const NOUN_TO_GROUP_TYPE: Record<string, "team" | "club"> = { Team: "team", Club: "club" };
+const GROUP_TYPE_LABEL: Record<string, string> = { team: "Team", club: "Club", training_camp: "Training Camp", group: "Squad" };
+
 export function InviteSquadModal({
   open,
   onClose,
   submitting,
   alreadyInvitedSquadIds,
   onInvite,
+  title = "Invite a Team",
+  sportId,
+  description,
+  cancellableSquadIds,
+  onCancelInvite,
 }: {
   open: boolean;
   onClose: () => void;
   submitting: boolean;
   alreadyInvitedSquadIds: string[];
   onInvite: (squadId: string, squadName: string) => void;
+  title?: string;
+  // Only teams of this sport (a team-slot invite from a game/tournament).
+  sportId?: string | null;
+  description?: string;
+  // Squads whose invite is still pending get a Cancel button next to
+  // "Invited" so the host can take the invite back.
+  cancellableSquadIds?: string[];
+  onCancelInvite?: (squadId: string, squadName: string) => void;
 }) {
   const [search, setSearch] = useState("");
-  const { data: squads, isLoading } = useSquads({ search: search || undefined });
+  const noun = title.replace(/^Invite an? /i, "");
+  const nounLower = noun.toLowerCase();
+  const { data: squads, isLoading } = useSquads({ search: search || undefined, groupType: NOUN_TO_GROUP_TYPE[noun], sportId: sportId ?? undefined });
   return (
     <Modal open={open} onClose={onClose}>
-      <SheetHeader title="Invite a Squad" onClose={onClose} />
-      <p className="mb-2 text-sm text-muted">Search for a group and invite it to join — its owner completes the actual join once they see the invite.</p>
+      <SheetHeader title={title} onClose={onClose} />
+      <p className="mb-2 text-sm text-muted">
+        {description ?? `Search for a ${nounLower} and invite it to join — its owner completes the actual join once they see the invite.`}
+      </p>
       <FieldInput
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        placeholder="Search by squad name"
+        placeholder={`Search by ${nounLower} name`}
         autoFocus
         left={<span className="mr-2"><Ionicon name="search-outline" size={18} color={colors.muted} /></span>}
       />
@@ -463,14 +549,16 @@ export function InviteSquadModal({
         </div>
       ) : (
         <div className="mt-3 flex max-h-[340px] flex-col gap-2 overflow-y-auto">
-          {(squads ?? []).length === 0 && <p className="mt-4 text-center text-sm text-muted">No groups found.</p>}
+          {(squads ?? []).length === 0 && <p className="mt-4 text-center text-sm text-muted">No {nounLower}s found.</p>}
           {(squads ?? []).map((s) => {
             const invited = alreadyInvitedSquadIds.includes(s.id);
             return (
               <div key={s.id} className="flex items-center gap-2.5 rounded-xl border border-border px-3 py-2.5">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-ink">{s.name}</p>
-                  <p className="mt-0.5 truncate text-xs text-muted">{s.squad_members.filter((m) => m.status === "ACTIVE").length} active members</p>
+                  <p className="mt-0.5 truncate text-xs text-muted">
+                    {GROUP_TYPE_LABEL[s.group_type] ?? "Group"} · {s.squad_members.filter((m) => m.status === "ACTIVE").length} active members
+                  </p>
                 </div>
                 <button
                   type="button"
@@ -480,6 +568,17 @@ export function InviteSquadModal({
                 >
                   {invited ? "Invited" : "Invite"}
                 </button>
+                {invited && onCancelInvite && cancellableSquadIds?.includes(s.id) ? (
+                  <button
+                    type="button"
+                    onClick={() => onCancelInvite(s.id, s.name)}
+                    disabled={submitting}
+                    aria-label={`Cancel invite to ${s.name}`}
+                    className="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-danger hover:bg-red-50"
+                  >
+                    Cancel
+                  </button>
+                ) : null}
               </div>
             );
           })}

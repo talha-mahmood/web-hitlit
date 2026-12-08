@@ -3,19 +3,25 @@ import { colors } from "@app/constants/theme";
 import { Ionicon, MCIcon } from "@/components/icons/Icon";
 
 // The app's compact single-screen create forms (Create Team/Club/Training
-// Camp, Host Event): Blaze field labels over underlined inputs.
+// Camp, Host Event). Same boxed-form kit as Create Game / Create Tournament
+// (the app's BrandLabel + BrandInputBox): small muted caps labels over 46px
+// rounded input boxes. The names are kept from the old underlined style.
 
 export function FieldLabel({ label, required }: { label: string; required?: boolean }) {
   return (
-    <p className="mb-2 text-[13px] font-semibold tracking-[0.015em] text-primary">
+    <p className="mb-[7px] text-[10.5px] font-bold uppercase tracking-[0.13em] text-muted">
       {label}
-      {required && <span className="text-[#EF4444]"> *</span>}
+      {required && <span className="text-primary-dark"> *</span>}
     </p>
   );
 }
 
 export function UnderlineRow({ children }: { children: ReactNode }) {
-  return <div className="border-b-[1.5px] border-border pb-2 focus-within:border-primary">{children}</div>;
+  return (
+    <div className="flex min-h-[46px] items-center rounded-[13px] border border-border bg-surface px-[13px] transition-colors focus-within:border-2 focus-within:border-primary focus-within:px-3">
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
 }
 
 export const underlineInputCls = "w-full bg-transparent p-0 text-base font-semibold text-ink outline-none placeholder:font-normal placeholder:text-muted";
