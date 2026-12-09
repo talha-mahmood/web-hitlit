@@ -78,7 +78,7 @@ function SectionShell({
         {actions && <div className="mb-3 flex">{actions}</div>}
         <CyclingSearchField banner value={search} onChange={setSearch} prefix="Search by " variants={variants} />
       </SuperAdminHeader>
-      <div className="mx-auto w-full max-w-5xl px-3.5 pt-5 sm:px-4 lg:px-8">
+      <div className="mx-auto w-full max-w-7xl px-3.5 pt-5 sm:px-4 lg:px-8">
         {isLoading ? <SkeletonCardRows /> : !children || children.length === 0 ? <EmptyBox icon={emptyIcon} text={emptyText} /> : <div className="flex flex-col gap-2.5">{children}</div>}
       </div>
     </div>

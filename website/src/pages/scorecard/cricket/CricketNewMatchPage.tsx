@@ -232,7 +232,7 @@ export default function CricketNewMatchPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl pb-16 lg:px-8">
+    <div className="mx-auto max-w-5xl pb-16 lg:px-8">
       <SportNewMatchHeader sport="cricket" title="New Match" subtitle="Set up your match details" onBack={goBack} />
       <div className="px-5 pt-1 lg:px-0">
         {prefill ? (

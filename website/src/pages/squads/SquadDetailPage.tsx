@@ -133,7 +133,7 @@ export default function SquadDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-5xl px-4 pt-4 lg:px-8 lg:pt-6">
+      <div className="mx-auto max-w-7xl px-4 pt-4 lg:px-8 lg:pt-6">
         <SkeletonDetailHeader />
       </div>
     );
@@ -280,7 +280,7 @@ export default function SquadDetailPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-5xl lg:px-8 lg:pt-6">
+    <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
       <header className="relative overflow-hidden rounded-b-[26px] bg-obsidian lg:rounded-hero">
         {squad.cover_url ? <CoverImageBackdrop uri={squad.cover_url} /> : <BrandCourtArt sport={squad.sports?.name} />}
         <div aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,11,20,0.3) 0%, rgba(11,11,20,0.45) 40%, rgba(11,11,20,0.94) 100%)" }} />

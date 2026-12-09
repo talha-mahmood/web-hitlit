@@ -245,7 +245,7 @@ export function SuperAdminHeader({ active, title, actions, children }: { active:
   const userId = useAuthStore((s) => s.session?.user.id);
   const { data: unreadCount } = useUnreadNotificationCount(userId);
   return (
-    <div className="mx-auto w-full max-w-5xl sm:px-4 sm:pt-5 lg:px-8">
+    <div className="mx-auto w-full max-w-7xl sm:px-4 sm:pt-5 lg:px-8">
       <header className="brand-banner rounded-b-[26px] px-4 pb-4 pt-[calc(env(safe-area-inset-top)+12px)] sm:rounded-hero sm:px-6 sm:pb-5 sm:pt-5">
         <div className="flex min-h-[40px] items-center gap-2">
           <div className="min-w-0 flex-1">

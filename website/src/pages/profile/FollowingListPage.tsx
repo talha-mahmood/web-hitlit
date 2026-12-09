@@ -19,11 +19,11 @@ const TABS: { key: Tab; label: string }[] = [
 
 function Row({ divider, onOpen, visual, title, subtitle }: { divider: boolean; onOpen: () => void; visual: React.ReactNode; title: string; subtitle: string }) {
   return (
-    <button type="button" onClick={onOpen} className={`flex w-full items-center gap-[11px] bg-surface px-3.5 py-[11px] text-left transition-colors hover:bg-gray-50 ${divider ? "border-t border-border" : ""}`}>
+    <button type="button" onClick={onOpen} className={`flex w-full items-center gap-[11px] bg-surface px-3.5 py-[11px] md:rounded-[18px] md:border md:border-border md:px-4 md:py-4 md:shadow-card text-left transition-colors hover:bg-gray-50 ${divider ? "border-t border-border" : ""}`}>
       {visual}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13.5px] font-bold text-ink">{title}</span>
-        <span className="mt-px block truncate text-[11.5px] text-muted">{subtitle}</span>
+        <span className="block truncate text-[13.5px] font-bold text-ink md:text-[15px]">{title}</span>
+        <span className="mt-px block truncate text-[11.5px] text-muted md:text-[12.5px]">{subtitle}</span>
       </span>
       <Ionicon name="chevron-forward" size={16} color={colors.muted} />
     </button>
@@ -45,7 +45,7 @@ export default function FollowingListPage() {
   const squads = tab === "teams" ? data?.teams ?? [] : data?.clubs ?? [];
 
   return (
-    <div className="mx-auto max-w-2xl lg:px-8">
+    <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
       <PlainHeader wide title="Following" subtitle={name ? `${name} · ${total} following` : `${total} following`} backFallback={paths.player(userId)} crumbs={[{ label: "Home", to: paths.home }]} />
       <div className="px-3.5 pb-16 pt-5 lg:px-0">
         <div className="mb-3.5 flex gap-2">
@@ -55,7 +55,7 @@ export default function FollowingListPage() {
               type="button"
               onClick={() => setTab(t.key)}
               aria-pressed={tab === t.key}
-              className={`flex-1 rounded-full py-2.5 text-xs font-bold ${tab === t.key ? "font-sans-only bg-brand text-white" : "border border-border bg-surface text-ink-secondary hover:text-ink"}`}
+              className={`flex-1 rounded-full py-2.5 text-xs font-bold md:flex-none md:px-6 md:text-[13px] ${tab === t.key ? "font-sans-only bg-brand text-white" : "border border-border bg-surface text-ink-secondary hover:text-ink"}`}
             >
               {t.label} · {counts[t.key]}
             </button>
@@ -72,7 +72,7 @@ export default function FollowingListPage() {
             <p className="px-8 text-sm text-muted">Tap Follow on a {tab === "players" ? "player's profile" : tab === "teams" ? "team's page" : "club's page"} to see it here.</p>
           </div>
         ) : tab === "players" ? (
-          <div className="overflow-hidden rounded-[18px] border border-border">
+          <div className="overflow-hidden rounded-[18px] border border-border md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:rounded-none md:border-0 xl:grid-cols-3">
             {data!.players.map((p, i) => (
               <Row
                 key={p.userId}
@@ -85,7 +85,7 @@ export default function FollowingListPage() {
             ))}
           </div>
         ) : (
-          <div className="overflow-hidden rounded-[18px] border border-border">
+          <div className="overflow-hidden rounded-[18px] border border-border md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:rounded-none md:border-0 xl:grid-cols-3">
             {squads.map((s, i) => (
               <Row
                 key={s.squadId}

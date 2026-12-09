@@ -68,7 +68,7 @@ export default function BookingCheckoutPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl lg:px-8 lg:pt-6">
+    <div className="mx-auto max-w-5xl lg:px-8 lg:pt-6">
       <BookingHero sportName={sportName} onBack={goBack} title="Confirm Booking" subtitle="Review your booking details" />
 
       <div className="px-4 pt-5 lg:px-0">

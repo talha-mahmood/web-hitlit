@@ -82,7 +82,7 @@ export default function VenueDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-6xl px-4 pt-4 lg:px-8 lg:pt-6">
+      <div className="mx-auto max-w-7xl px-4 pt-4 lg:px-8 lg:pt-6">
         <SkeletonDetailHeader />
       </div>
     );

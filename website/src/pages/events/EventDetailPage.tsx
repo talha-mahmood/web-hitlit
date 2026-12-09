@@ -86,7 +86,7 @@ export default function EventDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-5xl px-4 pt-4 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 pt-4 lg:px-8">
         <SkeletonDetailHeader />
       </div>
     );
@@ -226,7 +226,7 @@ export default function EventDetailPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-5xl lg:px-8 lg:pt-6">
+    <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
       <header className="brand-banner relative overflow-hidden rounded-b-[26px] px-4 pt-[calc(env(safe-area-inset-top)+12px)] lg:rounded-hero lg:px-8 lg:pt-6">
         {event.cover_url && (
           <>

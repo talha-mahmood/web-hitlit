@@ -16,23 +16,24 @@ function BrandCommunityCard({ title, description, icon, art, background, dark, o
   const [first, ...rest] = title.split(" ");
   return (
     <button type="button" onClick={onPress} className="press lift group flex w-full flex-col overflow-hidden rounded-[18px] border border-border bg-surface text-left shadow-card">
-      <span className="relative flex h-[116px] items-center justify-center overflow-hidden sm:h-[150px]" style={{ background }}>
+      <span className="relative flex h-[116px] items-center justify-center overflow-hidden sm:h-[150px] lg:h-[180px]" style={{ background }}>
         {dark && <span aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(225deg, rgba(255,90,31,0.6) 0%, rgba(255,90,31,0) 70%)" }} />}
         <span className="relative -rotate-[8deg] transition-transform duration-300 group-hover:scale-105" style={{ filter: "drop-shadow(0 8px 7px rgba(0,0,0,0.28))" }}>
           <span className="sm:hidden">{art(70)}</span>
-          <span className="hidden sm:block">{art(90)}</span>
+          <span className="hidden sm:block lg:hidden">{art(90)}</span>
+          <span className="hidden lg:block">{art(112)}</span>
         </span>
         <span className="absolute left-2.5 top-2.5 flex h-[34px] w-[34px] items-center justify-center rounded-[11px] bg-[rgba(11,11,20,0.5)]">
           <Ionicon name={icon} size={18} color="#FFFFFF" />
         </span>
       </span>
-      <span className="flex h-[116px] flex-col justify-center px-3 sm:h-[110px]">
-        <span className="block pt-0.5 font-display text-[21px] font-black uppercase leading-[21px] text-ink">
+      <span className="flex h-[116px] flex-col justify-center px-3 sm:h-[110px] lg:h-[132px] lg:px-5">
+        <span className="block pt-0.5 font-display text-[21px] font-black uppercase leading-[21px] text-ink lg:text-[26px] lg:leading-[26px]">
           {first}
           <br />
           {rest.join(" ")}
         </span>
-        <span className="mt-[5px] line-clamp-2 block text-[11.5px] leading-[15.5px] text-muted">{description}</span>
+        <span className="mt-[5px] line-clamp-2 block text-[11.5px] leading-[15.5px] text-muted lg:mt-2 lg:text-[14px] lg:leading-5">{description}</span>
       </span>
     </button>
   );
@@ -47,7 +48,7 @@ export default function CommunityPage({ segment }: { segment: Segment }) {
   const title = segment === "players" ? "Top Players" : segment === "chat" ? "Community Chat" : "Community";
 
   return (
-    <div className="mx-auto max-w-7xl lg:px-8">
+    <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
       <PlainHeader
         wide
         crumbs={segment === "community" ? [{ label: "Home", to: paths.home }] : [{ label: "Home", to: paths.home }, { label: "Community", to: paths.community }]}

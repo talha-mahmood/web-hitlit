@@ -23,20 +23,31 @@ const SPORTS: { sportName: string; slug: MatchSport; title: string; subtitle: st
 function SportCard({ sportName, title, subtitle, onPress }: { sportName: string; title: string; subtitle: string; onPress: () => void }) {
   const photo = imageUrl(getSportImage(sportName));
   const { icon, fg } = getSportIcon(sportName);
+  // Phones: the app's sport row. Tablets and up: a tile with the sport
+  // photo on top, the title and description, and a "Start scoring" footer.
   return (
     <button
       type="button"
       onClick={onPress}
-      className="group flex w-full items-center gap-2.5 rounded-3xl border-[1.5px] border-border bg-surface p-[9px] text-left shadow-card transition hover:border-primary hover:bg-gradient-to-br hover:from-[#FFE8DE] hover:to-primary-light active:scale-[0.97]"
+      className="group flex w-full items-center gap-2.5 rounded-3xl border-[1.5px] border-border bg-surface p-[9px] text-left shadow-card transition hover:border-primary hover:bg-gradient-to-br hover:from-[#FFE8DE] hover:to-primary-light active:scale-[0.97] md:h-full md:flex-col md:items-stretch md:gap-0 md:p-0 md:hover:-translate-y-0.5 md:hover:bg-none md:hover:shadow-[0_18px_40px_rgba(0,0,0,0.22)] md:active:scale-100"
     >
-      <span className="flex h-[60px] w-[60px] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#3A1609] to-[#14141F] p-[7px]">
-        {photo ? <img src={photo} alt="" className="h-full w-full object-contain" /> : <MCIcon name={icon} size={28} color={fg} />}
+      <span className="flex h-[60px] w-[60px] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#3A1609] to-[#14141F] p-[7px] md:h-[168px] md:w-full md:rounded-b-none md:rounded-t-[22px] md:p-6">
+        {photo ? <img src={photo} alt="" className="h-full w-full object-contain transition-transform duration-300 md:group-hover:scale-105" /> : <MCIcon name={icon} size={28} color={fg} />}
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-display text-[18px] font-black uppercase italic leading-tight text-ink group-hover:text-[#0B0B14]">{title}</span>
-        <span className="mt-0.5 block text-[11.5px] leading-[15px] text-muted group-hover:text-[#5E5E73]">{subtitle}</span>
+      <span className="min-w-0 flex-1 md:flex md:flex-col md:px-5 md:pb-5 md:pt-4">
+        <span className="block font-display text-[18px] font-black uppercase italic leading-tight text-ink group-hover:text-[#0B0B14] md:text-[24px] md:group-hover:text-ink">{title}</span>
+        <span className="mt-0.5 block text-[11.5px] leading-[15px] text-muted group-hover:text-[#5E5E73] md:mt-1.5 md:text-[13.5px] md:leading-5 md:group-hover:text-muted">{subtitle}</span>
+        <span className="mt-auto hidden pt-4 md:block">
+          <span className="flex items-center justify-between border-t border-border pt-3.5">
+            <span className="text-[13px] font-bold text-primary-dark">Start scoring</span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-primary-light transition group-hover:bg-brand group-hover:shadow-cta">
+              <Ionicon name="arrow-forward" size={15} color={colors.primaryDark} className="group-hover:hidden" />
+              <Ionicon name="arrow-forward" size={15} color="#0B0B14" className="hidden group-hover:block" />
+            </span>
+          </span>
+        </span>
       </span>
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-primary-light transition group-hover:bg-brand group-hover:shadow-cta">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-primary-light transition group-hover:bg-brand group-hover:shadow-cta md:hidden">
         <Ionicon name="chevron-forward" size={15} color={colors.primaryDark} className="group-hover:hidden" />
         <Ionicon name="chevron-forward" size={15} color="#0B0B14" className="hidden group-hover:block" />
       </span>
@@ -48,7 +59,7 @@ function SportCard({ sportName, title, subtitle, onPress }: { sportName: string;
 export default function ScorecardHomePage() {
   const navigate = useAppNavigate();
   return (
-    <div className="mx-auto max-w-5xl lg:px-8 lg:pt-6">
+    <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
       <PlainHeader
         wide
         crumbs={[{ label: "Home", to: "/" }]}
@@ -56,7 +67,7 @@ export default function ScorecardHomePage() {
         subtitle="Live score your game"
       />
 
-      <div className="grid gap-[15px] px-4 pb-6 pt-3.5 md:grid-cols-2 lg:px-0 lg:pt-4 xl:grid-cols-3">
+      <div className="grid gap-[15px] px-4 pb-10 pt-3.5 sm:px-6 md:grid-cols-2 md:gap-5 lg:grid-cols-3 lg:px-0 lg:pt-6 xl:grid-cols-4">
         {SPORTS.map((s) => (
           <SportCard key={s.slug} sportName={s.sportName} title={s.title} subtitle={s.subtitle} onPress={() => navigate(`${paths.scorecard}/${s.slug}`)} />
         ))}

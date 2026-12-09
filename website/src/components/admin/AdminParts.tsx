@@ -78,7 +78,7 @@ export function GlassIconButton({ icon, label, onPress, badge }: { icon: string;
 export function AdminPageHeader({ title, subtitle, backTo, right, back = true, narrow, children }: { title: ReactNode; subtitle?: ReactNode; backTo: string; right?: ReactNode; back?: boolean; narrow?: boolean; children?: ReactNode }) {
   const goBack = useGoBack(backTo);
   return (
-    <div className={`mx-auto w-full sm:px-4 sm:pt-5 lg:px-8 ${narrow ? "max-w-2xl" : "max-w-5xl"}`}>
+    <div className={`mx-auto w-full sm:px-4 sm:pt-5 lg:px-8 ${narrow ? "max-w-2xl" : "max-w-7xl"}`}>
       <header className="brand-banner rounded-b-[26px] px-4 pb-4 pt-[calc(env(safe-area-inset-top)+12px)] sm:rounded-hero sm:px-6 sm:pb-5 sm:pt-5">
         <div className="flex min-h-[40px] items-center gap-2.5">
           {back && <GlassIconButton icon="chevron-back" label="Back" onPress={goBack} />}
@@ -117,7 +117,7 @@ export function GradientAction({ onPress, disabled, pending, icon, label, small 
 }
 
 export function PageBody({ children, narrow }: { children: ReactNode; narrow?: boolean }) {
-  return <div className={`mx-auto w-full px-4 pb-16 pt-5 lg:px-8 ${narrow ? "max-w-2xl" : "max-w-5xl"}`}>{children}</div>;
+  return <div className={`mx-auto w-full px-4 pb-16 pt-5 lg:px-8 ${narrow ? "max-w-2xl" : "max-w-7xl"}`}>{children}</div>;
 }
 
 export function EmptyBox({ icon, text }: { icon: string; text: string }) {

@@ -99,10 +99,10 @@ export default function MyBookingsPage() {
   const list = tab === "upcoming" ? upcoming : past;
 
   return (
-    <div className="mx-auto max-w-4xl lg:px-8 lg:pt-6">
+    <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
       <BookingHero watermarkIcon="stadium-variant" onBack={goBack} title="My Bookings" subtitle="View and manage bookings" />
 
-      <div className="mx-4 mb-3 mt-4 flex gap-2.5 lg:mx-0" role="tablist">
+      <div className="mx-4 mb-3 mt-4 flex gap-2.5 lg:mx-0 lg:mb-5 lg:mt-6" role="tablist">
         {(["upcoming", "past"] as const).map((t) => {
           const active = tab === t;
           return (
@@ -112,7 +112,7 @@ export default function MyBookingsPage() {
               role="tab"
               aria-selected={active}
               onClick={() => setTab(t)}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-3 text-sm font-bold transition ${
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-3 text-sm font-bold transition md:flex-none md:px-7 ${
                 active ? "bg-primary text-white shadow-card" : "border border-border bg-surface text-muted hover:text-ink"
               }`}
             >
@@ -137,7 +137,7 @@ export default function MyBookingsPage() {
             </p>
           </div>
         ) : (
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-3 md:grid-cols-2 md:gap-5 xl:grid-cols-3">
             {list.map((b) => (
               <BookingCard key={b.id} booking={b} />
             ))}

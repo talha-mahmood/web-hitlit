@@ -200,7 +200,7 @@ export default function PlayerProfilePage() {
   const name = player?.fullName ?? "Player";
 
   return (
-    <div className="mx-auto max-w-5xl lg:px-8 lg:pt-6">
+    <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
       <header className="brand-banner rounded-b-[26px] px-4 pt-[calc(env(safe-area-inset-top)+10px)] sm:px-6 lg:rounded-hero lg:px-8 lg:pt-5">
         <div className="flex min-h-10 items-center gap-2">
           <button type="button" onClick={goBack} aria-label="Back" className={glassBtn}>

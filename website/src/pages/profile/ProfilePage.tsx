@@ -137,7 +137,7 @@ export default function ProfilePage() {
   const ratingTier = getRatingTierInfo(computeRankingRating(stats));
 
   return (
-    <div className="mx-auto max-w-5xl lg:px-8 lg:pt-6">
+    <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
       <header className="brand-banner rounded-b-[26px] px-4 pt-[calc(env(safe-area-inset-top)+10px)] sm:px-6 lg:rounded-hero lg:px-8 lg:pt-5">
         <div className="flex min-h-10 items-center gap-2.5">
           <button type="button" onClick={goHome} aria-label="Back to Home" className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 transition hover:bg-white/15 active:scale-90">

@@ -230,7 +230,7 @@ export function FootballNewMatchPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl pb-16 lg:px-8">
+    <div className="mx-auto max-w-5xl pb-16 lg:px-8">
       <SportNewMatchHeader sport="football" title="New Match" subtitle="Set up your match details" onBack={goBack} />
       <div className="px-5 pt-1 lg:px-0">
         {prefill && (
@@ -735,7 +735,7 @@ export function FootballLivePage() {
   );
 
   return (
-    <div className="mx-auto max-w-5xl pb-10 lg:px-8 lg:pt-6">
+    <div className="mx-auto max-w-7xl pb-10 lg:px-8 lg:pt-6">
       <ScoreHeader
         title="Football"
         subtitle={`${match.team_a_name} vs ${match.team_b_name}`}
@@ -774,7 +774,7 @@ export function FootballLivePage() {
         </div>
       </ScoreHeader>
 
-      <div className="px-3.5 pt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6 lg:px-0">
+      <div className="px-3.5 pt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-8 lg:px-0">
         <div>
           <OfflineScoringBanner isOnline={isOnline} pendingCount={pendingCount} unit="event" idleText="Offline — goals are saved on this device and will sync when back online" />
 

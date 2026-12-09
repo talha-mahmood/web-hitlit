@@ -185,7 +185,7 @@ export default function SquadsListPage({ lockedGroupType }: { lockedGroupType?: 
             </div>
           )
         ) : (
-          <div className="grid gap-2 pb-5 pt-1 md:grid-cols-2 md:gap-3 xl:grid-cols-3">
+          <div className="grid gap-2 pb-5 pt-1 md:grid-cols-2 md:gap-5 xl:grid-cols-3">
             {listPage.visible.map((s, i) => (
               <SquadCard
                 key={s.id}

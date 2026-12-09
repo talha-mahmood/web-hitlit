@@ -58,7 +58,7 @@ export default function SlotPickerPage() {
 
   if (venueLoading) {
     return (
-      <div className="mx-auto max-w-4xl px-4 pt-4 lg:px-8 lg:pt-6">
+      <div className="mx-auto max-w-7xl px-4 pt-4 lg:px-8 lg:pt-6">
         <SkeletonDetailHeader />
       </div>
     );
@@ -95,7 +95,7 @@ export default function SlotPickerPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl lg:px-8 lg:pt-6">
+    <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
       <BookingHero
         sportName={sportName}
         onBack={goBack}
@@ -149,7 +149,7 @@ export default function SlotPickerPage() {
             <Spinner />
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5 lg:gap-3.5 xl:grid-cols-6">
             {slots
               .filter((slot) => !isSlotPast(slot, selectedDate))
               .map((slot) => {

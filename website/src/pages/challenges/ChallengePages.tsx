@@ -155,7 +155,9 @@ export function ChallengeTeamsPage() {
 
   return (
     <div className="bg-app">
+      <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
       <PlainHeader
+        wide
         crumbs={[{ label: "Home", to: "/" }]}
         title="Challenge a Team"
         subtitle="Pick a team to challenge"
@@ -171,17 +173,17 @@ export function ChallengeTeamsPage() {
           </button>
         }
       >
-        <div className="mt-4">
+        <>
           <BannerSearch value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Team name or ID..." aria-label="Search teams" />
           <BannerPillRow className="mt-3">
             <FilterPill icon="navigate-outline" label="Near me" active={scope === "near"} onPress={() => (setScope("near"), setSelectedCity(null))} />
             <FilterPill label={selectedCity ?? "City"} trailingIcon="chevron-down" active={!!selectedCity} onPress={() => setCityOpen(true)} />
             <FilterPill label={sport?.name ?? "Sports"} trailingIcon="chevron-down" active={!!sportId} onPress={() => setSportOpen(true)} />
           </BannerPillRow>
-        </div>
+        </>
       </PlainHeader>
-      <div className="mx-auto w-full max-w-3xl">
-        <div className="px-3.5 pb-10 pt-4">
+      <div>
+        <div className="px-3.5 pb-10 pt-4 sm:px-6 lg:px-0 lg:pt-6">
           {sportsLoading || isLoading ? (
             Array.from({ length: 6 }, (_, i) => <TeamRowSkeleton key={i} />)
           ) : (
@@ -194,10 +196,35 @@ export function ChallengeTeamsPage() {
                   <p className="mt-1 text-muted">Try another name, sport, or location filter.</p>
                 </div>
               ) : (
-                <div className="grid gap-2.5">
+                <div className="grid gap-2.5 md:grid-cols-2 md:gap-5 xl:grid-cols-3">
                   {listPage.visible.map(({ team, km }) => {
                     const n = team.squad_members.filter((m) => m.status === "ACTIVE").length;
                     const members = `${n}${team.max_players ? `/${team.max_players}` : ""} ${n === 1 && !team.max_players ? "member" : "members"}`;
+                    const place = km !== null ? formatDistanceKm(km) : team.location || team.profiles?.city;
+                    const action = pendingReceiverIds.has(team.id) ? (
+                      <span className="flex gap-1.5">
+                        <BrandPill label="Pending" kind="line" />
+                        <button
+                          type="button"
+                          aria-label={`Cancel challenge to ${team.name}`}
+                          onClick={(e) => (e.stopPropagation(), confirmCancelChallenge(team.id, team.name))}
+                          className="transition active:scale-95"
+                        >
+                          <BrandPill label="Cancel" kind="line" />
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-label={`Challenge ${team.name}`}
+                        onClick={(e) => (e.stopPropagation(), startChallenge(team))}
+                        className="transition hover:brightness-105 active:scale-95"
+                      >
+                        <BrandPill label="Challenge" kind="pri" />
+                      </button>
+                    );
+                    // Phones: the app's compact row. Tablets and up: a web card
+                    // with the place on its own line and the action in a footer.
                     return (
                       <div
                         key={team.id}
@@ -205,48 +232,41 @@ export function ChallengeTeamsPage() {
                         tabIndex={0}
                         onClick={() => navigate(paths.squad(team.id))}
                         onKeyDown={(e) => e.key === "Enter" && navigate(paths.squad(team.id))}
-                        className="lift flex cursor-pointer items-center gap-3 rounded-[18px] border border-border bg-surface p-3 shadow-card"
+                        className="lift flex h-full cursor-pointer flex-col rounded-[18px] border border-border bg-surface p-3 shadow-card md:rounded-[22px] md:p-5"
                       >
-                        <BrandGameTile id={team.id} sport={team.sports?.name} imageUrl={team.icon_url} size={60} />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-[17px] font-black text-ink">{team.name}</p>
-                          <p className="mt-0.5 truncate text-[11.5px] text-muted">
-                            {[team.sports?.name, members, km !== null ? formatDistanceKm(km) : team.location || team.profiles?.city].filter(Boolean).join(" · ")}
-                          </p>
-                          <div className="mt-2 flex gap-1.5">
-                            {pendingReceiverIds.has(team.id) ? (
-                              <>
-                                <BrandPill label="Pending" kind="line" />
-                                <button
-                                  type="button"
-                                  aria-label={`Cancel challenge to ${team.name}`}
-                                  onClick={(e) => (e.stopPropagation(), confirmCancelChallenge(team.id, team.name))}
-                                  className="transition active:scale-95"
-                                >
-                                  <BrandPill label="Cancel" kind="line" />
-                                </button>
-                              </>
-                            ) : (
-                              <button
-                                type="button"
-                                aria-label={`Challenge ${team.name}`}
-                                onClick={(e) => (e.stopPropagation(), startChallenge(team))}
-                                className="transition hover:brightness-105 active:scale-95"
-                              >
-                                <BrandPill label="Challenge" kind="pri" />
-                              </button>
+                        <div className="flex items-center gap-3 md:gap-4">
+                          <span className="md:hidden"><BrandGameTile id={team.id} sport={team.sports?.name} imageUrl={team.icon_url} size={60} /></span>
+                          <span className="hidden md:block"><BrandGameTile id={team.id} sport={team.sports?.name} imageUrl={team.icon_url} size={76} /></span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[17px] font-black text-ink md:text-[21px]">{team.name}</p>
+                            <p className="mt-0.5 truncate text-[11.5px] text-muted md:hidden">
+                              {[team.sports?.name, members, place].filter(Boolean).join(" · ")}
+                            </p>
+                            <p className="mt-1 hidden truncate text-[13.5px] text-muted md:block">{[team.sports?.name, members].filter(Boolean).join(" · ")}</p>
+                            {place && (
+                              <p className="mt-1 hidden items-center gap-1.5 text-[13px] text-muted md:flex">
+                                <Ionicon name="location-outline" size={14} color="currentColor" />
+                                <span className="truncate">{place}</span>
+                              </p>
                             )}
+                            <div className="mt-2 flex md:hidden">{action}</div>
                           </div>
+                        </div>
+                        <div className="mt-auto hidden pt-4 md:block">
+                          <div className="flex items-center justify-end border-t border-border pt-4">{action}</div>
                         </div>
                       </div>
                     );
                   })}
-                  <ListLoadingFooter hasMore={listPage.hasMore} onLoadMore={listPage.loadMore} count={listPage.visible.length} />
+                  <div className="md:col-span-2 xl:col-span-3">
+                    <ListLoadingFooter hasMore={listPage.hasMore} onLoadMore={listPage.loadMore} count={listPage.visible.length} />
+                  </div>
                 </div>
               )}
             </>
           )}
         </div>
+      </div>
       </div>
       <TeamManagerRequiredModal
         open={managerOpen}
@@ -285,7 +305,7 @@ function TeamBadge({ team }: { team: TeamChallenge["sender"] }) {
 
 function ChallengeCardSkeleton() {
   return (
-    <div className="mb-2 rounded-xl border border-border bg-surface p-2.5">
+    <div className="mb-2 rounded-xl border border-border bg-surface p-2.5 md:mb-5 md:rounded-[18px] md:p-4">
       <div className="flex items-center">
         {[0, 1].map((i) => (
           <div key={i} className="flex flex-1 flex-col items-center gap-1.5">
@@ -382,7 +402,7 @@ export function TeamChallengesPage() {
   const loading = !userId || teamsLoading || membershipsLoading || (tab === "fixtures" ? fixturesLoading : (tab === "history" && fixturesLoading) || (managerIds.length > 0 && isLoading));
 
   const renderFixture = (f: (typeof fixtures)[number]) => (
-    <button key={f.id} type="button" onClick={() => navigate(paths.teamFixture(f.id))} className="mb-2 block w-full rounded-xl border border-border bg-surface p-2.5 text-left hover:border-primary/40">
+    <button key={f.id} type="button" onClick={() => navigate(paths.teamFixture(f.id))} className="mb-2 block w-full rounded-xl border border-border bg-surface p-2.5 text-left hover:border-primary/40 md:mb-5 md:rounded-[18px] md:p-5 md:shadow-card md:transition md:hover:-translate-y-0.5">
       <span className="flex items-center">
         <span className="flex-1 truncate text-center font-bold text-ink">{f.home.name}</span>
         <span className="px-3">
@@ -406,7 +426,7 @@ export function TeamChallengesPage() {
   );
 
   const empty = (title: string, body: string) => (
-    <div className="flex flex-col items-center py-16 text-center">
+    <div className="flex flex-col items-center py-16 text-center md:col-span-full">
       <Ionicon name="trophy-outline" size={42} color={colors.muted} />
       <p className="mt-3 font-semibold text-ink">{title}</p>
       <p className="mt-1 text-muted">{body}</p>
@@ -415,20 +435,21 @@ export function TeamChallengesPage() {
 
   return (
     <div className="bg-app">
-      <PlainHeader title="Team Challenges" subtitle="Requests and confirmed fixtures" backFallback={paths.challengeTeams()} />
-      <div className="mx-auto w-full max-w-3xl">
-        <div role="tablist" className="mx-3 mb-3 mt-4 flex rounded-btn border border-border bg-surface p-1">
+      <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
+      <PlainHeader wide title="Team Challenges" subtitle="Requests and confirmed fixtures" backFallback={paths.challengeTeams()} />
+      <div className="w-full">
+        <div role="tablist" className="mx-3 mb-3 mt-4 flex rounded-btn border border-border bg-surface p-1 sm:mx-6 md:max-w-xl lg:mx-0 lg:mb-5 lg:mt-6">
           {(["received", "sent", "fixtures", "history"] as const).map((key) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={`flex-1 rounded-[10px] py-2 font-display text-[15px] font-extrabold tracking-[0.05em] ${tab === key ? "bg-brand text-obsidian" : "text-muted hover:text-ink"}`}>
               {key}
             </button>
           ))}
         </div>
-        <div className="px-3 pb-10">
+        <div className="px-3 pb-10 sm:px-6 md:grid md:grid-cols-2 md:items-start md:gap-x-5 lg:px-0 xl:grid-cols-3">
           {loading ? (
             Array.from({ length: 4 }, (_, i) => <ChallengeCardSkeleton key={i} />)
           ) : tab !== "fixtures" && managerIds.length === 0 ? (
-            <div className="flex flex-col items-center px-8 py-16 text-center">
+            <div className="flex flex-col items-center px-8 py-16 text-center md:col-span-full">
               <Ionicon name="shield-outline" size={42} color={colors.muted} />
               <p className="mt-3 text-lg font-bold text-ink">No managed team yet</p>
               <p className="mt-2 text-muted">Team owners and active hosts can manage challenges for supported sports.</p>
@@ -453,7 +474,7 @@ export function TeamChallengesPage() {
                 <div
                   key={c.id}
                   onClick={() => navigate(paths.teamChallenge(c.id))}
-                  className={`mb-2 cursor-pointer rounded-xl border bg-surface p-2.5 hover:border-primary/40 ${c.id === focusId ? "border-primary" : "border-border"}`}
+                  className={`mb-2 cursor-pointer rounded-xl border bg-surface p-2.5 hover:border-primary/40 md:mb-5 md:rounded-[18px] md:p-5 md:shadow-card ${c.id === focusId ? "border-primary" : "border-border"}`}
                 >
                   <button type="button" aria-label={`Challenge details: ${c.sender.name} vs ${c.receiver.name}`} className="block w-full text-left">
                     <span className="flex items-center">
@@ -510,6 +531,7 @@ export function TeamChallengesPage() {
             </>
           )}
         </div>
+      </div>
       </div>
     </div>
   );
@@ -617,8 +639,9 @@ export function TeamChallengeDetailsPage() {
 
   return (
     <div className="bg-app">
-      <PlainHeader title="Challenge details" subtitle="Team match request" backFallback={paths.teamChallenges()} />
-      <div className="mx-auto w-full max-w-xl px-4 pb-10 pt-2">
+      <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
+      <PlainHeader wide title="Challenge details" subtitle="Team match request" backFallback={paths.teamChallenges()} />
+      <div className="w-full px-4 pb-10 pt-2 sm:px-6 lg:px-0 lg:pt-6">
         {loading ? (
           <DetailSkeleton
             rows={[
@@ -632,23 +655,27 @@ export function TeamChallengeDetailsPage() {
           <Unavailable title="Challenge unavailable" body="It may have been removed or you may no longer manage either team." />
         ) : (
           <>
-            <div className="rounded-card border border-border bg-surface p-5">
+            <div className="rounded-card border border-border bg-surface p-5 lg:grid lg:grid-cols-2 lg:items-center lg:gap-12 lg:rounded-[22px] lg:p-10 lg:shadow-card">
+              <div>
               <div className="flex items-center">
                 {[challenge.sender, challenge.receiver].map((team) => (
-                  <div key={team.id} className="flex flex-1 flex-col items-center gap-2">
-                    <GeneratedEntityVisual id={team.id} name={team.name} sport={team.sports?.name} kind="team" imageUrl={team.icon_url} size={68} />
-                    <p className="line-clamp-2 text-center font-bold text-ink">{team.name}</p>
+                  <div key={team.id} className="flex flex-1 flex-col items-center gap-2 lg:gap-3">
+                    <GeneratedEntityVisual id={team.id} name={team.name} sport={team.sports?.name} kind="team" imageUrl={team.icon_url} size={68} className="lg:hidden" />
+                    <GeneratedEntityVisual id={team.id} name={team.name} sport={team.sports?.name} kind="team" imageUrl={team.icon_url} size={104} className="hidden lg:block" />
+                    <p className="line-clamp-2 text-center font-bold text-ink lg:text-[19px] lg:font-black">{team.name}</p>
                   </div>
                 ))}
               </div>
-              <p className="mt-5 rounded-xl bg-primary-light px-3 py-2 text-center font-bold capitalize text-primary">{challenge.status}</p>
-              <div className="mt-5 flex flex-col gap-4">
+              <p className="mt-5 rounded-xl bg-primary-light px-3 py-2 text-center font-bold capitalize text-primary lg:mt-7">{challenge.status}</p>
+              </div>
+              <div className="mt-5 flex flex-col gap-4 lg:mt-0 lg:gap-5 lg:border-l lg:border-border lg:pl-12">
                 <DetailRow icon="location" label="Venue" value={challenge.venue} />
                 <DetailRow icon="calendar" label="Date and time" value={dateTime(challenge.scheduled_at)} />
                 <DetailRow icon="trophy" label="Sport and format" value={`${challenge.sender.sports?.name ?? "Sport"} · ${challenge.match_format}`} />
                 <DetailRow icon="time-outline" label="Sent" value={dateTime(challenge.created_at)} />
               </div>
             </div>
+            <div className="lg:ml-auto lg:max-w-md">
             {challenge.status === "accepted" && challenge.fixture?.game_id && (
               <button type="button" onClick={() => navigate(paths.game(challenge.fixture!.game_id!))} className="mt-4 w-full rounded-btn bg-brand py-3.5 text-[17px] font-display font-extrabold tracking-[0.05em] text-obsidian shadow-cta">
                 Go to Game
@@ -669,8 +696,10 @@ export function TeamChallengeDetailsPage() {
                 Cancel challenge
               </button>
             )}
+            </div>
           </>
         )}
+      </div>
       </div>
     </div>
   );
@@ -777,8 +806,9 @@ export function TeamFixtureDetailsPage() {
 
   return (
     <div className="bg-app">
-      <PlainHeader title="Team fixture" subtitle="Confirmed match details" backFallback={paths.teamChallenges()} />
-      <div className="mx-auto w-full max-w-xl px-4 pb-10 pt-2">
+      <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
+      <PlainHeader wide title="Team fixture" subtitle="Confirmed match details" backFallback={paths.teamChallenges()} />
+      <div className="w-full px-4 pb-10 pt-2 sm:px-6 lg:px-0 lg:pt-6">
         {isLoading ? (
           <DetailSkeleton
             rows={[
@@ -790,17 +820,21 @@ export function TeamFixtureDetailsPage() {
         ) : !fixture || error || !memberOfFixture ? (
           <Unavailable title="Fixture unavailable" body={error ? getFriendlyErrorMessage(error, "This fixture is only visible to members of either team.") : "This fixture is only visible to members of either team."} />
         ) : (
-          <div className="rounded-card border border-border bg-surface p-5">
+          <div className="rounded-card border border-border bg-surface p-5 lg:grid lg:grid-cols-2 lg:items-center lg:gap-12 lg:rounded-[22px] lg:p-10 lg:shadow-card">
+            <div>
             <div className="flex items-center">
               {[fixture.home, fixture.away].map((team) => (
-                <div key={team.id} className="flex flex-1 flex-col items-center gap-2">
-                  <GeneratedEntityVisual id={team.id} name={team.name} sport={fixture.sportName} kind="team" imageUrl={team.icon_url} size={68} />
-                  <p className="line-clamp-2 text-center font-bold text-ink">{team.name}</p>
+                <div key={team.id} className="flex flex-1 flex-col items-center gap-2 lg:gap-3">
+                  <GeneratedEntityVisual id={team.id} name={team.name} sport={fixture.sportName} kind="team" imageUrl={team.icon_url} size={68} className="lg:hidden" />
+                  <GeneratedEntityVisual id={team.id} name={team.name} sport={fixture.sportName} kind="team" imageUrl={team.icon_url} size={104} className="hidden lg:block" />
+                  <p className="line-clamp-2 text-center font-bold text-ink lg:text-[19px] lg:font-black">{team.name}</p>
                 </div>
               ))}
             </div>
-            <p className="mt-5 rounded-xl bg-primary-light px-3 py-2 text-center font-bold capitalize text-primary">{fixture.status}</p>
-            <div className="mt-5 flex flex-col gap-4">
+            <p className="mt-5 rounded-xl bg-primary-light px-3 py-2 text-center font-bold capitalize text-primary lg:mt-7">{fixture.status}</p>
+            </div>
+            <div className="lg:border-l lg:border-border lg:pl-12">
+            <div className="mt-5 flex flex-col gap-4 lg:mt-0 lg:gap-5">
               <DetailRow icon="location" label="Venue" value={fixture.venue} />
               <DetailRow icon="calendar" label="Date and time" value={dateTime(fixture.scheduled_at)} />
               <DetailRow icon="trophy" label="Sport and format" value={`${fixture.sportName} · ${fixture.match_format}`} />
@@ -825,8 +859,10 @@ export function TeamFixtureDetailsPage() {
             {isManager && fixture.status === "scheduled" && !linkedMatchId ? (
               <BrandButton kind="dan" label={cancellingFixture ? "Cancelling…" : "Cancel Fixture"} disabled={cancellingFixture} onClick={handleCancelFixture} className="mt-3" />
             ) : null}
+            </div>
           </div>
         )}
+      </div>
       </div>
     </div>
   );

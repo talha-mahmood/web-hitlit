@@ -24,6 +24,7 @@ import { paths } from "@/routes/paths";
 
 const DISTANCE_OPTIONS_KM = [5, 10, 20, 30] as const;
 type ListFilter = "all" | "upcoming" | "live" | "completed" | "mine";
+const formatDateOnly = (iso: string) => new Date(iso).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" });
 
 // Port of ExploreEventsScreen's EventCard (brandbook list card): tile ·
 // condensed name · type / place / members line · status pill (Join /
@@ -54,43 +55,73 @@ export function EventCard({
   const hasRequested = event.event_members.some((m) => m.user_id === currentUserId && m.status === "PENDING");
   const isGenderRestricted = event.gender !== "mixed" && (!myGender || myGender !== event.gender) && !hasJoined && !hasRequested;
   const stop = (fn: () => void) => (e: MouseEvent) => (e.stopPropagation(), fn());
+  const status = hasEventEnded(event.event_date, event.end_date, event.end_time) ? (
+    <BrandPill label="Ended" kind="mute" />
+  ) : isClosed && !hasJoined ? (
+    <BrandPill label="Closed" kind="mute" />
+  ) : !isMine && isGenderRestricted ? (
+    <BrandPill label={event.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
+  ) : hasJoined || isMine ? (
+    <BrandPill label="Joined" kind="soft" />
+  ) : hasRequested ? (
+    <span className="flex gap-1.5">
+      <BrandPill label="Requested" kind="mute" />
+      <button type="button" aria-label={`Cancel request to join ${event.name}`} onClick={stop(onCancelRequestPress)} className="transition active:scale-95">
+        <BrandPill label="Cancel" kind="line" />
+      </button>
+    </span>
+  ) : (
+    <button type="button" aria-label={`Join ${event.name}`} onClick={stop(onJoinPress)} className="transition active:scale-95">
+      <BrandPill label="Join" kind="pri" />
+    </button>
+  );
+  const dateLabel = event.event_date ? formatDateOnly(event.event_date) : "";
+
+  // Phones: the app's compact row. Tablets and up: a full web card with the
+  // date and place on their own lines and a footer for members + status.
   return (
     <div
       role="link"
       tabIndex={0}
       onClick={onPress}
       onKeyDown={(e) => e.key === "Enter" && onPress()}
-      className="lift flex animate-fadeUp cursor-pointer items-center gap-3 rounded-[18px] border border-border bg-surface p-3 shadow-card"
+      className="lift flex h-full animate-fadeUp cursor-pointer flex-col rounded-[18px] border border-border bg-surface p-3 shadow-card md:rounded-[22px] md:p-5"
       style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}
     >
-      <BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={60} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[17px] font-black text-ink">{event.name}</p>
-        <p className="mt-0.5 truncate text-[11.5px] text-muted">
-          {event.event_type}
-          {event.location ? ` · ${event.location}` : ""} · {active.length} member{active.length !== 1 ? "s" : ""}
-        </p>
-        <div className="mt-2 flex">
-          {hasEventEnded(event.event_date, event.end_date, event.end_time) ? (
-            <BrandPill label="Ended" kind="mute" />
-          ) : isClosed && !hasJoined ? (
-            <BrandPill label="Closed" kind="mute" />
-          ) : !isMine && isGenderRestricted ? (
-            <BrandPill label={event.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
-          ) : hasJoined || isMine ? (
-            <BrandPill label="Joined" kind="soft" />
-          ) : hasRequested ? (
-            <span className="flex gap-1.5">
-              <BrandPill label="Requested" kind="mute" />
-              <button type="button" aria-label={`Cancel request to join ${event.name}`} onClick={stop(onCancelRequestPress)} className="transition active:scale-95">
-                <BrandPill label="Cancel" kind="line" />
-              </button>
-            </span>
-          ) : (
-            <button type="button" aria-label={`Join ${event.name}`} onClick={stop(onJoinPress)} className="transition active:scale-95">
-              <BrandPill label="Join" kind="pri" />
-            </button>
-          )}
+      <div className="flex items-center gap-3 md:items-start md:gap-4">
+        <span className="md:hidden"><BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={60} /></span>
+        <span className="hidden md:block"><BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={76} /></span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[17px] font-black text-ink md:text-[21px]">{event.name}</p>
+          <p className="mt-0.5 truncate text-[11.5px] text-muted md:hidden">
+            {event.event_type}
+            {event.location ? ` · ${event.location}` : ""} · {active.length} member{active.length !== 1 ? "s" : ""}
+          </p>
+          <div className="mt-1 hidden space-y-1 text-[13px] text-muted md:block">
+            <p className="truncate font-semibold capitalize text-ink-secondary">{event.event_type}</p>
+            {dateLabel && (
+              <p className="flex items-center gap-1.5">
+                <Ionicon name="calendar-outline" size={14} color="currentColor" />
+                <span className="truncate">{dateLabel}</span>
+              </p>
+            )}
+            {event.location && (
+              <p className="flex items-center gap-1.5">
+                <Ionicon name="location-outline" size={14} color="currentColor" />
+                <span className="truncate">{event.location}</span>
+              </p>
+            )}
+          </div>
+          <div className="mt-2 flex md:hidden">{status}</div>
+        </div>
+      </div>
+      <div className="mt-auto hidden pt-4 md:block">
+        <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+          <span className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-secondary">
+            <Ionicon name="people-outline" size={16} color="currentColor" />
+            {active.length} member{active.length !== 1 ? "s" : ""}
+          </span>
+          <div className="shrink-0">{status}</div>
         </div>
       </div>
     </div>
@@ -175,7 +206,7 @@ export default function ExploreEventsPage() {
                   : `No events found within ${distanceKmFilter} km.`;
 
   return (
-    <div className="mx-auto max-w-7xl lg:px-8">
+    <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
       <PlainHeader
         wide
         crumbs={[{ label: "Home", to: "/" }]}
@@ -231,7 +262,7 @@ export default function ExploreEventsPage() {
             </div>
           )
         ) : (
-          <div className="grid gap-2 pb-6 pt-1 md:grid-cols-2 md:gap-3 xl:grid-cols-3">
+          <div className="grid gap-2 pb-6 pt-1 md:grid-cols-2 md:gap-5 xl:grid-cols-3">
             {listPage.visible.map((e, i) => (
               <EventCard
                 key={e.id}

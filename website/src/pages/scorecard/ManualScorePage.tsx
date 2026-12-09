@@ -133,7 +133,7 @@ function ManualScoreForm({ params }: { params: ManualScoreParams }) {
   };
 
   return (
-    <div className="mx-auto max-w-2xl pb-16 lg:px-8 lg:pt-6">
+    <div className="mx-auto max-w-5xl pb-16 lg:px-8 lg:pt-6">
       <ScoreHeader title="Enter Score" subtitle="Record the final score" onBack={goBack} />
 
       <div className="px-5 pt-4 lg:px-0">

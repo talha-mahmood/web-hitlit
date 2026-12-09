@@ -230,7 +230,7 @@ export function RacketLiveView({
   };
 
   return (
-    <div className="mx-auto max-w-5xl pb-10 lg:px-8">
+    <div className="mx-auto max-w-7xl pb-10 lg:px-8">
       <div className="lg:pt-6">
         <ScoreHeader
           sticky
@@ -246,7 +246,7 @@ export function RacketLiveView({
         />
       </div>
 
-      <div className="px-3.5 pt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6 lg:px-0">
+      <div className="px-3.5 pt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-8 lg:px-0">
         <div>
           <OfflineScoringBanner isOnline={isOnline} pendingCount={pendingCount} unit={unit} />
 
@@ -394,7 +394,7 @@ export function RacketCompleteView({
 }) {
   const winnerName = winner === "A" ? aName : winner === "B" ? bName : null;
   return (
-    <div className="mx-auto max-w-2xl pb-10 lg:px-8">
+    <div className="mx-auto max-w-5xl pb-10 lg:px-8">
       <div className="lg:pt-6">
         <ScoreHeader
           title="Match Complete"

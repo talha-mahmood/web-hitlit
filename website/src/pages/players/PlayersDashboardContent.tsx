@@ -27,8 +27,10 @@ function PlayerRow({ player, rank, onPress, divider }: { player: TopPlayer; rank
       type="button"
       onClick={onPress}
       aria-label={`${name}, rank ${rank < 10 ? `0${rank}` : rank}`}
-      className={`flex w-full items-center gap-[11px] bg-surface px-3.5 py-[11px] text-left transition-colors hover:bg-gray-50 ${divider ? "border-t border-border" : ""}`}
+      className={`flex w-full items-center gap-[11px] bg-surface px-3.5 py-[11px] text-left transition-colors hover:bg-gray-50 md:gap-4 md:px-6 md:py-4 ${divider ? "border-t border-border" : ""}`}
     >
+      {/* Desktop leaderboard: explicit rank column. */}
+      <span aria-hidden className={`hidden w-9 shrink-0 font-display text-[22px] font-black italic md:block ${rank <= 3 ? "text-primary" : "text-muted"}`}>{rank < 10 ? `0${rank}` : rank}</span>
       {player.avatar ? (
         <Avatar url={player.avatar} name={name} size={38} />
       ) : (
@@ -37,13 +39,13 @@ function PlayerRow({ player, rank, onPress, divider }: { player: TopPlayer; rank
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13.5px] font-bold text-ink">{name}</span>
-        <span className="mt-px block truncate text-[11.5px] text-muted">
+        <span className="block truncate text-[13.5px] font-bold text-ink md:text-[15.5px]">{name}</span>
+        <span className="mt-px block truncate text-[11.5px] text-muted md:mt-0.5 md:text-[12.5px]">
           {player.gamesPlayedTotal} games · {tier.label} · {player.followerCount} follower{player.followerCount === 1 ? "" : "s"}
         </span>
       </span>
       <Ionicon name="flame" size={13} color={tier.color} />
-      <span className="min-w-[30px] text-right font-display text-[21px] font-black italic text-ink">{rating}</span>
+      <span className="min-w-[30px] text-right font-display text-[21px] font-black italic text-ink md:min-w-[44px] md:text-[26px]">{rating}</span>
     </button>
   );
 }
@@ -80,10 +82,10 @@ export default function PlayersDashboardContent({ onPressPlayer }: { onPressPlay
   const listPage = useIncrementalList(visible);
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-3.5 pb-10 pt-1 lg:px-0">
+    <div className="mx-auto w-full px-3.5 pb-10 pt-1 lg:px-0">
       {/* Search with the sport filter on its right. */}
-      <div className="mb-2.5 flex items-center gap-2.5 pt-3.5">
-        <div className="min-w-0 flex-1">
+      <div className="mb-2.5 flex items-center gap-2.5 pt-3.5 lg:mb-4">
+        <div className="min-w-0 flex-1 lg:w-[420px] lg:flex-none">
         <FieldInput
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -127,7 +129,7 @@ export default function PlayersDashboardContent({ onPressPlayer }: { onPressPlay
         )
       ) : (
         // Rows read as one grouped white card (brandbook).
-        <div className="overflow-hidden rounded-[18px] border border-border">
+        <div className="overflow-hidden rounded-[18px] border border-border md:rounded-[22px] md:shadow-card">
           {listPage.visible.map(({ player, rank }, i) => (
             <PlayerRow key={player.userId} player={player} rank={rank} divider={i > 0} onPress={() => onPressPlayer(player.userId, selectedSport)} />
           ))}

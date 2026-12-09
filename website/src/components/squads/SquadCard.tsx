@@ -3,6 +3,7 @@ import { hasSquadEnded, type SquadGroupType, type SquadListItem } from "@app/lib
 import Modal, { ClearApplyFooter } from "../ui/Modal";
 import { Ionicon } from "../icons/Icon";
 import { BrandGameTile, BrandPill } from "../home/BrandVisuals";
+import { AvatarStack } from "../ui/Avatar";
 
 export const GROUP_TYPE_LABELS: Record<SquadGroupType, string> = {
   group: "Group",
@@ -52,44 +53,64 @@ export default function SquadCard({
     fn();
   };
 
+  const city = squad.profiles?.city?.trim();
+
+  const status = hasEnded ? (
+    <BrandPill label="Ended" kind="mute" />
+  ) : isClosedToJoins && !hasJoined ? (
+    <BrandPill label="Full" kind="mute" />
+  ) : !isMySquad && isGenderRestricted ? (
+    <BrandPill label={squad.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
+  ) : hasJoined || isMySquad ? (
+    <BrandPill label="Joined" kind="soft" />
+  ) : hasRequested ? (
+    <span className="flex gap-1.5">
+      <BrandPill label="Requested" kind="mute" />
+      <button type="button" aria-label={`Cancel request to join ${squad.name}`} onClick={stop(onCancelRequestPress)} className="transition active:scale-95">
+        <BrandPill label="Cancel" kind="line" />
+      </button>
+    </span>
+  ) : (
+    <button type="button" aria-label={`Join ${squad.name}`} onClick={stop(onJoinPress)} className="transition active:scale-95">
+      <BrandPill label="Join" kind="pri" />
+    </button>
+  );
+
+  // Phones: the app's compact row (tile · name · meta · status). Tablets and
+  // up: a full web card — bigger tile and name, a details line, then a
+  // footer with the member photos and the status/action.
   return (
     <div
       role="link"
       tabIndex={0}
       onClick={onPress}
       onKeyDown={(e) => e.key === "Enter" && onPress()}
-      className="lift flex animate-fadeUp cursor-pointer items-center gap-3 rounded-[18px] border border-border bg-surface p-3 shadow-card"
+      className="lift flex h-full animate-fadeUp cursor-pointer flex-col rounded-[18px] border border-border bg-surface p-3 shadow-card md:rounded-[22px] md:p-5"
       style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}
     >
-      <BrandGameTile id={squad.id} sport={sportName} imageUrl={squad.icon_url} size={60} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[17px] font-black text-ink">{squad.name}</p>
-        <p className="mt-0.5 truncate text-[11.5px] text-muted">
-          {typeLabel}
-          {squad.sports ? ` · ${squad.sports.name}` : squad.custom_sport_name ? ` · ${squad.custom_sport_name}` : ""} · {active.length}
-          {squad.max_players ? `/${squad.max_players}` : ""} {active.length === 1 && !squad.max_players ? "member" : "members"}
-        </p>
-        <div className="mt-2 flex">
-          {hasEnded ? (
-            <BrandPill label="Ended" kind="mute" />
-          ) : isClosedToJoins && !hasJoined ? (
-            <BrandPill label="Full" kind="mute" />
-          ) : !isMySquad && isGenderRestricted ? (
-            <BrandPill label={squad.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
-          ) : hasJoined || isMySquad ? (
-            <BrandPill label="Joined" kind="soft" />
-          ) : hasRequested ? (
-            <span className="flex gap-1.5">
-              <BrandPill label="Requested" kind="mute" />
-              <button type="button" aria-label={`Cancel request to join ${squad.name}`} onClick={stop(onCancelRequestPress)} className="transition active:scale-95">
-                <BrandPill label="Cancel" kind="line" />
-              </button>
-            </span>
-          ) : (
-            <button type="button" aria-label={`Join ${squad.name}`} onClick={stop(onJoinPress)} className="transition active:scale-95">
-              <BrandPill label="Join" kind="pri" />
-            </button>
+      <div className="flex items-center gap-3 md:gap-4">
+        <span className="md:hidden"><BrandGameTile id={squad.id} sport={sportName} imageUrl={squad.icon_url} size={60} /></span>
+        <span className="hidden md:block"><BrandGameTile id={squad.id} sport={sportName} imageUrl={squad.icon_url} size={76} /></span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[17px] font-black text-ink md:text-[21px]">{squad.name}</p>
+          <p className="mt-0.5 truncate text-[11.5px] text-muted md:mt-1 md:text-[13.5px]">
+            {typeLabel}
+            {squad.sports ? ` · ${squad.sports.name}` : squad.custom_sport_name ? ` · ${squad.custom_sport_name}` : ""} · {active.length}
+            {squad.max_players ? `/${squad.max_players}` : ""} {active.length === 1 && !squad.max_players ? "member" : "members"}
+          </p>
+          {city && (
+            <p className="mt-1 hidden items-center gap-1 truncate text-[13px] text-muted md:flex">
+              <Ionicon name="location-outline" size={14} color="currentColor" />
+              <span className="truncate">{city}</span>
+            </p>
           )}
+          <div className="mt-2 flex md:hidden">{status}</div>
+        </div>
+      </div>
+      <div className="mt-auto hidden pt-4 md:block">
+        <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+          <AvatarStack people={active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }))} size={30} max={4} />
+          <div className="shrink-0">{status}</div>
         </div>
       </div>
     </div>

@@ -865,7 +865,7 @@ export default function TournamentHubPage() {
     : [];
 
   return (
-    <div className="mx-auto w-full max-w-6xl lg:px-8">
+    <div className="mx-auto w-full max-w-7xl lg:px-8">
       <div className="sm:px-6 sm:pt-5 lg:px-0">
         <header className="brand-banner relative overflow-hidden rounded-b-[26px] px-4 pt-4 sm:rounded-hero sm:px-6 sm:pt-5 lg:px-8">
           {game?.cover_url && (
