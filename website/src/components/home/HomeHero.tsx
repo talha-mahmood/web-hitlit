@@ -1,7 +1,141 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Ionicon } from "@/components/icons/Icon";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { getSportIcon } from "@app/lib/sportIcons";
+import { Ionicon, MCIcon } from "@/components/icons/Icon";
 import { useAppNavigate } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
+
+// The search box's sport picker: a styled listbox in place of the native
+// <select>, whose option list the browser draws with the dark page colors
+// (dark text on a dark list). Same value/onChange as the select it replaces.
+function SportPicker({
+  sports,
+  value,
+  onChange,
+}: {
+  sports: { id: string; name: string }[];
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const options = [{ id: "", name: "All sports" }, ...sports];
+  const selectedIndex = Math.max(0, options.findIndex((o) => o.id === value));
+  const [hi, setHi] = useState(selectedIndex);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const listId = useId();
+  const selected = options[selectedIndex];
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+
+  useEffect(() => {
+    if (open) listRef.current?.querySelector<HTMLElement>(`[data-i="${hi}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [open, hi]);
+
+  const openList = () => {
+    setHi(selectedIndex);
+    setOpen(true);
+  };
+  const pick = (i: number) => {
+    onChange(options[i].id);
+    setOpen(false);
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      if (open) e.preventDefault();
+      setOpen(false);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!open) return openList();
+      setHi((i) => (i + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length);
+    } else if (e.key === "Home" && open) {
+      e.preventDefault();
+      setHi(0);
+    } else if (e.key === "End" && open) {
+      e.preventDefault();
+      setHi(options.length - 1);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (open) pick(hi);
+      else openList();
+    } else if (e.key === "Tab") {
+      setOpen(false);
+    }
+  };
+
+  const selIcon = selected.id ? getSportIcon(selected.name) : null;
+
+  return (
+    <div ref={rootRef} className="relative border-t border-[#E6E4DF] pt-2 sm:border-l sm:border-t-0 sm:pt-0" onKeyDown={onKey}>
+      <button
+        type="button"
+        role="combobox"
+        aria-label="Sport"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-activedescendant={open ? `${listId}-${hi}` : undefined}
+        onClick={() => (open ? setOpen(false) : openList())}
+        className="group flex h-12 w-full items-center gap-2.5 rounded-xl px-3 text-left outline-none transition-colors hover:bg-[#F4F3F0] focus-visible:ring-2 focus-visible:ring-[#FF5A1F]/40 sm:w-[190px]"
+      >
+        {selIcon ? (
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={{ backgroundColor: selIcon.bg }}>
+            <MCIcon name={selIcon.icon} size={16} color={selIcon.fg} />
+          </span>
+        ) : (
+          <Ionicon name="football-outline" size={18} color="#8A8AA3" />
+        )}
+        <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-[#0B0B14]">{selected.name}</span>
+        <Ionicon name="chevron-down" size={16} color="#5B5B70" className={`shrink-0 transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
+      </button>
+
+      {open && (
+        <ul
+          ref={listRef}
+          id={listId}
+          role="listbox"
+          aria-label="Sport"
+          className="absolute left-0 right-0 top-full z-40 mt-2 max-h-[300px] min-w-[220px] origin-top animate-fadeUp overflow-y-auto rounded-2xl bg-white p-1.5 shadow-[0_24px_60px_rgba(11,11,20,0.35)] ring-1 ring-black/5 sm:left-auto sm:right-0 sm:w-[240px]"
+        >
+          {options.map((o, i) => {
+            const on = i === selectedIndex;
+            const ic = o.id ? getSportIcon(o.name) : null;
+            return (
+              <li
+                key={o.id || "all"}
+                id={`${listId}-${i}`}
+                data-i={i}
+                role="option"
+                aria-selected={on}
+                onMouseEnter={() => setHi(i)}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(i)}
+                className={`flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-[14px] transition-colors ${
+                  i === hi ? "bg-[#FFF1EA]" : ""
+                } ${on ? "font-semibold text-[#C2370A]" : "font-medium text-[#0B0B14]"}`}
+              >
+                <span
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
+                  style={{ backgroundColor: ic ? ic.bg : "#0B0B14" }}
+                >
+                  {ic ? <MCIcon name={ic.icon} size={17} color={ic.fg} /> : <Ionicon name="apps" size={15} color="#FF7A45" />}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{o.name}</span>
+                {on && <Ionicon name="checkmark" size={17} color="#C2370A" />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 type Category = "venues" | "games" | "tournaments" | "squads" | "events";
 
@@ -75,9 +209,9 @@ export default function HomeHero({
   };
 
   return (
-    <section className="relative isolate overflow-hidden bg-[#0B0B14]" aria-label="Welcome">
+    <section className="relative isolate z-10 bg-[#0B0B14]" aria-label="Welcome">
       {/* Background: the highlight slides, crossfading. */}
-      <div aria-hidden className="absolute inset-0 -z-10">
+      <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
         {slides.map((s, i) => (
           <img
             key={s.key}
@@ -121,7 +255,7 @@ export default function HomeHero({
           </h1>
           <p className="mt-3 max-w-xl text-base text-white/85 sm:text-lg">Search venues, games, squads and events near you.</p>
 
-          <form onSubmit={submit} role="search" aria-label="Search HitLit" className="mt-7">
+          <form onSubmit={submit} role="search" aria-label="Search HitLit" className="relative z-20 mt-7">
             <div role="tablist" aria-label="Search in" className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1 pb-3">
               {CATEGORIES.map((c) => {
                 const on = c.key === category;
@@ -155,24 +289,7 @@ export default function HomeHero({
                   className="h-12 w-full min-w-0 bg-transparent text-[15px] text-[#0B0B14] outline-none placeholder:text-[#8A8AA3]"
                 />
               </label>
-              {current.sport && (
-                <label className="flex items-center gap-2 border-t border-[#E6E4DF] px-3 pt-2 sm:border-l sm:border-t-0 sm:pt-0">
-                  <Ionicon name="football-outline" size={18} color="#8A8AA3" />
-                  <select
-                    value={sportId}
-                    onChange={(e) => setSportId(e.target.value)}
-                    aria-label="Sport"
-                    className="h-11 w-full cursor-pointer bg-transparent pr-1 text-[15px] font-medium text-[#0B0B14] outline-none sm:w-36"
-                  >
-                    <option value="">All sports</option>
-                    {sports.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
+              {current.sport && <SportPicker sports={sports} value={sportId} onChange={setSportId} />}
               <button type="submit" className="press flex h-12 items-center justify-center gap-2 rounded-btn bg-brand px-6 text-[17px] font-extrabold text-obsidian shadow-cta transition hover:brightness-105">
                 <Ionicon name="search" size={17} color="#0B0B14" />
                 Search
