@@ -34,7 +34,7 @@ export function BrandCrest({ name, size = 32 }: { name?: string | null; size?: n
 // (tabs) below. `sticky` pins it under the site header while scoring.
 export function ScoreHeader({ title, subtitle, onBack, right, children, sticky }: { title: ReactNode; subtitle?: ReactNode; onBack: () => void; right?: ReactNode; children?: ReactNode; sticky?: boolean }) {
   return (
-    <header className={`brand-banner rounded-b-[26px] px-4 pb-[18px] pt-[calc(env(safe-area-inset-top)+10px)] sm:px-6 lg:rounded-hero lg:px-8 lg:pt-5 ${sticky ? "sticky top-[var(--header-h)] z-20" : ""} ${children ? "!pb-0" : ""}`}>
+    <header className={`brand-banner rounded-b-[26px] px-4 pb-[18px] pt-[calc(env(safe-area-inset-top)+10px)] sm:px-6 lg:mt-5 lg:rounded-hero lg:px-8 lg:pt-5 ${sticky ? "sticky top-[var(--header-h)] z-20" : ""} ${children ? "!pb-0" : ""}`}>
       <div className="flex min-h-10 items-center gap-2.5">
         <button type="button" onClick={onBack} aria-label="Back" className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 transition hover:bg-white/15 active:scale-90">
           <Ionicon name="chevron-back" size={20} color="#FFFFFF" />

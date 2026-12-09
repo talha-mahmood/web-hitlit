@@ -814,7 +814,7 @@ export default function CricketLivePage() {
   const showSheet = tab === "scoring" && isScorer && hasActiveInnings && !inningsOver && !isMatchCompleted;
 
   return (
-    <div className="mx-auto max-w-5xl pb-6 lg:px-8 lg:pt-6">
+    <div className="mx-auto max-w-7xl pb-6 lg:px-8 lg:pt-6">
       <ScoreHeader
         sticky
         title="Match Centre"
@@ -842,17 +842,17 @@ export default function CricketLivePage() {
       </ScoreHeader>
 
       {tab === "scoring" ? (
-        <div className="lg:mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6">
+        <div className="lg:mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-8 xl:grid-cols-[minmax(0,1fr)_460px]">
           <div className="px-4 pt-2 lg:px-0 lg:pt-0">
             <OfflineScoringBanner isOnline={isOnline} pendingCount={pendingBallCount} unit="ball" />
 
             {/* Score card */}
             {hasActiveInnings && (
-              <>
-                <div className="mt-2 flex flex-col items-center">
+              <div className="lg:rounded-[22px] lg:border lg:border-border lg:bg-surface lg:px-8 lg:pb-7 lg:pt-6 lg:shadow-card">
+                <div className="mt-2 flex flex-col items-center lg:mt-0">
                   <p className="font-sans-only w-full truncate text-center text-lg font-extrabold text-ink">{(battingTeamName ?? "").toUpperCase()}</p>
                   <p className="mt-0.5 text-sm font-bold text-muted">{currentInnings?.innings_number === 2 ? "2nd Innings" : "1st Innings"}</p>
-                  <p className="font-sans-only text-[52px] font-extrabold leading-[56px] text-primary" style={{ marginTop: -2 }}>
+                  <p className="font-sans-only text-[52px] font-extrabold leading-[56px] text-primary lg:my-1 lg:text-[76px] lg:leading-[80px]" style={{ marginTop: -2 }}>
                     {inningsState?.runs ?? 0}-{inningsState?.wickets ?? 0}
                   </p>
                 </div>
@@ -877,10 +877,11 @@ export default function CricketLivePage() {
                     ) : null}
                   </div>
                 ) : null}
-              </>
+              </div>
             )}
-            <div className="mb-1 mt-4 h-px bg-border" />
+            <div className="mb-1 mt-4 h-px bg-border lg:hidden" />
 
+            <div className="lg:mt-6 lg:rounded-[22px] lg:border lg:border-border lg:bg-surface lg:px-7 lg:pb-5 lg:pt-2 lg:shadow-card">
             {(inningsOver || !hasActiveInnings) && !isMatchCompleted ? (
               <div className="flex flex-col items-center py-6">
                 <Ionicon name="checkmark-circle" size={40} color={colors.primary} />
@@ -960,6 +961,7 @@ export default function CricketLivePage() {
                 )}
               </>
             )}
+            </div>
           </div>
 
           {showSheet && (

@@ -128,7 +128,7 @@ export default function GameDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-5xl px-4 pt-4 lg:px-8 lg:pt-6">
+      <div className="mx-auto max-w-7xl px-4 pt-4 lg:px-8 lg:pt-6">
         <SkeletonDetailHeader />
       </div>
     );
@@ -252,7 +252,7 @@ export default function GameDetailPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-5xl lg:px-8 lg:pt-6">
+    <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
       {/* Hero (brandbook): court illustration with the sport cut-out, glass
           buttons, tag chips and the condensed title. */}
       <header className="relative overflow-hidden rounded-b-[26px] bg-obsidian lg:rounded-hero">

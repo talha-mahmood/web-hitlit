@@ -115,16 +115,16 @@ function NotificationCard({
   // line, inline Approve / Decline pills and a small trash icon. Unread rows
   // carry a soft Blaze tint.
   return (
-    <div className={`relative mb-2 flex cursor-pointer items-start gap-3 rounded-[18px] border px-3.5 py-[13px] shadow-card transition hover:shadow-hero ${unread ? "border-transparent bg-primary-light" : "border-border bg-surface"}`}>
-      <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-surface-raised">
+    <div className={`relative mb-2 flex cursor-pointer items-start gap-3 rounded-[18px] border px-3.5 py-[13px] shadow-card lg:mb-4 lg:gap-4 lg:px-5 lg:py-4 transition hover:shadow-hero ${unread ? "border-transparent bg-primary-light" : "border-border bg-surface"}`}>
+      <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-surface-raised lg:h-11 lg:w-11">
         <Ionicon name={meta.icon} size={17} color={colors.primaryDark} />
       </span>
       <div className="min-w-0 flex-1">
-        <button type="button" onClick={onPress} className="line-clamp-2 text-left text-[13.5px] font-bold leading-[18px] text-ink after:absolute after:inset-0 after:rounded-[18px] after:content-[''] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-primary">
+        <button type="button" onClick={onPress} className="line-clamp-2 text-left text-[13.5px] font-bold leading-[18px] text-ink lg:text-[15px] lg:leading-5 after:absolute after:inset-0 after:rounded-[18px] after:content-[''] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-primary">
           {notification.title}
           {unread && <span className="sr-only"> (unread)</span>}
         </button>
-        <p className="mt-0.5 line-clamp-2 text-[11.5px] text-muted">
+        <p className="mt-0.5 line-clamp-2 text-[11.5px] text-muted lg:mt-1 lg:text-[12.5px]">
           {notification.body ? `${notification.body} · ` : ""}
           {timeAgo(notification.created_at)}
         </p>
@@ -256,7 +256,7 @@ export default function NotificationsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl px-3.5 pt-[calc(env(safe-area-inset-top)+12px)] sm:px-6 lg:px-8 lg:pt-8">
+    <div className="mx-auto max-w-7xl px-3.5 pt-[calc(env(safe-area-inset-top)+12px)] sm:px-6 lg:px-8 lg:pt-6">
       <PlainHeader
         flush
         crumbs={[{ label: "Home", to: "/" }]}
@@ -304,7 +304,7 @@ export default function NotificationsPage() {
           <p className="px-8 text-sm text-muted">You'll see updates here when something happens with your games, squads, or tournaments.</p>
         </div>
       ) : (
-        <div className="pb-6 sm:px-1.5">
+        <div className="pb-6 sm:px-1.5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-4 lg:px-0">
           {visibleNotifications.map((item) => {
             const inviteId = inviteIdOf(item);
             const isInvite = item.type === "team_invite" || item.type === "squad_invite";

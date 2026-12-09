@@ -134,7 +134,7 @@ export default function AccountSettingsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl pb-10 lg:px-8">
+    <div className="mx-auto max-w-7xl pb-10 lg:px-8 lg:pt-6">
       <PlainHeader
         wide
         crumbs={[{ label: "Home", to: "/" }, { label: "Profile", to: "/profile" }]}
@@ -148,14 +148,19 @@ export default function AccountSettingsPage() {
         }
       />
 
-      <div className="px-3.5 pt-5 lg:px-0">
+      {/* Desktop: two columns — account + privacy on the left, the editable
+          profile fields on the right. Phones keep the single column order. */}
+      <div className="px-3.5 pt-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6 lg:px-0 lg:pt-6">
+        <div className="lg:col-start-1">
         <p className="mb-[7px] text-[10.5px] font-bold tracking-[0.12em] text-muted">ACCOUNT</p>
         <div className="mb-3 overflow-hidden rounded-[18px] border border-border bg-surface shadow-card">
           <SettingsRow icon="mail-outline" label="Email" value={profile?.email ?? "—"} />
           <SettingsRow icon="book-outline" label="Help & User Guide" onPress={() => navigate(paths.helpGuide)} />
           <SettingsRow icon="hand-left-outline" label="Blocked Users" onPress={() => navigate(paths.blockedUsers)} isLast />
         </div>
+        </div>
 
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <SectionCard title="Display Name">
           <form onSubmit={(e) => e.preventDefault()}>
             <FieldInput value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" maxLength={60} aria-label="Display name" />
@@ -198,7 +203,9 @@ export default function AccountSettingsPage() {
             />
           </form>
         </SectionCard>
+        </div>
 
+        <div className="lg:col-start-1">
         <SectionCard>
           <div className="flex items-center gap-3">
             <div className="flex-1">
@@ -216,6 +223,7 @@ export default function AccountSettingsPage() {
         <SectionCard danger title="Danger Zone" subtitle="Permanently delete your account and everything tied to it. This can't be undone.">
           <BrandButton label="Delete Account" kind="dan" icon="trash-outline" onClick={() => setDeleteModalOpen(true)} />
         </SectionCard>
+        </div>
       </div>
 
       {deleteModalOpen && (

@@ -390,7 +390,7 @@ export function KeypadRow({ children, bottomBorder }: { children: ReactNode; bot
 
 export function KeypadCell({ onPress, disabled, children, label }: { onPress: () => void; disabled?: boolean; children: ReactNode; label?: string }) {
   return (
-    <button type="button" onClick={onPress} disabled={disabled} aria-label={label} className={`flex w-full items-center justify-center py-4 transition hover:bg-white/10 active:bg-white/20 ${disabled ? "opacity-50" : ""}`}>
+    <button type="button" onClick={onPress} disabled={disabled} aria-label={label} className={`flex w-full items-center justify-center py-4 transition hover:bg-white/10 active:bg-white/20 lg:py-6 lg:[&>*]:scale-[1.15] ${disabled ? "opacity-50" : ""}`}>
       {children}
     </button>
   );

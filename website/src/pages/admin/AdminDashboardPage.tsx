@@ -43,7 +43,7 @@ export function AdminVenueListPage() {
   // card of rows.
   return (
     <div className="min-h-dvh bg-app pb-16">
-      <div className="mx-auto w-full max-w-3xl sm:px-4 sm:pt-5">
+      <div className="mx-auto w-full max-w-5xl sm:px-4 sm:pt-5 lg:px-8">
         <header className="brand-banner rounded-b-[26px] px-4 pb-[18px] pt-[calc(env(safe-area-inset-top)+12px)] sm:rounded-hero sm:px-6 sm:pt-5">
           <div className="flex min-h-[40px] items-center gap-2.5">
             <BrandMark size={30} />
@@ -56,7 +56,7 @@ export function AdminVenueListPage() {
         </header>
       </div>
 
-      <main className="mx-auto w-full max-w-3xl px-3.5 pt-5 sm:px-4">
+      <main className="mx-auto w-full max-w-5xl px-3.5 pt-5 sm:px-4 lg:px-8">
         {isLoading ? (
           <SkeletonCardRows />
         ) : (venues ?? []).length === 0 ? (
@@ -134,7 +134,7 @@ export default function AdminDashboardPage() {
   return (
     <div className="pb-10">
       {/* Brandbook header: menu, greeting + venue, account button. */}
-      <div className="mx-auto w-full max-w-5xl sm:px-4 sm:pt-5 lg:px-8">
+      <div className="mx-auto w-full max-w-7xl sm:px-4 sm:pt-5 lg:px-8">
         <header className="brand-banner rounded-b-[26px] px-4 pb-[18px] pt-[calc(env(safe-area-inset-top)+10px)] sm:rounded-hero sm:px-6 sm:pt-5">
           <div className="flex min-h-[40px] items-center gap-2.5">
             <span className="lg:hidden">
@@ -162,7 +162,7 @@ export default function AdminDashboardPage() {
         </header>
       </div>
 
-      <div className="mx-auto mt-5 max-w-5xl px-3.5 sm:px-4 lg:px-8">
+      <div className="mx-auto mt-5 max-w-7xl px-3.5 sm:px-4 lg:px-8">
         <div className="mb-3 flex items-center justify-between gap-3 rounded-[18px] border border-border bg-surface p-3.5 shadow-card">
           <div className="min-w-0">
             <p className="text-[10px] font-bold tracking-[0.12em] text-muted">TODAY'S REVENUE</p>

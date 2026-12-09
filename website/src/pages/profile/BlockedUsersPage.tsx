@@ -25,7 +25,7 @@ export default function BlockedUsersPage() {
     ]);
 
   return (
-    <div className="mx-auto max-w-2xl lg:px-8">
+    <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
       <PlainHeader wide crumbs={[{ label: "Home", to: "/" }, { label: "Profile", to: "/profile" }, { label: "Account Settings", to: "/profile/settings" }]} title="Blocked Users" subtitle="People you have blocked can't message or invite you" />
 
       {isLoading ? (
@@ -35,15 +35,15 @@ export default function BlockedUsersPage() {
       ) : (blocked ?? []).length === 0 ? (
         <p className="px-6 py-20 text-center text-sm text-muted">You haven't blocked anyone.</p>
       ) : (
-        <ul className="mx-3.5 mt-5 overflow-hidden rounded-[18px] border border-border lg:mx-0">
+        <ul className="mx-3.5 mt-5 overflow-hidden rounded-[18px] border border-border md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:rounded-none md:border-0 xl:grid-cols-3 lg:mx-0">
           {(blocked ?? []).map((item, i) => {
             const name = item.profiles?.full_name ?? "Player";
             return (
-              <li key={item.blocked_id} className={`flex items-center gap-[11px] bg-surface px-3.5 py-[11px] ${i > 0 ? "border-t border-border" : ""}`}>
+              <li key={item.blocked_id} className={`flex items-center gap-[11px] bg-surface px-3.5 py-[11px] md:rounded-[18px] md:border md:border-border md:px-4 md:py-4 md:shadow-card ${i > 0 ? "border-t border-border" : ""}`}>
                 <button type="button" onClick={() => navigate(paths.player(item.blocked_id))} aria-label={`View ${name}'s profile`}>
                   <Avatar url={item.profiles?.avatar} name={name} size={38} />
                 </button>
-                <span className="flex-1 truncate text-[13.5px] font-bold text-ink">{name}</span>
+                <span className="flex-1 truncate text-[13.5px] font-bold text-ink md:text-[15px]">{name}</span>
                 <button type="button" onClick={() => handleUnblock(item)} className="transition hover:brightness-95">
                   <BrandPill label="Unblock" kind="soft" />
                 </button>

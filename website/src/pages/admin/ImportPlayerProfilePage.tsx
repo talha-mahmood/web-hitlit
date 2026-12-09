@@ -197,7 +197,7 @@ export default function ImportPlayerProfilePage() {
     <div className="pb-16">
       <SuperAdminHeader active="import" title="Import Profile" />
 
-      <div className="mx-auto w-full max-w-5xl px-3.5 pt-5 sm:px-4 lg:px-8">
+      <div className="mx-auto w-full max-w-7xl px-3.5 pt-5 sm:px-4 lg:px-8">
         {/* Player */}
         <Card label="Player User ID">
           <form className="flex items-center gap-2" onSubmit={(e) => (e.preventDefault(), void handleFindPlayer())}>

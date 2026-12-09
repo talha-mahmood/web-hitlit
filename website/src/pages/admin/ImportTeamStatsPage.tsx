@@ -184,7 +184,7 @@ export default function ImportTeamStatsPage() {
     <div className="pb-16">
       <SuperAdminHeader active="importTeam" title="Import Team" />
 
-      <div className="mx-auto w-full max-w-5xl px-3.5 pt-5 sm:px-4 lg:px-8">
+      <div className="mx-auto w-full max-w-7xl px-3.5 pt-5 sm:px-4 lg:px-8">
         {/* Team */}
         <Card label="Team ID">
           <form className="flex items-center gap-2" onSubmit={(e) => (e.preventDefault(), void handleFindTeam())}>

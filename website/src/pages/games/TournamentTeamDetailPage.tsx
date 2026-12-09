@@ -21,20 +21,20 @@ export default function TournamentTeamDetailPage() {
 
   if (isLoading) {
     return (
-      <>
-        <PlainHeader title="Team Details" backFallback={fallback} />
+      <div className="mx-auto max-w-5xl lg:px-8 lg:pt-6">
+        <PlainHeader wide title="Team Details" backFallback={fallback} />
         <div className="flex justify-center py-16">
           <Spinner />
         </div>
-      </>
+      </div>
     );
   }
   if (!team) {
     return (
-      <>
-        <PlainHeader title="Team" backFallback={fallback} />
+      <div className="mx-auto max-w-5xl lg:px-8 lg:pt-6">
+        <PlainHeader wide title="Team" backFallback={fallback} />
         <p className="px-6 py-16 text-center text-base font-semibold text-ink">Team not found</p>
-      </>
+      </div>
     );
   }
 
@@ -47,9 +47,9 @@ export default function TournamentTeamDetailPage() {
   );
 
   return (
-    <>
-      <PlainHeader title="Team Details" backFallback={fallback} />
-      <div className="mx-auto w-full max-w-3xl px-4 pb-10 pt-4 sm:px-6">
+    <div className="mx-auto max-w-5xl lg:px-8 lg:pt-6">
+      <PlainHeader wide title="Team Details" backFallback={fallback} />
+      <div className="w-full px-4 pb-10 pt-4 sm:px-6 lg:px-0 lg:pt-6">
         <div className="overflow-hidden rounded-card border border-border bg-surface shadow-card">
           <div className="brand-banner flex items-center gap-3 px-4 py-4">
             <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={48} />
@@ -81,6 +81,6 @@ export default function TournamentTeamDetailPage() {
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }

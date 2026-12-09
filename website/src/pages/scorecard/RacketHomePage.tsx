@@ -153,7 +153,7 @@ function RacketHomeView({
   const newMatch = () => navigate(paths.newMatch(sport));
 
   return (
-    <div className="mx-auto max-w-5xl pb-8 lg:px-8 lg:pt-6">
+    <div className="mx-auto max-w-7xl pb-10 lg:px-8 lg:pt-6">
       <ScoreHeader
         title={meta.title}
         subtitle="Track and manage matches"
@@ -197,12 +197,16 @@ function RacketHomeView({
         </div>
       ) : (
         <div className="px-3.5 lg:px-0">
-          <div className="grid gap-2.5 md:grid-cols-2 md:gap-3.5 xl:grid-cols-3">
+          <div className="grid gap-2.5 md:grid-cols-2 md:gap-5 xl:grid-cols-3">
             {filtered.map((m) => (
               <MatchCard key={`${m.id}:${m.live}`} m={m} onPress={() => navigate(paths.match(sport, m.id))} onDelete={() => onDelete(m)} />
             ))}
           </div>
-          <div className={`mx-auto flex max-w-xl flex-col items-center rounded-[18px] border-[1.5px] border-dashed border-border px-[18px] py-[26px] text-center ${filtered.length > 0 ? "mt-4" : "mt-2"}`}>
+          {/* The app keeps this prompt under the list even when it has
+              matches; on the web it only fills an empty list (New Match is
+              always in the header). */}
+          {filtered.length === 0 && (
+          <div className="mx-auto mt-2 flex max-w-xl flex-col items-center rounded-[18px] border-[1.5px] border-dashed border-border px-[18px] py-[26px] text-center">
             <span className="mb-2.5 flex h-[52px] w-[52px] items-center justify-center rounded-2xl bg-primary-light">
               <Ionicon name="trophy-outline" size={24} color={colors.primaryDark} />
             </span>
@@ -210,6 +214,7 @@ function RacketHomeView({
             <p className="mt-1.5 text-xs leading-[17px] text-muted">Create a new match to start keeping score and track your games here.</p>
             <BrandButton label="New Match" icon="add" small onClick={newMatch} className="mt-3.5 !w-auto px-[18px]" />
           </div>
+          )}
         </div>
       )}
     </div>

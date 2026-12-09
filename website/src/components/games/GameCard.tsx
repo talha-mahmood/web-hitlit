@@ -79,28 +79,30 @@ export default function GameCard({
       tabIndex={0}
       onClick={onPress}
       onKeyDown={(e) => e.key === "Enter" && onPress()}
-      className="press lift flex animate-fadeUp cursor-pointer items-center gap-3 rounded-card border border-border bg-surface p-3 shadow-card"
+      className="press lift flex h-full animate-fadeUp cursor-pointer items-center gap-3 rounded-card border border-border bg-surface p-3 shadow-card md:items-start md:gap-4 md:rounded-[22px] md:p-5"
       style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}
     >
-      <BrandGameTile id={game.id} sport={sportName} imageUrl={game.icon_url} size={62} />
-      <div className="min-w-0 flex-1">
+      <span className="md:hidden"><BrandGameTile id={game.id} sport={sportName} imageUrl={game.icon_url} size={62} /></span>
+      <span className="hidden md:block"><BrandGameTile id={game.id} sport={sportName} imageUrl={game.icon_url} size={76} /></span>
+      <div className="flex min-w-0 flex-1 flex-col self-stretch">
         <div className="flex items-center gap-1.5">
-          <p className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-ink">{game.title}</p>
+          <p className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-ink md:text-[19px] md:font-black">{game.title}</p>
           <span className="flex h-5 shrink-0 items-center truncate rounded-tag px-[7px] font-display text-[12px] font-extrabold tracking-[0.09em] text-white" style={{ backgroundColor: badgeColor }}>
             {multiDay ? formatDateRange(game.game_date, game.end_date!) : cardDayLabel(game.game_date)}
           </span>
         </div>
-        <p className="mt-[3px] flex items-center gap-[5px] text-[11.5px] text-muted">
+        <p className="mt-[3px] flex items-center gap-[5px] text-[11.5px] text-muted md:mt-2 md:text-[13px]">
           <Ionicon name="location-outline" size={12} color={colors.muted} />
           <span className="truncate">{game.venues ? `${game.venues.name}${game.venues.city ? ` · ${game.venues.city}` : ""}` : (game.custom_venue_name ?? "Location not set")}</span>
         </p>
-        <p className="mt-[3px] flex items-center gap-[5px] text-[11.5px] text-muted">
+        <p className="mt-[3px] flex items-center gap-[5px] text-[11.5px] text-muted md:mt-1 md:text-[13px]">
           <Ionicon name="time-outline" size={12} color={colors.muted} />
           <span className="truncate">
             {fmtTime(game.start_time)} - {fmtTime(game.end_time)}
           </span>
         </p>
-        <div className="mt-2 flex items-center justify-between gap-2">
+        <div aria-hidden className="hidden min-h-[14px] flex-1 md:block" />
+        <div className="mt-2 flex items-center justify-between gap-2 md:mt-0 md:border-t md:border-border md:pt-3.5">
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             <CardCountText
               game={game}

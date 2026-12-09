@@ -621,7 +621,7 @@ export function AdminSlotsPage() {
     <>
       <AdminPageHeader title={`${court?.name ?? "Court"} · Slots`} backTo={p.courts(venueId)} />
       <div className="border-b border-border">
-        <div className="no-scrollbar mx-auto flex max-w-5xl gap-2 overflow-x-auto px-3 py-3 lg:px-8">
+        <div className="no-scrollbar mx-auto flex max-w-7xl gap-2 overflow-x-auto px-3 py-3 lg:px-8">
           {days.map((day) => {
             const isToday = day === todayStr;
             const isSelected = day === selectedDate;
@@ -642,7 +642,7 @@ export function AdminSlotsPage() {
           })}
         </div>
       </div>
-      <div className="mx-auto flex max-w-5xl items-center gap-4 border-b border-border px-4 py-2.5 text-xs text-muted lg:px-8">
+      <div className="mx-auto flex max-w-7xl items-center gap-4 border-b border-border px-4 py-2.5 text-xs text-muted lg:px-8">
         <span className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full border border-border bg-surface" />
           Available

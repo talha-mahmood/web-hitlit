@@ -88,7 +88,8 @@ export default function PlainHeader({
           </div>
           {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
         </div>
-        {children && <div className="mt-4">{children}</div>}
+        {/* Desktop: search and filter pills share one toolbar row. */}
+        {children && <div className="mt-4 lg:mt-5 lg:flex lg:flex-wrap lg:items-center lg:gap-3">{children}</div>}
       </header>
     </div>
   );
@@ -103,7 +104,7 @@ export function BannerSearch(props: InputHTMLAttributes<HTMLInputElement>) {
       autoCapitalize="none"
       autoCorrect="off"
       {...props}
-      containerClassName="h-[46px] !rounded-btn !border !border-white/15 !bg-white/10 lg:max-w-xl"
+      containerClassName="h-[46px] !rounded-btn !border !border-white/15 !bg-white/10 lg:w-[360px] lg:flex-none xl:w-[420px]"
       className="text-[14px] placeholder:!text-white/60"
       left={<span className="mr-2.5"><Ionicon name="search-outline" size={18} color="rgba(255,255,255,0.6)" /></span>}
     />
@@ -112,7 +113,7 @@ export function BannerSearch(props: InputHTMLAttributes<HTMLInputElement>) {
 
 // Row of banner pills (status / filters); scrolls sideways on phones.
 export function BannerPillRow({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0 ${className}`}>{children}</div>;
+  return <div className={`no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0 lg:!mt-0 ${className}`}>{children}</div>;
 }
 
 // The banner's Blaze "Create" pill (the app's active BrandHeaderPill).

@@ -29,7 +29,7 @@ export default function HelpGuidePage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-10 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 pb-10 lg:px-8 lg:pt-6">
       <PlainHeader
         flush
         crumbs={[{ label: "Home", to: "/" }, { label: "Profile", to: "/profile" }, { label: "Account Settings", to: "/profile/settings" }]}
@@ -45,18 +45,23 @@ export default function HelpGuidePage() {
         <p className="relative mt-0.5 text-[11.5px] text-muted">A practical guide to finding games, organizing teams, following scores, booking venues, and using your account.</p>
       </section>
 
+      {/* Desktop: documentation layout — a sticky chapter index on the left,
+          the chapters on the right. Phones keep the chip strip above. */}
+      <div className={searching ? "" : "lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start lg:gap-8"}>
       {!searching && (
-        <div className="mb-5">
-          <p className="mb-2 text-[10.5px] font-bold tracking-[0.12em] text-muted">BROWSE CHAPTERS</p>
-          <div className="no-scrollbar flex gap-2 overflow-x-auto py-0.5 sm:flex-wrap">
+        <div className="mb-5 lg:sticky lg:top-[calc(var(--header-h)+16px)] lg:mb-0 lg:rounded-[18px] lg:border lg:border-border lg:bg-surface lg:p-4 lg:shadow-card">
+          <p className="mb-2 text-[10.5px] font-bold tracking-[0.12em] text-muted lg:mb-3">BROWSE CHAPTERS</p>
+          <div className="no-scrollbar flex gap-2 overflow-x-auto py-0.5 sm:flex-wrap lg:flex-col lg:flex-nowrap lg:gap-1">
             {USER_GUIDE.map((c, i) => (
-              <button key={c.id} type="button" onClick={() => openChapter(c)} aria-label={`Open chapter ${i + 1}: ${c.title}`} className={`font-sans-only flex h-[34px] shrink-0 items-center rounded-full px-3.5 text-[12.5px] font-bold transition ${expandedId === c.id ? "bg-brand text-obsidian" : "border border-border bg-surface text-ink-secondary hover:border-primary/40"}`}>
+              <button key={c.id} type="button" onClick={() => openChapter(c)} aria-label={`Open chapter ${i + 1}: ${c.title}`} className={`font-sans-only flex h-[34px] shrink-0 items-center rounded-full px-3.5 text-[12.5px] font-bold transition lg:h-auto lg:gap-2.5 lg:rounded-xl lg:border-0 lg:px-3 lg:py-2.5 lg:text-left lg:text-[13.5px] ${expandedId === c.id ? "bg-brand text-obsidian" : "border border-border bg-surface text-ink-secondary hover:border-primary/40 lg:hover:bg-surface-raised"}`}>
+                <span className="hidden w-6 shrink-0 text-[11px] font-extrabold opacity-60 lg:inline">{String(i + 1).padStart(2, "0")}</span>
                 {c.title}
               </button>
             ))}
           </div>
         </div>
       )}
+      <div className="min-w-0">
 
       <div className="mb-2 flex items-center justify-between">
         <p className="text-[18.5px] font-black text-ink">{searching ? "Search results" : "Guide chapters"}</p>
@@ -78,20 +83,20 @@ export default function HelpGuidePage() {
           const expanded = searching || expandedId === chapter.id;
           const index = USER_GUIDE.findIndex((c) => c.id === chapter.id);
           return (
-            <article key={chapter.id} id={`guide-${chapter.id}`} className="mb-3 scroll-mt-[calc(var(--header-h)+16px)] overflow-hidden rounded-[18px] border border-border bg-surface shadow-card">
-              <button type="button" onClick={() => setExpandedId(expanded ? null : chapter.id)} aria-expanded={expanded} className="flex w-full items-center gap-3 p-4 text-left">
+            <article key={chapter.id} id={`guide-${chapter.id}`} className="mb-3 lg:mb-4 scroll-mt-[calc(var(--header-h)+16px)] overflow-hidden rounded-[18px] border border-border bg-surface shadow-card">
+              <button type="button" onClick={() => setExpandedId(expanded ? null : chapter.id)} aria-expanded={expanded} className="flex w-full items-center gap-3 p-4 text-left lg:px-6 lg:py-5">
                 <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl bg-primary-light">
                   <Ionicon name={chapter.icon} size={20} color={colors.primary} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[10px] font-bold tracking-wider text-primary">CHAPTER {String(index + 1).padStart(2, "0")}</span>
-                  <span className="mt-0.5 block text-[17px] font-black text-ink">{chapter.title}</span>
+                  <span className="mt-0.5 block text-[17px] font-black text-ink lg:text-[19px]">{chapter.title}</span>
                   {!expanded && <span className="mt-1 line-clamp-2 block text-xs text-muted">{chapter.intro}</span>}
                 </span>
                 <Ionicon name={expanded ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
               </button>
               {expanded && (
-                <div className="px-4 pb-4">
+                <div className="px-4 pb-4 lg:px-6 lg:pb-6">
                   <p className="mb-3 text-sm leading-5 text-muted">{chapter.intro}</p>
                   {chapter.sections.map((section, si) => (
                     <div key={section.title} className="mb-2.5 rounded-xl border border-border bg-surface-raised p-3">
@@ -122,6 +127,8 @@ export default function HelpGuidePage() {
           );
         })
       )}
+      </div>
+      </div>
 
       <p className="mt-2 px-3 text-center text-[11px] leading-4 text-muted">Screens and options can vary by sport, membership, account permissions, and available data.</p>
     </div>

@@ -137,13 +137,13 @@ function AddTeamFlow({ params }: { params: AddTeamParams }) {
 
   return (
     <div className="bg-app">
-      <header className="brand-banner mx-auto flex max-w-3xl items-center gap-3 rounded-b-[26px] px-4 pb-4 pt-[calc(env(safe-area-inset-top)+14px)] sm:mt-5 sm:rounded-hero sm:px-6 sm:pb-5">
+      <header className="brand-banner mx-auto flex max-w-5xl items-center gap-3 rounded-b-[26px] px-4 pb-4 pt-[calc(env(safe-area-inset-top)+14px)] sm:mt-5 sm:rounded-hero sm:px-6 sm:pb-5">
         <button type="button" onClick={handleBack} aria-label="Back" className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 transition hover:bg-white/15 active:scale-90">
           <Ionicon name={selectedSquadId && !params.squadId ? "arrow-back" : "close"} size={20} color="#F4F3F0" />
         </button>
         <h1 className="font-display text-[27px] font-black leading-none text-[#F4F3F0] sm:text-[32px]">Add Team</h1>
       </header>
-      <main className="mx-auto w-full max-w-xl p-5 pb-10">
+      <main className="mx-auto w-full max-w-5xl p-5 pb-10 sm:px-6 lg:px-0">
         {required <= 0 ? (
           <p className="mt-6 text-center text-sm text-muted">Team size isn't set for this match.</p>
         ) : !selectedSquadId ? (

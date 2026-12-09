@@ -440,7 +440,7 @@ export default function CreateGamePage() {
   );
 
   return (
-    <div className="mx-auto max-w-3xl lg:px-8">
+    <div className="mx-auto max-w-5xl lg:px-8">
       <div className="brand-banner sticky top-[var(--header-h)] z-30 rounded-b-[26px] pt-[calc(env(safe-area-inset-top)+16px)] lg:mt-5 lg:rounded-hero lg:pt-5">
         <div className="flex items-center gap-3 px-4 pb-4 lg:px-6">
           <button type="button" onClick={goBack} aria-label="Back" className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 transition hover:bg-white/15 active:scale-90">

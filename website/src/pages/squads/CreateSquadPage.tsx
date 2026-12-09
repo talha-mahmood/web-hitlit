@@ -147,8 +147,8 @@ export default function CreateSquadPage() {
 
 
   return (
-    <div className="mx-auto max-w-3xl lg:px-8 lg:pt-6">
-      <PlainHeader title={`Create ${noun}`} backFallback={paths.squads} />
+    <div className="mx-auto max-w-5xl lg:px-8 lg:pt-6">
+      <PlainHeader wide title={`Create ${noun}`} backFallback={paths.squads} />
 
       <form className="px-5 pb-16 pt-5 lg:px-0" onSubmit={(e) => (e.preventDefault(), void handleCreate())}>
         <div className="mb-[18px]">

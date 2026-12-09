@@ -54,7 +54,7 @@ function VenueListCard({ venue, onPress, distanceLabel, index }: { venue: VenueL
       className="press lift block w-full animate-fadeUp overflow-hidden rounded-[20px] border border-border bg-surface text-left shadow-card"
       style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}
     >
-      <div className="relative aspect-[25/9] w-full overflow-hidden bg-primary-light">
+      <div className="relative aspect-[25/9] w-full overflow-hidden bg-primary-light md:aspect-[16/8]">
         {coverImage || fallbackImage ? <img src={coverImage ?? fallbackImage ?? undefined} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" /> : null}
         <span className="absolute left-2 top-2 flex h-6 items-center gap-1 rounded-lg bg-[rgba(11,11,20,0.72)] px-2 text-xs font-bold text-white">
           <Ionicon name="star" size={11} color="#FFC21A" />
@@ -64,24 +64,24 @@ function VenueListCard({ venue, onPress, distanceLabel, index }: { venue: VenueL
           <span className="absolute bottom-2 right-2 flex h-6 items-center rounded-lg bg-blaze px-2 font-display text-[14px] font-extrabold tracking-[0.03em] text-obsidian">{distanceLabel}</span>
         ) : null}
       </div>
-      <div className="px-3.5 pb-3.5 pt-3">
-        <p className="mb-1 truncate text-[15px] font-extrabold text-ink">{venue.name}</p>
-        <p className="mb-1 flex items-center gap-1 text-[11.5px] text-muted sm:text-[12.5px]">
+      <div className="px-3.5 pb-3.5 pt-3 md:px-5 md:pb-5 md:pt-4">
+        <p className="mb-1 truncate text-[15px] font-extrabold text-ink md:mb-1.5 md:text-[20px]">{venue.name}</p>
+        <p className="mb-1 flex items-center gap-1 text-[11.5px] text-muted sm:text-[12.5px] md:mb-3 md:text-[13.5px]">
           <Ionicon name="location-outline" size={12} color={colors.muted} />
           <span className="truncate">{[venue.address, venue.city].filter(Boolean).join(" · ") || "Location not set"}</span>
         </p>
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-1 items-center gap-[5px]">
             {sportNames.slice(0, MAX_SPORT_CHIPS).map((name) => (
-              <span key={name} className="min-w-0 truncate rounded-md bg-surface-raised px-2 py-0.5 text-[10.5px] font-bold text-ink">
+              <span key={name} className="min-w-0 truncate rounded-md bg-surface-raised px-2 py-0.5 text-[10.5px] font-bold text-ink md:px-2.5 md:py-1 md:text-[12.5px]">
                 {name}
               </span>
             ))}
             {sportNames.length > MAX_SPORT_CHIPS && (
-              <span className="shrink-0 rounded-md bg-surface-raised px-2 py-0.5 text-[10.5px] font-bold text-ink">+{sportNames.length - MAX_SPORT_CHIPS}</span>
+              <span className="shrink-0 rounded-md bg-surface-raised px-2 py-0.5 text-[10.5px] font-bold text-ink md:px-2.5 md:py-1 md:text-[12.5px]">+{sportNames.length - MAX_SPORT_CHIPS}</span>
             )}
           </div>
-          <span className="flex shrink-0 items-center gap-[3px] rounded-2xl bg-brand px-2 py-1 text-[11.5px] font-bold text-white shadow-cta">
+          <span className="flex shrink-0 items-center gap-[3px] rounded-2xl bg-brand px-2 py-1 text-[11.5px] font-bold text-white shadow-cta md:px-3.5 md:py-1.5 md:text-[14px]">
             View
             <Ionicon name="arrow-forward" size={11} color="#FFFFFF" />
           </span>
@@ -175,12 +175,12 @@ export default function VenuesListPage() {
           autoCorrect="off"
           type="search"
           aria-label="Search venues"
-          containerClassName="h-[46px] !rounded-btn !border !border-white/15 !bg-white/10 lg:max-w-xl"
+          containerClassName="h-[46px] !rounded-btn !border !border-white/15 !bg-white/10 lg:w-[360px] lg:flex-none xl:w-[420px]"
           className="text-[14px] placeholder:!text-white/60"
           left={<span className="mr-2.5"><Ionicon name="search-outline" size={18} color="rgba(255,255,255,0.6)" /></span>}
         />
 
-        <div className="no-scrollbar -mx-4 mt-3.5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div className="no-scrollbar -mx-4 mt-3.5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0 lg:mt-0">
           <FilterPill
             icon="location-outline"
             label={locationTags.length === 0 ? "Location" : locationTags.length === 1 ? locationTags[0] : `${locationTags.length} locations`}
@@ -215,7 +215,7 @@ export default function VenuesListPage() {
                 : "No venues found. Try a different search, location, or sport."}
           </p>
         ) : (
-          <div className="grid gap-3 pb-5 pt-1 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+          <div className="grid gap-3 pb-5 pt-1 sm:grid-cols-2 sm:gap-4 md:gap-5 xl:grid-cols-3">
             {listPage.visible.map((v, i) => (
               <VenueListCard
                 key={v.id}
