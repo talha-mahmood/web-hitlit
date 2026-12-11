@@ -35,6 +35,10 @@ export default function AppUpdateGate() {
     return () => sub.remove();
   }, [runCheck]);
 
+  // Development build (HitLit-dev.apk / Metro): the code auto-reloads to the
+  // latest, so there's never anything to update — no popup or block there.
+  // Release builds (Play Store / App Store / HitLit.apk) are unaffected.
+  if (__DEV__) return null;
   if (status.kind === "required") return <UpdateRequiredScreen message={status.message} storeUrl={status.storeUrl} />;
   if (status.kind === "available") {
     return <UpdateAvailablePopup message={status.message} onUpdate={() => void openAppStore(status.storeUrl)} />;
