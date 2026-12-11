@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { requireLocationForJoinRequest } from "../lib/locationPicker";
 import {
   fetchTeamsForTournament,
   createTeam,
@@ -80,7 +81,7 @@ export function useCreateTeam(gameId: string) {
 export function useRequestToJoinTeam(gameId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       teamId,
       userId,
       skillLevel,
@@ -90,7 +91,14 @@ export function useRequestToJoinTeam(gameId: string) {
       userId: string;
       skillLevel?: SkillLevel | null;
       location?: string;
-    }) => requestToJoinTeam(teamId, userId, skillLevel, location),
+    }) => {
+      // A player joining a team carries where they joined from (shown to the
+      // team's host) — location permission is required first. Kept out of
+      // requestToJoinTeam itself so the host's own automatic Team A join at
+      // game creation never depends on it.
+      const where = await requireLocationForJoinRequest(location ?? "");
+      return requestToJoinTeam(teamId, userId, skillLevel, where ?? "");
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["tournamentTeams", gameId] });
     },

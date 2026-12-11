@@ -435,6 +435,15 @@ export default function RootNavigator() {
         return;
       }
 
+      // A shared cricket match: /match/<cricketMatchId> — opens its live
+      // scoring (Match Centre). Read-only for everyone but its scorer.
+      const cricketMatchLink = path?.match(/^match\/([^/?#]+)/) ?? url.match(/^playoye:\/\/match\/([^/?#]+)/i);
+      if (cricketMatchLink) {
+        const matchId = cricketMatchLink[1];
+        openWithRetry(() => navigateIntoTab("Home", "LiveScoring", { matchId }));
+        return;
+      }
+
       const squadMatch = path?.match(/^squad\/([^/?]+)/);
       if (squadMatch) {
         openWithRetry(() => navigateIntoTab("Home", "SquadDetail", { squadId: squadMatch[1] }));

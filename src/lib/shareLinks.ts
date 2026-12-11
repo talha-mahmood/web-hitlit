@@ -27,6 +27,13 @@ export function buildSquadShareUrl(squadId: string): string {
   return `${SHARE_LINK_DOMAIN}/squad/${squadId}`;
 }
 
+// A cricket match's live scoring (Match Centre). Opens LiveScoring in the
+// app when installed; without the app, the website sends the visitor to
+// /download (see web-hitlit's vercel.json).
+export function buildMatchShareUrl(cricketMatchId: string): string {
+  return `${SHARE_LINK_DOMAIN}/match/${cricketMatchId}`;
+}
+
 // Shares `message` with `url` appended — iOS treats `url` as its own share
 // item (shown/attached as a real link); Android's Share API has no separate
 // url field, so the link has to be part of the message text itself.

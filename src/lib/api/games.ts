@@ -1,3 +1,4 @@
+import { requireLocationForJoinRequest } from "../locationPicker";
 import { supabase } from "../supabase";
 import type { Database } from "../../types/database.types";
 
@@ -443,13 +444,16 @@ export async function joinGame(
   skillLevel: Database["public"]["Enums"]["skill_level_type"] | null,
   location: string
 ): Promise<void> {
+  // Where the request is sent from (shown to the host on the request) —
+  // location permission is required to send it.
+  const where = await requireLocationForJoinRequest(location);
   const { error } = await supabase.from("game_players").insert({
     game_id: gameId,
     user_id: userId,
     status: "PENDING",
     payment_status: "PENDING",
     skill_level: skillLevel,
-    location: location || null,
+    location: where || null,
   });
   if (error) throw new Error(error.message);
 }

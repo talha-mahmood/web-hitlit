@@ -477,6 +477,15 @@ export default function NewMatchScreen() {
   // Surfaced below the Start button when disabled — the first unmet
   // requirement, in the order a host would naturally fill the form, instead
   // of leaving the button silently gray with no explanation.
+  // Under 10 overs per innings, T10 is the only format that makes sense —
+  // the other formats are disabled (and a format already picked is reset
+  // to T10, see the effect below).
+  const oversNumber = oversLimit ? parseInt(oversLimit, 10) : NaN;
+  const onlyT10 = Number.isFinite(oversNumber) && oversNumber > 0 && oversNumber < 10;
+  useEffect(() => {
+    if (onlyT10 && format && format !== "T10") setFormat("T10");
+  }, [onlyT10, format]);
+
   const validationReason =
     describeRosterIssue(teamAName, teamBName, teamAPlayers, teamBPlayers, 2) ??
     (!(prefill?.sportId ?? teamFixture?.sportId) && !cricketSportId ? "Pick Hard Ball or Tape Ball." : null) ??
@@ -684,13 +693,16 @@ export default function NewMatchScreen() {
           <PillRow
             options={[
               { label: "T10", value: "T10" as const },
-              { label: "T20", value: "T20" as const },
-              { label: "One Day", value: "ODI" as const },
-              { label: "Test", value: "Club" as const },
+              { label: "T20", value: "T20" as const, disabled: onlyT10 },
+              { label: "One Day", value: "ODI" as const, disabled: onlyT10 },
+              { label: "Test", value: "Club" as const, disabled: onlyT10 },
             ]}
             value={format}
             onChange={setFormat}
           />
+          {onlyT10 ? (
+            <Text className="text-muted text-xs mt-2">Matches under 10 overs can only be T10.</Text>
+          ) : null}
         </CardSection>
 
         <CardSection icon="shuffle-outline" title="Toss Mode">

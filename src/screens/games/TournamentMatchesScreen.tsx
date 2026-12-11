@@ -1,5 +1,6 @@
 import PullToRefresh from "../../components/PullToRefresh";
 import { useState } from "react";
+import { useProfileNames } from "../../hooks/useProfileNames";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, Alert, ActivityIndicator, ScrollView, Modal, TextInput, KeyboardAvoidingView } from "react-native";
@@ -619,7 +620,7 @@ export function MatchRow({
                 <GradientFill className="flex-row items-center justify-between rounded-2xl px-4" style={{ paddingVertical: 14 }}>
                   <View className="flex-row items-center" style={{ gap: 8 }}>
                     <Ionicons name="clipboard-outline" size={17} color="white" />
-                    <Text className="text-jazba-white font-bold text-sm">Go To Scorecard</Text>
+                    <Text className="text-jazba-white font-bold text-sm">Score this Match</Text>
                   </View>
                   <Ionicons name="chevron-forward" size={16} color="white" />
                 </GradientFill>
@@ -2740,8 +2741,10 @@ export function TournamentScoringTab({ gameId }: { gameId: string }) {
   // Same "has a scorecard" definition the Home tab's own Recent Matches
   // section already uses — completed (any sport), or a cricket match
   // that's live right now.
+  // Plus every match this viewer has been made the scorer of, even before
+  // scoring starts — that card is where their "Score this Match" button is.
   const scoringMatches = (matches ?? [])
-    .filter((m) => m.status === "COMPLETED" || !!m.cricket_match_id)
+    .filter((m) => m.status === "COMPLETED" || !!m.cricket_match_id || (!!userId && m.scorer_user_id === userId))
     .slice()
     .sort((a, b) => a.round - b.round || a.sort_order - b.sort_order);
 
@@ -2949,6 +2952,9 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
   const setMatchScorer = useSetMatchScorer(gameId);
   const updateMatchSchedule = useUpdateMatchSchedule(gameId);
   const cancelGame = useCancelGame();
+  // Scorers can be any app user now (not only members) — their names are
+  // looked up here when they aren't in the members list.
+  const { data: scorerProfileNames } = useProfileNames((matches ?? []).map((m) => m.scorer_user_id));
   const [scorerModalMatchId, setScorerModalMatchId] = useState<string | null>(null);
   const [scheduleModalMatchId, setScheduleModalMatchId] = useState<string | null>(null);
   // Always "every status"/"every stage" now — the All/Upcoming/Completed and
@@ -3131,7 +3137,9 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
   ).map((c) => ((c.id === game.creator_id || (game.co_host_ids ?? []).includes(c.id)) ? { ...c, name: `${c.name} (Host)` } : c));
   const scorerNameById = new Map(scorerCandidates.map((c) => [c.id, c.name]));
   const getScorerName = (match: TournamentMatch): string | null =>
-    match.scorer_user_id ? scorerNameById.get(match.scorer_user_id) ?? null : null;
+    match.scorer_user_id
+      ? scorerNameById.get(match.scorer_user_id) ?? scorerProfileNames?.get(match.scorer_user_id) ?? "Assigned scorer"
+      : null;
 
   const scorerModalMatch = (matches ?? []).find((m) => m.id === scorerModalMatchId) ?? null;
   const handleSelectScorer = (userId: string) => {
