@@ -48,13 +48,12 @@ function Pill<T extends string>({
   onChange,
   variant,
 }: {
-  option: { label: string; value: T; disabled?: boolean };
+  option: { label: string; value: T };
   selected: boolean;
   onChange: (v: T) => void;
   variant?: "onGreen";
 }) {
   const pulseStyle = useSelectPulse(selected);
-  const disabled = !!option.disabled;
   const onGreen = variant === "onGreen";
 
   // Brandbook segmented chip: 38px, 11px corners, Blaze fill when on.
@@ -64,9 +63,7 @@ function Pill<T extends string>({
         <OnPrimaryContext.Provider value={selected}>
           <Pressable
             onPress={() => onChange(option.value)}
-            disabled={disabled}
             style={{
-              opacity: disabled ? 0.4 : 1,
               minHeight: 38,
               paddingHorizontal: 12,
               borderRadius: 11,
@@ -95,7 +92,7 @@ function Pill<T extends string>({
 
   return (
     <Animated.View style={pulseStyle}>
-      <Pressable onPress={() => onChange(option.value)} disabled={disabled} style={[pillStyle, { opacity: disabled ? 0.4 : 1 }]}>
+      <Pressable onPress={() => onChange(option.value)} style={pillStyle}>
         <View
           className="px-4 py-2.5"
           style={{ borderRadius: 10, backgroundColor: selected ? colors.surface : "rgba(255,255,255,0.14)" }}
@@ -113,7 +110,7 @@ export function PillRow<T extends string>({
   onChange,
   variant,
 }: {
-  options: { label: string; value: T; disabled?: boolean }[];
+  options: { label: string; value: T }[];
   value: T | null;
   onChange: (v: T) => void;
   // "onGreen" is used on screens with a colored (not white) background —

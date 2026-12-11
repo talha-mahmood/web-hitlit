@@ -3,7 +3,7 @@
     "name": "HitLit",
     "slug": "hamza-playpal-app",
     "scheme": "playoye",
-    "version": "1.2.5",
+    "version": "1.2.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -21,7 +21,7 @@
     },
     "android": {
       "package": "com.playoye.app",
-      "versionCode": 26,
+      "versionCode": 25,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#14141F",
@@ -40,13 +40,11 @@
             { "scheme": "https", "host": "www.hitlit.pk", "pathPrefix": "/event" },
             { "scheme": "https", "host": "www.hitlit.pk", "pathPrefix": "/squad" },
             { "scheme": "https", "host": "www.hitlit.pk", "pathPrefix": "/player" },
-            { "scheme": "https", "host": "www.hitlit.pk", "pathPrefix": "/match" },
             { "scheme": "https", "host": "hitlit.pk", "pathPrefix": "/comment" },
             { "scheme": "https", "host": "hitlit.pk", "pathPrefix": "/game" },
             { "scheme": "https", "host": "hitlit.pk", "pathPrefix": "/event" },
             { "scheme": "https", "host": "hitlit.pk", "pathPrefix": "/squad" },
-            { "scheme": "https", "host": "hitlit.pk", "pathPrefix": "/player" },
-            { "scheme": "https", "host": "hitlit.pk", "pathPrefix": "/match" }
+            { "scheme": "https", "host": "hitlit.pk", "pathPrefix": "/player" }
           ],
           "category": [
             "BROWSABLE",

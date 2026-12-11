@@ -97,33 +97,6 @@ export async function currentLocationLabelForRequest(timeoutMs = 6000): Promise<
   return Promise.race([detect, timeout]);
 }
 
-export const LOCATION_REQUIRED_FOR_REQUEST_MESSAGE =
-  "Please allow location access to send a join request — the host sees your location on your request. Turn on Location for HitLit in your phone's Settings, then try again.";
-
-// Every join request carries where it was sent from, so the host can see
-// the requester's location (next to their rating) before approving. Asks
-// for permission if it hasn't been decided yet; if location is off/denied
-// the request is NOT sent — this throws with a message telling the user to
-// allow it first. With permission granted, returns the typed location (if
-// any) or the device's "area, city" (null only when no GPS fix arrives in
-// time — permission is still required).
-export async function requireLocationForJoinRequest(typedLocation = ""): Promise<string | null> {
-  let status: Location.PermissionStatus;
-  try {
-    const current = await Location.getForegroundPermissionsAsync();
-    status = current.status;
-    if (status !== "granted" && current.canAskAgain) {
-      status = (await Location.requestForegroundPermissionsAsync()).status;
-    }
-  } catch {
-    status = Location.PermissionStatus.DENIED;
-  }
-  if (status !== "granted") throw new Error(LOCATION_REQUIRED_FOR_REQUEST_MESSAGE);
-  const typed = typedLocation.trim();
-  if (typed) return typed;
-  return currentLocationLabelForRequest();
-}
-
 // Reverse-geocodes an arbitrary point (not necessarily the device's own
 // location) — used by the OpenStreetMap manual-location picker once the
 // host taps/drags a pin, to turn their pick into a readable label without

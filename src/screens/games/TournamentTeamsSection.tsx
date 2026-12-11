@@ -1,4 +1,3 @@
-import { useProfileNames } from "../../hooks/useProfileNames";
 import { useState } from "react";
 import { View, Text, Pressable, Alert } from "react-native";
 import Image from "../../components/images/OptimizedImage";
@@ -663,7 +662,6 @@ export function HeadToHeadMatchCard({
   const updateMatchSchedule = useUpdateMatchSchedule(game.id);
 
   const match = (matches ?? [])[0] ?? null;
-  const { data: scorerProfileNames } = useProfileNames([match?.scorer_user_id]);
   // A team with just one joined player is shown by that player's name.
   const displayName = (t: TournamentTeam | undefined, fallback: string) =>
     t
@@ -701,9 +699,7 @@ export function HeadToHeadMatchCard({
       : candidate);
   const scorerNameById = new Map(scorerCandidates.map((candidate) => [candidate.id, candidate.name]));
   const isAssignedScorer = !!currentUserId && match?.scorer_user_id === currentUserId;
-  const scorerName = match?.scorer_user_id
-    ? scorerNameById.get(match.scorer_user_id) ?? scorerProfileNames?.get(match.scorer_user_id) ?? "Assigned scorer"
-    : null;
+  const scorerName = match?.scorer_user_id ? scorerNameById.get(match.scorer_user_id) ?? "Assigned scorer" : null;
 
   const sportName = (game.sports?.name ?? "").trim().toLowerCase();
   const isCricketSport = isCricketFamily(sportName);
@@ -972,7 +968,7 @@ export function HeadToHeadMatchCard({
         <View className="mt-2" style={{ gap: 8 }}>
           <Pressable onPress={handleGoToScorecard}>
             <GradientFill className="rounded-lg py-2 items-center">
-              <Text className="text-jazba-white text-xs font-semibold">Score this Match</Text>
+              <Text className="text-jazba-white text-xs font-semibold">Go To Scorecard</Text>
             </GradientFill>
           </Pressable>
           <Pressable onPress={handleEnterScoreManually} className="border border-primary rounded-lg py-2 items-center">

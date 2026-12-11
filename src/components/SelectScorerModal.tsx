@@ -1,19 +1,16 @@
-import { useEffect, useState } from "react";
-import { Modal, View, Text, Pressable, ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform } from "react-native";
+import { useState } from "react";
+import { Modal, View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, heroShadow } from "../constants/theme";
 import GradientFill from "./GradientFill";
-import FieldInput from "./FieldInput";
-import { useUserSearch } from "../hooks/useInvites";
 
 export type ScorerCandidate = { id: string; name: string; teamName: string };
 
-// Bottom sheet the host uses to assign a scorer to one match's card — the
-// game/tournament's own members are listed first, and the search box finds
-// any other user in the app (by name or player ID) so anyone can be made
-// the scorer. Tapping one immediately assigns them and closes the sheet,
-// same single-tap-to-pick pattern as this app's other simple pickers.
+// Bottom sheet the tournament host uses to assign a scorer to one match's
+// card — every tournament member (from every approved team) is listed;
+// tapping one immediately assigns them and closes the sheet, same
+// single-tap-to-pick pattern as this app's other simple pickers.
 export default function SelectScorerModal({
   visible,
   onClose,
@@ -33,88 +30,10 @@ export default function SelectScorerModal({
 }) {
   const insets = useSafeAreaInsets();
   const [pickingId, setPickingId] = useState<string | null>(null);
-  const [searchInput, setSearchInput] = useState("");
-  const [debounced, setDebounced] = useState("");
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(searchInput.trim()), 300);
-    return () => clearTimeout(t);
-  }, [searchInput]);
-  useEffect(() => {
-    if (!visible) {
-      setSearchInput("");
-      setDebounced("");
-    }
-  }, [visible]);
-  const { data: searchResults, isFetching: searching } = useUserSearch(debounced, []);
-  const term = debounced.toLowerCase();
-  const memberIds = new Set(members.map((m) => m.id));
-  const listedMembers = term ? members.filter((m) => m.name.toLowerCase().includes(term)) : members;
-  const otherUsers: ScorerCandidate[] = term
-    ? (searchResults ?? [])
-        .filter((u) => !memberIds.has(u.id))
-        .map((u) => ({ id: u.id, name: u.full_name ?? "Player", teamName: `Player ID: ${u.user_code}` }))
-    : [];
-
-  const renderCandidate = (member: ScorerCandidate) => {
-    const isCurrent = member.id === currentScorerId;
-    const isPicking = submitting && pickingId === member.id;
-    return (
-      <Pressable
-        key={member.id}
-        onPress={() => {
-          setPickingId(member.id);
-          onSelect(member.id);
-        }}
-        disabled={submitting}
-        className="flex-row items-center rounded-2xl px-4 py-3 mb-2"
-        style={{
-          gap: 10,
-          borderWidth: 1.5,
-          borderColor: isCurrent ? colors.primary : colors.border,
-          backgroundColor: isCurrent ? colors.primaryLight : colors.surface,
-        }}
-      >
-        {isCurrent ? (
-          <GradientFill className="items-center justify-center rounded-full" style={{ width: 36, height: 36 }}>
-            <Text className="font-bold text-sm" style={{ color: "white" }}>
-              {member.name.charAt(0).toUpperCase()}
-            </Text>
-          </GradientFill>
-        ) : (
-          <View
-            className="items-center justify-center rounded-full"
-            style={{ width: 36, height: 36, backgroundColor: colors.surfaceOverlay }}
-          >
-            <Text className="font-bold text-sm" style={{ color: colors.muted }}>
-              {member.name.charAt(0).toUpperCase()}
-            </Text>
-          </View>
-        )}
-        <View className="flex-1">
-          <Text className={isCurrent ? "font-bold" : "font-semibold"} style={{ fontSize: 14, color: isCurrent ? colors.primaryDark : colors.ink }} numberOfLines={1}>
-            {member.name}
-          </Text>
-          <Text className="text-muted text-xs" numberOfLines={1}>
-            {member.teamName}
-          </Text>
-        </View>
-        {isPicking ? (
-          <ActivityIndicator size="small" color={colors.primary} />
-        ) : isCurrent ? (
-          <GradientFill
-            className="items-center justify-center rounded-full"
-            style={{ width: 22, height: 22 }}
-          >
-            <Ionicons name="checkmark" size={14} color="white" />
-          </GradientFill>
-        ) : null}
-      </Pressable>
-    );
-  };
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <KeyboardAvoidingView className="flex-1 bg-black/40 justify-end" behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <View className="flex-1 bg-black/40 justify-end">
         <View
           className="bg-sheet rounded-t-[26px]"
           style={{ paddingBottom: 20 + insets.bottom, maxHeight: "75%", ...heroShadow, shadowOffset: { width: 0, height: -6 } }}
@@ -129,7 +48,7 @@ export default function SelectScorerModal({
                 Select Scorer
               </Text>
               <Text className="text-muted" style={{ fontSize: 13.5, marginTop: 2 }}>
-                Pick a {contextLabel} member, or search any player in the app
+                Pick a {contextLabel} member to score this match
               </Text>
             </View>
             <Pressable
@@ -142,39 +61,70 @@ export default function SelectScorerModal({
             </Pressable>
           </View>
 
-          <View style={{ paddingHorizontal: 20, paddingBottom: 10 }}>
-            <FieldInput
-              value={searchInput}
-              onChangeText={setSearchInput}
-              placeholder="Search by name or player ID"
-              autoCorrect={false}
-              left={<Ionicons name="search-outline" size={18} color={colors.muted} style={{ marginRight: 8 }} />}
-            />
-          </View>
-
-          <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 4 }} bounces={false} keyboardShouldPersistTaps="handled">
-            {listedMembers.length === 0 && !term ? (
-              <Text className="text-muted text-sm text-center py-6">No {contextLabel} members found yet — search any player above.</Text>
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 4 }} bounces={false}>
+            {members.length === 0 ? (
+              <Text className="text-muted text-sm text-center py-6">No {contextLabel} members found yet.</Text>
             ) : (
-              listedMembers.map(renderCandidate)
+              members.map((member) => {
+                const isCurrent = member.id === currentScorerId;
+                const isPicking = submitting && pickingId === member.id;
+                return (
+                  <Pressable
+                    key={member.id}
+                    onPress={() => {
+                      setPickingId(member.id);
+                      onSelect(member.id);
+                    }}
+                    disabled={submitting}
+                    className="flex-row items-center rounded-2xl px-4 py-3 mb-2"
+                    style={{
+                      gap: 10,
+                      borderWidth: 1.5,
+                      borderColor: isCurrent ? colors.primary : colors.border,
+                      backgroundColor: isCurrent ? colors.primaryLight : colors.surface,
+                    }}
+                  >
+                    {isCurrent ? (
+                      <GradientFill className="items-center justify-center rounded-full" style={{ width: 36, height: 36 }}>
+                        <Text className="font-bold text-sm" style={{ color: "white" }}>
+                          {member.name.charAt(0).toUpperCase()}
+                        </Text>
+                      </GradientFill>
+                    ) : (
+                      <View
+                        className="items-center justify-center rounded-full"
+                        style={{ width: 36, height: 36, backgroundColor: colors.surfaceOverlay }}
+                      >
+                        <Text className="font-bold text-sm" style={{ color: colors.muted }}>
+                          {member.name.charAt(0).toUpperCase()}
+                        </Text>
+                      </View>
+                    )}
+                    <View className="flex-1">
+                      <Text className={isCurrent ? "font-bold" : "font-semibold"} style={{ fontSize: 14, color: isCurrent ? colors.primaryDark : colors.ink }} numberOfLines={1}>
+                        {member.name}
+                      </Text>
+                      <Text className="text-muted text-xs" numberOfLines={1}>
+                        {member.teamName}
+                      </Text>
+                    </View>
+                    {isPicking ? (
+                      <ActivityIndicator size="small" color={colors.primary} />
+                    ) : isCurrent ? (
+                      <GradientFill
+                        className="items-center justify-center rounded-full"
+                        style={{ width: 22, height: 22 }}
+                      >
+                        <Ionicons name="checkmark" size={14} color="white" />
+                      </GradientFill>
+                    ) : null}
+                  </Pressable>
+                );
+              })
             )}
-            {term ? (
-              <>
-                <Text className="text-muted text-xs font-bold mt-2 mb-2" style={{ letterSpacing: 0.6, textTransform: "uppercase" }}>
-                  All Players
-                </Text>
-                {searching && otherUsers.length === 0 ? (
-                  <ActivityIndicator color={colors.primary} style={{ marginVertical: 12 }} />
-                ) : otherUsers.length === 0 ? (
-                  <Text className="text-muted text-sm text-center py-4">No players found.</Text>
-                ) : (
-                  otherUsers.map(renderCandidate)
-                )}
-              </>
-            ) : null}
           </ScrollView>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }

@@ -1,5 +1,5 @@
 import { supabase } from "../supabase";
-import { requireLocationForJoinRequest } from "../locationPicker";
+import { currentLocationLabelForRequest } from "../locationPicker";
 import { isUniqueViolation } from "../nameValidation";
 import type { Database } from "../../types/database.types";
 
@@ -313,9 +313,8 @@ export async function joinSquad(
   skillLevel: Database["public"]["Enums"]["skill_level_type"] | null,
   location: string
 ): Promise<void> {
-  // Where the request is sent from (shown to the host on the request) —
-  // location permission is required to send it.
-  const where = await requireLocationForJoinRequest(location);
+  // Where the request is sent from (shown to the host on the request).
+  const where = location.trim() || (await currentLocationLabelForRequest());
   const { error } = await supabase.from("squad_members").insert({
     squad_id: squadId,
     user_id: userId,

@@ -1,5 +1,4 @@
 // Tournament Hub — the screen "Groups & Matches List"/"Matches List" on the
-import { useScoreMatchAction } from "../../hooks/useScoreMatchAction";
 import { useDetailHeaderHeight, TOURNAMENT_DETAIL_IMAGE_RATIO } from "../../lib/detailHeader";
 import { SunsetBackdrop } from "../../components/GradientFill";
 // Tournament Details page (TournamentTeamsSection.tsx) opens into, replacing
@@ -312,7 +311,6 @@ function MatchVsCard({
   nrrByTeam,
   liveCricketMatchIds,
   onPress,
-  onScore,
 }: {
   match: TournamentMatch;
   groupLabel: string;
@@ -320,8 +318,6 @@ function MatchVsCard({
   nrrByTeam?: Map<string, number>;
   liveCricketMatchIds: Set<string>;
   onPress: () => void;
-  // Only for the match's assigned scorer — shows "Score this Match".
-  onScore?: () => void;
 }) {
   const teamAName = match.team_a?.name ?? "TBD";
   const teamBName = match.team_b?.name ?? "Bye";
@@ -399,17 +395,6 @@ function MatchVsCard({
         match.cricket_match_id && !match.manual_score && <MatchRunRates cricketMatchId={match.cricket_match_id} />
       )}
       <LinkedMatchScoreDetails match={match} />
-      {onScore && !isCompleted ? (
-        <Pressable onPress={onScore} style={{ ...cardShadow, marginTop: 12 }} accessibilityRole="button" accessibilityLabel="Score this Match">
-          <GradientFill className="flex-row items-center justify-between rounded-2xl px-4" style={{ paddingVertical: 14 }}>
-            <View className="flex-row items-center" style={{ gap: 8 }}>
-              <Ionicons name="clipboard-outline" size={17} color="white" />
-              <Text className="text-jazba-white font-bold text-sm">Score this Match</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color="white" />
-          </GradientFill>
-        </Pressable>
-      ) : null}
     </Pressable>
   );
 }
@@ -1174,7 +1159,6 @@ function TournamentTeamsTab({ gameId }: { gameId: string }) {
 function TournamentMatchesTab({ gameId }: { gameId: string }) {
   const core = useHubCore(gameId);
   const handleMatchPress = useMatchPress(gameId, core.isCricketSport);
-  const scoreMatch = useScoreMatchAction(gameId);
   if (core.isLoading) return <HubLoading />;
 
   const poolsById = new Map(core.pools.map((p) => [p.id, { name: p.name }]));
@@ -1199,11 +1183,6 @@ function TournamentMatchesTab({ gameId }: { gameId: string }) {
           nrrByTeam={core.nrrByTeam}
           liveCricketMatchIds={core.liveCricketMatchIds}
           onPress={() => handleMatchPress(m)}
-          onScore={
-            !!core.userId && m.scorer_user_id === core.userId && !!m.team_a && !!m.team_b
-              ? () => scoreMatch(m)
-              : undefined
-          }
         />
       ))}
     </ScrollView>

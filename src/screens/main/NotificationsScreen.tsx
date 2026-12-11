@@ -60,7 +60,6 @@ const TYPE_META: Record<string, { icon: keyof typeof Ionicons.glyphMap; color: s
   squad_removed: { icon: "exit-outline", color: "#DC2626", bg: "bg-red-50" },
   team_removed: { icon: "exit-outline", color: "#DC2626", bg: "bg-red-50" },
   game_cancelled: { icon: "alert-circle", color: "#DC2626", bg: "bg-red-50" },
-  scorer_assigned: { icon: "clipboard", get color() { return colors.primary; }, bg: "bg-primary-light" },
   team_pending_approval: { icon: "hourglass", color: "#D97706", bg: "bg-yellow-50" },
   game_invite: { icon: "mail", color: "#4F72FF", bg: "bg-blue-50" },
   squad_invite: { icon: "mail", color: "#4F72FF", bg: "bg-blue-50" },
