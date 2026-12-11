@@ -97,6 +97,21 @@ export async function fetchMatchesForTournament(gameId: string): Promise<Tournam
   );
 }
 
+// The tournament/game match a cricket scorecard is linked to (null for a
+// standalone Scorecard-tab match) — same team shape as the match cards.
+export async function fetchTournamentMatchByCricketMatchId(cricketMatchId: string): Promise<TournamentMatch | null> {
+  const { data, error } = await supabase
+    .from("tournament_matches")
+    .select(MATCH_SELECT)
+    .eq("cricket_match_id", cricketMatchId)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  const m = data as unknown as MatchRow & { team_a: TeamWithMembers | null; team_b: TeamWithMembers | null; winner_team: TeamWithMembers | null };
+  return { ...m, team_a: toDisplayTeam(m.team_a), team_b: toDisplayTeam(m.team_b), winner_team: toDisplayTeam(m.winner_team) };
+}
+
 // Shared by every round's generation — a bye (no second team) is inserted
 // already COMPLETED with team_a as the winner, so it never blocks the round
 // from being considered "decided" and doesn't need a manual result.

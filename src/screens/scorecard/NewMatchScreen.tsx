@@ -455,6 +455,14 @@ export default function NewMatchScreen() {
   const [lastManStand, setLastManStand] = useState<"on" | "off">("off");
   const [venue, setVenue] = useState(prefill?.venue ?? teamFixture?.venue ?? "");
 
+  // Under 10 overs an innings is only ever a T10 — every other format is
+  // locked, and a format already picked switches to T10.
+  const oversNumber = oversLimit ? parseInt(oversLimit, 10) : NaN;
+  const onlyT10 = Number.isFinite(oversNumber) && oversNumber > 0 && oversNumber < 10;
+  useEffect(() => {
+    if (onlyT10 && format !== null && format !== "T10") setFormat("T10");
+  }, [onlyT10, format]);
+
   // A match started from a booked tournament game already knows its sport
   // (Hard Ball/Tape Ball/Outdoor Cricket) — only a standalone "quick
   // scorecard" match needs this picked explicitly, so a player's cricket
@@ -684,13 +692,16 @@ export default function NewMatchScreen() {
           <PillRow
             options={[
               { label: "T10", value: "T10" as const },
-              { label: "T20", value: "T20" as const },
-              { label: "One Day", value: "ODI" as const },
-              { label: "Test", value: "Club" as const },
+              { label: "T20", value: "T20" as const, disabled: onlyT10 },
+              { label: "One Day", value: "ODI" as const, disabled: onlyT10 },
+              { label: "Test", value: "Club" as const, disabled: onlyT10 },
             ]}
             value={format}
             onChange={setFormat}
           />
+          {onlyT10 ? (
+            <Text className="text-muted text-xs mt-2">Less than 10 overs — only T10 can be selected.</Text>
+          ) : null}
         </CardSection>
 
         <CardSection icon="shuffle-outline" title="Toss Mode">

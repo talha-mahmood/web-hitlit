@@ -32,6 +32,7 @@ import { useCricketMatch } from "../../hooks/useCricket";
 import { ballRowToEvent } from "../../lib/api/cricket";
 import { computeRunRate } from "../../lib/cricketScoring";
 import { useAuthStore } from "../../store/authStore";
+import { useProfileNames } from "../../hooks/useProfileNames";
 import { colors, cardShadow, heroShadow, primaryButtonShadow } from "../../constants/theme";
 import { manualSportForName } from "../../lib/manualScore";
 import { isCricketFamily } from "../../lib/api/sports";
@@ -45,6 +46,7 @@ import { soloAwareTeamName, type TournamentMatch, type SquadVisual, type Scoreca
 import { disambiguateRoster } from "../../lib/matchNameValidation";
 import type { TournamentPool } from "../../lib/api/tournamentPools";
 import GradientFill from "../../components/GradientFill";
+import ScoreThisMatchButton from "../../components/ScoreThisMatchButton";
 import { TeamRatingWrap } from "../../components/RatingBadge";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
@@ -615,15 +617,7 @@ export function MatchRow({
         <View style={{ gap: 8, marginTop: 12 }}>
           {showScoringButtons && (
             <>
-              <Pressable onPress={onGoToScorecard} style={cardShadow}>
-                <GradientFill className="flex-row items-center justify-between rounded-2xl px-4" style={{ paddingVertical: 14 }}>
-                  <View className="flex-row items-center" style={{ gap: 8 }}>
-                    <Ionicons name="clipboard-outline" size={17} color="white" />
-                    <Text className="text-jazba-white font-bold text-sm">Go To Scorecard</Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={16} color="white" />
-                </GradientFill>
-              </Pressable>
+              <ScoreThisMatchButton onPress={() => onGoToScorecard?.()} />
               <Pressable
                 onPress={onEnterScoreManually}
                 className="flex-row items-center justify-between bg-surface border border-primary rounded-2xl px-4"
@@ -2739,9 +2733,10 @@ export function TournamentScoringTab({ gameId }: { gameId: string }) {
 
   // Same "has a scorecard" definition the Home tab's own Recent Matches
   // section already uses — completed (any sport), or a cricket match
-  // that's live right now.
+  // that's live right now — plus every match this user has been made the
+  // scorer of, so their "Score this Match" button is here before it starts.
   const scoringMatches = (matches ?? [])
-    .filter((m) => m.status === "COMPLETED" || !!m.cricket_match_id)
+    .filter((m) => m.status === "COMPLETED" || !!m.cricket_match_id || (!!userId && m.scorer_user_id === userId))
     .slice()
     .sort((a, b) => a.round - b.round || a.sort_order - b.sort_order);
 
@@ -2749,7 +2744,7 @@ export function TournamentScoringTab({ gameId }: { gameId: string }) {
     return (
       <View className="items-center px-6" style={{ paddingTop: 48, backgroundColor: colors.surface, flex: 1 }}>
         <Text className="text-center" style={{ color: colors.muted, fontSize: 13 }}>
-          Live and completed scorecards will show up here once matches get underway.
+          Live and completed scorecards, and matches you're the scorer of, will show up here.
         </Text>
       </View>
     );
@@ -2958,6 +2953,9 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
   // would be, so none of their own filtering logic needed to change.
   const statusFilter: MatchStatusFilter = "ALL";
   const stageFilter: string | null = null;
+  // Names for scorers picked from outside the tournament (Select Scorer's
+  // search) — they aren't in the member list below.
+  const { data: outsideScorerNames } = useProfileNames((matches ?? []).map((m) => m.scorer_user_id));
 
   if (gameLoading || teamsLoading || !game) {
     return (
@@ -3131,7 +3129,9 @@ export function TournamentDashboardTab({ gameId, embedded }: { gameId: string; e
   ).map((c) => ((c.id === game.creator_id || (game.co_host_ids ?? []).includes(c.id)) ? { ...c, name: `${c.name} (Host)` } : c));
   const scorerNameById = new Map(scorerCandidates.map((c) => [c.id, c.name]));
   const getScorerName = (match: TournamentMatch): string | null =>
-    match.scorer_user_id ? scorerNameById.get(match.scorer_user_id) ?? null : null;
+    match.scorer_user_id
+      ? scorerNameById.get(match.scorer_user_id) ?? outsideScorerNames?.get(match.scorer_user_id) ?? "Assigned scorer"
+      : null;
 
   const scorerModalMatch = (matches ?? []).find((m) => m.id === scorerModalMatchId) ?? null;
   const handleSelectScorer = (userId: string) => {

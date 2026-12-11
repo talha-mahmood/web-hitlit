@@ -95,6 +95,8 @@ import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
 import { TeamRatingWrap, PlayerRatingWrap } from "../../components/RatingBadge";
 import ChatIcon from "../../components/ChatIcon";
 import TournamentTeamsSection, { HeadToHeadMatchCard } from "./TournamentTeamsSection";
+import ScoreThisMatchButton from "../../components/ScoreThisMatchButton";
+import { useScoreMatchAction } from "../../hooks/useScoreMatchAction";
 import {
   TournamentDashboardTab,
   TournamentScoringTab,
@@ -196,6 +198,7 @@ function HubMatchCard({
   nrrByTeam,
   liveCricketMatchIds,
   onPress,
+  onScore,
   style,
 }: {
   match: TournamentMatch;
@@ -203,6 +206,8 @@ function HubMatchCard({
   nrrByTeam?: Map<string, number>;
   liveCricketMatchIds: Set<string>;
   onPress: () => void;
+  // Only for the match's assigned scorer — "Score this Match".
+  onScore?: () => void;
   style?: object;
 }) {
   const teamAName = match.team_a?.name ?? "TBD";
@@ -250,6 +255,11 @@ function HubMatchCard({
         match.cricket_match_id && !match.manual_score && <MatchRunRates cricketMatchId={match.cricket_match_id} />
       )}
       <LinkedMatchScoreDetails match={match} />
+      {onScore && !isCompleted ? (
+        <View style={{ marginTop: 12 }}>
+          <ScoreThisMatchButton onPress={onScore} compact />
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -311,6 +321,7 @@ function MatchVsCard({
   nrrByTeam,
   liveCricketMatchIds,
   onPress,
+  onScore,
 }: {
   match: TournamentMatch;
   groupLabel: string;
@@ -318,6 +329,8 @@ function MatchVsCard({
   nrrByTeam?: Map<string, number>;
   liveCricketMatchIds: Set<string>;
   onPress: () => void;
+  // Only for the match's assigned scorer — "Score this Match".
+  onScore?: () => void;
 }) {
   const teamAName = match.team_a?.name ?? "TBD";
   const teamBName = match.team_b?.name ?? "Bye";
@@ -395,6 +408,11 @@ function MatchVsCard({
         match.cricket_match_id && !match.manual_score && <MatchRunRates cricketMatchId={match.cricket_match_id} />
       )}
       <LinkedMatchScoreDetails match={match} />
+      {onScore && !isCompleted ? (
+        <View style={{ marginTop: 12 }}>
+          <ScoreThisMatchButton onPress={onScore} />
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -451,6 +469,12 @@ function groupLabelForMatch(match: TournamentMatch, poolsById: Map<string, { nam
   return `Round ${match.round}`;
 }
 
+// The viewer is this match's assigned scorer and it isn't finished — their
+// match card shows "Score this Match".
+function isMyMatchToScore(match: TournamentMatch, userId: string | undefined | null): boolean {
+  return !!userId && match.scorer_user_id === userId && match.status !== "COMPLETED" && !!match.team_a && !!match.team_b;
+}
+
 function useMatchPress(gameId: string, isCricketSport: boolean) {
   const navigation = useNavigation<Nav>();
   return (match: TournamentMatch) => {
@@ -470,6 +494,7 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   const toggleFavorite = useToggleFavoriteGame();
   const { data: stats } = useTournamentCricketStats(gameId, core.matches);
   const handleMatchPress = useMatchPress(gameId, core.isCricketSport);
+  const scoreMatch = useScoreMatchAction(gameId);
   const [codeCopied, setCodeCopied] = useState(false);
   const updateGame = useUpdateGame();
   const [locationModalVisible, setLocationModalVisible] = useState(false);
@@ -643,10 +668,16 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
     const c = teamCaptainUserId(t);
     if (c && !teamCaptains.has(c)) teamCaptains.set(c, t.name);
   });
+  // Matches the viewer has been made the scorer of (not finished yet) are
+  // listed first, so their "Score this Match" button is right here.
   const recentMatches = core.matches
-    .filter((m) => m.status === "COMPLETED" || !!m.cricket_match_id)
+    .filter((m) => m.status === "COMPLETED" || !!m.cricket_match_id || isMyMatchToScore(m, userId))
     .slice()
-    .sort((a, b) => new Date(b.updated_at ?? b.created_at).getTime() - new Date(a.updated_at ?? a.created_at).getTime())
+    .sort(
+      (a, b) =>
+        Number(isMyMatchToScore(b, userId)) - Number(isMyMatchToScore(a, userId)) ||
+        new Date(b.updated_at ?? b.created_at).getTime() - new Date(a.updated_at ?? a.created_at).getTime()
+    )
     .slice(0, 8);
 
   const players = stats?.players ?? [];
@@ -881,6 +912,7 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
                   nrrByTeam={core.nrrByTeam}
                   liveCricketMatchIds={core.liveCricketMatchIds}
                   onPress={() => handleMatchPress(m)}
+                  onScore={isMyMatchToScore(m, userId) ? () => scoreMatch(m) : undefined}
                   style={{ width: 280 }}
                 />
               ))}
@@ -1159,6 +1191,7 @@ function TournamentTeamsTab({ gameId }: { gameId: string }) {
 function TournamentMatchesTab({ gameId }: { gameId: string }) {
   const core = useHubCore(gameId);
   const handleMatchPress = useMatchPress(gameId, core.isCricketSport);
+  const scoreMatch = useScoreMatchAction(gameId);
   if (core.isLoading) return <HubLoading />;
 
   const poolsById = new Map(core.pools.map((p) => [p.id, { name: p.name }]));
@@ -1183,6 +1216,7 @@ function TournamentMatchesTab({ gameId }: { gameId: string }) {
           nrrByTeam={core.nrrByTeam}
           liveCricketMatchIds={core.liveCricketMatchIds}
           onPress={() => handleMatchPress(m)}
+          onScore={isMyMatchToScore(m, core.userId) ? () => scoreMatch(m) : undefined}
         />
       ))}
     </ScrollView>

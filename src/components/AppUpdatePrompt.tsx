@@ -8,8 +8,10 @@ import { fetchUpdateStatus, type StoreRelease } from "../services/appUpdate/stor
 //   • MANDATORY when this install is below the backend's minimum supported
 //     version (app_update_policy table) — blocks the app (no Later, the back
 //     button can't close it) until the user updates.
-//   • OPTIONAL when the store simply has a newer version — "Later" closes it
-//     for the rest of this session.
+//   • OPTIONAL when the store simply has a newer version — also only
+//     "Update Now" (no Later), so it stays until the app is updated.
+// Development builds (HitLit-dev.apk on Metro) never show it: their code
+// auto-reloads to the latest, so there is nothing to update.
 // Offline / store or backend unreachable → no popup; it never blocks the app
 // on a failed check.
 const CHECK_TIMEOUT_MS = 12_000;
@@ -18,8 +20,6 @@ const DEFAULT_NOTES = "Explore the latest features with improved security and st
 export default function AppUpdatePrompt() {
   const [release, setRelease] = useState<StoreRelease | null>(null);
   const [mandatory, setMandatory] = useState(false);
-  // Optional updates the user tapped "Later" on (this session only).
-  const dismissedVersion = useRef<string | null>(null);
   const [visible, setVisible] = useState(false);
   const lastCheckAt = useRef(0);
   const checking = useRef(false);
@@ -35,7 +35,7 @@ export default function AppUpdatePrompt() {
       if (!status) {
         // Updated since the last check (or nothing newer) — clear any popup.
         setVisible(false);
-      } else if (status.kind === "mandatory" || dismissedVersion.current !== status.release.version) {
+      } else {
         setRelease(status.release);
         setMandatory(status.kind === "mandatory");
         setVisible(true);
@@ -49,18 +49,13 @@ export default function AppUpdatePrompt() {
   }, []);
 
   useEffect(() => {
+    if (__DEV__) return;
     void check();
     const sub = AppState.addEventListener("change", (next) => {
       if (next === "active") void check();
     });
     return () => sub.remove();
   }, [check]);
-
-  const later = () => {
-    if (mandatory || !release) return;
-    dismissedVersion.current = release.version;
-    setVisible(false);
-  };
 
   const openStore = async () => {
     if (!release) return;
@@ -72,10 +67,10 @@ export default function AppUpdatePrompt() {
     }
   };
 
-  if (!release) return null;
+  if (__DEV__ || !release) return null;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={later} statusBarTranslucent>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={() => {}} statusBarTranslucent>
       <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: "rgba(0,0,0,0.55)" }}>
         <View
           className="w-full rounded-[28px]"
@@ -105,11 +100,6 @@ export default function AppUpdatePrompt() {
             </Text>
           </ScrollView>
           <View className="flex-row items-center justify-end" style={{ marginTop: 18, gap: 8 }}>
-            {!mandatory ? (
-              <Pressable onPress={later} hitSlop={6} style={{ paddingHorizontal: 12, paddingVertical: 10 }} accessibilityRole="button">
-                <Text className="font-bold text-muted" style={{ fontSize: 15, letterSpacing: 0.6 }}>LATER</Text>
-              </Pressable>
-            ) : null}
             <Pressable onPress={openStore} hitSlop={6} style={{ paddingHorizontal: 12, paddingVertical: 10 }} accessibilityRole="button">
               <Text className="font-bold" style={{ fontSize: 15, letterSpacing: 0.6, color: colors.primaryDark }}>UPDATE NOW</Text>
             </Pressable>

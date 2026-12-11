@@ -85,6 +85,7 @@ const TYPE_META: Record<string, { icon: keyof typeof Ionicons.glyphMap; color: s
   friend_request_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
   friend_removed: { icon: "person-remove", color: "#DC2626", bg: "bg-red-50" },
   tournament_match_starting: { icon: "alarm", color: "#D97706", bg: "bg-yellow-50" },
+  scorer_assigned: { icon: "clipboard", get color() { return colors.primary; }, bg: "bg-primary-light" },
   new_follower: { icon: "person-add", get color() { return colors.primary; }, bg: "bg-primary-light" },
   squad_new_follower: { icon: "person-add", get color() { return colors.primary; }, bg: "bg-primary-light" },
   squad_team_invite: { icon: "mail", color: "#4F72FF", bg: "bg-blue-50" },

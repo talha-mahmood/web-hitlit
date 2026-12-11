@@ -48,7 +48,8 @@ function Pill<T extends string>({
   onChange,
   variant,
 }: {
-  option: { label: string; value: T };
+  // A disabled option is dimmed and can't be picked.
+  option: { label: string; value: T; disabled?: boolean };
   selected: boolean;
   onChange: (v: T) => void;
   variant?: "onGreen";
@@ -63,7 +64,10 @@ function Pill<T extends string>({
         <OnPrimaryContext.Provider value={selected}>
           <Pressable
             onPress={() => onChange(option.value)}
+            disabled={option.disabled}
+            accessibilityState={{ disabled: !!option.disabled, selected }}
             style={{
+              opacity: option.disabled ? 0.4 : 1,
               minHeight: 38,
               paddingHorizontal: 12,
               borderRadius: 11,
@@ -92,7 +96,7 @@ function Pill<T extends string>({
 
   return (
     <Animated.View style={pulseStyle}>
-      <Pressable onPress={() => onChange(option.value)} style={pillStyle}>
+      <Pressable onPress={() => onChange(option.value)} disabled={option.disabled} style={[pillStyle, { opacity: option.disabled ? 0.4 : 1 }]}>
         <View
           className="px-4 py-2.5"
           style={{ borderRadius: 10, backgroundColor: selected ? colors.surface : "rgba(255,255,255,0.14)" }}
@@ -110,7 +114,7 @@ export function PillRow<T extends string>({
   onChange,
   variant,
 }: {
-  options: { label: string; value: T }[];
+  options: { label: string; value: T; disabled?: boolean }[];
   value: T | null;
   onChange: (v: T) => void;
   // "onGreen" is used on screens with a colored (not white) background —

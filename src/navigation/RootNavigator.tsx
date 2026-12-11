@@ -435,6 +435,16 @@ export default function RootNavigator() {
         return;
       }
 
+      // A shared cricket match (Live Scoring's "Share Match"):
+      // /match/<cricketMatchId> opens its Match Centre — scoring controls
+      // only for its scorer, everyone else watches live.
+      const cricketMatchLink = path?.match(/^match\/([^/?#]+)/);
+      if (cricketMatchLink) {
+        const matchId = cricketMatchLink[1];
+        openWithRetry(() => navigateIntoTab("Home", "LiveScoring", { matchId }));
+        return;
+      }
+
       const squadMatch = path?.match(/^squad\/([^/?]+)/);
       if (squadMatch) {
         openWithRetry(() => navigateIntoTab("Home", "SquadDetail", { squadId: squadMatch[1] }));

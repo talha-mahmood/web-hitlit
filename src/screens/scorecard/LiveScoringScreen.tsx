@@ -51,7 +51,11 @@ import { generateAndShareMatchReport } from "../../lib/matchReport/pdfShare";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { supabase } from "../../lib/supabase";
 import { uniqueChannelName } from "../../lib/realtimeChannel";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import MatchCentreBallsTab, { ballLabel } from "../../components/MatchCentreBallsTab";
+import MatchCentreInfoTab from "../../components/MatchCentreInfoTab";
+import { fetchCricketMatchContext } from "../../lib/api/cricketMatchInfo";
+import { buildMatchShareUrl, shareWithLink } from "../../lib/shareLinks";
 type Route = RouteProp<ScorecardStackParamList, "LiveScoring">;
 type Nav = NativeStackNavigationProp<ScorecardStackParamList, "LiveScoring">;
 
@@ -102,6 +106,8 @@ const LIVE_TABS: { key: MatchCentreTabKey; label: string }[] = [
   { key: "scorecard", label: "Scorecard" },
   { key: "stats", label: "Stats" },
   { key: "superstars", label: "Super Stars" },
+  { key: "balls", label: "Balls" },
+  { key: "info", label: "Info" },
 ];
 const COMPLETED_TABS: { key: MatchCentreTabKey; label: string }[] = [
   { key: "summary", label: "Summary" },
@@ -121,23 +127,6 @@ const COMPLETED_TABS: { key: MatchCentreTabKey; label: string }[] = [
 const INNINGS_ORDINAL = ["1st", "2nd", "3rd", "4th"];
 function inningsLabel(n: number | undefined): string {
   return `${INNINGS_ORDINAL[(n ?? 1) - 1] ?? `${n}th`} Innings`;
-}
-
-function ballLabel(b: BallEvent): string {
-  const extraLabel =
-    b.extraType === "WIDE"
-      ? `Wd${b.extraRuns > 1 ? "+" + (b.extraRuns - 1) : ""}`
-      : b.extraType === "NOBALL"
-        ? `Nb${b.runsBatted > 0 ? "+" + b.runsBatted : ""}`
-        : b.extraType === "BYE"
-          ? `B${b.extraRuns}`
-          : b.extraType === "LEGBYE"
-            ? `Lb${b.extraRuns}`
-            : b.extraType === "PENALTY"
-              ? `P${b.extraRuns >= 0 ? "+" : ""}${b.extraRuns}`
-              : null;
-  if (b.isWicket) return extraLabel ? `${extraLabel} W` : "W";
-  return extraLabel ?? String(b.runsBatted);
 }
 
 function PlayerAvatar({ name }: { name: string }) {
@@ -536,185 +525,6 @@ function SummaryTab({
           </>
         )}
       </Pressable>
-    </ScrollView>
-  );
-}
-
-// Completed-match "Balls" tab — a reverse-chronological, over-grouped
-// commentary feed for whichever innings is selected. Each over's snapshot
-// card is computed by replaying that innings' chronological ball-prefix up
-// through the over's last ball (innings are short, so re-replaying per over
-// has no real performance cost for a one-time completed-match render).
-function BallsTab({
-  match,
-  scorecardInnings,
-  selectedInningsNumber,
-  onSelectInnings,
-}: {
-  match: CricketMatchDetail;
-  scorecardInnings: ScorecardInningsEntry[];
-  selectedInningsNumber: number;
-  onSelectInnings: (n: number) => void;
-}) {
-  if (scorecardInnings.length === 0) {
-    return (
-      <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-        <Text className="text-muted text-sm text-center mt-10">No balls bowled yet.</Text>
-      </ScrollView>
-    );
-  }
-
-  const selected =
-    scorecardInnings.find((si) => si.inn.innings_number === selectedInningsNumber) ??
-    scorecardInnings[scorecardInnings.length - 1];
-  const battingTeamLetter = selected.inn.batting_team as "A" | "B";
-  const battingPlayers = battingTeamLetter === "A" ? match.team_a_players : match.team_b_players;
-  const startingRuns = battingTeamLetter === "A" ? match.team_a_penalty_runs : match.team_b_penalty_runs;
-  const chronBalls = [...selected.inn.cricket_balls].sort((a, b) => a.seq - b.seq).map(ballRowToEvent);
-  const overs = groupBallsByOver(chronBalls);
-
-  let consumed = 0;
-  const overGroups = overs.map((over, overIdx) => {
-    consumed += over.length;
-    const prefix = chronBalls.slice(0, consumed);
-    const snapshot = replayInnings(
-      prefix,
-      battingTeamLetter,
-      match.overs_limit,
-      battingPlayers.length,
-      chronBalls[0].strikerName,
-      chronBalls[0].nonStrikerName ?? "",
-      startingRuns,
-      match.last_man_stand
-    );
-    // A wide/no-ball doesn't advance the ball count, so it shares the same
-    // "over.ball" label as whichever legal delivery it's attached to —
-    // standard scorecard notation.
-    let legalSoFar = 0;
-    const labeled = over.map((b) => {
-      const label = `${overIdx + 1}.${legalSoFar + 1}`;
-      if (b.extraType !== "WIDE" && b.extraType !== "NOBALL" && b.extraType !== "PENALTY") legalSoFar += 1;
-      return { ball: b, label };
-    });
-    return { over: labeled, state: snapshot, runsInOver: over.reduce((s, b) => s + b.runsBatted + b.extraRuns, 0) };
-  });
-
-  return (
-    <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-      {scorecardInnings.length > 1 && (
-        <SegmentedPill
-          options={scorecardInnings.map((si) => ({
-            key: String(si.inn.innings_number),
-            label: inningsLabel(si.inn.innings_number),
-          }))}
-          selected={String(selectedInningsNumber)}
-          onSelect={(k) => onSelectInnings(Number(k))}
-        />
-      )}
-      {[...overGroups].reverse().map((group, gi) => {
-        const lastBall = group.over[group.over.length - 1].ball;
-        const strikerStat = group.state.striker ? group.state.battingStats[group.state.striker] : undefined;
-        const nonStrikerStat = group.state.nonStriker ? group.state.battingStats[group.state.nonStriker] : undefined;
-        const bowlerStat = group.state.bowlingStats[lastBall.bowlerName];
-        return (
-          <View key={gi} style={{ marginBottom: 18 }}>
-            <View className="bg-gray-50 rounded-2xl px-3.5 py-3 mb-2">
-              <View className="flex-row items-start justify-between">
-                <View className="flex-1">
-                  {group.state.striker && (
-                    <Text className="text-ink text-sm font-semibold" numberOfLines={1}>
-                      {group.state.striker} {strikerStat ? `${strikerStat.runs}(${strikerStat.balls})` : ""}
-                    </Text>
-                  )}
-                  {group.state.nonStriker && (
-                    <Text className="text-ink text-sm font-semibold mt-0.5" numberOfLines={1}>
-                      {group.state.nonStriker} {nonStrikerStat ? `${nonStrikerStat.runs}(${nonStrikerStat.balls})` : ""}
-                    </Text>
-                  )}
-                </View>
-                <View className="items-end">
-                  <Text className="text-ink text-sm font-semibold" numberOfLines={1}>{lastBall.bowlerName}</Text>
-                  {bowlerStat && (
-                    <Text className="text-muted text-xs mt-0.5">
-                      {formatOvers(bowlerStat.legalBalls)} - {bowlerStat.maidens} - {bowlerStat.runsConceded} - {bowlerStat.wickets}
-                    </Text>
-                  )}
-                </View>
-              </View>
-              <View
-                className="flex-row items-center justify-between mt-2.5 pt-2"
-                style={{ borderTopWidth: 1, borderTopColor: colors.border }}
-              >
-                <Text className="text-muted text-xs font-semibold">Overs {formatOvers(group.state.legalBalls)}</Text>
-                <Text className="text-muted text-xs font-semibold">Runs {group.runsInOver}</Text>
-                <Text className="text-muted text-xs font-semibold">Score {group.state.runs}-{group.state.wickets}</Text>
-              </View>
-            </View>
-            {[...group.over].reverse().map(({ ball, label }, bi) => (
-              <View
-                key={bi}
-                className="flex-row items-start py-2.5"
-                style={{ gap: 10, borderBottomWidth: bi < group.over.length - 1 ? 1 : 0, borderBottomColor: colors.border }}
-              >
-                <Text className="text-muted text-xs font-semibold" style={{ width: 32, marginTop: 2 }}>{label}</Text>
-                <View
-                  className="items-center justify-center rounded-full"
-                  style={{
-                    width: ball.isWicket ? 30 : 26,
-                    height: ball.isWicket ? 30 : 26,
-                    backgroundColor: ball.isWicket ? colors.danger : colors.border,
-                  }}
-                >
-                  <Text className="font-bold text-center" style={{ color: ball.isWicket ? "white" : colors.ink, fontSize: 11 }}>
-                    {ballLabel(ball)}
-                  </Text>
-                </View>
-                <View className="flex-1">
-                  <Text className="text-ink text-sm font-semibold" numberOfLines={1}>{ball.bowlerName} to {ball.strikerName}</Text>
-                  <Text className="text-muted text-xs mt-0.5">{describeBallCommentary(ball)}</Text>
-                </View>
-              </View>
-            ))}
-          </View>
-        );
-      })}
-    </ScrollView>
-  );
-}
-
-// Completed-match "Info" tab — no reference screenshot was given for this
-// one, so it's populated with the match metadata this screen already has
-// (nothing new fetched), in the app's standard card style.
-function InfoTab({ match }: { match: CricketMatchDetail }) {
-  const rows: { label: string; value: string }[] = [
-    { label: "Venue", value: match.venue || "Not set" },
-    { label: "Overs", value: `${match.overs_limit} ${match.overs_limit === 1 ? "over" : "overs"}` },
-    { label: "Toss", value: match.toss_winner ? `${match.toss_winner} chose to ${match.toss_decision ?? "—"}` : "—" },
-    { label: "Last Man Stand", value: match.last_man_stand ? "On" : "Off" },
-    { label: "Scoring Code", value: match.scoring_code ?? "—" },
-    {
-      label: "Completed",
-      value: match.completed_at
-        ? new Date(match.completed_at).toLocaleString("en-PK", { dateStyle: "medium", timeStyle: "short" })
-        : "—",
-    },
-  ];
-  return (
-    <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-      <View className="bg-surface rounded-2xl p-4" style={cardShadow}>
-        {rows.map((r, i) => (
-          <View
-            key={r.label}
-            className="flex-row items-center py-2.5"
-            style={i > 0 ? { borderTopWidth: 1, borderTopColor: colors.border } : undefined}
-          >
-            <Text className="text-muted text-sm">{r.label}</Text>
-            <Text className="text-ink text-sm font-semibold" style={{ flex: 1, marginLeft: 12, textAlign: "right" }} numberOfLines={1}>
-              {r.value}
-            </Text>
-          </View>
-        ))}
-      </View>
     </ScrollView>
   );
 }
@@ -1207,17 +1017,35 @@ export default function LiveScoringScreen() {
   const updateSettings = useUpdateCricketMatchSettings(params.matchId);
   const qc = useQueryClient();
 
-  // RLS only ever lets cricket_matches.user_id write to this match's own
-  // tables (cricket_matches_owner/cricket_innings_owner/cricket_balls_owner
-  // — every scoring insert/update would be silently rejected for anyone
-  // else), so this is the one check that actually matches what the backend
-  // enforces — not a separate permission model invented client-side. Every
-  // other signed-in tournament player can still open this screen and watch
-  // (reads are open to any signed-in user), just without the scoring
-  // controls below.
+  // RLS lets the scorecard's creator (cricket_matches.user_id) and the
+  // tournament match's assigned scorer (cricket_*_assigned_scorer policies)
+  // write to this match's tables. Every other signed-in player can still
+  // open this screen and watch (reads are open to any signed-in user), just
+  // without the scoring controls below — see isScorer.
   const currentUserId = useAuthStore((s) => s.session?.user.id);
   const profile = useProfileStore((s) => s.profile);
-  const isScorer = !!currentUserId && !!match && currentUserId === match.user_id;
+  // The tournament/game match this scorecard belongs to (if any) — its
+  // assigned scorer, and the details the Info tab shows.
+  const matchContextQuery = useQuery({
+    queryKey: ["cricketMatchContext", params.matchId],
+    queryFn: () => fetchCricketMatchContext(params.matchId, match!.user_id, match!.sport_id),
+    enabled: !!match,
+    staleTime: 30_000,
+  });
+  const matchContext = matchContextQuery.data;
+  // Once the host makes someone the scorer of a tournament/game match, only
+  // that scorer can score it — the host (who may have created the
+  // scorecard) just watches, like everyone else. Without an assigned
+  // scorer, the scorecard's creator scores, as before. Scoring controls
+  // stay hidden until that's known — except offline (lookup paused or
+  // failed), where the creator keeps scoring so offline scoring still works.
+  const assignedScorerId = matchContext?.assignedScorerId ?? null;
+  const scorerKnown = matchContextQuery.isSuccess || matchContextQuery.isError || matchContextQuery.fetchStatus === "paused";
+  const isScorer =
+    !!currentUserId &&
+    !!match &&
+    scorerKnown &&
+    (assignedScorerId ? currentUserId === assignedScorerId : currentUserId === match.user_id);
   const [generatingReport, setGeneratingReport] = useState(false);
   const [generatingSummaryImage, setGeneratingSummaryImage] = useState(false);
   const shareCardRef = useRef<View>(null);
@@ -1239,6 +1067,12 @@ export default function LiveScoringScreen() {
         "postgres_changes",
         { event: "*", schema: "public", table: "cricket_innings", filter: `match_id=eq.${params.matchId}` },
         () => qc.invalidateQueries({ queryKey: ["cricketMatch", params.matchId] })
+      )
+      // The host assigning/changing this match's scorer — who can score.
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "tournament_matches", filter: `cricket_match_id=eq.${params.matchId}` },
+        () => qc.invalidateQueries({ queryKey: ["cricketMatchContext", params.matchId] })
       )
       // cricket_balls has no direct match_id column (only innings_id), so
       // this one stays unfiltered — any ball anywhere invalidates this
@@ -1283,8 +1117,10 @@ export default function LiveScoringScreen() {
   // reuse the extra-type values they already submit through; the rest are
   // Match-Centre-only panels (More menu, Bonus/More Runs, Retired Hurt, …).
   const [panel, setPanel] = useState<
-    ExtraType | "WICKET" | "MORE_RUNS" | "BONUS_RUNS" | "MORE_MENU" | "RETIRED_HURT" | "PENALTY_TEAM" | "CHANGE_TARGET" | null
+    ExtraType | "WICKET" | "MORE_RUNS" | "BONUS_RUNS" | "MORE_MENU" | "RETIRED_HURT" | "PENALTY_TEAM" | "CHANGE_TARGET" | "CHANGE_OVERS" | null
   >(null);
+  // More → Total Overs: the draft value while the stepper is open.
+  const [oversDraft, setOversDraft] = useState(0);
   const [wicketType, setWicketType] = useState<WicketType | null>(null);
   const [wicketEnd, setWicketEnd] = useState<"striker" | "nonStriker" | null>(null);
   const [fielderName, setFielderName] = useState("");
@@ -1935,6 +1771,32 @@ export default function LiveScoringScreen() {
 
   const rainDLOvers = Math.floor((inningsState?.legalBalls ?? 0) / 6);
 
+  // More → Total Overs (1st innings only, not Test): the total overs can go
+  // down to the over being bowled now (never below what's already been
+  // bowled) and up as far as wanted. It's the match's overs limit, so the
+  // 2nd innings gets the same total.
+  const canChangeTotalOvers =
+    !isTest && !isMatchCompleted && hasActiveInnings && !inningsOver && (currentInnings?.innings_number ?? 1) === 1;
+  const minTotalOvers = Math.max(1, Math.ceil((inningsState?.legalBalls ?? 0) / 6));
+  const handleOpenChangeOvers = () => {
+    setOversDraft(Math.max(match.overs_limit, minTotalOvers));
+    setPanel("CHANGE_OVERS");
+  };
+  const handleApplyTotalOvers = () => {
+    const value = Math.max(oversDraft, minTotalOvers);
+    if (value === match.overs_limit) {
+      setPanel(null);
+      return;
+    }
+    updateSettings.mutate(
+      { oversLimit: value },
+      {
+        onSuccess: () => setPanel(null),
+        onError: (err) => Alert.alert("Error", friendlyCricketError(err, "Could not change the total overs.")),
+      }
+    );
+  };
+
   const handleToggleLastManStand = () => {
     setPanel(null);
     updateSettings.mutate(
@@ -2059,10 +1921,11 @@ export default function LiveScoringScreen() {
     });
   };
 
+  // A real link to this match (hitlit.pk/match/<id>) — same kind of link as
+  // the game/tournament page's share button; it opens this Match Centre in
+  // the app.
   const handleShare = () => {
-    Share.share({
-      message: `${match.team_a_name} vs ${match.team_b_name} — follow live scoring with code ${match.scoring_code} in the app.`,
-    }).catch(() => {});
+    void shareWithLink(buildMatchShareUrl(match.id), `${match.team_a_name} vs ${match.team_b_name} — Live Score`);
   };
 
   // Renders the same figures as the Summary tab onto the off-screen
@@ -2249,9 +2112,20 @@ export default function LiveScoringScreen() {
               </View>
             )}
 
-            {/* Score card */}
+            {/* Score card — Share Match sits at its top-right (everyone can
+                share; the More menu's Share Match is the scorer's copy). */}
             <View className="items-center">
-              <Text className="text-ink font-extrabold text-lg text-center" numberOfLines={1}>
+              <Pressable
+                onPress={handleShare}
+                hitSlop={8}
+                className="absolute items-center justify-center rounded-full"
+                style={{ right: 0, top: 0, width: 36, height: 36, backgroundColor: colors.primaryLight, zIndex: 1 }}
+                accessibilityRole="button"
+                accessibilityLabel="Share match"
+              >
+                <Ionicons name="share-social-outline" size={18} color={colors.primaryDark} />
+              </Pressable>
+              <Text className="text-ink font-extrabold text-lg text-center" numberOfLines={1} style={{ paddingHorizontal: 44 }}>
                 {(battingTeamName ?? "").toUpperCase()}
               </Text>
               <Text className="text-muted text-sm font-bold mt-0.5">
@@ -2727,6 +2601,7 @@ export default function LiveScoringScreen() {
                         label: `Last Man Stand: ${match.last_man_stand ? "On" : "Off"}`,
                         onPress: handleToggleLastManStand,
                       },
+                      ...(canChangeTotalOvers ? [{ label: `Total Overs: ${match.overs_limit}`, onPress: handleOpenChangeOvers }] : []),
                       { label: "Share Match", onPress: handleShare },
                     ] as { label: string; onPress: () => void; disabled?: boolean }[]).map((item) => (
                       <Pressable
@@ -2740,6 +2615,47 @@ export default function LiveScoringScreen() {
                       </Pressable>
                     ))}
                   </View>
+                  {cancelRow}
+                </>
+              ) : panel === "CHANGE_OVERS" ? (
+                <>
+                  <Text className="text-jazba-white font-bold text-lg mb-1">Total Overs</Text>
+                  <Text className="text-jazba-white text-xs mb-4" style={{ opacity: 0.8 }}>
+                    Applies to both innings. Can't go below {minTotalOvers} — overs already bowled ({formatOvers(inningsState?.legalBalls ?? 0)}).
+                  </Text>
+                  <View className="flex-row items-center justify-center" style={{ gap: 22 }}>
+                    <Pressable
+                      onPress={() => setOversDraft((v) => Math.max(minTotalOvers, v - 1))}
+                      disabled={oversDraft <= minTotalOvers}
+                      className="items-center justify-center rounded-full"
+                      style={{ width: 48, height: 48, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.6)", opacity: oversDraft <= minTotalOvers ? 0.4 : 1 }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Decrease total overs"
+                    >
+                      <Ionicons name="remove" size={22} color="white" />
+                    </Pressable>
+                    <Text className="text-jazba-white font-extrabold text-center" style={{ fontSize: 36, minWidth: 70 }}>
+                      {oversDraft}
+                    </Text>
+                    <Pressable
+                      onPress={() => setOversDraft((v) => v + 1)}
+                      className="items-center justify-center rounded-full"
+                      style={{ width: 48, height: 48, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.6)" }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Increase total overs"
+                    >
+                      <Ionicons name="add" size={22} color="white" />
+                    </Pressable>
+                  </View>
+                  <Pressable
+                    onPress={handleApplyTotalOvers}
+                    disabled={updateSettings.isPending}
+                    className="bg-surface rounded-xl py-3 items-center mt-5"
+                  >
+                    <Text className="font-bold" style={{ color: colors.primaryDark }}>
+                      {updateSettings.isPending ? "Saving…" : "Save Total Overs"}
+                    </Text>
+                  </Pressable>
                   {cancelRow}
                 </>
               ) : panel === "RETIRED_HURT" ? (
@@ -3038,14 +2954,19 @@ export default function LiveScoringScreen() {
           generatingSummaryImage={generatingSummaryImage}
         />
       ) : matchCentreTab === "balls" ? (
-        <BallsTab
+        <MatchCentreBallsTab
           match={match}
-          scorecardInnings={scorecardInnings}
+          innings={scorecardInnings}
           selectedInningsNumber={ballsInningsNumber ?? scorecardInnings[scorecardInnings.length - 1]?.inn.innings_number ?? 1}
           onSelectInnings={setBallsInningsNumber}
         />
       ) : matchCentreTab === "info" ? (
-        <InfoTab match={match} />
+        <MatchCentreInfoTab
+          match={match}
+          context={matchContext}
+          contextLoading={matchContextQuery.isLoading}
+          innings={scorecardInnings}
+        />
       ) : matchCentreTab === "stats" ? (
         <ScrollView key="tab-stats" className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
           <View className="bg-surface rounded-2xl border border-border p-4" style={cardShadow}>

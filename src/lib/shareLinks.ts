@@ -27,6 +27,12 @@ export function buildSquadShareUrl(squadId: string): string {
   return `${SHARE_LINK_DOMAIN}/squad/${squadId}`;
 }
 
+// A cricket match's Match Centre (Live Scoring) — opens that match in the
+// app (RootNavigator's openSharedLink); in a browser the website takes over.
+export function buildMatchShareUrl(cricketMatchId: string): string {
+  return `${SHARE_LINK_DOMAIN}/match/${cricketMatchId}`;
+}
+
 // Shares `message` with `url` appended — iOS treats `url` as its own share
 // item (shown/attached as a real link); Android's Share API has no separate
 // url field, so the link has to be part of the message text itself.

@@ -1,39 +1,36 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Modal, Pressable, Text, View } from "react-native";
+import { AppState, Modal, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import BrandMark from "./BrandMark";
 import { BrandButton } from "./BrandForm";
 import { SunsetBackdrop } from "./GradientFill";
 import { colors, cardShadow } from "../constants/theme";
 import { checkAppUpdate, openAppStore, type AppUpdateStatus } from "../lib/appUpdate";
 
-const DISMISSED_KEY = "hitlit.update.dismissedVersion";
-
 // Checks public.app_versions when the app opens and every time it comes back
 // to the foreground:
 //  * below min_version   → full-screen "Update Required" (can't be closed).
-//  * below latest_version → "Update Available" popup with Later (shown once
-//    per version).
+//  * below latest_version → "Update Available" popup with only "Update Now"
+//    (no Later — it stays until the app is updated).
+// Development builds (HitLit-dev.apk on Metro) skip both: their code
+// auto-reloads to the latest, so there is never anything to update.
 export default function AppUpdateGate() {
   const [status, setStatus] = useState<AppUpdateStatus>({ kind: "ok" });
-  const [dismissed, setDismissed] = useState<string | null>(null);
   const checking = useRef(false);
 
   const runCheck = useCallback(async () => {
     if (checking.current) return;
     checking.current = true;
     try {
-      const [result, saved] = await Promise.all([checkAppUpdate(), AsyncStorage.getItem(DISMISSED_KEY).catch(() => null)]);
-      setDismissed(saved);
-      setStatus(result);
+      setStatus(await checkAppUpdate());
     } finally {
       checking.current = false;
     }
   }, []);
 
   useEffect(() => {
+    if (__DEV__) return;
     void runCheck();
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") void runCheck();
@@ -41,18 +38,10 @@ export default function AppUpdateGate() {
     return () => sub.remove();
   }, [runCheck]);
 
+  if (__DEV__) return null;
   if (status.kind === "required") return <UpdateRequiredScreen message={status.message} storeUrl={status.storeUrl} />;
-  if (status.kind === "available" && dismissed !== status.version) {
-    return (
-      <UpdateAvailablePopup
-        message={status.message}
-        onUpdate={() => void openAppStore(status.storeUrl)}
-        onLater={() => {
-          setDismissed(status.version);
-          void AsyncStorage.setItem(DISMISSED_KEY, status.version).catch(() => {});
-        }}
-      />
-    );
+  if (status.kind === "available") {
+    return <UpdateAvailablePopup message={status.message} onUpdate={() => void openAppStore(status.storeUrl)} />;
   }
   return null;
 }
@@ -95,11 +84,11 @@ function UpdateRequiredScreen({ message, storeUrl }: { message: string | null; s
   );
 }
 
-function UpdateAvailablePopup({ message, onUpdate, onLater }: { message: string | null; onUpdate: () => void; onLater: () => void }) {
+function UpdateAvailablePopup({ message, onUpdate }: { message: string | null; onUpdate: () => void }) {
   return (
-    <Modal visible animationType="fade" transparent onRequestClose={onLater} statusBarTranslucent>
+    // No Later: Back and taps outside do nothing — only "Update Now".
+    <Modal visible animationType="fade" transparent onRequestClose={() => {}} statusBarTranslucent>
       <View className="flex-1 bg-black/40 items-center justify-center" style={{ paddingHorizontal: 24 }}>
-        <Pressable onPress={onLater} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} accessibilityLabel="Later" />
         <View
           className="bg-surface border border-border items-center"
           style={{ ...cardShadow, borderRadius: 16, padding: 20, width: "100%", maxWidth: 400 }}
@@ -111,10 +100,7 @@ function UpdateAvailablePopup({ message, onUpdate, onLater }: { message: string 
           <Text className="text-muted text-center" style={{ fontSize: 14, lineHeight: 20, marginTop: 6 }}>
             {message ?? "A new version of HitLit is available with the latest features and fixes."}
           </Text>
-          <View className="flex-row" style={{ gap: 10, marginTop: 18, alignSelf: "stretch" }}>
-            <BrandButton label="Later" kind="out" onPress={onLater} style={{ flex: 1 }} />
-            <BrandButton label="Update" icon="download-outline" onPress={onUpdate} style={{ flex: 1 }} />
-          </View>
+          <BrandButton label="Update Now" icon="download-outline" onPress={onUpdate} style={{ marginTop: 18, alignSelf: "stretch" }} />
         </View>
       </View>
     </Modal>
