@@ -114,19 +114,6 @@ export function MemberAvatar({
           )}
           </PlayerRatingWrap>
         </Pressable>
-        <View
-          style={{
-            position: "absolute",
-            bottom: -1,
-            right: -1,
-            width: 12,
-            height: 12,
-            borderRadius: 6,
-            backgroundColor: "#22C55E",
-            borderWidth: 2,
-            borderColor: "white",
-          }}
-        />
         <PaymentStar status={paymentStatus} size={12} style={{ right: undefined, left: -5, top: -5 }} />
         {onRemove && (
           <Pressable
@@ -1365,13 +1352,13 @@ export default function TournamentTeamsSection({
         onClose={() => setAddManuallyTeamId(null)}
         submitting={addingManually}
         maxPlayers={addManuallyRemainingSlots}
-        onSubmit={async (names) => {
+        onSubmit={async (players) => {
           if (!addManuallyTeamId) return;
           setAddingManually(true);
           let addedCount = 0;
           try {
-            for (const name of names) {
-              await addManualMember.mutateAsync({ teamId: addManuallyTeamId, name });
+            for (const { name, email } of players) {
+              await addManualMember.mutateAsync({ teamId: addManuallyTeamId, name, email });
               addedCount++;
             }
             setAddManuallyTeamId(null);
@@ -1379,7 +1366,7 @@ export default function TournamentTeamsSection({
             if (addedCount > 0) {
               Alert.alert(
                 "Some Players Weren't Added",
-                `Added ${addedCount} of ${names.length} player(s). ${getFriendlyErrorMessage(err, "Could not add the rest.")}`
+                `Added ${addedCount} of ${players.length} player(s). ${getFriendlyErrorMessage(err, "Could not add the rest.")}`
               );
               setAddManuallyTeamId(null);
             } else {

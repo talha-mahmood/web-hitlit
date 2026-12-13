@@ -17,6 +17,7 @@ import AuthNavigator from "./AuthNavigator";
 import MainTabNavigator from "./MainTabNavigator";
 import AdminNavigator from "./AdminNavigator";
 import SuperAdminNavigator from "./SuperAdminNavigator";
+import { claimManualPlayerIdentities } from "../lib/api/manualPlayers";
 import CompleteDetailsScreen from "../screens/onboarding/CompleteDetailsScreen";
 import AcceptTermsScreen from "../screens/onboarding/AcceptTermsScreen";
 import AccountSuspendedScreen from "../screens/onboarding/AccountSuspendedScreen";
@@ -279,8 +280,22 @@ export default function RootNavigator() {
     }
     fetchProfile(session.user.id);
     const unsubscribe = subscribeToProfile(session.user.id);
-    return unsubscribe;
-  }, [session?.user.id, fetchProfile, subscribeToProfile, clearProfile]);
+    // If a host added this person manually with their Gmail, link those
+    // rows to this account now (team memberships + stats, and the host's
+    // typed name for a brand-new profile). Runs alongside the profile load
+    // so it never delays app start; refreshes only when something linked.
+    const signedInUserId = session.user.id;
+    let cancelled = false;
+    claimManualPlayerIdentities().then((linked) => {
+      if (cancelled || linked <= 0) return;
+      fetchProfile(signedInUserId);
+      qc.invalidateQueries();
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [session?.user.id, fetchProfile, subscribeToProfile, clearProfile, qc]);
 
   // A superadmin revoking venue-admin access while that person is already
   // signed in flips their profile.type live via the subscription above —

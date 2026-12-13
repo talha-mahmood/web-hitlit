@@ -255,7 +255,8 @@ export default function MatchCentreBallsTab({
           chronBalls[0].strikerName,
           chronBalls[0].nonStrikerName ?? "",
           startingRuns,
-          match.last_man_stand
+          match.last_man_stand,
+          match.wickets_limit ?? null
         )
       : null;
     // A wide/no-ball doesn't use up a ball, so it carries the number of the

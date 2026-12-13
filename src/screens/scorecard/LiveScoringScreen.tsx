@@ -29,6 +29,7 @@ import {
   computeRunRate,
   computeRequiredRunRate,
   matchResultSummary,
+  wicketsRemaining,
   groupBallsByOver,
   type BallEvent,
   type ExtraType,
@@ -650,9 +651,14 @@ function SelectPlayerPanel({
   headerExtra,
   listLabel,
   submitting,
+  sections,
 }: {
   title: string;
   names: string[];
+  // Optional grouping of `names` into labelled sections (e.g. the bowler
+  // picker's "Already Bowled" / "Yet to Bowl"); rows render exactly as in
+  // the flat list, just under a heading per group.
+  sections?: { label: string; names: string[] }[];
   excluded: string[];
   selectedName: string | null;
   benchedNames: Set<string>;
@@ -693,7 +699,18 @@ function SelectPlayerPanel({
         <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 100 }}>
           {headerExtra}
           {listLabel && <Text className="text-ink font-bold text-sm mb-3">{listLabel}</Text>}
-          {names.map((name, i) => {
+          {(sections ?? [{ label: "", names }]).map((section, sectionIndex, all) => {
+            if (sections && section.names.length === 0) return null;
+            const offset = all.slice(0, sectionIndex).reduce((sum, sec) => sum + sec.names.length, 0);
+            return (
+              <View key={`section-${sectionIndex}`}>
+                {sections && (
+                  <Text className="text-ink font-bold text-sm mb-3" style={{ marginTop: offset > 0 ? 8 : 0 }}>
+                    {section.label} ({section.names.length})
+                  </Text>
+                )}
+          {section.names.map((name, idx) => {
+            const i = offset + idx;
             const isExcluded = excluded.includes(name);
             const isBenched = benchedNames.has(name);
             const isSelected = name === selectedName;
@@ -724,6 +741,9 @@ function SelectPlayerPanel({
                   {name}
                 </Text>
               </Pressable>
+            );
+          })}
+              </View>
             );
           })}
           {names.length === 0 && (
@@ -1117,10 +1137,11 @@ export default function LiveScoringScreen() {
   // reuse the extra-type values they already submit through; the rest are
   // Match-Centre-only panels (More menu, Bonus/More Runs, Retired Hurt, …).
   const [panel, setPanel] = useState<
-    ExtraType | "WICKET" | "MORE_RUNS" | "BONUS_RUNS" | "MORE_MENU" | "RETIRED_HURT" | "PENALTY_TEAM" | "CHANGE_TARGET" | "CHANGE_OVERS" | null
+    ExtraType | "WICKET" | "MORE_RUNS" | "BONUS_RUNS" | "MORE_MENU" | "RETIRED_HURT" | "PENALTY_TEAM" | "CHANGE_TARGET" | "CHANGE_OVERS" | "CHANGE_WICKETS" | null
   >(null);
   // More → Total Overs: the draft value while the stepper is open.
   const [oversDraft, setOversDraft] = useState(0);
+  const [wicketsDraft, setWicketsDraft] = useState(0);
   const [wicketType, setWicketType] = useState<WicketType | null>(null);
   const [wicketEnd, setWicketEnd] = useState<"striker" | "nonStriker" | null>(null);
   const [fielderName, setFielderName] = useState("");
@@ -1206,7 +1227,8 @@ export default function LiveScoringScreen() {
       opener1,
       opener2,
       startingRuns,
-      match.last_man_stand
+      match.last_man_stand,
+      match.wickets_limit ?? null
     );
   }, [ballEvents, battingTeam, match, battingPlayers.length, pendingStriker, pendingNonStriker, currentInnings?.innings_number]);
 
@@ -1227,7 +1249,7 @@ export default function LiveScoringScreen() {
         continue;
       }
       const players = team === "A" ? match.team_a_players : match.team_b_players;
-      const st = replayInnings(balls, team, match.overs_limit, players.length, balls[0].strikerName, balls[0].nonStrikerName ?? "", penalty, match.last_man_stand);
+      const st = replayInnings(balls, team, match.overs_limit, players.length, balls[0].strikerName, balls[0].nonStrikerName ?? "", penalty, match.last_man_stand, match.wickets_limit ?? null);
       totals[team] += st.runs;
     }
     return totals;
@@ -1251,7 +1273,8 @@ export default function LiveScoringScreen() {
       balls[0].strikerName,
       balls[0].nonStrikerName ?? "",
       startingRuns,
-      match.last_man_stand
+      match.last_man_stand,
+      match.wickets_limit ?? null
     );
   }, [match, currentInnings]);
 
@@ -1277,7 +1300,8 @@ export default function LiveScoringScreen() {
                 balls[0].strikerName,
                 balls[0].nonStrikerName ?? "",
                 0,
-                match.last_man_stand
+                match.last_man_stand,
+                match.wickets_limit ?? null
               );
         return { inn, teamName, state };
       })
@@ -1684,9 +1708,7 @@ export default function LiveScoringScreen() {
     }
     if (currentInnings.innings_number !== 4 || !target) return null;
     if (inningsState.runs >= target) {
-      const wicketsInHand = inningsState.lastManStand
-        ? inningsState.totalPlayers - inningsState.wickets
-        : inningsState.totalPlayers - 1 - inningsState.wickets;
+      const wicketsInHand = wicketsRemaining(inningsState);
       return { summary: `${nameOf(battingTeam)} won by ${wicketsInHand} wicket${wicketsInHand === 1 ? "" : "s"}`, teamAWon: battingTeam === "A" };
     }
     const allOut = inningsState.isComplete && inningsState.legalBalls < match.overs_limit * 6;
@@ -1793,6 +1815,36 @@ export default function LiveScoringScreen() {
       {
         onSuccess: () => setPanel(null),
         onError: (err) => Alert.alert("Error", friendlyCricketError(err, "Could not change the total overs.")),
+      }
+    );
+  };
+
+  // More → Total Wickets: how many wickets end an innings. Capped at the
+  // team size (players per side) and can't go below the wickets that have
+  // already fallen + 1 (so saving never ends the innings on the spot).
+  const maxTotalWickets = Math.max(1, match.team_a_players.length, match.team_b_players.length);
+  const naturalAllOutWickets = Math.max(
+    1,
+    match.last_man_stand ? battingPlayers.length : battingPlayers.length - 1
+  );
+  const currentWicketsLimit = match.wickets_limit ?? naturalAllOutWickets;
+  const minTotalWickets = Math.min(maxTotalWickets, Math.max(1, (inningsState?.wickets ?? 0) + 1));
+  const canChangeTotalWickets = !isMatchCompleted && hasActiveInnings && !inningsOver;
+  const handleOpenChangeWickets = () => {
+    setWicketsDraft(Math.min(maxTotalWickets, Math.max(currentWicketsLimit, minTotalWickets)));
+    setPanel("CHANGE_WICKETS");
+  };
+  const handleApplyTotalWickets = () => {
+    const value = Math.min(maxTotalWickets, Math.max(wicketsDraft, minTotalWickets));
+    if (value === match.wickets_limit) {
+      setPanel(null);
+      return;
+    }
+    updateSettings.mutate(
+      { wicketsLimit: value },
+      {
+        onSuccess: () => setPanel(null),
+        onError: (err) => Alert.alert("Error", friendlyCricketError(err, "Could not change the total wickets.")),
       }
     );
   };
@@ -2123,37 +2175,37 @@ export default function LiveScoringScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Share match"
               >
-                <Ionicons name="share-social-outline" size={18} color={colors.primaryDark} />
+                <Ionicons name="share-social-outline" size={16} color={colors.primaryDark} />
               </Pressable>
-              <Text className="text-ink font-extrabold text-lg text-center" numberOfLines={1} style={{ paddingHorizontal: 44 }}>
+              <Text className="text-ink font-extrabold text-xs text-center" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ paddingHorizontal: 44 }}>
                 {(battingTeamName ?? "").toUpperCase()}
               </Text>
-              <Text className="text-muted text-sm font-bold mt-0.5">
+              <Text className="text-muted text-xs font-bold">
                 {inningsLabel(currentInnings?.innings_number)}
               </Text>
-              <Text style={{ fontSize: 52, fontWeight: "800", color: colors.primary, marginTop: -2, lineHeight: 56 }}>
+              <Text style={{ fontSize: 34, fontWeight: "800", color: colors.primary, marginTop: -2, lineHeight: 38 }}>
                 {inningsState?.runs ?? 0}-{inningsState?.wickets ?? 0}
               </Text>
             </View>
 
-            <View className="flex-row items-center justify-center flex-wrap" style={{ gap: 18, marginTop: -2 }}>
-              <Text className="text-muted text-sm font-bold">Extras - {extrasTotal}</Text>
-              <Text className="text-muted text-sm font-bold">
+            <View className="flex-row items-center justify-center flex-wrap" style={{ gap: 14, marginTop: -2 }}>
+              <Text className="text-muted text-xs font-bold">Extras - {extrasTotal}</Text>
+              <Text className="text-muted text-xs font-bold">
                 Overs - {formatOvers(inningsState?.legalBalls ?? 0)} / {match.overs_limit}
               </Text>
-              <Text className="text-muted text-sm font-bold">CRR - {runRate.toFixed(1)}</Text>
+              <Text className="text-muted text-xs font-bold">CRR - {runRate.toFixed(1)}</Text>
             </View>
-            <Text className="text-muted text-sm font-bold text-center mt-1">
+            <Text className="text-muted text-xs font-bold text-center">
               Partnership - {partnershipRuns}({partnershipBalls})
             </Text>
             {target ? (
-              <View className="flex-row items-center justify-center flex-wrap mt-1" style={{ gap: 18 }}>
-                <Text className="text-muted text-sm">Target - {target}</Text>
-                <Text className="text-muted text-sm">
+              <View className="flex-row items-center justify-center flex-wrap" style={{ gap: 14 }}>
+                <Text className="text-muted text-xs">Target - {target}</Text>
+                <Text className="text-muted text-xs">
                   RRR - {requiredRunRate !== null ? requiredRunRate.toFixed(1) : "—"}
                 </Text>
                 {runsNeeded !== null && ballsLeft !== null ? (
-                  <Text className="text-muted text-sm">
+                  <Text className="text-muted text-xs">
                     Need {runsNeeded} off {ballsLeft}
                   </Text>
                 ) : null}
@@ -2161,7 +2213,7 @@ export default function LiveScoringScreen() {
             ) : null}
 
             {isTest && isScorer && hasActiveInnings && !inningsOver && !isMatchCompleted && (currentInnings?.innings_number ?? 1) < 4 ? (
-              <View className="items-center" style={{ marginTop: 10 }}>
+              <View className="items-center" style={{ marginTop: 6 }}>
                 <Pressable
                   onPress={() =>
                     Alert.alert(
@@ -2185,7 +2237,7 @@ export default function LiveScoringScreen() {
               </View>
             ) : null}
 
-            <View className="h-px bg-border mt-4 mb-1" />
+            <View className="h-px bg-border mt-2 mb-1" />
 
             {(inningsOver || !hasActiveInnings) && !isMatchCompleted ? (
               <View className="items-center py-6">
@@ -2228,7 +2280,7 @@ export default function LiveScoringScreen() {
                   )
                 ) : (
                   <Pressable onPress={() => setMatchCentreTab("scorecard")} className="mt-4">
-                    <Text className="font-semibold text-sm" style={{ color: colors.primary }}>
+                    <Text className="font-semibold text-xs" style={{ color: colors.primary }}>
                       View Scorecard
                     </Text>
                   </Pressable>
@@ -2241,16 +2293,16 @@ export default function LiveScoringScreen() {
                     under the headers and between each player, matching the
                     reference exactly instead of only separating data rows. */}
                 <View
-                  className="flex-row items-center justify-between mt-3 pb-1.5"
+                  className="flex-row items-center justify-between mt-1 pb-1"
                   style={{ borderBottomWidth: 1, borderBottomColor: colors.border }}
                 >
                   <View className="flex-row items-center" style={{ gap: 6 }}>
                     <Ionicons name="pencil" size={13} color={colors.muted} />
-                    <Text className="text-ink font-bold text-sm">Batsman</Text>
+                    <Text className="text-ink font-bold text-xs">Batsman</Text>
                   </View>
                   <View className="flex-row" style={{ gap: 10 }}>
                     {["R", "B", "4s", "6s", "SR"].map((h) => (
-                      <Text key={h} className="text-muted text-sm font-bold" style={{ width: h === "SR" ? 38 : 26, textAlign: "center" }}>
+                      <Text key={h} className="text-muted text-xs font-bold" style={{ width: h === "SR" ? 38 : 26, textAlign: "center" }}>
                         {h}
                       </Text>
                     ))}
@@ -2267,7 +2319,7 @@ export default function LiveScoringScreen() {
                     return (
                       <View
                         key={name}
-                        className="flex-row items-center justify-between py-1.5"
+                        className="flex-row items-center justify-between py-1"
                         style={{ borderBottomWidth: 1, borderBottomColor: colors.border }}
                       >
                         <Pressable
@@ -2276,23 +2328,23 @@ export default function LiveScoringScreen() {
                           onPress={() => setCurrentFacer(name)}
                         >
                           {row.isStriker ? (
-                            <GradientFill className="rounded-lg px-2.5 py-1">
-                              <Text className="text-jazba-white text-sm font-bold" numberOfLines={1}>
+                            <GradientFill className="rounded-lg px-2 py-0.5">
+                              <Text className="text-jazba-white text-xs font-bold" numberOfLines={1}>
                                 {name} *
                               </Text>
                             </GradientFill>
                           ) : (
-                            <Text className="text-ink text-sm font-semibold" numberOfLines={1}>
+                            <Text className="text-ink text-xs font-semibold" numberOfLines={1}>
                               {name}
                             </Text>
                           )}
                         </Pressable>
                         <View className="flex-row" style={{ gap: 10 }}>
-                          <Text className="font-semibold text-sm" style={{ width: 26, textAlign: "center", color: colors.muted }}>{row.stat?.runs ?? 0}</Text>
-                          <Text className="text-sm" style={{ width: 26, textAlign: "center", color: colors.muted }}>{row.stat?.balls ?? 0}</Text>
-                          <Text className="text-sm" style={{ width: 26, textAlign: "center", color: colors.muted }}>{row.stat?.fours ?? 0}</Text>
-                          <Text className="text-sm" style={{ width: 26, textAlign: "center", color: colors.muted }}>{row.stat?.sixes ?? 0}</Text>
-                          <Text className="text-sm" numberOfLines={1} style={{ width: 38, textAlign: "center", color: colors.muted }}>
+                          <Text className="font-semibold text-xs" style={{ width: 26, textAlign: "center", color: colors.muted }}>{row.stat?.runs ?? 0}</Text>
+                          <Text className="text-xs" style={{ width: 26, textAlign: "center", color: colors.muted }}>{row.stat?.balls ?? 0}</Text>
+                          <Text className="text-xs" style={{ width: 26, textAlign: "center", color: colors.muted }}>{row.stat?.fours ?? 0}</Text>
+                          <Text className="text-xs" style={{ width: 26, textAlign: "center", color: colors.muted }}>{row.stat?.sixes ?? 0}</Text>
+                          <Text className="text-xs" numberOfLines={1} style={{ width: 38, textAlign: "center", color: colors.muted }}>
                             {row.stat && row.stat.balls > 0 ? ((row.stat.runs / row.stat.balls) * 100).toFixed(1) : "0.0"}
                           </Text>
                         </View>
@@ -2303,16 +2355,16 @@ export default function LiveScoringScreen() {
 
                 {/* Bowler table */}
                 <View
-                  className="flex-row items-center justify-between mt-4 pb-1.5"
+                  className="flex-row items-center justify-between mt-2 pb-1"
                   style={{ borderBottomWidth: 1, borderBottomColor: colors.border }}
                 >
                   <View className="flex-row items-center" style={{ gap: 6 }}>
                     <Ionicons name="pencil" size={13} color={colors.muted} />
-                    <Text className="text-ink font-bold text-sm">Bowler</Text>
+                    <Text className="text-ink font-bold text-xs">Bowler</Text>
                   </View>
                   <View className="flex-row" style={{ gap: 10 }}>
                     {["O", "M", "R", "W", "Eco"].map((h) => (
-                      <Text key={h} className="text-muted text-sm font-bold" style={{ width: h === "Eco" ? 38 : 26, textAlign: "center" }}>
+                      <Text key={h} className="text-muted text-xs font-bold" style={{ width: h === "Eco" ? 38 : 26, textAlign: "center" }}>
                         {h}
                       </Text>
                     ))}
@@ -2320,16 +2372,16 @@ export default function LiveScoringScreen() {
                 </View>
                 {effectiveBowler && (
                   <View
-                    className="flex-row items-center justify-between py-1.5"
+                    className="flex-row items-center justify-between py-1"
                     style={{ borderBottomWidth: 1, borderBottomColor: colors.border }}
                   >
-                    <Text className="text-ink text-sm font-semibold flex-1" numberOfLines={1}>{effectiveBowler}</Text>
+                    <Text className="text-ink text-xs font-semibold flex-1" numberOfLines={1}>{effectiveBowler}</Text>
                     <View className="flex-row" style={{ gap: 10 }}>
-                      <Text className="font-semibold text-sm" style={{ width: 26, textAlign: "center", color: colors.muted }}>{formatOvers(bowlerStat?.legalBalls ?? 0)}</Text>
-                      <Text className="text-sm" style={{ width: 26, textAlign: "center", color: colors.muted }}>{bowlerStat?.maidens ?? 0}</Text>
-                      <Text className="text-sm" style={{ width: 26, textAlign: "center", color: colors.muted }}>{bowlerStat?.runsConceded ?? 0}</Text>
-                      <Text className="text-sm" style={{ width: 26, textAlign: "center", color: colors.muted }}>{bowlerStat?.wickets ?? 0}</Text>
-                      <Text className="text-sm" numberOfLines={1} style={{ width: 38, textAlign: "center", color: colors.muted }}>
+                      <Text className="font-semibold text-xs" style={{ width: 26, textAlign: "center", color: colors.muted }}>{formatOvers(bowlerStat?.legalBalls ?? 0)}</Text>
+                      <Text className="text-xs" style={{ width: 26, textAlign: "center", color: colors.muted }}>{bowlerStat?.maidens ?? 0}</Text>
+                      <Text className="text-xs" style={{ width: 26, textAlign: "center", color: colors.muted }}>{bowlerStat?.runsConceded ?? 0}</Text>
+                      <Text className="text-xs" style={{ width: 26, textAlign: "center", color: colors.muted }}>{bowlerStat?.wickets ?? 0}</Text>
+                      <Text className="text-xs" numberOfLines={1} style={{ width: 38, textAlign: "center", color: colors.muted }}>
                         {bowlerStat && bowlerStat.legalBalls > 0 ? ((bowlerStat.runsConceded / bowlerStat.legalBalls) * 6).toFixed(1) : "0.0"}
                       </Text>
                     </View>
@@ -2353,7 +2405,7 @@ export default function LiveScoringScreen() {
                   >
                     {displayOvers.map((over, overIndex) => (
                       <View key={overIndex} style={{ width: screenWidth - 32 }}>
-                        <Text className="text-muted font-semibold mb-2" style={{ fontSize: 11 }}>Over {overIndex + 1}</Text>
+                        <Text className="text-muted font-semibold mb-1" style={{ fontSize: 10 }}>Over {overIndex + 1}</Text>
                         {/* flex-wrap so an over padded out with extra
                             wide/no-ball deliveries drops the overflow onto a
                             new line below instead of running off the edge of
@@ -2369,7 +2421,7 @@ export default function LiveScoringScreen() {
                             // character, so it gets a bit more room and
                             // shrinks to fit on two lines instead of
                             // truncating.
-                            const size = b.isWicket ? 44 : 32;
+                            const size = b.isWicket ? 40 : 28;
                             return (
                               <View
                                 key={i}
@@ -2385,7 +2437,7 @@ export default function LiveScoringScreen() {
                                   numberOfLines={2}
                                   style={{
                                     color: b.isWicket || isLast ? "white" : colors.ink,
-                                    fontSize: label.length > 2 ? 10 : 12,
+                                    fontSize: label.length > 2 ? 9 : 11,
                                   }}
                                 >
                                   {label}
@@ -2602,6 +2654,7 @@ export default function LiveScoringScreen() {
                         onPress: handleToggleLastManStand,
                       },
                       ...(canChangeTotalOvers ? [{ label: `Total Overs: ${match.overs_limit}`, onPress: handleOpenChangeOvers }] : []),
+                      ...(canChangeTotalWickets ? [{ label: `Total Wickets: ${currentWicketsLimit}`, onPress: handleOpenChangeWickets }] : []),
                       { label: "Share Match", onPress: handleShare },
                     ] as { label: string; onPress: () => void; disabled?: boolean }[]).map((item) => (
                       <Pressable
@@ -2654,6 +2707,48 @@ export default function LiveScoringScreen() {
                   >
                     <Text className="font-bold" style={{ color: colors.primaryDark }}>
                       {updateSettings.isPending ? "Saving…" : "Save Total Overs"}
+                    </Text>
+                  </Pressable>
+                  {cancelRow}
+                </>
+              ) : panel === "CHANGE_WICKETS" ? (
+                <>
+                  <Text className="text-jazba-white font-bold text-lg mb-1">Total Wickets</Text>
+                  <Text className="text-jazba-white text-xs mb-4" style={{ opacity: 0.8 }}>
+                    The innings ends when this many wickets fall. Max {maxTotalWickets} (team size), min {minTotalWickets}.
+                  </Text>
+                  <View className="flex-row items-center justify-center" style={{ gap: 22 }}>
+                    <Pressable
+                      onPress={() => setWicketsDraft((v) => Math.max(minTotalWickets, v - 1))}
+                      disabled={wicketsDraft <= minTotalWickets}
+                      className="items-center justify-center rounded-full"
+                      style={{ width: 48, height: 48, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.6)", opacity: wicketsDraft <= minTotalWickets ? 0.4 : 1 }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Decrease total wickets"
+                    >
+                      <Ionicons name="remove" size={22} color="white" />
+                    </Pressable>
+                    <Text className="text-jazba-white font-extrabold text-center" style={{ fontSize: 36, minWidth: 70 }}>
+                      {wicketsDraft}
+                    </Text>
+                    <Pressable
+                      onPress={() => setWicketsDraft((v) => Math.min(maxTotalWickets, v + 1))}
+                      disabled={wicketsDraft >= maxTotalWickets}
+                      className="items-center justify-center rounded-full"
+                      style={{ width: 48, height: 48, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.6)", opacity: wicketsDraft >= maxTotalWickets ? 0.4 : 1 }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Increase total wickets"
+                    >
+                      <Ionicons name="add" size={22} color="white" />
+                    </Pressable>
+                  </View>
+                  <Pressable
+                    onPress={handleApplyTotalWickets}
+                    disabled={updateSettings.isPending}
+                    className="bg-surface rounded-xl py-3 items-center mt-5"
+                  >
+                    <Text className="font-bold" style={{ color: colors.primaryDark }}>
+                      {updateSettings.isPending ? "Saving…" : "Save Total Wickets"}
                     </Text>
                   </Pressable>
                   {cancelRow}
@@ -3053,6 +3148,14 @@ export default function LiveScoringScreen() {
         <SelectPlayerPanel
           title="Select Bowler"
           names={bowlingPlayers}
+          sections={
+            inningsState && inningsState.bowlingOrder.length > 0
+              ? [
+                  { label: "Already Bowled", names: bowlingPlayers.filter((n) => inningsState.bowlingOrder.includes(n)) },
+                  { label: "Yet to Bowl", names: bowlingPlayers.filter((n) => !inningsState.bowlingOrder.includes(n)) },
+                ]
+              : undefined
+          }
           excluded={inningsState?.previousOverBowler ? [inningsState.previousOverBowler] : []}
           selectedName={effectiveBowler}
           benchedNames={benchedNames}

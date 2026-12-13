@@ -139,3 +139,36 @@ describe("Bonus (penalty) runs", () => {
     expect(state.currentBowler).toBe("B1");
   });
 });
+
+describe("Total Wickets (wicketsLimit)", () => {
+  const { replayInnings: replay, wicketsRemaining: remaining } = jest.requireActual("../cricketScoring") as typeof import("../cricketScoring");
+  const wicketBall = (seq: number, out: string, striker: string, nonStriker: string) => ({
+    seq,
+    strikerName: striker,
+    nonStrikerName: nonStriker,
+    bowlerName: "Bowler",
+    runsBatted: 0,
+    extraType: null,
+    extraRuns: 0,
+    isWicket: true,
+    wicketType: "BOWLED" as const,
+    dismissedName: out,
+    fielderName: null,
+  });
+
+  it("ends the innings once the custom wickets limit falls", () => {
+    const balls = [wicketBall(1, "A", "A", "B"), wicketBall(2, "C", "C", "B")];
+    const noLimit = replay(balls as never, "A", 10, 11, "A", "B", 0, false, null);
+    expect(noLimit.isComplete).toBe(false);
+    const limited = replay(balls as never, "A", 10, 11, "A", "B", 0, false, 2);
+    expect(limited.isComplete).toBe(true);
+    expect(remaining(limited)).toBe(0);
+  });
+
+  it("caps wickets in hand by the limit", () => {
+    const st = replay([wicketBall(1, "A", "A", "B")] as never, "A", 10, 11, "A", "B", 0, false, 5);
+    expect(remaining(st)).toBe(4);
+    const natural = replay([wicketBall(1, "A", "A", "B")] as never, "A", 10, 11, "A", "B", 0, false, null);
+    expect(remaining(natural)).toBe(9);
+  });
+});

@@ -219,6 +219,7 @@ export type CricketMatchSettingsUpdate = {
   teamAPenaltyRuns?: number;
   teamBPenaltyRuns?: number;
   lastManStand?: boolean;
+  wicketsLimit?: number | null;
 };
 
 export async function updateCricketMatchSettings(matchId: string, updates: CricketMatchSettingsUpdate): Promise<void> {
@@ -232,6 +233,7 @@ export async function updateCricketMatchSettings(matchId: string, updates: Crick
       ...(updates.teamAPenaltyRuns !== undefined ? { team_a_penalty_runs: updates.teamAPenaltyRuns } : {}),
       ...(updates.teamBPenaltyRuns !== undefined ? { team_b_penalty_runs: updates.teamBPenaltyRuns } : {}),
       ...(updates.lastManStand !== undefined ? { last_man_stand: updates.lastManStand } : {}),
+      ...(updates.wicketsLimit !== undefined ? { wickets_limit: updates.wicketsLimit } : {}),
     })
     .eq("id", matchId);
   if (error) throw new Error(error.message);

@@ -13,12 +13,15 @@ import { useLinkScorecardMatch } from "../../hooks/useTournamentMatches";
 import { linkTeamFixtureScorecard } from "../../lib/api/teamChallenges";
 import { PillRow } from "../../components/GameFormControls";
 import FieldInput from "../../components/FieldInput";
-import AddMatchTeamModal, { AddTeamButton, AddedTeamChip, type AddedMatchTeam } from "../../components/AddMatchTeamModal";
+import AddManualMemberModal, { type ManualPlayerInput } from "../../components/AddManualMemberModal";
+import { recordManualPlayerIdentity } from "../../lib/api/manualPlayers";
+import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL } from "../../lib/gameFormHelpers";
+import AddMatchTeamModal, { AddTeamButton, AddPlayerManuallyButton, AddedTeamChip, type AddedMatchTeam } from "../../components/AddMatchTeamModal";
 import GradientFill from "../../components/GradientFill";
 import { namesClash, entryCollides, hasBlockingDuplicateNames, disambiguateRoster, type NamedEntry } from "../../lib/matchNameValidation";
 import type { ScorecardStackParamList } from "../../navigation/ScorecardStackNavigator";
 import SportNewMatchHeader from "../../components/SportNewMatchHeader";
-import { SHORT_NAME_MAX_LENGTH } from "../../lib/nameValidation";
 
 // See NewMatchScreen.tsx (cricket) for why this carries a sourceId.
 type PlayerEntry = NamedEntry;
@@ -101,55 +104,38 @@ function AddPlayersField({
   // teams, not just within this one.
   otherTeamPlayers: PlayerEntry[];
 }) {
-  const [draft, setDraft] = useState("");
+  const [showManualModal, setShowManualModal] = useState(false);
   const [showTeamModal, setShowTeamModal] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
 
-  const addPlayer = () => {
-    const trimmed = draft.trim();
-    if (!trimmed) return;
-    if (entryCollides({ name: trimmed, sourceId: null }, [...players, ...otherTeamPlayers])) {
-      setAddError("Someone with this name is already in the match.");
-      return;
+  // "Add Player Manually" sheet: name only, or Gmail + name. A Gmail is
+  // saved privately so the player's stats follow them when they sign in
+  // with it. Names already in the match are skipped.
+  const addManualPlayers = (entries: ManualPlayerInput[]) => {
+    const next = [...players];
+    const skipped: string[] = [];
+    for (const e of entries) {
+      if (entryCollides({ name: e.name, sourceId: null }, [...next, ...otherTeamPlayers])) {
+        skipped.push(e.name);
+        continue;
+      }
+      next.push({ name: e.name, sourceId: null });
+      if (e.email) {
+        recordManualPlayerIdentity(e.name, e.email).catch((err) =>
+          Alert.alert("Gmail Not Saved", `${e.name} was added, but their Gmail couldn't be saved. ${getFriendlyErrorMessage(err, "")}`.trim())
+        );
+      }
     }
-    onPlayersChange([...players, { name: trimmed, sourceId: null }]);
-    setDraft("");
-    setAddError(null);
+    onPlayersChange(next);
+    setShowManualModal(false);
+    setAddError(skipped.length > 0 ? `Already in the match: ${skipped.join(", ")}` : null);
   };
 
   return (
     <>
       <Text className="text-ink font-semibold text-sm mb-2 mt-4">Players</Text>
       {!playersLocked && (
-        <View className="flex-row items-center" style={{ gap: 8 }}>
-          <View className="flex-1">
-            <FieldInput maxLength={SHORT_NAME_MAX_LENGTH}
-              value={draft}
-              onChangeText={(v) => {
-                setDraft(v);
-                setAddError(null);
-              }}
-              placeholder="Add player name"
-              onSubmitEditing={addPlayer}
-              returnKeyType="done"
-              left={<Ionicons name="person-outline" size={17} color={colors.muted} style={{ marginRight: 8 }} />}
-            />
-          </View>
-          <Pressable
-            onPress={addPlayer}
-            disabled={!draft.trim()}
-          >
-            {draft.trim() ? (
-              <GradientFill className="w-11 h-11 rounded-xl items-center justify-center">
-                <Ionicons name="add" size={20} color="white" />
-              </GradientFill>
-            ) : (
-              <View className="w-11 h-11 rounded-xl items-center justify-center bg-gray-200">
-                <Ionicons name="add" size={20} color="white" />
-              </View>
-            )}
-          </Pressable>
-        </View>
+        <AddPlayerManuallyButton onPress={() => setShowManualModal(true)} />
       )}
       {addError && (
         <Text className="text-xs mt-1.5" style={{ color: colors.danger }}>
@@ -180,6 +166,14 @@ function AddPlayersField({
           ))}
         </View>
       )}
+
+      <AddManualMemberModal
+        visible={showManualModal}
+        onClose={() => setShowManualModal(false)}
+        submitting={false}
+        maxPlayers={Math.max(1, MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL - players.length)}
+        onSubmit={addManualPlayers}
+      />
 
       <AddMatchTeamModal
         sport="football"

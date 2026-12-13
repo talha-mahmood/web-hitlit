@@ -458,8 +458,11 @@ export async function joinGame(
 // every normal INSERT policy on this table requires user_id = auth.uid(),
 // which can never be true for a manual, account-less player). Lands as
 // JOINED immediately, same as any other host-initiated add.
-export async function addManualGamePlayer(gameId: string, name: string): Promise<void> {
-  const { error } = await supabase.rpc("add_manual_game_player", { p_game_id: gameId, p_name: name });
+export async function addManualGamePlayer(gameId: string, name: string, email?: string | null): Promise<void> {
+  const { error } = await supabase.rpc(
+    "add_manual_game_player",
+    email ? { p_game_id: gameId, p_name: name, p_email: email } : { p_game_id: gameId, p_name: name }
+  );
   if (error) throw new Error(error.message);
 }
 

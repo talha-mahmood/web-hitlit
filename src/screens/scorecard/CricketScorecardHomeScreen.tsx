@@ -59,7 +59,8 @@ function computeInningsScore(match: CricketMatchDetail) {
     balls[0]?.strikerName ?? "",
     balls[0]?.nonStrikerName ?? "",
     0,
-    match.last_man_stand
+    match.last_man_stand,
+    match.wickets_limit ?? null
   );
   return { runs: state.runs, wickets: state.wickets, oversLabel: formatOvers(state.legalBalls) };
 }

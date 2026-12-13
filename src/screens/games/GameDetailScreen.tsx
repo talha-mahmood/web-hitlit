@@ -1144,12 +1144,12 @@ export default function GameDetailScreen() {
           onClose={() => setShowAddManualPlayer(false)}
           submitting={addingManualPlayer}
           maxPlayers={emptySlots}
-          onSubmit={async (names) => {
+          onSubmit={async (players) => {
             setAddingManualPlayer(true);
             let addedCount = 0;
             try {
-              for (const name of names) {
-                await addManualPlayer.mutateAsync(name);
+              for (const { name, email } of players) {
+                await addManualPlayer.mutateAsync({ name, email });
                 addedCount++;
               }
               setShowAddManualPlayer(false);
@@ -1157,7 +1157,7 @@ export default function GameDetailScreen() {
               if (addedCount > 0) {
                 Alert.alert(
                   "Some Players Weren't Added",
-                  `Added ${addedCount} of ${names.length} player(s). ${getFriendlyErrorMessage(err, "Could not add the rest.")}`
+                  `Added ${addedCount} of ${players.length} player(s). ${getFriendlyErrorMessage(err, "Could not add the rest.")}`
                 );
                 setShowAddManualPlayer(false);
               } else {

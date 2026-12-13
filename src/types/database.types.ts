@@ -679,6 +679,7 @@ export type Database = {
           format: string
           id: string
           last_man_stand: boolean
+          wickets_limit: number | null
           overs_limit: number
           result_summary: string | null
           scoring_code: string | null
@@ -702,6 +703,7 @@ export type Database = {
           format?: string
           id?: string
           last_man_stand?: boolean
+          wickets_limit?: number | null
           overs_limit: number
           result_summary?: string | null
           scoring_code?: string | null
@@ -725,6 +727,7 @@ export type Database = {
           format?: string
           id?: string
           last_man_stand?: boolean
+          wickets_limit?: number | null
           overs_limit?: number
           result_summary?: string | null
           scoring_code?: string | null
@@ -3076,6 +3079,75 @@ export type Database = {
           },
         ]
       }
+      manual_player_identities: {
+        Row: {
+          added_by: string | null
+          claimed_at: string | null
+          claimed_user_id: string | null
+          created_at: string
+          display_name: string
+          email: string
+          id: string
+          member_id: string | null
+          member_kind: string
+        }
+        Insert: {
+          added_by?: string | null
+          claimed_at?: string | null
+          claimed_user_id?: string | null
+          created_at?: string
+          display_name: string
+          email: string
+          id?: string
+          member_id?: string | null
+          member_kind: string
+        }
+        Update: {
+          added_by?: string | null
+          claimed_at?: string | null
+          claimed_user_id?: string | null
+          created_at?: string
+          display_name?: string
+          email?: string
+          id?: string
+          member_id?: string | null
+          member_kind?: string
+        }
+        Relationships: []
+      }
+      squad_manual_members: {
+        Row: {
+          claimed_at: string | null
+          claimed_user_id: string | null
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          id: string
+          manual_name: string
+          squad_id: string
+        }
+        Insert: {
+          claimed_at?: string | null
+          claimed_user_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          id?: string
+          manual_name: string
+          squad_id: string
+        }
+        Update: {
+          claimed_at?: string | null
+          claimed_user_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          id?: string
+          manual_name?: string
+          squad_id?: string
+        }
+        Relationships: []
+      }
       squad_members: {
         Row: {
           created_at: string
@@ -4629,12 +4701,26 @@ export type Database = {
       }
       accept_team_invite: { Args: { p_invite_id: string }; Returns: undefined }
       add_manual_game_player: {
-        Args: { p_game_id: string; p_name: string }
+        Args: { p_email?: string; p_game_id: string; p_name: string }
         Returns: string
       }
       add_manual_team_member: {
-        Args: { p_name: string; p_team_id: string }
+        Args: { p_email?: string; p_name: string; p_team_id: string }
         Returns: string
+      }
+      add_manual_squad_member: {
+        Args: { p_email?: string; p_name: string; p_squad_id: string }
+        Returns: string
+      }
+      claim_manual_player_identities: { Args: never; Returns: number }
+      record_manual_player_identity: {
+        Args: { p_email: string; p_name: string }
+        Returns: undefined
+      }
+      remove_manual_squad_member: { Args: { p_id: string }; Returns: undefined }
+      set_manual_player_email: {
+        Args: { p_email: string; p_kind: string; p_member_id: string }
+        Returns: undefined
       }
       can_view_poll: { Args: { p_poll_id: string }; Returns: boolean }
       cancel_friend_request: {

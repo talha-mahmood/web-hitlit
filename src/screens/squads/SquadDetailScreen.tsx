@@ -57,6 +57,9 @@ import { PillRow } from "../../components/GameFormControls";
 import type { SquadsStackParamList } from "../../navigation/SquadsStackNavigator";
 import InviteUsersModal from "../../components/InviteUsersModal";
 import AddMemberByIdModal from "../../components/AddMemberByIdModal";
+import AddManualMemberModal from "../../components/AddManualMemberModal";
+import ManualPlayerEmailModal from "../../components/ManualPlayerEmailModal";
+import { useSquadManualMembers, useAddManualSquadMember, useRemoveManualSquadMember } from "../../hooks/useManualPlayers";
 import TeamManagerRequiredModal from "../../components/challenges/TeamManagerRequiredModal";
 import TeamChallengeComposerModal from "../../components/challenges/TeamChallengeComposerModal";
 import type { SquadListItem } from "../../lib/api/squads";
@@ -324,6 +327,11 @@ export default function SquadDetailScreen() {
   const [codeCopied, setCodeCopied] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showAddByIdModal, setShowAddByIdModal] = useState(false);
+  const [showAddManualModal, setShowAddManualModal] = useState(false);
+  const [addingManually, setAddingManually] = useState(false);
+  // The manual (no-account) player whose icon was tapped — opens the
+  // "add their Gmail" sheet.
+  const [selectedManualMember, setSelectedManualMember] = useState<{ id: string; name: string } | null>(null);
   // Challenge flow — only reachable via showChallengeCta (opened from the
   // Challenge a Team list), same hooks/modals that screen itself uses.
   const [challengeManagerModalVisible, setChallengeManagerModalVisible] = useState(false);
@@ -374,6 +382,9 @@ export default function SquadDetailScreen() {
   );
   const respondToGameInvite = useRespondToSquadInvite(params.squadId);
   const paymentStatuses = usePaymentStatusMap("squad", params.squadId);
+  const { data: manualMembers = [] } = useSquadManualMembers(params.squadId);
+  const addManualSquadMember = useAddManualSquadMember(params.squadId);
+  const removeManualSquadMember = useRemoveManualSquadMember(params.squadId);
   const [openingInvite, setOpeningInvite] = useState(false);
   const { data: myManagedTeams = [], refetch: refetchMyManagedTeams } = useMyOwnedSquads(userId);
   const myManagedTeamIds = useMemo(() => myManagedTeams.map((t) => t.id).sort(), [myManagedTeams]);
@@ -417,8 +428,10 @@ export default function SquadDetailScreen() {
   }
 
   const activeMembers = squad.squad_members.filter((m) => m.status === "ACTIVE");
-  const emptySlots = squad.max_players ? Math.max(0, squad.max_players - activeMembers.length) : 0;
-  const isFull = !!squad.max_players && activeMembers.length >= squad.max_players;
+  // Manually added (no-account) players take a roster spot too.
+  const filledCount = activeMembers.length + manualMembers.length;
+  const emptySlots = squad.max_players ? Math.max(0, squad.max_players - filledCount) : 0;
+  const isFull = !!squad.max_players && filledCount >= squad.max_players;
   // Owner-closed via "Block New Join Requests" — treated the same as being
   // full everywhere a player would otherwise see a way to join.
   const isClosedToJoins = isFull || squad.join_requests_blocked;
@@ -1010,7 +1023,7 @@ export default function SquadDetailScreen() {
           <View className="flex-row" style={{ gap: 10 }}>
             <View className="bg-surface border border-border flex-1" style={{ ...cardShadow, borderRadius: 18, padding: 12 }}>
               <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 28 }}>
-                {activeMembers.length}
+                {filledCount}
                 {squad.max_players ? <Text className="text-muted" style={{ fontFamily: undefined, fontSize: 11 }}>/{squad.max_players}</Text> : null}
               </Text>
               <Text className="text-muted font-bold" style={{ fontSize: 10, letterSpacing: 1.2, textTransform: "uppercase", marginTop: 4 }}>Members</Text>
@@ -1131,7 +1144,7 @@ export default function SquadDetailScreen() {
           <View className="flex-row items-center mb-3" style={{ gap: 7 }}>
             <Ionicons name="people" size={17} color={colors.primaryDark} />
             <Text className="text-ink font-black flex-1" style={{ fontSize: 18.5 }}>
-              Members · {activeMembers.length}{squad.max_players ? `/${squad.max_players}` : ""}
+              Members · {filledCount}{squad.max_players ? `/${squad.max_players}` : ""}
             </Text>
             {!!squad.max_players && (emptySlots > 0 ? <BrandPill label={`${emptySlots} spot${emptySlots !== 1 ? "s" : ""} left`} kind="soft" /> : <BrandPill label="Full" kind="mute" />)}
           </View>
@@ -1165,6 +1178,28 @@ export default function SquadDetailScreen() {
                     <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }} numberOfLines={1}>{isCap ? "Captain" : isHostRole ? "Host" : "Member"}</Text>
                   </View>
                   {isCap ? <BrandPill label="Captain" kind="soft" /> : isHostRole ? <BrandPill label="Host" kind="line" /> : null}
+                </Pressable>
+              );
+            })}
+            {manualMembers.map((m, i) => {
+              const nm = m.manual_name;
+              const ini = nm.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
+              return (
+                <Pressable
+                  key={m.id}
+                  disabled={!canManage}
+                  onPress={() => setSelectedManualMember({ id: m.id, name: nm })}
+                  className="flex-row items-center"
+                  style={{ gap: 11, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: activeMembers.length === 0 && i === 0 ? 0 : 1, borderTopColor: colors.border }}
+                >
+                  <View className="items-center justify-center" style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: ["#2F5BFF", "#C2370A", "#15803D", "#6D28D9", "#B45309", "#0369A1", "#BE185D"][nm.length % 7] }}>
+                    <Text style={{ color: "#FFFFFF", fontSize: 12 }} className="font-extrabold">{ini}</Text>
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>{nm}</Text>
+                    <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }} numberOfLines={1}>Added manually</Text>
+                  </View>
+                  {canManage && <Ionicons name="mail-outline" size={17} color={colors.muted} />}
                 </Pressable>
               );
             })}
@@ -1338,17 +1373,33 @@ export default function SquadDetailScreen() {
           )}
 
           <View>
-            <View className="flex-row items-center justify-between mb-3">
+            <View className="mb-3" style={{ gap: 10 }}>
               <Text className="text-ink font-semibold text-sm">Manage Members</Text>
               {!hasEnded && (
-                <Pressable
-                  onPress={() => setShowAddByIdModal(true)}
-                  className="flex-row items-center rounded-full border border-primary"
-                  style={{ paddingHorizontal: 12, paddingVertical: 9, gap: 5 }}
-                >
-                  <Ionicons name="key-outline" size={14} color={colors.primary} />
-                  <Text className="text-primary text-xs font-bold">Add by ID</Text>
-                </Pressable>
+                <View className="flex-row items-center flex-wrap" style={{ gap: 8 }}>
+                  <Pressable
+                    onPress={() => {
+                      if (isFull) {
+                        Alert.alert(`${screenLabel} Full`, `This ${nounLower} is full.`);
+                        return;
+                      }
+                      setShowAddManualModal(true);
+                    }}
+                    className="flex-row items-center rounded-full border border-primary"
+                    style={{ paddingHorizontal: 12, paddingVertical: 9, gap: 5 }}
+                  >
+                    <Ionicons name="person-add-outline" size={14} color={colors.primary} />
+                    <Text className="text-primary text-xs font-bold">Add Player Manually</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setShowAddByIdModal(true)}
+                    className="flex-row items-center rounded-full border border-primary"
+                    style={{ paddingHorizontal: 12, paddingVertical: 9, gap: 5 }}
+                  >
+                    <Ionicons name="key-outline" size={14} color={colors.primary} />
+                    <Text className="text-primary text-xs font-bold">Add by ID</Text>
+                  </Pressable>
+                </View>
               )}
             </View>
             <View className="flex-row flex-wrap" style={{ gap: 12 }}>
@@ -1368,6 +1419,17 @@ export default function SquadDetailScreen() {
                   />
                 );
               })}
+              {/* Manually added players — tap the icon to add their Gmail
+                  (or remove them). */}
+              {manualMembers.map((m) => (
+                <MemberAvatar
+                  key={m.id}
+                  name={m.manual_name}
+                  avatar={null}
+                  isOwner={false}
+                  onPressAvatar={() => setSelectedManualMember({ id: m.id, name: m.manual_name })}
+                />
+              ))}
             </View>
           </View>
         </ScrollView>
@@ -1404,6 +1466,62 @@ export default function SquadDetailScreen() {
         excludeUserIds={[squad.squad_owner_id, ...squad.squad_members.map((m) => m.user_id)]}
         disabledReason={isFull ? `This ${nounLower} is full.` : undefined}
         groupNoun={nounLower}
+      />
+
+      <AddManualMemberModal
+        visible={showAddManualModal}
+        onClose={() => setShowAddManualModal(false)}
+        submitting={addingManually}
+        maxPlayers={squad.max_players ? emptySlots : null}
+        nameOptionSubtitle="Just type the player's name — they're added to the team right away. You can add their Gmail later (tap their icon) to keep their stats."
+        onSubmit={async (players) => {
+          setAddingManually(true);
+          let addedCount = 0;
+          try {
+            for (const { name, email } of players) {
+              await addManualSquadMember.mutateAsync({ name, email });
+              addedCount++;
+            }
+            setShowAddManualModal(false);
+          } catch (err) {
+            if (addedCount > 0) {
+              Alert.alert(
+                "Some Players Weren't Added",
+                `Added ${addedCount} of ${players.length} player(s). ${getFriendlyErrorMessage(err, "Could not add the rest.")}`
+              );
+              setShowAddManualModal(false);
+            } else {
+              Alert.alert("Error", getFriendlyErrorMessage(err, "Could not add the player(s)."));
+            }
+          } finally {
+            setAddingManually(false);
+          }
+        }}
+      />
+
+      <ManualPlayerEmailModal
+        visible={!!selectedManualMember}
+        onClose={() => setSelectedManualMember(null)}
+        kind="squad_manual"
+        memberId={selectedManualMember?.id ?? null}
+        name={selectedManualMember?.name ?? ""}
+        removing={removeManualSquadMember.isPending}
+        onRemove={() => {
+          const target = selectedManualMember;
+          if (!target) return;
+          Alert.alert("Remove Player", `Remove ${target.name} from this ${nounLower}?`, [
+            { text: "Cancel", style: "cancel" },
+            {
+              text: "Remove",
+              style: "destructive",
+              onPress: () =>
+                removeManualSquadMember.mutate(target.id, {
+                  onSuccess: () => setSelectedManualMember(null),
+                  onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not remove the player.")),
+                }),
+            },
+          ]);
+        }}
       />
 
       <TeamManagerRequiredModal

@@ -1675,18 +1675,18 @@ function GameManageTab({ gameId }: { gameId: string }) {
         onClose={() => setShowAddManualPlayer(false)}
         submitting={addingManualPlayer}
         maxPlayers={emptySlots}
-        onSubmit={async (names) => {
+        onSubmit={async (players) => {
           setAddingManualPlayer(true);
           let addedCount = 0;
           try {
-            for (const name of names) {
-              await addManualPlayer.mutateAsync(name);
+            for (const { name, email } of players) {
+              await addManualPlayer.mutateAsync({ name, email });
               addedCount++;
             }
             setShowAddManualPlayer(false);
           } catch (err) {
             if (addedCount > 0) {
-              Alert.alert("Some Players Weren't Added", `Added ${addedCount} of ${names.length} player(s). ${getFriendlyErrorMessage(err, "Could not add the rest.")}`);
+              Alert.alert("Some Players Weren't Added", `Added ${addedCount} of ${players.length} player(s). ${getFriendlyErrorMessage(err, "Could not add the rest.")}`);
               setShowAddManualPlayer(false);
             } else {
               Alert.alert("Error", getFriendlyErrorMessage(err, "Could not add the player(s)."));

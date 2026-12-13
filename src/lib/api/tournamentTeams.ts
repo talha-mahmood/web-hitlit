@@ -179,8 +179,13 @@ export async function requestToJoinTeam(
 // every normal INSERT policy on this table requires user_id = auth.uid(),
 // which can never be true for a manual, account-less member). Lands as
 // JOINED immediately, same as any other host-initiated add.
-export async function addManualTeamMember(teamId: string, name: string): Promise<void> {
-  const { error } = await supabase.rpc("add_manual_team_member", { p_team_id: teamId, p_name: name });
+export async function addManualTeamMember(teamId: string, name: string, email?: string | null): Promise<void> {
+  // p_email is only sent when there is one, so the name-only add keeps
+  // working exactly as before.
+  const { error } = await supabase.rpc(
+    "add_manual_team_member",
+    email ? { p_team_id: teamId, p_name: name, p_email: email } : { p_team_id: teamId, p_name: name }
+  );
   if (error) throw new Error(error.message);
 }
 

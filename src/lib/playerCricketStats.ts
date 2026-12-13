@@ -80,6 +80,7 @@ function replayAllInnings(match: CricketMatchDetail): InningsState[] {
           oversLimit: match.overs_limit,
           totalPlayers,
           lastManStand: match.last_man_stand,
+          wicketsLimit: match.wickets_limit ?? null,
           runs: 0,
           wickets: 0,
           legalBalls: 0,
@@ -106,7 +107,8 @@ function replayAllInnings(match: CricketMatchDetail): InningsState[] {
         balls[0].strikerName,
         balls[0].nonStrikerName ?? "",
         0,
-        match.last_man_stand
+        match.last_man_stand,
+        match.wickets_limit ?? null
       );
     });
 }

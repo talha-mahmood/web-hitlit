@@ -37,6 +37,23 @@ export function AddTeamButton({ onPress, label = "Add Team" }: { onPress: () => 
   );
 }
 
+// Create New Match: opens the two-option "Add Players Manually" sheet
+// (name only, or Gmail + name) — sits right above "Add Team".
+export function AddPlayerManuallyButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      className="flex-row items-center justify-center rounded-full py-3"
+      style={{ gap: 6, borderWidth: 1.5, borderColor: colors.primary }}
+      accessibilityRole="button"
+      accessibilityLabel="Add Player Manually"
+    >
+      <Ionicons name="person-add-outline" size={15} color={colors.primary} />
+      <Text className="text-primary font-bold text-xs">Add Player Manually</Text>
+    </Pressable>
+  );
+}
+
 export default function AddMatchTeamModal({
   visible,
   onClose,

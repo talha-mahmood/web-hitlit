@@ -475,13 +475,15 @@ export async function computeTournamentMatchNRREntries(
       inningsA.cricket_balls.map(ballRowToEvent),
       cm.overs_limit,
       cm.team_a_players.length,
-      cm.last_man_stand
+      cm.last_man_stand,
+      cm.wickets_limit ?? null
     );
     const resultB = computeInningsForNRR(
       inningsB.cricket_balls.map(ballRowToEvent),
       cm.overs_limit,
       cm.team_b_players.length,
-      cm.last_man_stand
+      cm.last_man_stand,
+      cm.wickets_limit ?? null
     );
 
     byMatch.set(m.id, [

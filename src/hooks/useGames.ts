@@ -182,7 +182,8 @@ export function useCancelGame() {
 export function useAddManualGamePlayer(gameId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (name: string) => addManualGamePlayer(gameId, name),
+    mutationFn: (input: string | { name: string; email?: string | null }) =>
+      typeof input === "string" ? addManualGamePlayer(gameId, input) : addManualGamePlayer(gameId, input.name, input.email),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["game", gameId] });
       qc.invalidateQueries({ queryKey: ["games"] });
