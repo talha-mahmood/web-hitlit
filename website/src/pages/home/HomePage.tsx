@@ -78,7 +78,7 @@ function SectionHeader({ title, icon, subtitle, onSeeAll, seeAllLabel = "See all
 }
 
 // Desktop shows at most this many full grid rows ("See all" in the header has the rest).
-const DESKTOP_GRID_ROWS = 2;
+const DESKTOP_GRID_ROWS = 1;
 // Phone/tablet "near you" rails show this many cards at most; the section
 // header's "See all" link opens the full list.
 const NEARBY_MAX_CARDS = 7;
@@ -95,6 +95,7 @@ function NearbySection<T>({
   render,
   onSeeAll,
   horizontal = true,
+  desktopGrid = false,
   previewCount = 3,
   gridCols = 5,
 }: {
@@ -109,13 +110,15 @@ function NearbySection<T>({
   render: (entry: { item: T; km: number | null }) => ReactNode;
   onSeeAll: () => void;
   horizontal?: boolean;
+  // A vertical (phone) list that still uses the card grid on desktop.
+  desktopGrid?: boolean;
   previewCount?: number;
   /** Desktop grid columns (5: every Home card row matches the venue tiles). */
   gridCols?: 4 | 5;
 }) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
-  const grid = horizontal && isDesktop;
-  // Desktop grid: up to two full rows, and only whole rows so no row is left
+  const grid = (horizontal || desktopGrid) && isDesktop;
+  // Desktop grid: one full row at most, and only whole rows so no row is left
   // half empty ("See all" in the header has the rest). A section with fewer
   // cards than one row just shows what it has.
   const gridMax = gridCols * DESKTOP_GRID_ROWS;
@@ -397,42 +400,44 @@ export default function HomePage() {
           onSeeAll={() => navigate(paths.exploreClubs)}
         />
 
-        <div className="grid gap-x-10 lg:grid-cols-2">
-          <NearbySection
-            title="Games near you"
-            icon="calendar"
-            horizontal={false}
-            data={nearbyRegularGames}
-            isLoading={gamesLoading}
-            emptyIcon="tennisball-outline"
-            emptyLabel="No games near you yet"
-            keyOf={(g: GameListItem) => g.id}
-            render={({ item, km }) => (
-              <HomeGameRowCard
-                game={item}
-                distanceKm={km}
-                currentUserId={userId}
-                onPress={() => navigate(item.number_of_teams != null ? paths.tournamentMatches(item.id) : paths.game(item.id))}
-                // A team-based game opens straight on its Join tab to pick a
-                // team; an older flat-list game joins from its detail page.
-                onJoin={() => navigate(item.number_of_teams != null ? `${paths.tournamentMatches(item.id)}?tab=join` : paths.game(item.id))}
-              />
-            )}
-            onSeeAll={() => navigate(paths.games())}
-          />
-          <NearbySection
-            title="Tournaments near you"
-            icon="trophy"
-            horizontal={false}
-            data={nearbyTournaments}
-            isLoading={gamesLoading}
-            emptyIcon="trophy-outline"
-            emptyLabel="No tournaments near you yet"
-            keyOf={(g: GameListItem) => g.id}
-            render={({ item, km }) => <HomeGameRowCard game={item} distanceKm={km} onPress={() => navigate(paths.tournamentMatches(item.id))} />}
-            onSeeAll={() => navigate(paths.games({ gameType: "TOURNAMENT" }))}
-          />
-        </div>
+        <NearbySection
+          title="Games near you"
+          subtitle="Open games you can join nearby"
+          icon="calendar"
+          horizontal={false}
+          desktopGrid
+          data={nearbyRegularGames}
+          isLoading={gamesLoading}
+          emptyIcon="tennisball-outline"
+          emptyLabel="No games near you yet"
+          keyOf={(g: GameListItem) => g.id}
+          render={({ item, km }) => (
+            <HomeGameRowCard
+              game={item}
+              distanceKm={km}
+              currentUserId={userId}
+              onPress={() => navigate(item.number_of_teams != null ? paths.tournamentMatches(item.id) : paths.game(item.id))}
+              // A team-based game opens straight on its Join tab to pick a
+              // team; an older flat-list game joins from its detail page.
+              onJoin={() => navigate(item.number_of_teams != null ? `${paths.tournamentMatches(item.id)}?tab=join` : paths.game(item.id))}
+            />
+          )}
+          onSeeAll={() => navigate(paths.games())}
+        />
+        <NearbySection
+          title="Tournaments near you"
+          subtitle="Tournaments happening near you"
+          icon="trophy"
+          horizontal={false}
+          desktopGrid
+          data={nearbyTournaments}
+          isLoading={gamesLoading}
+          emptyIcon="trophy-outline"
+          emptyLabel="No tournaments near you yet"
+          keyOf={(g: GameListItem) => g.id}
+          render={({ item, km }) => <HomeGameRowCard game={item} distanceKm={km} onPress={() => navigate(paths.tournamentMatches(item.id))} />}
+          onSeeAll={() => navigate(paths.games({ gameType: "TOURNAMENT" }))}
+        />
 
         <NearbySection
           title="Events near you"
