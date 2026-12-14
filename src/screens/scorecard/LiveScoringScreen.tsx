@@ -2,7 +2,7 @@ import BrandHeader from "../../components/BrandHeader";
 import SafeTextInput from "../../components/SafeTextInput";
 import { SHORT_NAME_MAX_LENGTH } from "../../lib/nameValidation";
 import { Children, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, Modal, TextInput, Share, useWindowDimensions } from "react-native";
+import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, Modal, TextInput, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -41,7 +41,6 @@ import type { ScorecardStackParamList } from "../../navigation/ScorecardStackNav
 import ScoringCodeBadge from "../../components/ScoringCodeBadge";
 import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import { captureRef } from "react-native-view-shot";
-import * as Sharing from "expo-sharing";
 import MatchSummaryShareCard, { type ShareCardInningsEntry } from "../../components/MatchSummaryShareCard";
 import { resourcePercent, computeDuckworthLewis } from "../../lib/duckworthLewis";
 import { useAuthStore } from "../../store/authStore";
@@ -56,7 +55,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import MatchCentreBallsTab, { ballLabel } from "../../components/MatchCentreBallsTab";
 import MatchCentreInfoTab from "../../components/MatchCentreInfoTab";
 import { fetchCricketMatchContext } from "../../lib/api/cricketMatchInfo";
-import { buildMatchShareUrl, shareWithLink } from "../../lib/shareLinks";
+import { buildMatchShareUrl, shareImageWithLink, shareWithLink } from "../../lib/shareLinks";
 type Route = RouteProp<ScorecardStackParamList, "LiveScoring">;
 type Nav = NativeStackNavigationProp<ScorecardStackParamList, "LiveScoring">;
 
@@ -381,8 +380,8 @@ type ScorecardInningsEntry = {
 };
 
 // Completed-match "Summary" tab — both teams' final score + their own top 3
-// batters paired with the opposing team's top 3 bowlers (the side that
-// actually bowled at them), a Winner card and a Player of the Match card
+// batters paired with the top 3 bowlers of the side that bowled at them
+// (that innings' bowling team), a Winner card and a Player of the Match card
 // (both read-only, computed from already-fetched data — no new schema),
 // and the two share actions.
 function SummaryTab({
@@ -428,17 +427,15 @@ function SummaryTab({
       {scorecardInnings.map((si) => {
         const isTeamA = si.inn.batting_team === "A";
         const color = isTeamA ? colors.primary : "#1D4ED8";
-        const opposing = scorecardInnings.find((o) => o.inn.id !== si.inn.id);
         const topBatters = si.state.battingOrder
           .map((n) => si.state.battingStats[n])
           .sort((a, b) => b.runs - a.runs)
           .slice(0, 3);
-        const topBowlers = opposing
-          ? opposing.state.bowlingOrder
-              .map((n) => opposing.state.bowlingStats[n])
-              .sort((a, b) => b.wickets - a.wickets || a.runsConceded - b.runsConceded)
-              .slice(0, 3)
-          : [];
+        // This innings' own bowling figures = the bowling team's bowlers.
+        const topBowlers = si.state.bowlingOrder
+          .map((n) => si.state.bowlingStats[n])
+          .sort((a, b) => b.wickets - a.wickets || a.runsConceded - b.runsConceded)
+          .slice(0, 3);
         return (
           <View key={si.inn.id} className="bg-surface rounded-2xl p-4 mb-4" style={cardShadow}>
             <View className="flex-row items-center justify-between mb-3">
@@ -1989,11 +1986,14 @@ export default function LiveScoringScreen() {
     setGeneratingSummaryImage(true);
     try {
       const uri = await captureRef(shareCardRef, { format: "png", quality: 1 });
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, { mimeType: "image/png", dialogTitle: "Share Match Summary" });
-      } else {
-        await Share.share({ url: uri });
-      }
+      // The image + a link back to this match screen (same hitlit.pk/match
+      // link as the header's share button).
+      await shareImageWithLink(
+        uri,
+        buildMatchShareUrl(match.id),
+        `${match.team_a_name} vs ${match.team_b_name} — Match Summary`,
+        "Share Match Summary",
+      );
     } catch (err) {
       Alert.alert("Error", friendlyCricketError(err, "Could not generate the match summary image."));
     } finally {
@@ -2002,19 +2002,17 @@ export default function LiveScoringScreen() {
   };
 
   const shareCardInnings: ShareCardInningsEntry[] = scorecardInnings.map((si) => {
-    const opposing = scorecardInnings.find((o) => o.inn.id !== si.inn.id);
     const topBatters = si.state.battingOrder
       .map((n) => si.state.battingStats[n])
       .sort((a, b) => b.runs - a.runs)
       .slice(0, 3)
       .map((b) => ({ name: b.name, statLabel: `${b.runs} (${b.balls})` }));
-    const topBowlers = opposing
-      ? opposing.state.bowlingOrder
-          .map((n) => opposing.state.bowlingStats[n])
-          .sort((a, b) => b.wickets - a.wickets || a.runsConceded - b.runsConceded)
-          .slice(0, 3)
-          .map((b) => ({ name: b.name, statLabel: `${b.wickets} - ${b.runsConceded}` }))
-      : [];
+    // This innings' own bowling figures = the bowling team's bowlers.
+    const topBowlers = si.state.bowlingOrder
+      .map((n) => si.state.bowlingStats[n])
+      .sort((a, b) => b.wickets - a.wickets || a.runsConceded - b.runsConceded)
+      .slice(0, 3)
+      .map((b) => ({ name: b.name, statLabel: `${b.wickets} - ${b.runsConceded}` }));
     return {
       teamName: si.teamName,
       score: `${si.state.runs}-${si.state.wickets}`,

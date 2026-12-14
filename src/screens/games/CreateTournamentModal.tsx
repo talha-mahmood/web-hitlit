@@ -503,45 +503,47 @@ export default function CreateTournamentModal({
 
         <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} perTeam />
         <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
-      </BrandSheet>
 
-      <LocationChoiceModal
-        visible={locationModalVisible}
-        onClose={() => setLocationModalVisible(false)}
-        sportId={sportId}
-        onConfirm={(result) => setLocation(result)}
-      />
-      <SelectTimeRangeModal
-        visible={timePickerVisible}
-        onClose={() => setTimePickerVisible(false)}
-        initialStartTime={startTime ?? "09:00"}
-        initialEndTime={endTime ?? "10:00"}
-        description="Set your tournament's start time and end time."
-        onConfirm={(start, end) => {
-          setStartTime(start);
-          setEndTime(end);
-          setTimePickerVisible(false);
-        }}
-      />
-      <CalendarPickerModal
-        visible={startDatePickerVisible}
-        onClose={() => setStartDatePickerVisible(false)}
-        value={startDate || todayIso()}
-        title="Select Start Date"
-        minDateIso={todayIso()}
-        onConfirm={(iso) => {
-          setStartDate(iso);
-          if (endDate && endDate < iso) setEndDate(null);
-        }}
-      />
-      <CalendarPickerModal
-        visible={endDatePickerVisible}
-        onClose={() => setEndDatePickerVisible(false)}
-        value={endDate ?? (startDate || todayIso())}
-        title="Select End Date"
-        minDateIso={startDate || todayIso()}
-        onConfirm={(iso) => setEndDate(iso)}
-      />
+        {/* Pickers live INSIDE the sheet so iOS opens them on top of it (a
+          second Modal next to an open one is refused on iPhone). */}
+        <LocationChoiceModal
+          visible={locationModalVisible}
+          onClose={() => setLocationModalVisible(false)}
+          sportId={sportId}
+          onConfirm={(result) => setLocation(result)}
+        />
+        <SelectTimeRangeModal
+          visible={timePickerVisible}
+          onClose={() => setTimePickerVisible(false)}
+          initialStartTime={startTime ?? "09:00"}
+          initialEndTime={endTime ?? "10:00"}
+          description="Set your tournament's start time and end time."
+          onConfirm={(start, end) => {
+            setStartTime(start);
+            setEndTime(end);
+            setTimePickerVisible(false);
+          }}
+        />
+        <CalendarPickerModal
+          visible={startDatePickerVisible}
+          onClose={() => setStartDatePickerVisible(false)}
+          value={startDate || todayIso()}
+          title="Select Start Date"
+          minDateIso={todayIso()}
+          onConfirm={(iso) => {
+            setStartDate(iso);
+            if (endDate && endDate < iso) setEndDate(null);
+          }}
+        />
+        <CalendarPickerModal
+          visible={endDatePickerVisible}
+          onClose={() => setEndDatePickerVisible(false)}
+          value={endDate ?? (startDate || todayIso())}
+          title="Select End Date"
+          minDateIso={startDate || todayIso()}
+          onConfirm={(iso) => setEndDate(iso)}
+        />
+      </BrandSheet>
     </>
   );
 }

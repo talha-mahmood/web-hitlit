@@ -449,41 +449,43 @@ export default function CreateGameModal({
 
         <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} perTeam={createAs === "team"} />
         <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
-      </BrandSheet>
 
-      <AddMatchTeamModal
-        visible={addTeamOpen}
-        onClose={() => setAddTeamOpen(false)}
-        sport={matchSport}
-        requiredSize={playersPerTeam ?? undefined}
-        onAdd={setHostTeam}
-      />
-      <LocationChoiceModal
-        visible={locationModalVisible}
-        onClose={() => setLocationModalVisible(false)}
-        sportId={sportId}
-        onConfirm={(result) => setLocation(result)}
-      />
-      <SelectTimeRangeModal
-        visible={timePickerVisible}
-        onClose={() => setTimePickerVisible(false)}
-        initialStartTime={startTime ?? "09:00"}
-        initialEndTime={endTime ?? "10:00"}
-        description="Set your game's start time and end time."
-        onConfirm={(start, end) => {
-          setStartTime(start);
-          setEndTime(end);
-          setTimePickerVisible(false);
-        }}
-      />
-      <CalendarPickerModal
-        visible={datePickerVisible}
-        onClose={() => setDatePickerVisible(false)}
-        value={date || todayIso()}
-        title="Select Date"
-        minDateIso={todayIso()}
-        onConfirm={(iso) => setDate(iso)}
-      />
+        {/* Pickers live INSIDE the sheet so iOS opens them on top of it (a
+          second Modal next to an open one is refused on iPhone). */}
+        <AddMatchTeamModal
+          visible={addTeamOpen}
+          onClose={() => setAddTeamOpen(false)}
+          sport={matchSport}
+          requiredSize={playersPerTeam ?? undefined}
+          onAdd={setHostTeam}
+        />
+        <LocationChoiceModal
+          visible={locationModalVisible}
+          onClose={() => setLocationModalVisible(false)}
+          sportId={sportId}
+          onConfirm={(result) => setLocation(result)}
+        />
+        <SelectTimeRangeModal
+          visible={timePickerVisible}
+          onClose={() => setTimePickerVisible(false)}
+          initialStartTime={startTime ?? "09:00"}
+          initialEndTime={endTime ?? "10:00"}
+          description="Set your game's start time and end time."
+          onConfirm={(start, end) => {
+            setStartTime(start);
+            setEndTime(end);
+            setTimePickerVisible(false);
+          }}
+        />
+        <CalendarPickerModal
+          visible={datePickerVisible}
+          onClose={() => setDatePickerVisible(false)}
+          value={date || todayIso()}
+          title="Select Date"
+          minDateIso={todayIso()}
+          onConfirm={(iso) => setDate(iso)}
+        />
+      </BrandSheet>
     </>
   );
 }

@@ -265,33 +265,35 @@ export default function TeamChallengeComposerModal({
           ) : null}
         </>
       )}
+      {/* Pickers live INSIDE the sheet so iOS opens them on top of it (a
+          second Modal next to an open one is refused on iPhone). */}
+      <CalendarPickerModal
+        visible={datePickerVisible}
+        onClose={() => setDatePickerVisible(false)}
+        value={date || todayIso()}
+        title="Select Date"
+        minDateIso={todayIso()}
+        onConfirm={(iso) => setDate(iso)}
+      />
+      <SelectTimeRangeModal
+        visible={timePickerVisible}
+        onClose={() => setTimePickerVisible(false)}
+        initialStartTime={time || "17:00"}
+        initialEndTime={endTime || (time ? addMinutesWithOverflow(time, 120).time : "19:00")}
+        description="Set the challenge match's start time and end time."
+        onConfirm={(start, end) => {
+          setTime(start);
+          setEndTime(end);
+          setTimePickerVisible(false);
+        }}
+      />
+      <LocationChoiceModal
+        visible={locationModalVisible}
+        onClose={() => setLocationModalVisible(false)}
+        sportId={opponent?.sport_id ?? null}
+        onConfirm={(result) => setVenue((result.kind === "venue" ? result.label : result.name).slice(0, 160))}
+      />
     </BrandSheet>
-    <CalendarPickerModal
-      visible={datePickerVisible}
-      onClose={() => setDatePickerVisible(false)}
-      value={date || todayIso()}
-      title="Select Date"
-      minDateIso={todayIso()}
-      onConfirm={(iso) => setDate(iso)}
-    />
-    <SelectTimeRangeModal
-      visible={timePickerVisible}
-      onClose={() => setTimePickerVisible(false)}
-      initialStartTime={time || "17:00"}
-      initialEndTime={endTime || (time ? addMinutesWithOverflow(time, 120).time : "19:00")}
-      description="Set the challenge match's start time and end time."
-      onConfirm={(start, end) => {
-        setTime(start);
-        setEndTime(end);
-        setTimePickerVisible(false);
-      }}
-    />
-    <LocationChoiceModal
-      visible={locationModalVisible}
-      onClose={() => setLocationModalVisible(false)}
-      sportId={opponent?.sport_id ?? null}
-      onConfirm={(result) => setVenue((result.kind === "venue" ? result.label : result.name).slice(0, 160))}
-    />
     </>
   );
 }
