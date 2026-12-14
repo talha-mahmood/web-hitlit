@@ -51,23 +51,23 @@ export default function VenueCard({
         onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPress())}
         className="press group block w-full cursor-pointer text-left"
       >
-        <div className="relative overflow-hidden rounded-card bg-[#1A6B33] shadow-card transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[0_14px_28px_rgba(11,11,20,0.14)]" style={{ height: imageHeight ?? 112 }}>
+        <div className="relative overflow-hidden rounded-card bg-[#1A6B33] shadow-card transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[0_14px_28px_rgba(11,11,20,0.14)] lg:aspect-square lg:!h-auto lg:rounded-[22px]" style={{ height: imageHeight ?? 112 }}>
           {coverImage ? (
             <img src={coverImage} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
           ) : (
             <BrandCourtArt sport={allSportNames[0]} />
           )}
-          <span className="absolute left-2 top-2 flex h-6 items-center gap-1 rounded-lg bg-[rgba(11,11,20,0.72)] px-2 text-xs font-extrabold text-white">
+          <span className="absolute left-2 top-2 flex h-6 items-center gap-1 rounded-lg bg-[rgba(11,11,20,0.72)] px-2 text-xs font-extrabold text-white lg:left-3 lg:top-3 lg:h-7 lg:px-2.5 lg:text-[13px]">
             <Ionicon name="star" size={11} color="#FFC21A" />
             {rating}
           </span>
           {distanceLabel ? (
-            <span className="absolute bottom-2 right-2 flex h-6 items-center rounded-lg bg-brand px-2 font-display text-[14.5px] font-extrabold tracking-[0.03em] text-obsidian">
+            <span className="absolute bottom-2 right-2 flex h-6 items-center rounded-lg bg-brand px-2 font-display text-[14.5px] font-extrabold tracking-[0.03em] text-obsidian lg:bottom-3 lg:right-3 lg:h-7 lg:px-2.5 lg:text-[16px]">
               {distanceLabel}
             </span>
           ) : null}
         </div>
-        <p className="mt-2 truncate text-[13.5px] font-bold text-ink">{venue.name}</p>
+        <p className="mt-2 truncate text-[13.5px] font-bold text-ink lg:mt-3 lg:text-[16px]">{venue.name}</p>
       </div>
     );
   }

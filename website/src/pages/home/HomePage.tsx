@@ -77,10 +77,10 @@ function SectionHeader({ title, icon, subtitle, onSeeAll, seeAllLabel = "See all
   );
 }
 
-// Desktop shows a grid with this many cards, then a "view all" tile.
-const DESKTOP_GRID_COUNT = 8;
-// Home's "near you" rows show this many cards at most; "See all" has the rest
-// (on desktop the 8th grid cell is the "View all" tile).
+// Desktop shows at most this many full grid rows ("See all" in the header has the rest).
+const DESKTOP_GRID_ROWS = 2;
+// Phone/tablet "near you" rails show this many cards at most; the section
+// header's "See all" link opens the full list.
 const NEARBY_MAX_CARDS = 7;
 
 function NearbySection<T>({
@@ -96,6 +96,7 @@ function NearbySection<T>({
   onSeeAll,
   horizontal = true,
   previewCount = 3,
+  gridCols = 4,
 }: {
   title: string;
   subtitle?: string;
@@ -109,9 +110,16 @@ function NearbySection<T>({
   onSeeAll: () => void;
   horizontal?: boolean;
   previewCount?: number;
+  /** Desktop grid columns (Venues uses 5 for smaller square tiles). */
+  gridCols?: 4 | 5;
 }) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const grid = horizontal && isDesktop;
+  // Desktop grid: up to two full rows, and only whole rows so no row is left
+  // half empty ("See all" in the header has the rest). A section with fewer
+  // cards than one row just shows what it has.
+  const gridMax = gridCols * DESKTOP_GRID_ROWS;
+  const gridShown = data.length >= gridMax ? gridMax : data.length > gridCols ? data.length - (data.length % gridCols) : data.length;
   return (
     <section className="mb-12 min-w-0">
       <SectionHeader title={title} subtitle={subtitle} icon={icon} onSeeAll={onSeeAll} />
@@ -129,24 +137,12 @@ function NearbySection<T>({
       ) : data.length === 0 ? (
         <NearbyEmptyRow icon={emptyIcon} label={emptyLabel} />
       ) : grid ? (
-        <div className="grid grid-cols-4 gap-4">
-          {data.slice(0, Math.min(DESKTOP_GRID_COUNT, NEARBY_MAX_CARDS)).map((entry) => (
+        <div className={`grid gap-4 ${gridCols === 5 ? "grid-cols-5" : "grid-cols-4"}`}>
+          {data.slice(0, gridShown).map((entry) => (
             <div key={keyOf(entry.item)} className="min-w-0">
               {render(entry)}
             </div>
           ))}
-          {data.length > Math.min(DESKTOP_GRID_COUNT, NEARBY_MAX_CARDS) && (
-            <button
-              type="button"
-              onClick={onSeeAll}
-              className="lift flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-card border-[1.5px] border-dashed border-primary/40 bg-primary-light/60 text-sm font-semibold text-primary-dark"
-            >
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand">
-                <Ionicon name="arrow-forward" size={20} color="#0B0B14" />
-              </span>
-              View all {data.length}
-            </button>
-          )}
         </div>
       ) : horizontal ? (
         <Rail>
@@ -172,7 +168,7 @@ function NearbySection<T>({
 // search across venues/games/tournaments/squads/events, live counts), the
 // sport filter (tap again to clear), and the nearest-first Venues /
 // Challenge a Team / Squads / Games / Tournaments / Events sections, each
-// with "View all". Challenging a team opens the composer, or asks you to
+// with "See all". Challenging a team opens the composer, or asks you to
 // create a team first (and resumes afterwards).
 export default function HomePage() {
   const navigate = useAppNavigate();
@@ -346,6 +342,7 @@ export default function HomePage() {
           isLoading={venuesLoading}
           emptyIcon="location-outline"
           emptyLabel="No venues near you yet"
+          gridCols={5}
           keyOf={(v: VenueListItem) => v.id}
           render={({ item, km }) => <VenueCard venue={item} showFavorite={false} minimal distanceLabel={km !== null ? formatDistanceKm(km) : undefined} onPress={() => navigate(paths.venue(item.id))} />}
           onSeeAll={() => navigate(paths.venues(), { state: { tab: "venues" } })}
