@@ -130,3 +130,51 @@ export function BrandPill({ label, kind, className = "" }: { label: string; kind
     </span>
   );
 }
+
+// Desktop square-card banner: the same visual as the team/club, event or
+// game tile above, stretched to fill its box (photo covers it; otherwise the
+// tile's colour/gradient with a large sport cut-out or calendar glyph).
+export function BrandTileBanner({
+  kind,
+  id,
+  sport,
+  imageUrl,
+  className = "",
+}: {
+  kind: "squad" | "event" | "game";
+  id: string;
+  sport?: string | null;
+  imageUrl?: string | null;
+  className?: string;
+}) {
+  if (imageUrl)
+    return (
+      <span className={`block overflow-hidden ${className}`}>
+        <img src={imageUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+      </span>
+    );
+  let background: string;
+  if (kind === "squad") {
+    const color = pick(TILE_COLORS, id);
+    background = color === "#FF5A1F" ? SUNSET : color;
+  } else if (kind === "event") {
+    background = pick([true, false], id) ? SUNSET : "#2F5BFF";
+  } else {
+    const [from, to] = pick(GAME_GRADIENTS, id);
+    background = `linear-gradient(135deg, ${from}, ${to})`;
+  }
+  const blazeEvent = kind === "event" && background === SUNSET;
+  const name = sport ?? "";
+  const img = kind !== "event" && name ? toUrl(kind === "game" ? getSportCardThumb(name) : getSportImage(name)) : null;
+  return (
+    <span className={`flex items-center justify-center overflow-hidden ${className}`} style={{ background }}>
+      {kind === "event" ? (
+        <Ionicon name="calendar-outline" size={64} color={blazeEvent ? "#0B0B14" : "#FFFFFF"} />
+      ) : img ? (
+        <img src={img} alt="" loading="lazy" className="h-[72%] w-auto object-contain transition-transform duration-300 group-hover:scale-105" />
+      ) : (
+        <MCIcon name={getSportIcon(name).icon} size={64} color="#FFFFFF" />
+      )}
+    </span>
+  );
+}

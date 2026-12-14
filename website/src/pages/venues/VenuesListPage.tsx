@@ -51,10 +51,10 @@ function VenueListCard({ venue, onPress, distanceLabel, index }: { venue: VenueL
     <button
       type="button"
       onClick={onPress}
-      className="press lift block w-full animate-fadeUp overflow-hidden rounded-[20px] border border-border bg-surface text-left shadow-card"
+      className="press lift block w-full animate-fadeUp overflow-hidden rounded-[20px] border border-border bg-surface text-left shadow-card md:flex md:aspect-square md:flex-col md:rounded-[22px]"
       style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}
     >
-      <div className="relative aspect-[25/9] w-full overflow-hidden bg-primary-light md:aspect-[16/8]">
+      <div className="relative aspect-[25/9] w-full overflow-hidden bg-primary-light md:aspect-auto md:min-h-0 md:flex-1">
         {coverImage || fallbackImage ? <img src={coverImage ?? fallbackImage ?? undefined} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" /> : null}
         <span className="absolute left-2 top-2 flex h-6 items-center gap-1 rounded-lg bg-[rgba(11,11,20,0.72)] px-2 text-xs font-bold text-white">
           <Ionicon name="star" size={11} color="#FFC21A" />

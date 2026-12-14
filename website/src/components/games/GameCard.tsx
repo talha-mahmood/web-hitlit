@@ -5,7 +5,8 @@ import { timeBadgeColor } from "@app/lib/badgeColors";
 import { teamFills } from "@app/lib/gameCardSummary";
 import { CardCountText } from "../home/HomeCards";
 import { Ionicon } from "../icons/Icon";
-import { BrandGameTile, BrandPill } from "../home/BrandVisuals";
+import { BrandGameTile, BrandPill, BrandTileBanner } from "../home/BrandVisuals";
+import SquareCardBody from "../ui/SquareCardBody";
 
 function fmtTime(t: string) {
   return new Date(`2000-01-01T${t}`).toLocaleTimeString("en-PK", { hour: "numeric", minute: "2-digit", hour12: true });
@@ -73,62 +74,89 @@ export default function GameCard({
     fn();
   };
 
+  const dayBadge = (
+    <span className="flex h-5 shrink-0 items-center truncate rounded-tag px-[7px] font-display text-[12px] font-extrabold tracking-[0.09em] text-white" style={{ backgroundColor: badgeColor }}>
+      {multiDay ? formatDateRange(game.game_date, game.end_date!) : cardDayLabel(game.game_date)}
+    </span>
+  );
+  const placeText = game.venues ? `${game.venues.name}${game.venues.city ? ` · ${game.venues.city}` : ""}` : (game.custom_venue_name ?? "Location not set");
+  const timeText = `${fmtTime(game.start_time)} - ${fmtTime(game.end_time)}`;
+  const countText = (
+    <CardCountText
+      game={game}
+      joinedCount={joined.length}
+      tournamentCounts={isTournament ? { joined: approvedTeams.length, total: requiredTeams } : null}
+      fills={isTeamBased && !isTournament ? teamFills(game) : []}
+    />
+  );
+  const action = isMyGame ? (
+    <BrandPill label={isTournament ? "My Tournament" : "My Game"} kind="soft" />
+  ) : isCompleted ? (
+    <BrandPill label="Completed" kind="line" />
+  ) : isFull && !hasJoined ? (
+    <BrandPill label="Full" kind="mute" />
+  ) : (
+    <button
+      type="button"
+      onClick={stop(isTeamBased ? (hasJoined ? onPress : onTeamJoinPress) : onJoinPress)}
+      className="rounded-[10px] transition active:scale-95"
+    >
+      {hasJoined ? <BrandPill label="Joined" kind="soft" /> : hasRequested ? <BrandPill label="Requested" kind="line" /> : <BrandPill label="Join" kind="pri" />}
+    </button>
+  );
+
+  // Phones: the app's compact row. Tablets and up: a square web card —
+  // artwork banner with the day badge, title, place and time, then the
+  // count and the action.
   return (
     <div
       role="link"
       tabIndex={0}
       onClick={onPress}
       onKeyDown={(e) => e.key === "Enter" && onPress()}
-      className="press lift flex h-full animate-fadeUp cursor-pointer items-center gap-3 rounded-card border border-border bg-surface p-3 shadow-card md:items-start md:gap-4 md:rounded-[22px] md:p-5"
+      className="group press lift flex h-full animate-fadeUp cursor-pointer flex-col rounded-card border border-border bg-surface p-3 shadow-card md:aspect-square md:h-auto md:overflow-hidden md:rounded-[22px] md:p-0"
       style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}
     >
-      <span className="md:hidden"><BrandGameTile id={game.id} sport={sportName} imageUrl={game.icon_url} size={62} /></span>
-      <span className="hidden md:block"><BrandGameTile id={game.id} sport={sportName} imageUrl={game.icon_url} size={76} /></span>
-      <div className="flex min-w-0 flex-1 flex-col self-stretch">
-        <div className="flex items-center gap-1.5">
-          <p className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-ink md:text-[19px] md:font-black">{game.title}</p>
-          <span className="flex h-5 shrink-0 items-center truncate rounded-tag px-[7px] font-display text-[12px] font-extrabold tracking-[0.09em] text-white" style={{ backgroundColor: badgeColor }}>
-            {multiDay ? formatDateRange(game.game_date, game.end_date!) : cardDayLabel(game.game_date)}
-          </span>
-        </div>
-        <p className="mt-[3px] flex items-center gap-[5px] text-[11.5px] text-muted md:mt-2 md:text-[13px]">
-          <Ionicon name="location-outline" size={12} color={colors.muted} />
-          <span className="truncate">{game.venues ? `${game.venues.name}${game.venues.city ? ` · ${game.venues.city}` : ""}` : (game.custom_venue_name ?? "Location not set")}</span>
-        </p>
-        <p className="mt-[3px] flex items-center gap-[5px] text-[11.5px] text-muted md:mt-1 md:text-[13px]">
-          <Ionicon name="time-outline" size={12} color={colors.muted} />
-          <span className="truncate">
-            {fmtTime(game.start_time)} - {fmtTime(game.end_time)}
-          </span>
-        </p>
-        <div aria-hidden className="hidden min-h-[14px] flex-1 md:block" />
-        <div className="mt-2 flex items-center justify-between gap-2 md:mt-0 md:border-t md:border-border md:pt-3.5">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            <CardCountText
-              game={game}
-              joinedCount={joined.length}
-              tournamentCounts={isTournament ? { joined: approvedTeams.length, total: requiredTeams } : null}
-              fills={isTeamBased && !isTournament ? teamFills(game) : []}
-            />
+      <div className="flex items-center gap-3 md:hidden">
+        <BrandGameTile id={game.id} sport={sportName} imageUrl={game.icon_url} size={62} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex items-center gap-1.5">
+            <p className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-ink">{game.title}</p>
+            {dayBadge}
           </div>
-          <div className="shrink-0">
-            {isMyGame ? (
-              <BrandPill label={isTournament ? "My Tournament" : "My Game"} kind="soft" />
-            ) : isCompleted ? (
-              <BrandPill label="Completed" kind="line" />
-            ) : isFull && !hasJoined ? (
-              <BrandPill label="Full" kind="mute" />
-            ) : (
-              <button
-                type="button"
-                onClick={stop(isTeamBased ? (hasJoined ? onPress : onTeamJoinPress) : onJoinPress)}
-                className="rounded-[10px] transition active:scale-95"
-              >
-                {hasJoined ? <BrandPill label="Joined" kind="soft" /> : hasRequested ? <BrandPill label="Requested" kind="line" /> : <BrandPill label="Join" kind="pri" />}
-              </button>
-            )}
+          <p className="mt-[3px] flex items-center gap-[5px] text-[11.5px] text-muted">
+            <Ionicon name="location-outline" size={12} color={colors.muted} />
+            <span className="truncate">{placeText}</span>
+          </p>
+          <p className="mt-[3px] flex items-center gap-[5px] text-[11.5px] text-muted">
+            <Ionicon name="time-outline" size={12} color={colors.muted} />
+            <span className="truncate">{timeText}</span>
+          </p>
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">{countText}</div>
+            <div className="shrink-0">{action}</div>
           </div>
         </div>
+      </div>
+      <div className="hidden h-full md:block">
+        <SquareCardBody
+          banner={<BrandTileBanner kind="game" id={game.id} sport={sportName} imageUrl={game.icon_url} className="h-full w-full" />}
+          chip={[sportName, isTournament ? "Tournament" : null].filter(Boolean).join(" · ") || undefined}
+          topRight={dayBadge}
+          title={game.title}
+          lines={[
+            <>
+              <Ionicon name="location-outline" size={14} color="currentColor" />
+              <span className="truncate">{placeText}</span>
+            </>,
+            <>
+              <Ionicon name="time-outline" size={14} color="currentColor" />
+              <span className="truncate">{timeText}</span>
+            </>,
+          ]}
+          footerLeft={countText}
+          footerRight={action}
+        />
       </div>
     </div>
   );

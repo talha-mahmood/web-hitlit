@@ -96,7 +96,7 @@ function NearbySection<T>({
   onSeeAll,
   horizontal = true,
   previewCount = 3,
-  gridCols = 4,
+  gridCols = 5,
 }: {
   title: string;
   subtitle?: string;
@@ -110,7 +110,7 @@ function NearbySection<T>({
   onSeeAll: () => void;
   horizontal?: boolean;
   previewCount?: number;
-  /** Desktop grid columns (Venues uses 5 for smaller square tiles). */
+  /** Desktop grid columns (5: every Home card row matches the venue tiles). */
   gridCols?: 4 | 5;
 }) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
@@ -342,7 +342,6 @@ export default function HomePage() {
           isLoading={venuesLoading}
           emptyIcon="location-outline"
           emptyLabel="No venues near you yet"
-          gridCols={5}
           keyOf={(v: VenueListItem) => v.id}
           render={({ item, km }) => <VenueCard venue={item} showFavorite={false} minimal distanceLabel={km !== null ? formatDistanceKm(km) : undefined} onPress={() => navigate(paths.venue(item.id))} />}
           onSeeAll={() => navigate(paths.venues(), { state: { tab: "venues" } })}

@@ -14,7 +14,8 @@ import { useUrlTextParam } from "@/lib/useUrlTextParam";
 import { Ionicon } from "@/components/icons/Icon";
 import PlainHeader, { BannerCreateButton, BannerPillRow, BannerSearch } from "@/components/ui/PlainHeader";
 import { BrandButton } from "@/components/ui/Button";
-import { BrandGameTile, BrandPill } from "@/components/home/BrandVisuals";
+import { BrandGameTile, BrandPill, BrandTileBanner } from "@/components/home/BrandVisuals";
+import SquareCardBody from "@/components/ui/SquareCardBody";
 import { SkeletonCardRows } from "@/components/ui/Skeleton";
 import FilterPill from "@/components/filters/FilterPill";
 import { SelectDistanceSheet, SelectLocationSheet } from "@/components/filters/FilterSheets";
@@ -77,52 +78,55 @@ export function EventCard({
   );
   const dateLabel = event.event_date ? formatDateOnly(event.event_date) : "";
 
-  // Phones: the app's compact row. Tablets and up: a full web card with the
-  // date and place on their own lines and a footer for members + status.
+  // Phones: the app's compact row. Tablets and up: a square web card —
+  // artwork banner, name, date and place, then members + status.
   return (
     <div
       role="link"
       tabIndex={0}
       onClick={onPress}
       onKeyDown={(e) => e.key === "Enter" && onPress()}
-      className="lift flex h-full animate-fadeUp cursor-pointer flex-col rounded-[18px] border border-border bg-surface p-3 shadow-card md:rounded-[22px] md:p-5"
+      className="group lift flex h-full animate-fadeUp cursor-pointer flex-col rounded-[18px] border border-border bg-surface p-3 shadow-card md:aspect-square md:h-auto md:overflow-hidden md:rounded-[22px] md:p-0"
       style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}
     >
-      <div className="flex items-center gap-3 md:items-start md:gap-4">
-        <span className="md:hidden"><BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={60} /></span>
-        <span className="hidden md:block"><BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={76} /></span>
+      <div className="flex items-center gap-3 md:hidden">
+        <BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={60} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[17px] font-black text-ink md:text-[21px]">{event.name}</p>
-          <p className="mt-0.5 truncate text-[11.5px] text-muted md:hidden">
+          <p className="truncate text-[17px] font-black text-ink">{event.name}</p>
+          <p className="mt-0.5 truncate text-[11.5px] text-muted">
             {event.event_type}
             {event.location ? ` · ${event.location}` : ""} · {active.length} member{active.length !== 1 ? "s" : ""}
           </p>
-          <div className="mt-1 hidden space-y-1 text-[13px] text-muted md:block">
-            <p className="truncate font-semibold capitalize text-ink-secondary">{event.event_type}</p>
-            {dateLabel && (
-              <p className="flex items-center gap-1.5">
-                <Ionicon name="calendar-outline" size={14} color="currentColor" />
-                <span className="truncate">{dateLabel}</span>
-              </p>
-            )}
-            {event.location && (
-              <p className="flex items-center gap-1.5">
-                <Ionicon name="location-outline" size={14} color="currentColor" />
-                <span className="truncate">{event.location}</span>
-              </p>
-            )}
-          </div>
-          <div className="mt-2 flex md:hidden">{status}</div>
+          <div className="mt-2 flex">{status}</div>
         </div>
       </div>
-      <div className="mt-auto hidden pt-4 md:block">
-        <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
-          <span className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-secondary">
-            <Ionicon name="people-outline" size={16} color="currentColor" />
-            {active.length} member{active.length !== 1 ? "s" : ""}
-          </span>
-          <div className="shrink-0">{status}</div>
-        </div>
+      <div className="hidden h-full md:block">
+        <SquareCardBody
+          banner={<BrandTileBanner kind="game" id={event.id} sport={event.event_type} imageUrl={event.icon_url} className="h-full w-full" />}
+          chip={event.event_type}
+          title={event.name}
+          lines={[
+            dateLabel ? (
+              <>
+                <Ionicon name="calendar-outline" size={14} color="currentColor" />
+                <span className="truncate">{dateLabel}</span>
+              </>
+            ) : null,
+            event.location ? (
+              <>
+                <Ionicon name="location-outline" size={14} color="currentColor" />
+                <span className="truncate">{event.location}</span>
+              </>
+            ) : null,
+          ]}
+          footerLeft={
+            <span className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-secondary">
+              <Ionicon name="people-outline" size={16} color="currentColor" />
+              {active.length} member{active.length !== 1 ? "s" : ""}
+            </span>
+          }
+          footerRight={status}
+        />
       </div>
     </div>
   );
