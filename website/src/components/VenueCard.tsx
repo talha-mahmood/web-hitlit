@@ -51,7 +51,7 @@ export default function VenueCard({
         onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPress())}
         className="press group block w-full cursor-pointer text-left"
       >
-        <div className="relative overflow-hidden rounded-card bg-[#1A6B33] shadow-card transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[0_14px_28px_rgba(11,11,20,0.14)] lg:aspect-square lg:!h-auto lg:rounded-[22px]" style={{ height: imageHeight ?? 112 }}>
+        <div className="relative overflow-hidden rounded-card bg-[#1A6B33] shadow-card transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[0_14px_28px_rgba(11,11,20,0.14)] lg:aspect-[4/3] lg:!h-auto lg:rounded-[22px]" style={{ height: imageHeight ?? 112 }}>
           {coverImage ? (
             <img src={coverImage} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
           ) : (
