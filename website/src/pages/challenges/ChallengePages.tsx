@@ -197,7 +197,7 @@ export function ChallengeTeamsPage() {
                   <p className="mt-1 text-muted">Try another name, sport, or location filter.</p>
                 </div>
               ) : (
-                <div className="grid gap-2.5 md:grid-cols-2 md:gap-5 xl:grid-cols-3">
+                <div className="grid gap-2.5 md:grid-cols-3 md:gap-4 xl:grid-cols-4">
                   {listPage.visible.map(({ team, km }) => {
                     const n = team.squad_members.filter((m) => m.status === "ACTIVE").length;
                     const members = `${n}${team.max_players ? `/${team.max_players}` : ""} ${n === 1 && !team.max_players ? "member" : "members"}`;
@@ -247,6 +247,7 @@ export function ChallengeTeamsPage() {
                         </div>
                         <div className="hidden h-full md:block">
                           <SquareCardBody
+                            compact
                             banner={<BrandTileBanner kind="game" id={team.id} sport={team.sports?.name} imageUrl={team.icon_url} className="h-full w-full" />}
                             chip={["Team", team.sports?.name].filter(Boolean).join(" · ")}
                             title={team.name}
