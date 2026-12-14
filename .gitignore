@@ -46,3 +46,6 @@ yarn-error.*
 # local build artifacts
 *.apk
 *.aab
+
+# local Expo modules: Gradle build output
+/modules/*/android/build/
