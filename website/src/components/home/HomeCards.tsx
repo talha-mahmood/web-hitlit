@@ -420,39 +420,68 @@ export function HomeGameRowCard({
           ? { label: "Full", kind: "mute" }
           : { label: "Join", kind: "pri" };
 
+  const dayBadge = (
+    <span className="flex h-5 shrink-0 items-center rounded-tag px-[7px] font-display text-[12px] font-extrabold tracking-[0.09em] text-white" style={{ backgroundColor: badgeColor }}>
+      {dateRange ?? dayLabel(game.game_date)}
+    </span>
+  );
+  const placeText = `${placeName}${distanceKm !== null ? ` · ${formatDistanceKm(distanceKm)}` : ""}`;
+  const timeText = formatCardTimeRange(game.start_time, game.end_time);
+  const countText = <CardCountText game={game} joinedCount={joined.length} tournamentCounts={tournamentCounts} fills={fills} />;
+  const action = showJoinButton ? (
+    <button type="button" aria-label={`Join ${game.title}`} onClick={(e) => (e.stopPropagation(), onJoin?.())} className="rounded-[10px] transition hover:brightness-105">
+      <BrandPill label="Join" kind="pri" />
+    </button>
+  ) : (
+    <BrandPill label={pill.label} kind={pill.kind} />
+  );
+
+  // Phones/tablets: the app's wide row card. Desktop grid: a square card like
+  // the other Home sections — artwork banner with the day badge, title,
+  // place and time, then the count and the action.
   return (
-    <div role="link" tabIndex={0} onClick={onPress} onKeyDown={(e) => e.key === "Enter" && onPress()} className="card press lift flex w-full cursor-pointer items-center gap-3 p-3 text-left">
-      <BrandGameTile id={game.id} sport={game.sports?.name} imageUrl={game.icon_url} size={62} />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <p className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-ink">{game.title}</p>
-          <span className="flex h-5 shrink-0 items-center rounded-tag px-[7px] font-display text-[12px] font-extrabold tracking-[0.09em] text-white" style={{ backgroundColor: badgeColor }}>
-            {dateRange ?? dayLabel(game.game_date)}
-          </span>
-        </div>
-        <p className="mt-[3px] flex items-center gap-[5px] text-[11.5px] text-muted">
-          <Ionicon name="location-outline" size={12} color={colors.muted} />
-          <span className="truncate">
-            {placeName}
-            {distanceKm !== null ? ` · ${formatDistanceKm(distanceKm)}` : ""}
-          </span>
-        </p>
-        <p className="mt-[3px] flex items-center gap-[5px] text-[11.5px] text-muted">
-          <Ionicon name="time-outline" size={12} color={colors.muted} />
-          <span className="truncate">{formatCardTimeRange(game.start_time, game.end_time)}</span>
-        </p>
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            <CardCountText game={game} joinedCount={joined.length} tournamentCounts={tournamentCounts} fills={fills} />
+    <div role="link" tabIndex={0} onClick={onPress} onKeyDown={(e) => e.key === "Enter" && onPress()} className={`${cardCls} ${squareCls}`}>
+      <div className="flex items-center gap-3 lg:hidden">
+        <BrandGameTile id={game.id} sport={game.sports?.name} imageUrl={game.icon_url} size={62} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <p className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-ink">{game.title}</p>
+            {dayBadge}
           </div>
-          {showJoinButton ? (
-            <button type="button" aria-label={`Join ${game.title}`} onClick={(e) => (e.stopPropagation(), onJoin?.())} className="rounded-[10px] transition hover:brightness-105">
-              <BrandPill label="Join" kind="pri" />
-            </button>
-          ) : (
-            <BrandPill label={pill.label} kind={pill.kind} />
-          )}
+          <p className="mt-[3px] flex items-center gap-[5px] text-[11.5px] text-muted">
+            <Ionicon name="location-outline" size={12} color={colors.muted} />
+            <span className="truncate">{placeText}</span>
+          </p>
+          <p className="mt-[3px] flex items-center gap-[5px] text-[11.5px] text-muted">
+            <Ionicon name="time-outline" size={12} color={colors.muted} />
+            <span className="truncate">{timeText}</span>
+          </p>
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">{countText}</div>
+            {action}
+          </div>
         </div>
+      </div>
+      <div className="hidden h-full lg:block">
+        <SquareCardBody
+          compact
+          banner={<BrandTileBanner kind="game" id={game.id} sport={game.sports?.name} imageUrl={game.icon_url} className="h-full w-full" />}
+          chip={game.sports?.name || undefined}
+          topRight={dayBadge}
+          title={game.title}
+          lines={[
+            <>
+              <Ionicon name="location-outline" size={13} color="currentColor" />
+              <span className="truncate">{placeText}</span>
+            </>,
+            <>
+              <Ionicon name="time-outline" size={13} color="currentColor" />
+              <span className="truncate">{timeText}</span>
+            </>,
+          ]}
+          footerLeft={countText}
+          footerRight={action}
+        />
       </div>
     </div>
   );
