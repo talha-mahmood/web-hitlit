@@ -24,7 +24,8 @@ import { SkeletonBlock } from "@/components/ui/Skeleton";
 import PlainHeader, { BannerPillRow, BannerSearch } from "@/components/ui/PlainHeader";
 import FilterPill from "@/components/filters/FilterPill";
 import GeneratedEntityVisual from "@/components/GeneratedEntityVisual";
-import { BrandGameTile, BrandPill } from "@/components/home/BrandVisuals";
+import { BrandGameTile, BrandPill, BrandTileBanner } from "@/components/home/BrandVisuals";
+import SquareCardBody from "@/components/ui/SquareCardBody";
 import ListLoadingFooter from "@/components/ui/ListLoadingFooter";
 import { SelectCitySheet, SelectSportSheet } from "@/components/filters/FilterSheets";
 import { TeamChallengeComposerModal, TeamManagerRequiredModal } from "@/components/challenges/ChallengeModals";
@@ -223,8 +224,8 @@ export function ChallengeTeamsPage() {
                         <BrandPill label="Challenge" kind="pri" />
                       </button>
                     );
-                    // Phones: the app's compact row. Tablets and up: a web card
-                    // with the place on its own line and the action in a footer.
+                    // Phones: the app's compact row. Tablets and up: a square
+                    // web card — artwork banner, name, details, action footer.
                     return (
                       <div
                         key={team.id}
@@ -232,28 +233,37 @@ export function ChallengeTeamsPage() {
                         tabIndex={0}
                         onClick={() => navigate(paths.squad(team.id))}
                         onKeyDown={(e) => e.key === "Enter" && navigate(paths.squad(team.id))}
-                        className="lift flex h-full cursor-pointer flex-col rounded-[18px] border border-border bg-surface p-3 shadow-card md:rounded-[22px] md:p-5"
+                        className="group lift flex h-full cursor-pointer flex-col rounded-[18px] border border-border bg-surface p-3 shadow-card md:aspect-square md:h-auto md:overflow-hidden md:rounded-[22px] md:p-0"
                       >
-                        <div className="flex items-center gap-3 md:gap-4">
-                          <span className="md:hidden"><BrandGameTile id={team.id} sport={team.sports?.name} imageUrl={team.icon_url} size={60} /></span>
-                          <span className="hidden md:block"><BrandGameTile id={team.id} sport={team.sports?.name} imageUrl={team.icon_url} size={76} /></span>
+                        <div className="flex items-center gap-3 md:hidden">
+                          <BrandGameTile id={team.id} sport={team.sports?.name} imageUrl={team.icon_url} size={60} />
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-[17px] font-black text-ink md:text-[21px]">{team.name}</p>
-                            <p className="mt-0.5 truncate text-[11.5px] text-muted md:hidden">
+                            <p className="truncate text-[17px] font-black text-ink">{team.name}</p>
+                            <p className="mt-0.5 truncate text-[11.5px] text-muted">
                               {[team.sports?.name, members, place].filter(Boolean).join(" · ")}
                             </p>
-                            <p className="mt-1 hidden truncate text-[13.5px] text-muted md:block">{[team.sports?.name, members].filter(Boolean).join(" · ")}</p>
-                            {place && (
-                              <p className="mt-1 hidden items-center gap-1.5 text-[13px] text-muted md:flex">
-                                <Ionicon name="location-outline" size={14} color="currentColor" />
-                                <span className="truncate">{place}</span>
-                              </p>
-                            )}
-                            <div className="mt-2 flex md:hidden">{action}</div>
+                            <div className="mt-2 flex">{action}</div>
                           </div>
                         </div>
-                        <div className="mt-auto hidden pt-4 md:block">
-                          <div className="flex items-center justify-end border-t border-border pt-4">{action}</div>
+                        <div className="hidden h-full md:block">
+                          <SquareCardBody
+                            banner={<BrandTileBanner kind="game" id={team.id} sport={team.sports?.name} imageUrl={team.icon_url} className="h-full w-full" />}
+                            chip={["Team", team.sports?.name].filter(Boolean).join(" · ")}
+                            title={team.name}
+                            lines={[
+                              <>
+                                <Ionicon name="people-outline" size={14} color="currentColor" />
+                                <span className="truncate">{members}</span>
+                              </>,
+                              place ? (
+                                <>
+                                  <Ionicon name="location-outline" size={14} color="currentColor" />
+                                  <span className="truncate">{place}</span>
+                                </>
+                              ) : null,
+                            ]}
+                            footerRight={action}
+                          />
                         </div>
                       </div>
                     );

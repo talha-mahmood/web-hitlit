@@ -10,7 +10,8 @@ import type { EventListItem } from "@app/lib/api/events";
 import { imageUrl } from "@/lib/cn";
 import { Ionicon, MCIcon } from "../icons/Icon";
 import { AvatarStack } from "../ui/Avatar";
-import { BrandEventTile, BrandGameTile, BrandPill, BrandSquadTile, type PillKind } from "./BrandVisuals";
+import { BrandEventTile, BrandGameTile, BrandPill, BrandSquadTile, BrandTileBanner, type PillKind } from "./BrandVisuals";
+import SquareCardBody from "../ui/SquareCardBody";
 
 // Ports of the app's HomeWideCards.tsx (HitLit 2.0 brandbook cards) — same
 // data rules and labels.
@@ -79,7 +80,9 @@ export function HomeSportTile({ name, selected, onPress, compact }: { name: stri
   );
 }
 
-const cardCls = "card press lift w-full cursor-pointer p-3 text-left";
+const cardCls = "card press lift group w-full cursor-pointer p-3 text-left";
+// Desktop (the Home grid): the card becomes a square tile.
+const squareCls = "lg:aspect-square lg:overflow-hidden lg:p-0";
 
 export function HomeSquadCard({
   squad,
@@ -127,26 +130,9 @@ export function HomeSquadCard({
   const statusKind: PillKind = isClosedToJoins || isGenderRestricted || statusLabel === "Requested" ? "mute" : "soft";
   const canJoinFromCard = !!onJoin && statusLabel === "Join";
 
-  return (
-    <div role="link" tabIndex={0} onClick={onPress} onKeyDown={(e) => e.key === "Enter" && onPress()} className={cardCls}>
-      <div className="flex items-center gap-2">
-        <BrandSquadTile id={squad.id} sport={squad.sports?.name} imageUrl={squad.icon_url} size={38} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-bold text-ink">{squad.name}</p>
-          <p className="mt-0.5 truncate text-[11px] text-muted">
-            {active.length}
-            {squad.max_players ? `/${squad.max_players}` : ""} {active.length === 1 && !squad.max_players ? "member" : "members"}
-          </p>
-        </div>
-      </div>
-      {distanceLabel && (
-        <p className="mt-2 flex items-center gap-[5px] text-[11.5px] text-muted">
-          <Ionicon name="navigate-outline" size={12} color={colors.primaryDark} />
-          <span className="truncate">{distanceLabel} away</span>
-        </p>
-      )}
-      <div className="mt-2.5 flex items-center justify-between gap-2">
-        {onChallenge && challengePending ? (
+  const footerLeft = (
+    <>
+      {onChallenge && challengePending ? (
           // A pending challenge swaps the member photos for a small
           // "Pending" tag so it fits on one row with Cancel.
           <span className="flex min-w-0 items-center gap-1 text-[11.5px] font-bold text-primary-dark">
@@ -156,7 +142,11 @@ export function HomeSquadCard({
         ) : (
           <AvatarStack people={active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }))} size={24} fit />
         )}
-        {onChallenge && challengePending ? (
+    </>
+  );
+  const footerRight = (
+    <>
+      {onChallenge && challengePending ? (
           onCancelChallenge ? (
             <button
               type="button"
@@ -190,6 +180,49 @@ export function HomeSquadCard({
         ) : (
           <BrandPill label={statusLabel} kind={statusKind} />
         )}
+    </>
+  );
+  const members = `${active.length}${squad.max_players ? `/${squad.max_players}` : ""} ${active.length === 1 && !squad.max_players ? "member" : "members"}`;
+
+  // Phones/tablets: the app's compact card. Desktop grid: a square card —
+  // artwork banner, name, members/distance and the same footer.
+  return (
+    <div role="link" tabIndex={0} onClick={onPress} onKeyDown={(e) => e.key === "Enter" && onPress()} className={`${cardCls} ${squareCls}`}>
+      <div className="lg:hidden">
+        <div className="flex items-center gap-2">
+          <BrandSquadTile id={squad.id} sport={squad.sports?.name} imageUrl={squad.icon_url} size={38} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-bold text-ink">{squad.name}</p>
+            <p className="mt-0.5 truncate text-[11px] text-muted">{members}</p>
+          </div>
+        </div>
+        {distanceLabel && (
+          <p className="mt-2 flex items-center gap-[5px] text-[11.5px] text-muted">
+            <Ionicon name="navigate-outline" size={12} color={colors.primaryDark} />
+            <span className="truncate">{distanceLabel} away</span>
+          </p>
+        )}
+        <div className="mt-2.5 flex items-center justify-between gap-2">
+          {footerLeft}
+          {footerRight}
+        </div>
+      </div>
+      <div className="hidden h-full lg:block">
+        <SquareCardBody
+          compact
+          banner={<BrandTileBanner kind="squad" id={squad.id} sport={squad.sports?.name} imageUrl={squad.icon_url} className="h-full w-full" />}
+          chip={squad.sports?.name || undefined}
+          topRight={distanceLabel ? <span className="flex h-6 items-center rounded-lg bg-brand px-2 font-display text-[14px] font-extrabold tracking-[0.03em] text-obsidian">{distanceLabel}</span> : undefined}
+          title={squad.name}
+          lines={[
+            <>
+              <Ionicon name="people-outline" size={13} color="currentColor" />
+              <span className="truncate">{members}</span>
+            </>,
+          ]}
+          footerLeft={footerLeft}
+          footerRight={footerRight}
+        />
       </div>
     </div>
   );
@@ -218,20 +251,10 @@ export function HomeEventCard({
   const statusLabel = isClosed ? "Closed" : isGenderRestricted ? (event.gender === "male" ? "Male Only" : "Female Only") : hasJoined ? "Joined" : hasRequested && onJoin ? "Requested" : "Join";
   const statusKind: PillKind = isClosed || isGenderRestricted || statusLabel === "Requested" ? "mute" : "soft";
   const canJoinFromCard = !!onJoin && statusLabel === "Join";
-  return (
-    <div role="link" tabIndex={0} onClick={onPress} onKeyDown={(e) => e.key === "Enter" && onPress()} className={cardCls}>
-      <div className="flex items-center gap-2">
-        <BrandEventTile id={event.id} imageUrl={event.icon_url} size={38} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-bold text-ink">{event.name}</p>
-          <p className="mt-0.5 truncate text-[11px] text-muted">
-            {active.length} member{active.length !== 1 ? "s" : ""}
-          </p>
-        </div>
-      </div>
-      <div className="mt-2.5 flex items-center justify-between gap-2">
-        <AvatarStack people={active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }))} size={24} fit />
-        {canJoinFromCard ? (
+  const people = active.map((m) => ({ avatar: m.profiles?.avatar ?? null, name: m.profiles?.full_name ?? null }));
+  const action = (
+    <>
+      {canJoinFromCard ? (
           <button
             type="button"
             aria-label={`Join ${event.name}`}
@@ -243,6 +266,39 @@ export function HomeEventCard({
         ) : (
           <BrandPill label={statusLabel} kind={statusKind} />
         )}
+    </>
+  );
+  const members = `${active.length} member${active.length !== 1 ? "s" : ""}`;
+  // Phones/tablets: the app's compact card. Desktop grid: a square card.
+  return (
+    <div role="link" tabIndex={0} onClick={onPress} onKeyDown={(e) => e.key === "Enter" && onPress()} className={`${cardCls} ${squareCls}`}>
+      <div className="lg:hidden">
+        <div className="flex items-center gap-2">
+          <BrandEventTile id={event.id} imageUrl={event.icon_url} size={38} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-bold text-ink">{event.name}</p>
+            <p className="mt-0.5 truncate text-[11px] text-muted">{members}</p>
+          </div>
+        </div>
+        <div className="mt-2.5 flex items-center justify-between gap-2">
+          <AvatarStack people={people} size={24} fit />
+          {action}
+        </div>
+      </div>
+      <div className="hidden h-full lg:block">
+        <SquareCardBody
+          compact
+          banner={<BrandTileBanner kind="event" id={event.id} imageUrl={event.icon_url} className="h-full w-full" />}
+          title={event.name}
+          lines={[
+            <>
+              <Ionicon name="people-outline" size={13} color="currentColor" />
+              <span className="truncate">{members}</span>
+            </>,
+          ]}
+          footerLeft={<AvatarStack people={people} size={24} fit />}
+          footerRight={action}
+        />
       </div>
     </div>
   );
