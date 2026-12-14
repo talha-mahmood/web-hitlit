@@ -31,14 +31,14 @@ function SportCard({ sportName, title, subtitle, onPress }: { sportName: string;
       onClick={onPress}
       className="group flex w-full items-center gap-2.5 rounded-3xl border-[1.5px] border-border bg-surface p-[9px] text-left shadow-card transition hover:border-primary hover:bg-gradient-to-br hover:from-[#FFE8DE] hover:to-primary-light active:scale-[0.97] md:h-full md:flex-col md:items-stretch md:gap-0 md:p-0 md:hover:-translate-y-0.5 md:hover:bg-none md:hover:shadow-[0_18px_40px_rgba(0,0,0,0.22)] md:active:scale-100"
     >
-      <span className="flex h-[60px] w-[60px] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#3A1609] to-[#14141F] p-[7px] md:h-[168px] md:w-full md:rounded-b-none md:rounded-t-[22px] md:p-6">
+      <span className="flex h-[60px] w-[60px] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#3A1609] to-[#14141F] p-[7px] md:h-[128px] md:w-full md:rounded-b-none md:rounded-t-[22px] md:p-5">
         {photo ? <img src={photo} alt="" className="h-full w-full object-contain transition-transform duration-300 md:group-hover:scale-105" /> : <MCIcon name={icon} size={28} color={fg} />}
       </span>
-      <span className="min-w-0 flex-1 md:flex md:flex-col md:px-5 md:pb-5 md:pt-4">
-        <span className="block font-display text-[18px] font-black uppercase italic leading-tight text-ink group-hover:text-[#0B0B14] md:text-[24px] md:group-hover:text-ink">{title}</span>
-        <span className="mt-0.5 block text-[11.5px] leading-[15px] text-muted group-hover:text-[#5E5E73] md:mt-1.5 md:text-[13.5px] md:leading-5 md:group-hover:text-muted">{subtitle}</span>
-        <span className="mt-auto hidden pt-4 md:block">
-          <span className="flex items-center justify-between border-t border-border pt-3.5">
+      <span className="min-w-0 flex-1 md:flex md:flex-col md:px-4 md:pb-4 md:pt-3">
+        <span className="block font-display text-[18px] font-black uppercase italic leading-tight text-ink group-hover:text-[#0B0B14] md:text-[20px] md:group-hover:text-ink">{title}</span>
+        <span className="mt-0.5 block text-[11.5px] leading-[15px] text-muted group-hover:text-[#5E5E73] md:mt-1 md:text-[12.5px] md:leading-[18px] md:group-hover:text-muted">{subtitle}</span>
+        <span className="mt-auto hidden pt-3 md:block">
+          <span className="flex items-center justify-between border-t border-border pt-3">
             <span className="text-[13px] font-bold text-primary-dark">Start scoring</span>
             <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-primary-light transition group-hover:bg-brand group-hover:shadow-cta">
               <Ionicon name="arrow-forward" size={15} color={colors.primaryDark} className="group-hover:hidden" />
@@ -67,7 +67,7 @@ export default function ScorecardHomePage() {
         subtitle="Live score your game"
       />
 
-      <div className="grid gap-[15px] px-4 pb-10 pt-3.5 sm:px-6 md:grid-cols-2 md:gap-5 lg:grid-cols-3 lg:px-0 lg:pt-6 xl:grid-cols-4">
+      <div className="grid gap-[15px] px-4 pb-10 pt-3.5 sm:px-6 md:grid-cols-3 md:gap-4 lg:grid-cols-4 lg:px-0 lg:pt-6 xl:grid-cols-5">
         {SPORTS.map((s) => (
           <SportCard key={s.slug} sportName={s.sportName} title={s.title} subtitle={s.subtitle} onPress={() => navigate(`${paths.scorecard}/${s.slug}`)} />
         ))}
