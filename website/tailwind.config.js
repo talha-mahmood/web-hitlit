@@ -75,6 +75,7 @@ export default {
           "0%,4.3%,8.6%,100%": { transform: "scaleY(1)" },
           "2.1%,6.4%": { transform: "scaleY(0.1)" },
         },
+        marquee: { from: { transform: "translateX(0)" }, to: { transform: "translateX(-50%)" } },
         // WavingHandIcon: four quick swings (~720ms), then a ~2.8s rest.
         wave: {
           "0%": { transform: "rotate(0)" },
@@ -92,6 +93,8 @@ export default {
         fadeInLate: "fadeIn .2s ease-out .25s both",
         pop: "pop .18s ease-out both",
         wave: "wave 3.5s ease-in-out infinite",
+        // Landing page sport marquee: two copies of the row slide by one width.
+        marquee: "marquee 45s linear infinite",
         blink: "blink 4.2s linear infinite",
       },
     },

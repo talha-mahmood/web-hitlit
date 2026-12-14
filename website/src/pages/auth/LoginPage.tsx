@@ -14,80 +14,35 @@ import Modal from "@/components/ui/Modal";
 import TermsContent from "@/components/onboarding/TermsContent";
 import SiteFooter from "@/components/site/SiteFooter";
 import ThemeToggle from "@/components/ThemeToggle";
-import { useMediaQuery } from "@/lib/useMediaQuery";
-import { colors } from "@app/constants/theme";
 import { getResolvedTheme, useThemeStore } from "@app/store/themeStore";
-import heroCommunity from "@/assets/web/slide-venues.webp";
-import heroChallenge from "@/assets/web/slide-fourth.webp";
 import BrandMark from "@/components/site/BrandMark";
+import { Blaze, Meta, ScreenPhone, StoreButtons } from "@/components/landing/LandingParts";
+import screenHome from "@/assets/web/app/screen-home.webp";
+import screenVenues from "@/assets/web/app/screen-venues.webp";
+import screenScorecard from "@/assets/web/app/screen-scorecard.webp";
+import { AppSection, FactsStrip, FaqSection, FeaturesSection, SportMarquee, SportsShowcase, StepsSection } from "@/components/landing/LandingSections";
+import { usePageProgress } from "@/components/landing/useScroll";
+import cricketArt from "@/assets/web/sport-outdoor-cricket.webp";
+import footballArt from "@/assets/web/sport-football.webp";
+import padelArt from "@/assets/web/sport-padel.webp";
+import tennisArt from "@/assets/web/sport-tennis.webp";
 
 const APPLE_ENABLED = import.meta.env.VITE_ENABLE_APPLE_SIGNIN === "true";
 
-// Hero background: real players from the app's promo artwork, crossfading.
-// Each image has its own headline on the left, which the hero's fade covers.
-// (The other slides show a phone/map mockup, which reads as clutter here.)
-const HERO_PHOTOS = [heroCommunity, heroChallenge];
-const HERO_PHOTO_MS = 7000;
-
-// The hero follows the light/dark theme: deep green with white text in dark,
-// white with the app's ink and green in light. `base` is the fade colour.
-const HERO_THEME = {
-  dark: {
-    base: "11,11,20",
-    pill: "bg-white/10 text-[#FF7A45] ring-white/15",
-    pillIcon: "#FF7A45",
-    title: "text-white",
-    accent: "text-[#FF7A45]",
-    body: "text-white/80",
-    item: "text-white/90",
-    itemIcon: "bg-white/15",
-    itemIconColor: "#FF7A45",
-    sports: "text-white/70",
-  },
-  light: {
-    base: "255,255,255",
-    pill: "bg-primary-light text-primary-dark ring-primary/20",
-    pillIcon: "",
-    title: "text-ink",
-    accent: "text-primary",
-    body: "text-ink-secondary",
-    item: "text-ink",
-    itemIcon: "bg-primary-light",
-    itemIconColor: "",
-    sports: "text-ink-secondary",
-  },
-} as const;
-
-// Desktop fade, anchored to the content column so the photo's own headline
-// stays covered on wide screens: solid under the copy, clear behind the card.
-const heroFade = (rgb: string) =>
-  `linear-gradient(90deg, rgb(${rgb}) 0%, rgb(${rgb}) max(36%, calc(50% - 38rem + 540px)), rgba(${rgb},0.88) max(48%, calc(50% - 38rem + 700px)), rgba(${rgb},0.35) max(64%, calc(50% - 38rem + 940px)), rgba(${rgb},0.08) 100%)`;
-
-const HIGHLIGHTS: { icon: string; label: string }[] = [
-  { icon: "people", label: "Find players & squads" },
-  { icon: "calendar", label: "Join games & tournaments" },
-  { icon: "location", label: "Book courts near you" },
-  { icon: "stats-chart", label: "Live scorecards" },
+const NAV: { href: string; label: string }[] = [
+  { href: "#sports", label: "Sports" },
+  { href: "#how-it-works", label: "How it works" },
+  { href: "#the-app", label: "The app" },
+  { href: "#features", label: "Features" },
+  { href: "#faq", label: "FAQ" },
 ];
 
-const FEATURES: { icon: string; title: string; body: string }[] = [
-  { icon: "location", title: "Courts & turfs near you", body: "Browse venues with photos, sports, prices and opening hours, sorted by distance. Featured venues come first." },
-  { icon: "tennisball", title: "Games & tournaments", body: "Join pickup games, enter tournaments with fixtures and standings, or organise your own in a few taps." },
-  { icon: "people", title: "Squads & teams", body: "Build a squad for your regulars, manage members and keep everyone in the loop with group chat." },
-  { icon: "flash", title: "Challenge a team", body: "Send match requests to teams near you, agree a format, and turn accepted challenges into fixtures." },
-  { icon: "stats-chart", title: "Live scorecards", body: "Ball-by-ball cricket, football, padel, tennis, badminton, pickleball and table tennis, with full match summaries." },
-  { icon: "chatbubbles", title: "Community & events", body: "Find top players, chat with the community, and discover events and training camps around you." },
-];
+const HERO_SPORTS = [cricketArt, footballArt, padelArt, tennisArt];
 
-const STEPS: { title: string; body: string }[] = [
-  { title: "Sign in with Google", body: "One tap to create your profile. Add your sports and city so we can show what's near you." },
-  { title: "Find your game", body: "Pick a venue, join an open game or squad, or challenge a team that plays your sport." },
-  { title: "Play and track it", body: "Score the match live, share the summary and build your player stats over time." },
-];
-
-// The public landing page. The sign-in card is the app's LoginScreen card
-// (logo, "Welcome to HitLit", Google CTA, terms line) inside a website hero,
-// followed by features, how it works and a final call to action.
+// The public landing page. The hero carries the app's LoginScreen sign-in
+// actions (Google CTA, Apple when enabled, terms line) next to real app
+// screenshots, followed by the sports, how it works, the app, features, FAQ and a
+// final call to action (sections in components/landing).
 export default function LoginPage() {
   const [isSigningIn, setIsSigningIn] = useState<"google" | "apple" | null>(null);
   const [termsOpen, setTermsOpen] = useState(false);
@@ -95,14 +50,7 @@ export default function LoginPage() {
   const preference = useThemeStore((s) => s.preference);
   const systemTheme = useThemeStore((s) => s.systemTheme);
   const theme = getResolvedTheme({ ...useThemeStore.getState(), preference, systemTheme });
-  const hero = HERO_THEME[theme === "light" ? "light" : "dark"];
-  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
-  const [photo, setPhoto] = useState(0);
-  useEffect(() => {
-    if (reduceMotion) return;
-    const t = setTimeout(() => setPhoto((i) => (i + 1) % HERO_PHOTOS.length), HERO_PHOTO_MS);
-    return () => clearTimeout(t);
-  }, [photo, reduceMotion]);
+  const pageProgress = usePageProgress();
 
   // Coming back from a failed/cancelled OAuth attempt: surface the
   // provider's message once, then clean the URL. Any other URL (a deep link
@@ -155,17 +103,16 @@ export default function LoginPage() {
       .catch(() => setGoogleButtonFailed(true));
   }, [theme]);
 
-  const signInCard = (
-    <div id="sign-in" className="flex w-full max-w-[420px] scroll-mt-24 flex-col items-center rounded-3xl border-[1.5px] border-[rgba(15,23,42,0.12)] bg-surface/90 px-6 py-8 shadow-[0_24px_60px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:px-8 sm:py-10">
-      <BrandMark size={68} title="HitLit" />
-      <h2 className="mt-4 text-center text-2xl font-extrabold text-ink">Welcome to HitLit</h2>
-      <p className="mt-1.5 px-2 text-center text-sm text-muted">Find players, book courts, and get in the game.</p>
+  // The hero's sign-in buttons (Google, plus Apple when enabled) and the
+  // terms link: the app's LoginScreen actions, without the card around them.
+  const signInActions = (
+    <div id="sign-in" className="w-full max-w-[360px] scroll-mt-28">
 
       {/* The green button is always what's seen. Once Google shows its own
           button for this site, that button sits invisibly on top and takes
           the click (so Google names this site); until then, or if Google
           won't, the green button signs in through the Supabase redirect. */}
-      <div className="group relative mt-8 w-full">
+      <div className="group relative w-full">
         <button
           type="button"
           onClick={() => handleSignIn("google")}
@@ -213,17 +160,17 @@ export default function LoginPage() {
       )}
 
       {/* Terms are readable here; acceptance is recorded right after sign-in. */}
-      <button type="button" onClick={() => setTermsOpen(true)} className="mt-6 text-center text-xs font-bold text-primary hover:underline">
+      <button type="button" onClick={() => setTermsOpen(true)} className="mt-3 text-left text-xs font-bold text-primary hover:underline">
         View Terms of Service and Privacy Policy
       </button>
     </div>
   );
 
   // Header "Sign in": with Google as the only provider it signs in straight
-  // away (scrolling to a card that's already on screen looks like nothing
-  // happened). With Apple enabled too, it takes you to the card to choose.
-  // With Google's own button, which can only be opened by clicking it, this
-  // brings the card into view and asks Google for its sign-in prompt.
+  // away (scrolling to buttons that are already on screen looks like nothing
+  // happened). With Apple enabled too, it takes you to the hero buttons to
+  // choose. With Google's own button, which can only be opened by clicking
+  // it, this brings the buttons into view and asks Google for its prompt.
   const headerSignIn = () => {
     if (!APPLE_ENABLED && !googleButtonShown) return handleSignIn("google");
     const card = document.getElementById("sign-in");
@@ -232,20 +179,59 @@ export default function LoginPage() {
     card?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
   };
 
+  const faq = [
+    {
+      q: "What is HitLit?",
+      a: "HitLit is your city's sports community in one app. Find players and squads, join games and tournaments, discover courts and turfs near you, challenge other teams and keep live scorecards, all from one account.",
+    },
+    {
+      q: "Which sports can I play and score?",
+      a: "Cricket, football, padel, tennis, badminton, pickleball and table tennis. Each has its own live scorecard with the real rules of the game.",
+    },
+    {
+      q: "Is HitLit free?",
+      a: "Yes. Downloading the app and signing up are free. Venues set their own prices for bookings.",
+    },
+    {
+      q: "How do I sign in?",
+      a: APPLE_ENABLED
+        ? "Sign in with your Google or Apple account. There is no separate password to remember."
+        : "Sign in with your Google account. There is no separate password to remember.",
+    },
+    {
+      q: "Is there a mobile app?",
+      a: "Yes. HitLit is on the App Store and Google Play, and the same account works on the website and in the app.",
+    },
+    {
+      q: "How is my data used?",
+      a: (
+        <>
+          Only to run HitLit for you and the people you play with. Read the details in our{" "}
+          <a href="/privacy" className="font-semibold text-primary-dark underline-offset-2 hover:underline">
+            Privacy Policy
+          </a>
+          .
+        </>
+      ),
+    },
+  ];
+
   return (
     <div className="flex min-h-dvh flex-col bg-app">
-      <header className="sticky top-0 z-40 border-b border-border/70 bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
-        <div className="site-container flex h-16 items-center gap-4">
+      <header className="sticky top-0 z-40 border-b border-border/70 bg-surface/85 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+        <div className="site-container flex h-16 items-center gap-4 lg:h-[72px]">
           <a href="/" className="flex items-center gap-2.5" aria-label="HitLit home">
             <BrandMark size={36} />
             <span className="text-[26px] font-display font-black leading-none text-ink">
               Hit<span className="text-blaze">Lit</span>
             </span>
           </a>
-          <nav aria-label="Main" className="ml-6 hidden items-center gap-1 md:flex">
-            <a href="#features" className="rounded-xl px-3.5 py-2 text-[15px] font-semibold text-ink-secondary transition-colors hover:bg-gray-50 hover:text-ink">Features</a>
-            <a href="#how-it-works" className="rounded-xl px-3.5 py-2 text-[15px] font-semibold text-ink-secondary transition-colors hover:bg-gray-50 hover:text-ink">How it works</a>
-            <a href="/privacy" className="rounded-xl px-3.5 py-2 text-[15px] font-semibold text-ink-secondary transition-colors hover:bg-gray-50 hover:text-ink">Privacy</a>
+          <nav aria-label="Main" className="ml-8 hidden items-center gap-1 lg:flex">
+            {NAV.map((n) => (
+              <a key={n.href} href={n.href} className="rounded-xl px-3.5 py-2 text-[15px] font-semibold text-ink-secondary transition-colors hover:bg-gray-50 hover:text-ink">
+                {n.label}
+              </a>
+            ))}
           </nav>
           <div className="ml-auto flex items-center gap-3">
             <ThemeToggle />
@@ -259,120 +245,100 @@ export default function LoginPage() {
             </button>
           </div>
         </div>
+        {/* Reading progress along the bottom of the header. */}
+        <div aria-hidden className="absolute inset-x-0 bottom-[-1px] h-[2px]">
+          <div className="h-full origin-left bg-brand" style={{ transform: `scaleX(${pageProgress})` }} />
+        </div>
       </header>
 
       <main className="flex-1">
-        <section className="relative isolate overflow-hidden" style={{ backgroundColor: `rgb(${hero.base})` }}>
-          {/* Background: players from the app's artwork, slowly crossfading. */}
+        {/* ── Hero ── */}
+        <section className="relative isolate overflow-hidden">
           <div aria-hidden className="absolute inset-0 -z-10">
-            {/* Desktop: zoomed from the bottom-right so the artwork's own
-                labels (top and left) fall outside and the players fill it.
-                Capped at 1440px wide (right-aligned, its left edge under the
-                solid fade) so wide screens get the same framing. */}
-            <div className="absolute inset-y-0 right-0 w-full max-w-[1440px] blur-[2px] lg:origin-bottom-right lg:scale-[1.42] lg:blur-none xl:scale-[1.28]">
-              {HERO_PHOTOS.map((src, i) => (
-                <img
-                  key={src}
-                  src={src}
-                  alt=""
-                  loading={i === 0 ? "eager" : "lazy"}
-                  className={`absolute inset-0 h-full w-full object-cover object-[78%_center] transition-[opacity,transform] duration-[1400ms] ease-out lg:object-right-bottom ${
-                    i === photo ? "scale-100 opacity-100" : "scale-[1.04] opacity-0"
-                  }`}
-                />
-              ))}
-            </div>
-            {/* Phones/tablets: the copy spans the width, so the whole photo is toned down. */}
-            <div className="absolute inset-0 lg:hidden" style={{ backgroundColor: `rgba(${hero.base},0.88)` }} />
-            {/* Desktop: solid under the copy, photo showing on the right. */}
-            <div className="absolute inset-0 hidden lg:block" style={{ backgroundImage: heroFade(hero.base) }} />
-            <div className="absolute inset-x-0 bottom-0 h-32" style={{ backgroundImage: `linear-gradient(to top, rgba(${hero.base},0.7), transparent)` }} />
+            <div className="absolute -right-32 -top-40 h-[620px] w-[620px] rounded-full bg-blaze/20 blur-[140px]" />
+            <div className="absolute -bottom-40 -left-40 h-[420px] w-[420px] rounded-full bg-ember/10 blur-[120px]" />
           </div>
 
-          <div className="site-container relative grid items-center gap-10 py-14 sm:py-16 lg:min-h-[640px] lg:grid-cols-[1.15fr_1fr] lg:py-20">
-            <div className="animate-fadeUp">
-              <p className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold ring-1 backdrop-blur-sm ${hero.pill}`}>
-                <Ionicon name="flash" size={13} color={hero.pillIcon || colors.primaryDark} />
-                Your city's sports community, in one place
-              </p>
-              <h1 className={`mt-5 text-[40px] font-extrabold leading-[1.05] tracking-tight sm:text-6xl lg:text-[68px] ${hero.title}`}>
-                Find. Play.
-                <br />
-                <span className={hero.accent}>Compete.</span>
-              </h1>
-              <p className={`mt-5 max-w-xl text-base leading-relaxed sm:text-lg ${hero.body}`}>
-                Find players and squads, join games and tournaments, discover courts and turfs near you, and keep live scorecards, all from one account.
-              </p>
-              <ul className="mt-8 grid max-w-lg grid-cols-1 gap-3 sm:grid-cols-2">
-                {HIGHLIGHTS.map((h) => (
-                  <li key={h.label} className={`flex items-center gap-2.5 text-sm font-medium ${hero.item}`}>
-                    <span className={`flex h-8 w-8 items-center justify-center rounded-full ${hero.itemIcon}`}>
-                      <Ionicon name={h.icon} size={16} color={hero.itemIconColor || colors.primary} />
-                    </span>
-                    {h.label}
-                  </li>
-                ))}
-              </ul>
-              <p className={`mt-8 text-[13px] font-medium ${hero.sports}`}>
-                Cricket · Football · Padel · Tennis · Badminton · Pickleball · Table tennis
-              </p>
+          <div className="site-container pb-16 pt-8 sm:pt-10 lg:pb-24">
+            <div className="flex items-center justify-between gap-6">
+              <Meta>Find · Play · Compete</Meta>
+              <Meta className="hidden sm:block">Your city's sports community</Meta>
             </div>
-            <div className="flex justify-center lg:justify-end">{signInCard}</div>
+
+            <div className="mt-8 grid items-center gap-12 lg:mt-10 lg:grid-cols-[1.15fr_1fr]">
+              <div className="animate-fadeUp">
+                <p className="inline-flex items-center gap-2.5 rounded-full border border-border bg-surface/70 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-ink-secondary backdrop-blur">
+                  <span className="h-2 w-2 animate-dot rounded-full bg-blaze" />
+                  New · On iOS &amp; Android
+                </p>
+                <h1 className="mt-6 font-display text-[64px] font-black uppercase italic leading-[0.86] text-ink sm:text-[96px] lg:text-[118px]">
+                  Find your game.
+                  <br />
+                  Play it <Blaze>live.</Blaze>
+                </h1>
+                <p className="mt-6 max-w-xl text-[17px] leading-relaxed text-ink-secondary sm:text-xl">
+                  Find players and squads, join games and tournaments, book courts and turfs near you, and keep live scorecards, all from one account.
+                </p>
+                <div className="mt-8">{signInActions}</div>
+                <StoreButtons className="mt-6" />
+                <div className="mt-8 flex items-center gap-4">
+                  <div className="flex -space-x-3">
+                    {HERO_SPORTS.map((src) => (
+                      <span key={src} className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#3A1609] to-[#14141F] p-2 ring-[3px] ring-app">
+                        <img src={src} alt="" className="h-full w-full object-contain" />
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-sm text-muted">
+                    <span className="font-bold text-ink">7 sports</span> · one account · free to join
+                  </p>
+                </div>
+              </div>
+
+              {/* Real screenshots of the app: home in front, venues and the
+                  scorecard fanned out behind it (one phone on small screens). */}
+              <div className="relative mx-auto h-[600px] w-full max-w-[560px] sm:h-[640px]">
+                <ScreenPhone src={screenVenues} alt="HitLit app: venues" eager className="absolute left-0 top-16 hidden w-[230px] -rotate-[8deg] sm:block" />
+                <ScreenPhone src={screenScorecard} alt="HitLit app: scorecard" eager className="absolute right-0 top-16 hidden w-[230px] rotate-[8deg] sm:block" />
+                <ScreenPhone src={screenHome} alt="HitLit app: home" eager className="absolute left-1/2 top-0 w-[270px] -translate-x-1/2" />
+              </div>
+            </div>
           </div>
         </section>
 
-        <section id="features" className="site-container scroll-mt-20 py-16 lg:py-24">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="eyebrow">Everything you need to play</p>
-            <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">One place for every game you play</h2>
-            <p className="mt-4 text-base text-muted sm:text-lg">From finding a court to keeping the score, HitLit covers the whole match day.</p>
-          </div>
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((f) => (
-              <article key={f.title} className="card lift p-6">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-light">
-                  <Ionicon name={f.icon} size={24} color={colors.primary} />
+        <FactsStrip />
+        <SportMarquee />
+        <SportsShowcase />
+        <StepsSection />
+        <AppSection />
+        <FeaturesSection />
+        <FaqSection items={faq} />
+
+        {/* ── Final call to action ── */}
+        <section className="relative isolate overflow-hidden border-t border-border bg-surface py-20 lg:py-28">
+          <div aria-hidden className="absolute left-1/2 top-1/2 -z-10 h-[520px] w-[900px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-blaze/15 blur-[140px]" />
+          <div className="site-container flex flex-col items-center text-center">
+            <BrandMark size={72} />
+            <h2 className="mt-6 font-display text-[72px] font-black uppercase italic leading-[0.85] text-ink sm:text-[120px] lg:text-[168px]">
+              Game <Blaze>on.</Blaze>
+            </h2>
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-secondary sm:text-xl">
+              Free on iOS, Android and the web. Sign in and find your next game in minutes.
+            </p>
+            <div className="mt-9 flex flex-col items-center gap-4">
+              <button
+                type="button"
+                onClick={() => (googleButtonShown ? headerSignIn() : handleSignIn("google"))}
+                disabled={!!isSigningIn}
+                className="press inline-flex h-[58px] items-center gap-3 rounded-full bg-brand px-7 text-base font-bold text-obsidian shadow-cta transition hover:brightness-110 disabled:opacity-70"
+              >
+                <span className="flex h-[28px] w-[28px] items-center justify-center rounded-full bg-white">
+                  <GoogleIcon size={16} />
                 </span>
-                <h3 className="mt-5 text-lg font-bold text-ink">{f.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted">{f.body}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section id="how-it-works" className="scroll-mt-20 border-y border-border bg-surface py-16 lg:py-24">
-          <div className="site-container">
-            <div className="mx-auto max-w-2xl text-center">
-              <p className="eyebrow">How it works</p>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">Get in the game in three steps</h2>
+                Get started with Google
+              </button>
+              <StoreButtons className="justify-center" />
             </div>
-            <ol className="mt-12 grid gap-8 md:grid-cols-3">
-              {STEPS.map((s, i) => (
-                <li key={s.title} className="relative text-center md:text-left">
-                  <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand text-lg font-extrabold text-white shadow-cta md:mx-0">{i + 1}</span>
-                  <h3 className="mt-5 text-lg font-bold text-ink">{s.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-muted">{s.body}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        <section className="site-container py-16 lg:py-20">
-          <div className="relative overflow-hidden rounded-3xl bg-brand px-6 py-12 text-center shadow-hero sm:px-12 lg:py-16">
-            <span aria-hidden className="pointer-events-none absolute -left-20 -top-28 h-72 w-72 rounded-full border-[36px] border-white/[0.06]" />
-            <span aria-hidden className="pointer-events-none absolute -bottom-32 -right-10 h-72 w-72 rounded-full bg-white/[0.05]" />
-            <h2 className="relative text-3xl font-extrabold text-white sm:text-4xl">Ready to play?</h2>
-            <p className="relative mx-auto mt-3 max-w-lg text-white/80">Sign in with Google and find your next game in minutes.</p>
-            <button
-              type="button"
-              onClick={() => (googleButtonShown ? headerSignIn() : handleSignIn("google"))}
-              disabled={!!isSigningIn}
-              className="press relative mt-8 inline-flex items-center gap-3 rounded-xl bg-white px-6 py-3.5 text-base font-bold text-primary-deep shadow-hero transition hover:bg-[#FFE8DE] disabled:opacity-70"
-            >
-              <GoogleIcon size={18} />
-              Get started with Google
-            </button>
           </div>
         </section>
       </main>
