@@ -140,6 +140,7 @@ export default function GameCard({
       </div>
       <div className="hidden h-full md:block">
         <SquareCardBody
+          compact
           banner={<BrandTileBanner kind="game" id={game.id} sport={sportName} imageUrl={game.icon_url} className="h-full w-full" />}
           chip={[sportName, isTournament ? "Tournament" : null].filter(Boolean).join(" · ") || undefined}
           topRight={dayBadge}

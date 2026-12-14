@@ -104,6 +104,7 @@ export default function SquadCard({
       </div>
       <div className="hidden h-full md:block">
         <SquareCardBody
+          compact
           banner={<BrandTileBanner kind="game" id={squad.id} sport={sportName} imageUrl={squad.icon_url} className="h-full w-full" />}
           chip={[typeLabel, squad.sports?.name ?? squad.custom_sport_name].filter(Boolean).join(" · ")}
           title={squad.name}

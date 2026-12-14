@@ -102,6 +102,7 @@ export function EventCard({
       </div>
       <div className="hidden h-full md:block">
         <SquareCardBody
+          compact
           banner={<BrandTileBanner kind="game" id={event.id} sport={event.event_type} imageUrl={event.icon_url} className="h-full w-full" />}
           chip={event.event_type}
           title={event.name}
@@ -266,7 +267,7 @@ export default function ExploreEventsPage() {
             </div>
           )
         ) : (
-          <div className="grid gap-2 pb-6 pt-1 md:grid-cols-2 md:gap-5 xl:grid-cols-3">
+          <div className="grid gap-2 pb-6 pt-1 md:grid-cols-3 md:gap-4 xl:grid-cols-4">
             {listPage.visible.map((e, i) => (
               <EventCard
                 key={e.id}

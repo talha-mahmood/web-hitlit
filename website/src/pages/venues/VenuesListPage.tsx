@@ -215,7 +215,7 @@ export default function VenuesListPage() {
                 : "No venues found. Try a different search, location, or sport."}
           </p>
         ) : (
-          <div className="grid gap-3 pb-5 pt-1 sm:grid-cols-2 sm:gap-4 md:gap-5 xl:grid-cols-3">
+          <div className="grid gap-3 pb-5 pt-1 sm:grid-cols-2 sm:gap-4 md:grid-cols-3 md:gap-4 xl:grid-cols-4">
             {listPage.visible.map((v, i) => (
               <VenueListCard
                 key={v.id}
