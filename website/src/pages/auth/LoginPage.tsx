@@ -270,7 +270,7 @@ export default function LoginPage() {
             <div className="mt-8 grid items-center gap-12 lg:mt-10 lg:grid-cols-[1.15fr_1fr]">
               <div className="animate-fadeUp">
                 <p className="inline-flex items-center gap-2.5 rounded-full border border-border bg-surface/70 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-ink-secondary backdrop-blur">
-                  <span className="h-2 w-2 animate-dot rounded-full bg-blaze" />
+                  <span className="h-2 w-2 rounded-full bg-blaze" />
                   New · On iOS &amp; Android
                 </p>
                 <h1 className="mt-6 font-display text-[64px] font-black uppercase italic leading-[0.86] text-ink sm:text-[96px] lg:text-[118px]">
