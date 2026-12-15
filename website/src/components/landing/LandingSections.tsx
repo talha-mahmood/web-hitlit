@@ -91,7 +91,7 @@ const SPORTS: { name: string; art: string; note: string }[] = [
 const SPORT_CARD = [
   { card: "border border-border bg-surface", num: "text-muted", title: "text-ink", note: "text-muted", tile: "bg-gradient-to-br from-[#3A1609] to-[#14141F]" },
   { card: "bg-brand", num: "text-obsidian/60", title: "text-obsidian", note: "text-obsidian/70", tile: "bg-obsidian/90" },
-  { card: "bg-obsidian ring-1 ring-white/10", num: "text-white/50", title: "text-chalk", note: "text-white/60", tile: "bg-gradient-to-br from-[#2A2A3E] to-[#0B0B14]" },
+  { card: "border border-white/10 bg-obsidian", num: "text-white/50", title: "text-chalk", note: "text-white/60", tile: "bg-gradient-to-br from-[#2A2A3E] to-[#0B0B14]" },
 ];
 
 export function SportsShowcase() {
@@ -132,14 +132,15 @@ export function SportsShowcase() {
           }
         />
       </div>
+      <div className="site-container">
       <div
         ref={rail}
-        className="no-scrollbar mt-12 flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth scroll-px-4 px-4 pb-4 sm:scroll-px-6 sm:px-6 lg:px-[max(2rem,calc((100vw_-_80rem)/2_+_2rem))] lg:scroll-px-[max(2rem,calc((100vw_-_80rem)/2_+_2rem))]"
+        className="no-scrollbar mt-12 flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth -mx-4 scroll-px-4 px-4 pb-4 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:scroll-px-0 lg:px-0"
       >
         {SPORTS.map((s, i) => {
           const c = SPORT_CARD[i % 3];
           return (
-            <article key={s.name} data-card className={`group flex w-[260px] shrink-0 snap-start flex-col rounded-[28px] p-5 sm:w-[300px] ${c.card}`}>
+            <article key={s.name} data-card className={`group flex w-[260px] shrink-0 snap-start flex-col rounded-[28px] p-5 sm:w-[300px] lg:w-[calc((100%-40px)/3)] xl:w-[calc((100%-60px)/4)] 2xl:w-[calc((100%-80px)/5)] ${c.card}`}>
               <div className="flex items-center justify-between">
                 <span className={`font-sans-only text-[11px] font-bold uppercase tracking-[0.2em] ${c.num}`}>No. {String(i + 1).padStart(2, "0")}</span>
                 {i === 0 && <span className="rounded-full bg-obsidian px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-blaze-hot">Ball-by-ball</span>}
@@ -155,6 +156,7 @@ export function SportsShowcase() {
             </article>
           );
         })}
+      </div>
       </div>
     </section>
   );
@@ -260,7 +262,7 @@ export function AppSection() {
           aside={<StoreButtons />}
         />
       </div>
-      <div className="no-scrollbar mt-14 flex snap-x snap-mandatory gap-8 overflow-x-auto scroll-px-6 px-6 pb-6 md:mx-auto md:grid md:max-w-5xl md:grid-cols-3 md:gap-x-10 md:gap-y-16 md:overflow-visible md:px-8">
+      <div className="no-scrollbar mt-14 flex snap-x snap-mandatory gap-8 overflow-x-auto scroll-px-6 px-6 pb-6 md:mx-auto md:grid md:max-w-5xl md:grid-cols-3 xl:max-w-7xl md:gap-x-10 md:gap-y-16 md:overflow-visible md:px-8">
         {SCREENS.map((s, i) => (
           <Reveal key={s.title} delay={(i % 3) * 120} className="flex shrink-0 snap-center flex-col items-center">
             <ScreenPhone src={s.src} alt={`HitLit app: ${s.title}`} className={i % 3 === 1 ? "md:-translate-y-6" : ""} />

@@ -217,7 +217,9 @@ export default function LoginPage() {
   ];
 
   return (
-    <div className="flex min-h-dvh flex-col bg-app">
+    // Wider content column than the app pages, so big screens have no large
+    // side gaps (header, sections and footer all share it).
+    <div className="flex min-h-dvh flex-col bg-app lg:[&_.site-container]:max-w-[1600px] lg:[&_.site-container]:px-12">
       <header className="sticky top-0 z-40 border-b border-border/70 bg-surface/85 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div className="site-container flex h-16 items-center gap-4 lg:h-[72px]">
           <a href="/" className="flex items-center gap-2.5" aria-label="HitLit home">
