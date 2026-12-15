@@ -1,3 +1,5 @@
+import { fetchWithTimeout } from "@app/lib/network/requestTimeout";
+
 // Web version of src/lib/locationPicker.ts — browser Geolocation for the
 // device's position, Nominatim (OpenStreetMap) for reverse geocoding, since
 // there's no OS-native geocoder on the web.
@@ -25,10 +27,19 @@ function getPosition(): Promise<GeolocationPosition> {
   });
 }
 
+// "Area, city" of where the user is right now, for a join request, so the host
+// sees where it was sent from. Never throws and never holds the request up:
+// no permission / no fix / slow GPS gives null and the request goes without it.
+export async function currentLocationLabelForRequest(timeoutMs = 6000): Promise<string | null> {
+  const detect = detectCurrentLocationLabel().catch(() => null);
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs));
+  return Promise.race([detect, timeout]);
+}
+
 async function nominatimReverse(latitude: number, longitude: number, zoom: number) {
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json&zoom=${zoom}&addressdetails=1`,
-    { headers: { "Accept-Language": "en" } }
+    { headers: { "Accept-Language": "en" }, timeoutMs: 15_000 }
   );
   return (await res.json()) as { display_name?: string; address?: NominatimAddress };
 }

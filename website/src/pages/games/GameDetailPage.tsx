@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams } from "react-router";
+import { Navigate, useParams } from "react-router";
 import { colors } from "@app/constants/theme";
 import { useGameDetail, useUpdateGame, useJoinGame, useLeaveGame, useCancelGame, useApprovePlayer, useRejectPlayer, useRemovePlayer, useAddManualGamePlayer } from "@app/hooks/useGames";
 import { useGameChatUnreadCount } from "@app/hooks/useGameMessages";
@@ -16,6 +16,7 @@ import { Alert } from "@/lib/alert";
 import manualAvatar from "@/assets/web/avatar.webp";
 import { Ionicon } from "@/components/icons/Icon";
 import { Avatar } from "@/components/ui/Avatar";
+import { PlayerRatingWrap } from "@/components/ui/RatingBadge";
 import Spinner from "@/components/ui/Spinner";
 import { SkeletonDetailHeader } from "@/components/ui/Skeleton";
 import { BlinkingEyeIcon, ChatIcon } from "@/components/ui/Decor";
@@ -50,12 +51,12 @@ function formatDateRangeFull(gameDate: string, endDate: string) {
   return `${fmt(gameDate)} – ${fmt(endDate)}`;
 }
 
-function PlayerAvatar({ name, avatar, isCreator, isManual, onRemove, onPressAvatar }: { name: string | null; avatar: string | null; isCreator: boolean; isManual?: boolean; onRemove?: () => void; onPressAvatar?: () => void }) {
+function PlayerAvatar({ userId, name, avatar, isCreator, isManual, onRemove, onPressAvatar }: { userId?: string | null; name: string | null; avatar: string | null; isCreator: boolean; isManual?: boolean; onRemove?: () => void; onPressAvatar?: () => void }) {
   return (
     <div className="flex w-16 flex-col items-center">
       <div className="relative">
         <button type="button" onClick={onPressAvatar} disabled={!onPressAvatar} aria-label={name ?? "Player"}>
-          {isManual ? <img src={manualAvatar} alt="" className="h-12 w-12 rounded-full bg-gray-200 object-cover" /> : <Avatar url={avatar} name={name} size={48} />}
+          <PlayerRatingWrap userId={userId} size={48}>{isManual ? <img src={manualAvatar} alt="" className="h-12 w-12 rounded-full bg-gray-200 object-cover" /> : <Avatar url={avatar} name={name} size={48} />}</PlayerRatingWrap>
         </button>
         {onRemove && (
           <button type="button" onClick={onRemove} aria-label={`Remove ${name ?? "player"}`} className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-danger">
@@ -143,6 +144,10 @@ export default function GameDetailPage() {
       </div>
     );
   }
+
+  // Every team-based game (a tournament, or a game with Team A / Team B)
+  // lives on the tabbed page its card opens; links that land here go there.
+  if (game.number_of_teams != null) return <Navigate to={paths.tournamentMatches(gameId)} replace />;
 
   const joined = game.game_players.filter((p) => p.status === "JOINED");
   const emptySlots = Math.max(0, game.max_players - joined.length);
@@ -453,6 +458,7 @@ export default function GameDetailPage() {
                 {joined.map((p) => (
                   <PlayerAvatar
                     key={p.id}
+                    userId={p.user_id}
                     name={p.profiles?.full_name ?? p.manual_name ?? null}
                     avatar={p.profiles?.avatar ?? null}
                     isManual={!p.user_id}
@@ -502,7 +508,9 @@ export default function GameDetailPage() {
                   return (
                     <div key={p.id} className="flex items-center gap-3 border-b border-border py-3">
                       <button type="button" onClick={() => p.user_id && navigate(paths.player(p.user_id))} disabled={!p.user_id}>
-                        <Avatar url={p.profiles?.avatar} name={name} size={40} />
+                        <PlayerRatingWrap userId={p.user_id} size={40}>
+                          <Avatar url={p.profiles?.avatar} name={name} size={40} />
+                        </PlayerRatingWrap>
                       </button>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-ink">{name ?? "Player"}</p>
@@ -540,7 +548,9 @@ export default function GameDetailPage() {
           <div className="flex items-center gap-1.5">
             {hosts.map((host) => (
               <button key={host.id} type="button" onClick={() => navigate(paths.player(host.id))} aria-label={host.full_name ?? "Host"}>
-                <Avatar url={host.avatar} name={host.full_name} size={40} />
+                <PlayerRatingWrap userId={host.id} size={40}>
+                  <Avatar url={host.avatar} name={host.full_name} size={40} />
+                </PlayerRatingWrap>
               </button>
             ))}
           </div>
@@ -679,19 +689,19 @@ export default function GameDetailPage() {
             onClose={() => setModal(null)}
             submitting={addingManual}
             maxPlayers={emptySlots}
-            onSubmit={async (names) => {
+            onSubmit={async (players) => {
               // No bulk insert: add one by one and report partial success.
               setAddingManual(true);
               let added = 0;
               try {
-                for (const name of names) {
-                  await addManualPlayer.mutateAsync(name);
+                for (const player of players) {
+                  await addManualPlayer.mutateAsync(player);
                   added++;
                 }
                 setModal(null);
               } catch (e) {
                 if (added > 0) {
-                  Alert.alert("Some Players Weren't Added", `Added ${added} of ${names.length} player(s). ${getFriendlyErrorMessage(e, "Could not add the rest.")}`);
+                  Alert.alert("Some Players Weren't Added", `Added ${added} of ${players.length} player(s). ${getFriendlyErrorMessage(e, "Could not add the rest.")}`);
                   setModal(null);
                 } else Alert.alert("Error", getFriendlyErrorMessage(e, "Could not add the player(s)."));
               } finally {

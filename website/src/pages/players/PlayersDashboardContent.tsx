@@ -1,15 +1,15 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { colors } from "@app/constants/theme";
 import { useSports } from "@app/hooks/useSports";
-import { useTopPlayers } from "@app/hooks/usePlayers";
+import { useTopPlayersPaged } from "@app/hooks/usePlayers";
 import type { TopPlayer } from "@app/lib/api/players";
-import { computeRankingRating, getRatingTierInfo } from "@app/lib/playerRating";
+import { computeRankingRating, formatRating, getRatingTierInfo } from "@app/lib/playerRating";
 import { Ionicon } from "@/components/icons/Icon";
 import { Avatar } from "@/components/ui/Avatar";
 import FieldInput from "@/components/ui/FieldInput";
 import Spinner from "@/components/ui/Spinner";
 import { SelectSportSheet } from "@/components/filters/FilterSheets";
-import { useIncrementalList } from "@app/hooks/useIncrementalList";
+import { useSportFilterStore } from "@app/store/sportFilterStore";
 import ListLoadingFooter from "@/components/ui/ListLoadingFooter";
 
 const AVATAR_COLORS = ["#2F5BFF", "#C2370A", "#15803D", "#6D28D9", "#B45309", "#0369A1", "#BE185D"];
@@ -45,7 +45,7 @@ function PlayerRow({ player, rank, onPress, divider }: { player: TopPlayer; rank
         </span>
       </span>
       <Ionicon name="flame" size={13} color={tier.color} />
-      <span className="min-w-[30px] text-right font-display text-[21px] font-black italic text-ink md:min-w-[44px] md:text-[26px]">{rating}</span>
+      <span className="min-w-[30px] text-right font-display text-[21px] font-black italic text-ink md:min-w-[44px] md:text-[26px]">{formatRating(rating)}</span>
     </button>
   );
 }
@@ -54,32 +54,27 @@ function PlayerRow({ player, rank, onPress, divider }: { player: TopPlayer; rank
 // matches, then games; search by name or player ID keeps each player's real
 // overall rank; sport filter sheet.
 export default function PlayersDashboardContent({ onPressPlayer }: { onPressPlayer: (userId: string, sport?: { id: string; name: string }) => void }) {
-  const [sportId, setSportId] = useState<string | null>(null);
+  const sportId = useSportFilterStore((s) => s.sportId);
+  const setSportId = useSportFilterStore((s) => s.setSportId);
   const [search, setSearch] = useState("");
   const [sportSheetOpen, setSportSheetOpen] = useState(false);
   const { data: sports } = useSports();
-  const { data: players, isLoading } = useTopPlayers(sportId ?? undefined);
+  // Search runs on the server, a moment after typing stops.
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+  const { data: pages, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useTopPlayersPaged(sportId ?? undefined, debouncedSearch);
 
   const selectedSport = useMemo(() => {
     const match = sportId ? (sports ?? []).find((s) => s.id === sportId) : undefined;
     return match ? { id: match.id, name: match.name } : undefined;
   }, [sportId, sports]);
 
-  const ranked = useMemo(
-    () =>
-      [...(players ?? [])].sort(
-        (a, b) => computeRankingRating(b) - computeRankingRating(a) || b.matchesPlayedTotal - a.matchesPlayedTotal || b.gamesPlayedTotal - a.gamesPlayedTotal
-      ),
-    [players]
-  );
-
-  const visible = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const withRank = ranked.map((player, i) => ({ player, rank: i + 1 }));
-    return q ? withRank.filter(({ player }) => (player.fullName ?? "").toLowerCase().includes(q) || (player.userCode ?? "").toLowerCase().includes(q)) : withRank;
-  }, [ranked, search]);
-  // Rows appear 10 at a time as the list is scrolled.
-  const listPage = useIncrementalList(visible);
+  // 20 players a page, ranked by the database; a player keeps their real
+  // overall rank while searching.
+  const visible = useMemo(() => (pages?.pages ?? []).flat(), [pages]);
 
   return (
     <div className="mx-auto w-full px-3.5 pb-10 pt-1 lg:px-0">
@@ -130,12 +125,12 @@ export default function PlayersDashboardContent({ onPressPlayer }: { onPressPlay
       ) : (
         // Rows read as one grouped white card (brandbook).
         <div className="overflow-hidden rounded-[18px] border border-border md:rounded-[22px] md:shadow-card">
-          {listPage.visible.map(({ player, rank }, i) => (
+          {visible.map(({ player, rank }, i) => (
             <PlayerRow key={player.userId} player={player} rank={rank} divider={i > 0} onPress={() => onPressPlayer(player.userId, selectedSport)} />
           ))}
         </div>
       )}
-      <ListLoadingFooter hasMore={listPage.hasMore} onLoadMore={listPage.loadMore} count={listPage.visible.length} />
+      <ListLoadingFooter hasMore={!!hasNextPage} onLoadMore={() => void (hasNextPage && !isFetchingNextPage && fetchNextPage())} count={visible.length} />
 
       <SelectSportSheet
         open={sportSheetOpen}

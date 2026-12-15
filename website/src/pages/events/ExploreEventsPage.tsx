@@ -1,21 +1,19 @@
-import { useEffect, useMemo, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { colors } from "@app/constants/theme";
-import { useEvents, useJoinEvent, useLeaveEvent } from "@app/hooks/useEvents";
+import { useEntryFees } from "@app/hooks/useEntryFees";
+import { useEvents } from "@app/hooks/useEvents";
 import { useIncrementalList } from "@app/hooks/useIncrementalList";
 import { useDeviceLocation } from "@app/hooks/useDeviceLocation";
-import { hasEventEnded, isEventLive, type EventListItem } from "@app/lib/api/events";
+import { hasEventEnded, isEventLive } from "@app/lib/api/events";
 import { matchesLocationQuery } from "@app/lib/locationFilter";
-import { distanceKm } from "@app/lib/distance";
-import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
+import { distanceKm, sortNearestFirst } from "@app/lib/distance";
 import { useAuthStore } from "@app/store/authStore";
 import { useProfileStore } from "@app/store/profileStore";
-import { Alert } from "@/lib/alert";
 import { useUrlTextParam } from "@/lib/useUrlTextParam";
 import { Ionicon } from "@/components/icons/Icon";
 import PlainHeader, { BannerCreateButton, BannerPillRow, BannerSearch } from "@/components/ui/PlainHeader";
 import { BrandButton } from "@/components/ui/Button";
-import { BrandGameTile, BrandPill, BrandTileBanner } from "@/components/home/BrandVisuals";
-import SquareCardBody from "@/components/ui/SquareCardBody";
+import { EventListingCard, useEventCardActions } from "@/components/cards/ListingCards";
 import { SkeletonCardRows } from "@/components/ui/Skeleton";
 import FilterPill from "@/components/filters/FilterPill";
 import { SelectDistanceSheet, SelectLocationSheet } from "@/components/filters/FilterSheets";
@@ -25,113 +23,6 @@ import { paths } from "@/routes/paths";
 
 const DISTANCE_OPTIONS_KM = [5, 10, 20, 30] as const;
 type ListFilter = "all" | "upcoming" | "live" | "completed" | "mine";
-const formatDateOnly = (iso: string) => new Date(iso).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" });
-
-// Port of ExploreEventsScreen's EventCard (brandbook list card): tile ·
-// condensed name · type / place / members line · status pill (Join /
-// Join sends the request; Requested has a Cancel beside it; Joined / Ended /
-// Closed / gender-only are inert).
-export function EventCard({
-  event,
-  onPress,
-  onJoinPress,
-  onCancelRequestPress,
-  currentUserId,
-  myGender,
-  index = 0,
-}: {
-  event: EventListItem;
-  onPress: () => void;
-  onJoinPress: () => void;
-  // Withdraws the user's own pending join request.
-  onCancelRequestPress: () => void;
-  currentUserId?: string;
-  myGender?: string | null;
-  index?: number;
-}) {
-  const active = event.event_members.filter((m) => m.status === "ACTIVE");
-  const isClosed = event.join_requests_blocked;
-  const isMine = event.event_owner_id === currentUserId;
-  const hasJoined = event.event_members.some((m) => m.user_id === currentUserId && m.status === "ACTIVE");
-  const hasRequested = event.event_members.some((m) => m.user_id === currentUserId && m.status === "PENDING");
-  const isGenderRestricted = event.gender !== "mixed" && (!myGender || myGender !== event.gender) && !hasJoined && !hasRequested;
-  const stop = (fn: () => void) => (e: MouseEvent) => (e.stopPropagation(), fn());
-  const status = hasEventEnded(event.event_date, event.end_date, event.end_time) ? (
-    <BrandPill label="Ended" kind="mute" />
-  ) : isClosed && !hasJoined ? (
-    <BrandPill label="Closed" kind="mute" />
-  ) : !isMine && isGenderRestricted ? (
-    <BrandPill label={event.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
-  ) : hasJoined || isMine ? (
-    <BrandPill label="Joined" kind="soft" />
-  ) : hasRequested ? (
-    <span className="flex gap-1.5">
-      <BrandPill label="Requested" kind="mute" />
-      <button type="button" aria-label={`Cancel request to join ${event.name}`} onClick={stop(onCancelRequestPress)} className="transition active:scale-95">
-        <BrandPill label="Cancel" kind="line" />
-      </button>
-    </span>
-  ) : (
-    <button type="button" aria-label={`Join ${event.name}`} onClick={stop(onJoinPress)} className="transition active:scale-95">
-      <BrandPill label="Join" kind="pri" />
-    </button>
-  );
-  const dateLabel = event.event_date ? formatDateOnly(event.event_date) : "";
-
-  // Phones: the app's compact row. Tablets and up: a square web card —
-  // artwork banner, name, date and place, then members + status.
-  return (
-    <div
-      role="link"
-      tabIndex={0}
-      onClick={onPress}
-      onKeyDown={(e) => e.key === "Enter" && onPress()}
-      className="group lift flex h-full animate-fadeUp cursor-pointer flex-col rounded-[18px] border border-border bg-surface p-3 shadow-card md:aspect-square md:h-auto md:overflow-hidden md:rounded-[22px] md:p-0"
-      style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}
-    >
-      <div className="flex items-center gap-3 md:hidden">
-        <BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={60} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[17px] font-black text-ink">{event.name}</p>
-          <p className="mt-0.5 truncate text-[11.5px] text-muted">
-            {event.event_type}
-            {event.location ? ` · ${event.location}` : ""} · {active.length} member{active.length !== 1 ? "s" : ""}
-          </p>
-          <div className="mt-2 flex">{status}</div>
-        </div>
-      </div>
-      <div className="hidden h-full md:block">
-        <SquareCardBody
-          compact
-          banner={<BrandTileBanner kind="game" id={event.id} sport={event.event_type} imageUrl={event.icon_url} className="h-full w-full" />}
-          chip={event.event_type}
-          title={event.name}
-          lines={[
-            dateLabel ? (
-              <>
-                <Ionicon name="calendar-outline" size={14} color="currentColor" />
-                <span className="truncate">{dateLabel}</span>
-              </>
-            ) : null,
-            event.location ? (
-              <>
-                <Ionicon name="location-outline" size={14} color="currentColor" />
-                <span className="truncate">{event.location}</span>
-              </>
-            ) : null,
-          ]}
-          footerLeft={
-            <span className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-secondary">
-              <Ionicon name="people-outline" size={16} color="currentColor" />
-              {active.length} member{active.length !== 1 ? "s" : ""}
-            </span>
-          }
-          footerRight={status}
-        />
-      </div>
-    </div>
-  );
-}
 
 // Port of ExploreEventsScreen: search, All / Upcoming / Live / Completed /
 // My Events, Location and Distance filters ("near me" is measured from the
@@ -147,25 +38,7 @@ export default function ExploreEventsPage() {
   const [distanceKmFilter, setDistanceKmFilter] = useState<number | null>(null);
   const [sheet, setSheet] = useState<null | "location" | "distance">(null);
   const { coords: myCoords, status: locationStatus, requestLocation } = useDeviceLocation();
-  const joinEvent = useJoinEvent();
-  const leaveEvent = useLeaveEvent();
-  // "Join" sends the request straight away — no extra sheet.
-  const handleJoin = (target: EventListItem) => {
-    if (!userId || joinEvent.isPending) return;
-    joinEvent.mutate({ eventId: target.id, userId, location: "" }, { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")) });
-  };
-  const handleCancelRequest = (event: EventListItem) => {
-    if (!userId) return;
-    Alert.alert("Cancel Request", `Withdraw your request to join "${event.name}"?`, [
-      { text: "Keep Request", style: "cancel" },
-      {
-        text: "Withdraw",
-        style: "destructive",
-        onPress: () =>
-          leaveEvent.mutate({ eventId: event.id, userId }, { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not withdraw. Try again.")) }),
-      },
-    ]);
-  };
+  const eventActions = useEventCardActions();
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
@@ -187,10 +60,12 @@ export default function ExploreEventsPage() {
         return lat != null && lng != null && distanceKm(myCoords.latitude, myCoords.longitude, lat, lng) <= distanceKmFilter;
       });
     }
-    return list;
+    // Nearest first, measured from the host's registered location.
+    return sortNearestFirst(list, myCoords, (e) => ({ lat: e.profiles?.latitude, lng: e.profiles?.longitude }));
   }, [eventsData, locationTags, listFilter, userId, distanceKmFilter, myCoords]);
   // Cards appear 10 at a time as the list is scrolled.
   const listPage = useIncrementalList(events);
+  const { data: entryFees } = useEntryFees(events.map((e) => e.id));
 
   const hasFilters = !!debouncedSearch || locationTags.length > 0 || listFilter !== "all" || distanceKmFilter != null;
   const emptyMessage =
@@ -269,15 +144,16 @@ export default function ExploreEventsPage() {
         ) : (
           <div className="grid gap-2 pb-6 pt-1 md:grid-cols-3 md:gap-4 xl:grid-cols-4">
             {listPage.visible.map((e, i) => (
-              <EventCard
+              <EventListingCard
                 key={e.id}
                 event={e}
                 index={i}
+                fee={entryFees?.get(e.id)}
                 currentUserId={userId}
                 myGender={myGender}
                 onPress={() => navigate(paths.event(e.id))}
-                onJoinPress={() => handleJoin(e)}
-                onCancelRequestPress={() => handleCancelRequest(e)}
+                onJoin={() => eventActions.join(e)}
+                onCancelRequest={() => eventActions.cancelRequest(e)}
               />
             ))}
           </div>

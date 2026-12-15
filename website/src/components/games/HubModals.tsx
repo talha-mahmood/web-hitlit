@@ -110,23 +110,47 @@ export function LocationChoiceModal({ open, onClose, sportId, onConfirm }: { ope
 
 // ── Select Time ─────────────────────────────────────────────────────────────
 
-// Minutes come in half-hour steps (:00 / :30), like the app's wheel; any
-// other stored minute rounds to the nearest of those two.
+// Any minute can be set, as with the app's wheel: the arrows move by five
+// minutes and the number itself can be typed.
 const parse12 = (time: string) => {
   const h = parseInt(time.slice(0, 2), 10) || 0;
   const m = parseInt(time.slice(3, 5), 10) || 0;
-  return { hour: h % 12 === 0 ? 12 : h % 12, half: m >= 30, pm: h >= 12 };
+  return { hour: h % 12 === 0 ? 12 : h % 12, minute: m, pm: h >= 12 };
 };
-const to24 = (t: { hour: number; half: boolean; pm: boolean }) =>
-  `${String(t.pm ? (t.hour === 12 ? 12 : t.hour + 12) : t.hour === 12 ? 0 : t.hour).padStart(2, "0")}:${t.half ? "30" : "00"}`;
+const to24 = (t: { hour: number; minute: number; pm: boolean }) =>
+  `${String(t.pm ? (t.hour === 12 ? 12 : t.hour + 12) : t.hour === 12 ? 0 : t.hour).padStart(2, "0")}:${String(t.minute).padStart(2, "0")}`;
 
-function StepColumn({ label, value, onUp, onDown }: { label: string; value: string; onUp: () => void; onDown: () => void }) {
+// The number in a column, editable: applied as soon as it is in range.
+function TypedNumber({ label, value, min, max, onType }: { label: string; value: string; min: number; max: number; onType: (n: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      value={draft ?? value}
+      inputMode="numeric"
+      aria-label={label}
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => {
+        const text = e.target.value.replace(/[^0-9]/g, "").slice(0, 2);
+        setDraft(text);
+        if (text !== "" && Number(text) >= min && Number(text) <= max) onType(Number(text));
+      }}
+      onBlur={() => setDraft(null)}
+      className="h-10 w-full rounded-full bg-surface text-center font-display text-[24px] font-black text-ink outline-none focus:ring-2 focus:ring-primary"
+    />
+  );
+}
+
+function StepColumn({ label, value, onUp, onDown, typed }: { label: string; value: string; onUp: () => void; onDown: () => void; typed?: { min: number; max: number; onType: (n: number) => void } }) {
   return (
     <div className="flex flex-1 flex-col items-center">
       <button type="button" aria-label={`${label} up`} onClick={onUp} className="flex h-7 w-full items-center justify-center hover:opacity-70">
         <Ionicon name="chevron-up" size={16} color={colors.primaryDark} />
       </button>
-      <span className="flex h-10 w-full items-center justify-center rounded-full bg-surface font-display text-[24px] font-black text-ink">{value}</span>
+      {typed ? (
+        <TypedNumber label={label} value={value} {...typed} />
+      ) : (
+        <span className="flex h-10 w-full items-center justify-center rounded-full bg-surface font-display text-[24px] font-black text-ink">{value}</span>
+      )}
       <button type="button" aria-label={`${label} down`} onClick={onDown} className="flex h-7 w-full items-center justify-center hover:opacity-70">
         <Ionicon name="chevron-down" size={16} color={colors.primaryDark} />
       </button>
@@ -134,7 +158,7 @@ function StepColumn({ label, value, onUp, onDown }: { label: string; value: stri
   );
 }
 
-function TimeCard({ label, hour, half, pm, onHour, onHalf, onPm }: { label: string; hour: number; half: boolean; pm: boolean; onHour: (h: number) => void; onHalf: (half: boolean) => void; onPm: (pm: boolean) => void }) {
+function TimeCard({ label, hour, minute, pm, onHour, onMinute, onPm }: { label: string; hour: number; minute: number; pm: boolean; onHour: (h: number) => void; onMinute: (minute: number) => void; onPm: (pm: boolean) => void }) {
   return (
     <div>
       <p className="mb-2 flex items-center gap-2 text-[15px] font-extrabold text-ink">
@@ -142,9 +166,9 @@ function TimeCard({ label, hour, half, pm, onHour, onHalf, onPm }: { label: stri
         {label}
       </p>
       <div className="flex items-center gap-1 rounded-card bg-primary-light px-2 py-1">
-        <StepColumn label={`${label} hour`} value={String(hour)} onUp={() => onHour(hour === 12 ? 1 : hour + 1)} onDown={() => onHour(hour === 1 ? 12 : hour - 1)} />
+        <StepColumn label={`${label} hour`} value={String(hour)} onUp={() => onHour(hour === 12 ? 1 : hour + 1)} onDown={() => onHour(hour === 1 ? 12 : hour - 1)} typed={{ min: 1, max: 12, onType: onHour }} />
         <span className="font-display text-[22px] font-black text-ink">:</span>
-        <StepColumn label={`${label} minute`} value={half ? "30" : "00"} onUp={() => onHalf(!half)} onDown={() => onHalf(!half)} />
+        <StepColumn label={`${label} minute`} value={String(minute).padStart(2, "0")} onUp={() => onMinute((Math.floor(minute / 5) * 5 + 5) % 60)} onDown={() => onMinute((Math.ceil(minute / 5) * 5 + 55) % 60)} typed={{ min: 0, max: 59, onType: onMinute }} />
         <StepColumn label={`${label} AM/PM`} value={pm ? "PM" : "AM"} onUp={() => onPm(!pm)} onDown={() => onPm(!pm)} />
       </div>
     </div>
@@ -199,8 +223,8 @@ export function SelectTimeRangeModal({
       }
     >
       <div className="flex flex-col gap-5 pb-2">
-        <TimeCard label="Start Time" hour={start.hour} half={start.half} pm={start.pm} onHour={(hour) => setStart((s) => ({ ...s, hour }))} onHalf={(half) => setStart((s) => ({ ...s, half }))} onPm={(pm) => setStart((s) => ({ ...s, pm }))} />
-        <TimeCard label="End Time" hour={end.hour} half={end.half} pm={end.pm} onHour={(hour) => setEnd((s) => ({ ...s, hour }))} onHalf={(half) => setEnd((s) => ({ ...s, half }))} onPm={(pm) => setEnd((s) => ({ ...s, pm }))} />
+        <TimeCard label="Start Time" hour={start.hour} minute={start.minute} pm={start.pm} onHour={(hour) => setStart((s) => ({ ...s, hour }))} onMinute={(minute) => setStart((s) => ({ ...s, minute }))} onPm={(pm) => setStart((s) => ({ ...s, pm }))} />
+        <TimeCard label="End Time" hour={end.hour} minute={end.minute} pm={end.pm} onHour={(hour) => setEnd((s) => ({ ...s, hour }))} onMinute={(minute) => setEnd((s) => ({ ...s, minute }))} onPm={(pm) => setEnd((s) => ({ ...s, pm }))} />
       </div>
     </Modal>
   );

@@ -5,6 +5,7 @@ import type { PollResult } from "@app/lib/api/polls";
 import Modal from "../ui/Modal";
 import Spinner from "../ui/Spinner";
 import { Avatar } from "../ui/Avatar";
+import { PlayerRatingWrap } from "../ui/RatingBadge";
 import { Ionicon } from "../icons/Icon";
 
 const MAX_OPTIONS = 6;
@@ -108,7 +109,9 @@ export function PollResultsModal({ open, onClose, poll }: { open: boolean; onClo
           ) : (
             option.voters.map((voter) => (
               <div key={voter.id} className="flex items-center gap-2.5 py-2">
-                <Avatar url={voter.avatar} name={voter.fullName} size={36} />
+                <PlayerRatingWrap userId={voter.id} size={36}>
+                  <Avatar url={voter.avatar} name={voter.fullName} size={36} />
+                </PlayerRatingWrap>
                 <span className="truncate text-sm font-medium text-ink">{voter.fullName ?? "Player"}</span>
               </div>
             ))

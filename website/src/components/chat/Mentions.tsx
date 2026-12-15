@@ -40,6 +40,7 @@ const TYPE_META: Record<MentionEntityType, { icon: string; bg: string; fg: strin
   squad: { icon: "account-group", bg: "#FDF2F8", fg: "#DB2777", label: "Group" },
   event: { icon: "calendar-star", bg: "#ECFDF5", fg: "#059669", label: "Event" },
   team: { icon: "shield-account", bg: "#FDF2F8", fg: "#DB2777", label: "Team" },
+  all: { icon: "account-group", bg: colors.primaryLight, fg: colors.primaryDark, label: "Everyone" },
 };
 
 // Port of MentionSuggestionsList — type filter pills + result rows, anchored
@@ -378,7 +379,7 @@ export function MentionComposer({
   );
 }
 
-const ENTITY_LABEL: Record<Mention["entityType"], string> = { player: "player", game: "game", tournament: "tournament", squad: "squad", event: "event", team: "team" };
+const ENTITY_LABEL: Record<Mention["entityType"], string> = { player: "player", game: "game", tournament: "tournament", squad: "squad", event: "event", team: "team", all: "everyone" };
 
 // Port of MentionText — plain text stays plain, each stored mention is a
 // highlighted link that first checks the entity still exists.

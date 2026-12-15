@@ -1,3 +1,4 @@
+import { PlayerRatingWrap } from "@/components/ui/RatingBadge";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { colors } from "@app/constants/theme";
 import { useSquads } from "@app/hooks/useSquads";
@@ -318,7 +319,9 @@ export function SquadTeamPlayers({ squad, isCricket }: { squad: SquadDetail; isC
       <div className="lg:grid lg:grid-cols-2 lg:gap-x-3">
         {sorted.map((r) => (
           <button key={r.id} type="button" onClick={() => navigate(paths.player(r.userId))} className="mb-2 flex w-full items-center gap-3 rounded-2xl bg-surface p-3 text-left shadow-card hover:shadow-hero">
-            <Avatar url={r.avatar} name={r.name} size={44} />
+            <PlayerRatingWrap userId={r.userId} size={44}>
+              <Avatar url={r.avatar} name={r.name} size={44} />
+            </PlayerRatingWrap>
             <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{r.name}</span>
             {isCricket && <span className="text-xs text-muted">{r.played} mat</span>}
           </button>

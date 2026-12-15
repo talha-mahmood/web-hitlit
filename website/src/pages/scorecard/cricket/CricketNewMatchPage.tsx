@@ -4,40 +4,29 @@ import { colors } from "@app/constants/theme";
 import { linkTeamFixtureScorecard, type TeamFixturePrefill } from "@app/lib/api/teamChallenges";
 import { useAuthStore } from "@app/store/authStore";
 import { useSports } from "@app/hooks/useSports";
+import { useSportFilterStore } from "@app/store/sportFilterStore";
+import coinTossUrl from "@assets/sounds/coin-toss.wav";
 import { useCreateCricketMatch } from "@app/hooks/useCricket";
 import { friendlyCricketError } from "@app/lib/api/cricket";
 import { useLinkCricketMatch } from "@app/hooks/useTournamentMatches";
-import { namesClash, entryCollides, disambiguateRoster, describeRosterIssue, type NamedEntry } from "@app/lib/matchNameValidation";
+import { namesClash, disambiguateRoster, describeRosterIssue, type NamedEntry } from "@app/lib/matchNameValidation";
 import type { ScorecardPrefill } from "@app/lib/api/tournamentMatches";
 import { Alert } from "@/lib/alert";
-import { Ionicon } from "@/components/icons/Icon";
+import { Ionicon, MCIcon } from "@/components/icons/Icon";
 import FieldInput from "@/components/ui/FieldInput";
 import { PillRow } from "@/components/forms/FormControls";
 import SportNewMatchHeader from "@/components/scorecard/SportNewMatchHeader";
-import AddPlayersFromGroupModal from "@/components/scorecard/AddPlayersFromGroupModal";
-import AddPlayersFromFriendsModal from "@/components/scorecard/AddPlayersFromFriendsModal";
-import { AddFriendsButton, CardSection, StartMatchButton } from "@/components/scorecard/NewMatchParts";
+import MatchRosterField from "@/components/scorecard/MatchRosterField";
+import ScorecardVenueField from "@/components/scorecard/ScorecardVenueField";
+import { CardSection, LOCKED_FIELD, StartMatchButton } from "@/components/scorecard/NewMatchParts";
 import { useAppNavigate, useGoBack } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
 
 const OVERS_PRESETS = ["2", "5", "10", "20", "50"];
 
 function TeamCard({ letter, players, name, onNameChange, onPlayersChange, otherTeamName, otherTeamPlayers }: { letter: "A" | "B"; players: NamedEntry[]; name: string; onNameChange: (v: string) => void; onPlayersChange: (p: NamedEntry[]) => void; otherTeamName: string; otherTeamPlayers: NamedEntry[] }) {
-  const [draft, setDraft] = useState("");
-  const [groupOpen, setGroupOpen] = useState(false);
-  const [friendsOpen, setFriendsOpen] = useState(false);
-  const [addError, setAddError] = useState<string | null>(null);
-  const addPlayer = () => {
-    const trimmed = draft.trim();
-    if (!trimmed) return;
-    if (entryCollides({ name: trimmed, sourceId: null }, [...players, ...otherTeamPlayers])) {
-      setAddError("Someone with this name is already in the match.");
-      return;
-    }
-    onPlayersChange([...players, { name: trimmed, sourceId: null }]);
-    setDraft("");
-    setAddError(null);
-  };
+  // The team added with "Add Team" (its name becomes this side's name).
+  const [addedTeamName, setAddedTeamName] = useState<string | null>(null);
 
   return (
     <section className="mb-4 overflow-hidden rounded-2xl bg-surface shadow-card">
@@ -63,8 +52,10 @@ function TeamCard({ letter, players, name, onNameChange, onPlayersChange, otherT
           placeholder={letter === "A" ? "e.g. Strikers" : "e.g. Warriors"}
           maxLength={40}
           aria-label={`Team ${letter} name`}
+          disabled={!!addedTeamName}
+          containerClassName={addedTeamName ? LOCKED_FIELD : ""}
           right={
-            name.length > 0 ? (
+            name.length > 0 && !addedTeamName ? (
               <button type="button" aria-label="Clear name" onClick={() => onNameChange("")}>
                 <Ionicon name="close" size={18} color={colors.muted} />
               </button>
@@ -76,60 +67,51 @@ function TeamCard({ letter, players, name, onNameChange, onPlayersChange, otherT
         <p className="mb-2 mt-4 text-sm font-semibold text-ink">
           Team {letter} Players <span className="text-red-500">*</span>
         </p>
-        <form className="flex items-center gap-2" onSubmit={(e) => (e.preventDefault(), addPlayer())}>
-          <div className="min-w-0 flex-1">
-            <FieldInput
-              value={draft}
-              onChange={(e) => (setDraft(e.target.value), setAddError(null))}
-              placeholder="Add player name"
-              aria-label={`Add Team ${letter} player`}
-              enterKeyHint="done"
-              left={<span className="mr-2"><Ionicon name="person-outline" size={17} color={colors.muted} /></span>}
-            />
-          </div>
-          <button type="submit" aria-label="Add player" disabled={!draft.trim()} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${draft.trim() ? "bg-brand" : "bg-gray-200"}`}>
-            <Ionicon name="add" size={20} color="white" />
-          </button>
-        </form>
-        {addError && <p className="mt-1.5 text-xs text-danger">{addError}</p>}
-        <button type="button" onClick={() => setGroupOpen(true)} className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-sm font-semibold text-primary-dark hover:bg-primary-light/50">
-          <Ionicon name="people-outline" size={16} color={colors.primaryDark} />
-          Add From a Team
-        </button>
-        <AddFriendsButton onPress={() => setFriendsOpen(true)} />
-        {players.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {players.map((p, i) => (
-              <span key={`${p.name}-${i}`} className="flex items-center gap-1.5 rounded-full bg-primary-light py-1.5 pl-3 pr-2 text-sm font-medium text-primary">
-                {p.name}
-                <button type="button" aria-label={`Remove ${p.name}`} onClick={() => onPlayersChange(players.filter((_, idx) => idx !== i))}>
-                  <Ionicon name="close-circle" size={16} color={colors.primary} />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
+        <MatchRosterField
+          sport="cricket"
+          players={players}
+          onPlayersChange={onPlayersChange}
+          otherTeamPlayers={otherTeamPlayers}
+          addedTeamName={addedTeamName}
+          onTeamChange={(team) => {
+            setAddedTeamName(team);
+            onNameChange(team ?? "");
+          }}
+        />
       </div>
-      <AddPlayersFromGroupModal
-        open={groupOpen}
-        onClose={() => setGroupOpen(false)}
-        excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
-        onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
-      />
-      <AddPlayersFromFriendsModal
-        open={friendsOpen}
-        onClose={() => setFriendsOpen(false)}
-        excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
-        onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
-      />
     </section>
   );
 }
 
-// Port of NewMatchScreen (cricket): teams and players (or the tournament
-// fixture when prefilled), venue, overs, Hard/Tape Ball, format, toss and
-// Last Man Stand.
-// Auto toss: the coin lifts and spins (4 turns + the landed face), then lands.
+// Port of the app's coin: a milled gold rim, a brushed inner disc and an
+// embossed emblem — a crown for Heads, a star shield for Tails.
+function CoinFace({ side, className = "" }: { side: "HEADS" | "TAILS"; className?: string }) {
+  const icon = side === "HEADS" ? "crown" : "shield-star";
+  return (
+    <span
+      className={`flex h-[84px] w-[84px] items-center justify-center rounded-full ${className}`}
+      style={{
+        backgroundImage:
+          "repeating-conic-gradient(rgba(110,78,8,0.45) 0deg 1.2deg, transparent 1.2deg 7.5deg), linear-gradient(135deg, #FFF3B0 0%, #E2B93B 30%, #A47A12 55%, #E9C44F 80%, #FFF0A6 100%)",
+      }}
+    >
+      <span
+        className="relative flex h-[70px] w-[70px] flex-col items-center justify-center rounded-full border-[1.5px] border-[rgba(120,86,10,0.55)]"
+        style={{ backgroundImage: "linear-gradient(225deg, #B8860B 0%, #F5D468 30%, #FFE98F 50%, #D4A62A 72%, #9C720E 100%)" }}
+      >
+        <span className="absolute inset-[5px] rounded-full border border-[rgba(255,248,210,0.65)]" />
+        <span className="relative">
+          <MCIcon name={icon} size={32} color="rgba(255,250,220,0.8)" className="absolute -left-px -top-px" />
+          <MCIcon name={icon} size={32} color="#7A5608" className="relative" />
+        </span>
+        <span className="font-sans-only -mt-0.5 text-[9px] font-black leading-none tracking-[1.2px] text-[#7A5608]">{side}</span>
+      </span>
+    </span>
+  );
+}
+
+// Auto toss: the coin hops and flips about its horizontal axis (6 turns +
+// the landed face), then lands.
 function CoinFlip({ onLand }: { onLand: (side: "HEADS" | "TAILS") => void }) {
   const [landed] = useState(() => (Math.random() < 0.5 ? "HEADS" : "TAILS") as "HEADS" | "TAILS");
   const [spin, setSpin] = useState(false);
@@ -140,23 +122,32 @@ function CoinFlip({ onLand }: { onLand: (side: "HEADS" | "TAILS") => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <div className="flex h-24 flex-col items-center justify-center [perspective:800px]" role="status" aria-label="Flipping the coin">
+    <div className="flex h-[150px] flex-col items-center justify-center pt-[30px] [perspective:800px]" role="status" aria-label="Flipping the coin">
       <span
-        className="flex h-16 w-16 items-center justify-center rounded-full border-[3px] border-primary-dark bg-primary"
+        className="relative block h-[84px] w-[84px] shrink-0 [transform-style:preserve-3d]"
         style={{
-          transform: spin ? `rotateY(${4 * 360 + (landed === "HEADS" ? 0 : 180)}deg)` : "rotateY(0deg)",
+          transform: `rotateX(${spin ? 6 * 360 + (landed === "HEADS" ? 0 : 180) : 0}deg)`,
           transition: "transform 1400ms cubic-bezier(0.215, 0.61, 0.355, 1)",
-          animation: "coinLift 1400ms ease-in-out",
+          animation: "coinLift 1400ms",
         }}
       >
-        <Ionicon name="disc-outline" size={28} color="white" />
+        <CoinFace side="HEADS" className="absolute inset-0 [backface-visibility:hidden]" />
+        <CoinFace side="TAILS" className="absolute inset-0 [backface-visibility:hidden] [transform:rotateX(180deg)]" />
       </span>
+      <span aria-hidden className="mt-1.5 h-2 w-[67px] shrink-0 rounded-full bg-black opacity-35" style={{ animation: "coinShadow 1400ms" }} />
       <p className="mt-3 text-xs text-muted">Flipping...</p>
-      <style>{"@keyframes coinLift{0%{translate:0 0}32%{translate:0 -28px}100%{translate:0 0}}"}</style>
+      <style>
+        {
+          "@keyframes coinLift{0%{translate:0 0;animation-timing-function:ease-out}40%{translate:0 -46px;animation-timing-function:ease-in}100%{translate:0 0}}@keyframes coinShadow{0%{scale:1;opacity:.35}40%{scale:.5 1;opacity:.05}100%{scale:1;opacity:.35}}"
+        }
+      </style>
     </div>
   );
 }
 
+// Port of NewMatchScreen (cricket): teams and players (or the tournament
+// fixture when prefilled), venue, overs, Hard/Tape Ball, format, toss and
+// Last Man Stand.
 export default function CricketNewMatchPage() {
   const navigate = useAppNavigate();
   const goBack = useGoBack(`${paths.scorecard}/cricket`);
@@ -188,6 +179,20 @@ export default function CricketNewMatchPage() {
   const { data: allSports } = useSports();
   const cricketSportOptions = (allSports ?? []).filter((s) => ["hard ball", "tape ball"].includes(s.name.trim().toLowerCase()));
   const [cricketSportId, setCricketSportId] = useState<string | null>(null);
+  // Starts on the site-wide sport pick when that's Hard Ball or Tape Ball.
+  const globalSportId = useSportFilterStore((s) => s.sportId);
+  useEffect(() => {
+    if (!cricketSportId && globalSportId && cricketSportOptions.some((s) => s.id === globalSportId)) setCricketSportId(globalSportId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [globalSportId, allSports]);
+
+  // Under 10 overs an innings is only ever a T10: the other formats are
+  // locked, and a format already picked switches to T10.
+  const oversNumber = oversLimit ? parseInt(oversLimit, 10) : NaN;
+  const onlyT10 = oversNumber > 0 && oversNumber < 10;
+  useEffect(() => {
+    if (onlyT10 && format !== null && format !== "T10") setFormat("T10");
+  }, [onlyT10, format]);
 
   const validationReason =
     describeRosterIssue(teamAName, teamBName, teamAPlayers, teamBPlayers, 2) ??
@@ -234,7 +239,7 @@ export default function CricketNewMatchPage() {
   return (
     <div className="mx-auto max-w-5xl pb-16 lg:px-8">
       <SportNewMatchHeader sport="cricket" title="New Match" subtitle="Set up your match details" onBack={goBack} />
-      <div className="px-5 pt-1 lg:px-0">
+      <div className="px-5 pt-4 lg:px-0">
         {prefill ? (
           <section className="mb-4 rounded-2xl bg-surface p-4 shadow-card">
             <div className="flex items-center">
@@ -256,7 +261,7 @@ export default function CricketNewMatchPage() {
               <TeamCard letter="B" name={teamBName} onNameChange={setTeamBName} players={teamBPlayers} onPlayersChange={setTeamBPlayers} otherTeamName={teamAName} otherTeamPlayers={teamAPlayers} />
             </div>
             <CardSection icon="location-outline" title="Venue">
-              <FieldInput value={venue} onChange={(e) => setVenue(e.target.value)} placeholder="e.g. Karachi Cricket Ground" maxLength={60} aria-label="Venue" />
+              <ScorecardVenueField value={venue} onChange={setVenue} placeholder="e.g. Karachi Cricket Ground" />
             </CardSection>
           </>
         )}
@@ -277,13 +282,14 @@ export default function CricketNewMatchPage() {
           <PillRow
             options={[
               { label: "T10", value: "T10" as const },
-              { label: "T20", value: "T20" as const },
-              { label: "One Day", value: "ODI" as const },
-              { label: "Club Cricket", value: "Club" as const },
+              { label: "T20", value: "T20" as const, disabled: onlyT10 },
+              { label: "One Day", value: "ODI" as const, disabled: onlyT10 },
+              { label: "Test", value: "Club" as const, disabled: onlyT10 },
             ]}
             value={format}
             onChange={setFormat}
           />
+          {onlyT10 && <p className="mt-2 text-xs text-muted">Less than 10 overs — only T10 can be selected.</p>}
         </CardSection>
 
         <CardSection icon="shuffle-outline" title="Toss Mode">
@@ -331,9 +337,7 @@ export default function CricketNewMatchPage() {
             <CardSection icon="disc-outline" title="Coin Toss">
               {tossResultSide ? (
                 <div className="flex flex-col items-center">
-                  <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-primary bg-primary-light">
-                    <Ionicon name="disc-outline" size={28} color={colors.primary} />
-                  </span>
+                  <CoinFace side={tossResultSide} />
                   <p className="mt-3 text-sm font-bold text-ink">{tossResultSide === "HEADS" ? "Heads!" : "Tails!"}</p>
                   <p className="mt-1 text-xs font-semibold text-primary">{tossWinner === "A" ? teamAName.trim() || "Team A" : teamBName.trim() || "Team B"} won the toss</p>
                   <button
@@ -370,7 +374,11 @@ export default function CricketNewMatchPage() {
                   <button
                     type="button"
                     disabled={!tossCallSide}
-                    onClick={() => setTossFlipping(true)}
+                    onClick={() => {
+                      // The sound is a nicety; it never blocks the toss.
+                      void new Audio(coinTossUrl).play().catch(() => {});
+                      setTossFlipping(true);
+                    }}
                     className={`mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl py-3 text-sm font-bold ${tossCallSide ? "press bg-brand text-white shadow-cta" : "bg-border text-muted"}`}
                   >
                     <Ionicon name="disc-outline" size={16} color={tossCallSide ? "white" : colors.muted} />

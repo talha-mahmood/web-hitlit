@@ -29,6 +29,8 @@ const ImportTeamStatsPage = lazy(() => import("@/pages/admin/ImportTeamStatsPage
 const AllUsersListPage = lazy(() => import("@/pages/admin/SuperAdminPages").then((m) => ({ default: m.AllUsersListPage })));
 const AllVenuesListPage = lazy(() => import("@/pages/admin/SuperAdminPages").then((m) => ({ default: m.AllVenuesListPage })));
 const CreateVenuePage = lazy(() => import("@/pages/admin/SuperAdminPages").then((m) => ({ default: m.CreateVenuePage })));
+const VenueOwnerRequestsPage = lazy(() => import("@/pages/admin/VenueOwnerRequestPages").then((m) => ({ default: m.VenueOwnerRequestsPage })));
+const VenueOwnerRequestDetailPage = lazy(() => import("@/pages/admin/VenueOwnerRequestPages").then((m) => ({ default: m.VenueOwnerRequestDetailPage })));
 const ImportPlayerProfilePage = lazy(() => import("@/pages/admin/ImportPlayerProfilePage"));
 const ModerationPage = lazy(() => import("@/pages/admin/SuperAdminPages").then((m) => ({ default: m.ModerationPage })));
 
@@ -81,6 +83,8 @@ export default function AdminRoutes({ role }: { role: AdminRole }) {
               <Route index element={<AllVenuesListPage />} />
               <Route path="venues/new" element={<CreateVenuePage />} />
               <Route path="venues/:venueId/admins" element={<AssignAdminPage />} />
+              <Route path="venue-requests" element={<VenueOwnerRequestsPage />} />
+              <Route path="venue-requests/:requestId" element={<VenueOwnerRequestDetailPage />} />
               <Route path="games" element={<AllGamesListPage />} />
               <Route path="groups" element={<AllGroupsListPage />} />
               <Route path="teams" element={<AllTeamsListPage />} />

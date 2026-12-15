@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { colors } from "@app/constants/theme";
-import { useJoinSquad, useLeaveSquad, useSquads } from "@app/hooks/useSquads";
+import { useSquads } from "@app/hooks/useSquads";
 import { useIncrementalList } from "@app/hooks/useIncrementalList";
 import { useSports } from "@app/hooks/useSports";
 import { useDeviceLocation } from "@app/hooks/useDeviceLocation";
-import type { SquadGroupType, SquadListItem } from "@app/lib/api/squads";
+import type { SquadGroupType } from "@app/lib/api/squads";
 import { matchesLocationQuery } from "@app/lib/locationFilter";
-import { distanceKm } from "@app/lib/distance";
-import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
+import { distanceKm, sortNearestFirst } from "@app/lib/distance";
 import { useAuthStore } from "@app/store/authStore";
 import { useProfileStore } from "@app/store/profileStore";
-import { Alert } from "@/lib/alert";
+import { useSportFilter } from "@/lib/useSportFilter";
 import { useUrlTextParam } from "@/lib/useUrlTextParam";
 import { Ionicon } from "@/components/icons/Icon";
 import PlainHeader, { BannerCreateButton, BannerPillRow, BannerSearch } from "@/components/ui/PlainHeader";
@@ -19,7 +18,9 @@ import { SkeletonCardRows } from "@/components/ui/Skeleton";
 import FilterPill from "@/components/filters/FilterPill";
 import { OTHER_SPORT_FILTER, SelectDistanceSheet, SelectLocationSheet, SelectSportSheet } from "@/components/filters/FilterSheets";
 import ListLoadingFooter from "@/components/ui/ListLoadingFooter";
-import SquadCard, { GROUP_TYPE_LABELS, SelectGroupTypeSheet } from "@/components/squads/SquadCard";
+import { SquadTileCard, useSquadCardActions } from "@/components/cards/ListingCards";
+import { useChallengeFlow } from "@/components/challenges/useChallengeFlow";
+import { GROUP_TYPE_LABELS, SelectGroupTypeSheet } from "@/components/squads/GroupTypeSheet";
 import { useAppNavigate } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
 
@@ -41,7 +42,14 @@ export default function SquadsListPage({ lockedGroupType }: { lockedGroupType?: 
   const [listFilter, setListFilter] = useState<"all" | "mine">("all");
   const myOnly = listFilter === "mine";
   const [locationTags, setLocationTags] = useState<string[]>([]);
-  const [selectedSportId, setSelectedSportId] = useState<string | undefined>(undefined);
+  // The site-wide sport filter; "Other" (typed-in sports) is only for this list.
+  const [globalSportId, setGlobalSportId] = useSportFilter();
+  const [otherSport, setOtherSport] = useState(false);
+  const selectedSportId = otherSport ? OTHER_SPORT_FILTER : globalSportId;
+  const setSelectedSportId = (id: string | undefined) => {
+    setOtherSport(id === OTHER_SPORT_FILTER);
+    if (id !== OTHER_SPORT_FILTER) setGlobalSportId(id);
+  };
   const [groupTypeFilters, setGroupTypeFilters] = useState<SquadGroupType[]>([]);
   const [distanceKmFilter, setDistanceKmFilter] = useState<number | null>(null);
   const [sheet, setSheet] = useState<null | "sport" | "location" | "groupType" | "distance">(null);
@@ -70,34 +78,14 @@ export default function SquadsListPage({ lockedGroupType }: { lockedGroupType?: 
         return lat != null && lng != null && distanceKm(myCoords.latitude, myCoords.longitude, lat, lng) <= distanceKmFilter;
       });
     }
-    return list;
+    // Nearest first, measured from the owner's registered location.
+    return sortNearestFirst(list, myCoords, (s) => ({ lat: s.profiles?.latitude, lng: s.profiles?.longitude }));
   }, [squadsData, selectedSportId, locationTags, myOnly, userId, groupTypeFilters, lockedGroupType, distanceKmFilter, myCoords]);
 
-  const joinSquad = useJoinSquad();
-  const leaveSquad = useLeaveSquad();
-  // "Join" sends the request straight away — no extra sheet.
-  const handleJoin = (target: SquadListItem) => {
-    if (!userId || joinSquad.isPending) return;
-    joinSquad.mutate(
-      { squadId: target.id, userId, skillLevel: null, location: "" },
-      { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")) }
-    );
-  };
-  const handleCancelRequest = (squad: SquadListItem) => {
-    if (!userId) return;
-    Alert.alert("Cancel Request", `Withdraw your request to join "${squad.name}"?`, [
-      { text: "Keep Request", style: "cancel" },
-      {
-        text: "Withdraw",
-        style: "destructive",
-        onPress: () =>
-          leaveSquad.mutate(
-            { squadId: squad.id, userId },
-            { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not withdraw. Try again.")) }
-          ),
-      },
-    ]);
-  };
+  const squadActions = useSquadCardActions();
+  // Teams list: Challenge sits beside Join on every team you could challenge.
+  const isTeamsList = lockedGroupType === "team";
+  const challenge = useChallengeFlow(userId, isTeamsList);
   // Cards appear 10 at a time as the list is scrolled.
   const listPage = useIncrementalList(squads);
 
@@ -153,6 +141,16 @@ export default function SquadsListPage({ lockedGroupType }: { lockedGroupType?: 
       </PlainHeader>
 
       <div className="px-3.5 pt-4 sm:px-6 lg:px-0">
+        {isTeamsList && (
+          <button type="button" onClick={() => navigate(paths.teamChallenges())} className="press mb-4 flex h-[46px] w-full items-center gap-2.5 rounded-btn bg-brand px-3.5 text-left text-obsidian shadow-cta lg:w-[360px]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-obsidian/15">
+              <Ionicon name="flash" size={16} color="#0B0B14" />
+            </span>
+            <span className="flex-1 font-display text-[17px] font-extrabold tracking-[0.03em]">My Challenges</span>
+            {challenge.incomingCount > 0 && <span className="font-sans-only flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-obsidian px-1.5 text-[11.5px] font-extrabold text-chalk">{challenge.incomingCount}</span>}
+            <Ionicon name="chevron-forward" size={18} color="#0B0B14" />
+          </button>
+        )}
         {isLoading ? (
           <div className="pt-1">
             <SkeletonCardRows />
@@ -185,17 +183,18 @@ export default function SquadsListPage({ lockedGroupType }: { lockedGroupType?: 
             </div>
           )
         ) : (
-          <div className="grid gap-2 pb-5 pt-1 md:grid-cols-3 md:gap-4 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 pb-5 pt-1 md:grid-cols-3 md:gap-4 xl:grid-cols-4">
             {listPage.visible.map((s, i) => (
-              <SquadCard
+              <SquadTileCard
                 key={s.id}
                 squad={s}
                 index={i}
                 currentUserId={userId}
                 myGender={myGender}
                 onPress={() => navigate(paths.squad(s.id))}
-                onJoinPress={() => handleJoin(s)}
-                onCancelRequestPress={() => handleCancelRequest(s)}
+                onJoin={() => squadActions.join(s)}
+                onCancelRequest={() => squadActions.cancelRequest(s)}
+                {...challenge.cardProps(s)}
               />
             ))}
           </div>
@@ -214,7 +213,7 @@ export default function SquadsListPage({ lockedGroupType }: { lockedGroupType?: 
       <SelectLocationSheet open={sheet === "location"} onClose={() => setSheet(null)} value={locationTags} onApply={(l) => (setLocationTags(l), setSheet(null))} />
       <SelectGroupTypeSheet open={sheet === "groupType"} onClose={() => setSheet(null)} value={groupTypeFilters} onApply={(t) => (setGroupTypeFilters(t), setSheet(null))} />
       <SelectSportSheet open={sheet === "sport"} onClose={() => setSheet(null)} sports={sports ?? []} selectedSportId={selectedSportId} showOther={lockedGroupType === "club" || !lockedGroupType} onApply={(id) => (setSelectedSportId(id), setSheet(null))} />
-
+      {challenge.modals}
     </div>
   );
 }

@@ -15,8 +15,8 @@ import { generateAndShareMatchReport } from "@app/lib/matchReport/pdfShare";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import { Alert } from "@/lib/alert";
 import { RACKET_SPORTS } from "@/lib/racketSports";
-import FieldInput from "@/components/ui/FieldInput";
 import { PillRow } from "@/components/forms/FormControls";
+import ScorecardVenueField from "@/components/scorecard/ScorecardVenueField";
 import SportNewMatchHeader from "@/components/scorecard/SportNewMatchHeader";
 import {
   CardSection,
@@ -27,7 +27,6 @@ import {
   standardPresets,
   prefillPair,
   PLAY_MODE_OPTIONS,
-  LOCKED_FIELD,
   PREFILL_LOCK_NOTE,
   DUPLICATE_PLAYERS_REASON,
   type PlayMode,
@@ -139,7 +138,7 @@ export function TennisNewMatchPage() {
   return (
     <div className="mx-auto max-w-5xl pb-16 lg:px-8">
       <SportNewMatchHeader sport="tennis" title="New Match" subtitle="Set up your match details" onBack={goBack} />
-      <div className="px-5 pt-1 lg:px-0">
+      <div className="px-5 pt-4 lg:px-0">
         {prefill && <InfoBox text={PREFILL_LOCK_NOTE} />}
         <div className={prefill ? "mt-4" : ""}>
           <CardSection icon="people-outline" title="Play Mode">
@@ -150,13 +149,13 @@ export function TennisNewMatchPage() {
 
         {playMode && (
           <div className="md:grid md:grid-cols-2 md:gap-4">
-            <TeamCard letter="A" name={playerAName} onNameChange={setPlayerAName} playMode={playMode} players={playerAPlayers} onPlayersChange={setPlayerAPlayers} serverIndex={playerAServerIndex} onServerIndexChange={setPlayerAServerIndex} locked={!!prefill} otherTeamName={playerBName} otherTeamPlayers={playerBPlayers} namePlaceholder="e.g. Alex" player2Placeholder="e.g. Jo" />
-            <TeamCard letter="B" name={playerBName} onNameChange={setPlayerBName} playMode={playMode} players={playerBPlayers} onPlayersChange={setPlayerBPlayers} serverIndex={playerBServerIndex} onServerIndexChange={setPlayerBServerIndex} locked={!!prefill} otherTeamName={playerAName} otherTeamPlayers={playerAPlayers} namePlaceholder="e.g. Sam" player2Placeholder="e.g. Jo" />
+            <TeamCard sport="tennis" letter="A" name={playerAName} onNameChange={setPlayerAName} playMode={playMode} players={playerAPlayers} onPlayersChange={setPlayerAPlayers} serverIndex={playerAServerIndex} onServerIndexChange={setPlayerAServerIndex} locked={!!prefill} otherTeamName={playerBName} otherTeamPlayers={playerBPlayers} namePlaceholder="e.g. Alex" player2Placeholder="e.g. Jo" />
+            <TeamCard sport="tennis" letter="B" name={playerBName} onNameChange={setPlayerBName} playMode={playMode} players={playerBPlayers} onPlayersChange={setPlayerBPlayers} serverIndex={playerBServerIndex} onServerIndexChange={setPlayerBServerIndex} locked={!!prefill} otherTeamName={playerAName} otherTeamPlayers={playerAPlayers} namePlaceholder="e.g. Sam" player2Placeholder="e.g. Jo" />
           </div>
         )}
 
         <CardSection icon="location-outline" title="Venue">
-          <FieldInput value={venue} onChange={(e) => setVenue(e.target.value)} placeholder="e.g. Tennis Club Karachi" maxLength={60} disabled={!!prefill} aria-label="Venue" containerClassName={prefill ? LOCKED_FIELD : ""} />
+          <ScorecardVenueField value={venue} onChange={setVenue} placeholder="e.g. Tennis Club Karachi" locked={!!prefill} />
         </CardSection>
 
         <CardSection icon="trophy-outline" title="Match Format">

@@ -21,16 +21,16 @@ import { useCourtBookingsForDate, useBlockSlot, useUnblockSlot } from "@app/hook
 import { useSports } from "@app/hooks/useSports";
 import { useAuthStore } from "@app/store/authStore";
 import type { CourtPriceRule } from "@app/lib/api/venuesAdmin";
-import { extractCoordsFromGoogleMapsLink } from "@app/lib/googleMapsLink";
 import { isValidName, NAME_REQUIREMENT_HINT } from "@app/lib/nameValidation";
 import { pickImages, uploadImage } from "@app/lib/upload";
 import { downloadAndShareImage } from "@app/lib/shareImage";
-import { AMENITY_OPTIONS } from "@app/lib/amenities";
 import { getSportImage } from "@app/lib/sportImages";
 import { getSportIcon } from "@app/lib/sportIcons";
 import { toLocalDateStr, getNext14Days, generateFullDaySlots, isSlotPast, slotBoundaryDateTime, resolveSlotPrice, type Slot } from "@app/lib/slots";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import { Alert } from "@/lib/alert";
+import { buildVenuePayload, emptyVenueForm, type VenueFormState } from "@/lib/venueForm";
+import VenueFormFields from "@/components/admin/VenueFormFields";
 import { imageUrl } from "@/lib/cn";
 import { Ionicon, MCIcon } from "@/components/icons/Icon";
 import FieldInput from "@/components/ui/FieldInput";
@@ -39,18 +39,6 @@ import { SkeletonBlock, SkeletonCardRows } from "@/components/ui/Skeleton";
 import { AdminPageHeader, EmptyBox, FieldLabel, GradientAction, Loading, PageBody, PhotoGrid, SwitchRow, TextArea, useAdminPaths } from "@/components/admin/AdminParts";
 import { BrandGameTile, BrandPill } from "@/components/home/BrandVisuals";
 import { useAppNavigate, useGoBack } from "@/routes/navigation";
-
-function looksLikeLink(value: string): boolean {
-  return /https?:\/\/|www\.|\.(com|net|org|gl|co|io|ly|me|app|pk)\b/i.test(value);
-}
-
-function isShortMapsLink(url: string): boolean {
-  try {
-    return ["goo.gl", "maps.app.goo.gl", "app.goo.gl"].includes(new URL(url).hostname.replace(/^www\./, ""));
-  } catch {
-    return false;
-  }
-}
 
 const field = (props: { value: string; onChange: (v: string) => void; placeholder: string; maxLength?: number; inputMode?: "numeric" | "decimal" | "tel" | "url"; label: string }) => (
   <div className="mb-4">
@@ -65,84 +53,38 @@ export function EditVenueDetailsPage() {
   const goBack = useGoBack(p.venue(venueId));
   const { data: venue, isLoading } = useAdminVenueDetail(venueId);
   const updateVenue = useUpdateVenue(venueId);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [address, setAddress] = useState("");
-  const [city, setCity] = useState("");
-  const [startTime, setStartTime] = useState("");
-  const [endTime, setEndTime] = useState("");
-  const [contactPhone, setContactPhone] = useState("");
-  const [whatsappNumber, setWhatsappNumber] = useState("");
-  const [rating, setRating] = useState("");
-  const [rules, setRules] = useState("");
-  const [isactive, setIsactive] = useState(true);
-  const [mapsLink, setMapsLink] = useState("");
+  const [form, setForm] = useState<VenueFormState>(emptyVenueForm);
   const [savingLocation, setSavingLocation] = useState(false);
   const [initialized, setInitialized] = useState(false);
 
   useEffect(() => {
     if (venue && !initialized) {
-      setName(venue.name ?? "");
-      setDescription(venue.description ?? "");
-      setAddress(venue.address ?? "");
-      setCity(venue.city ?? "");
-      setStartTime(venue.start_time?.slice(0, 5) ?? "");
-      setEndTime(venue.end_time?.slice(0, 5) ?? "");
-      setContactPhone(venue.contact_phone ?? "");
-      setWhatsappNumber(venue.whatsapp_number ?? "");
-      setRating(venue.rating > 0 ? String(venue.rating) : "");
-      setRules(venue.rules_and_policies ?? "");
-      setIsactive(venue.isactive);
-      setMapsLink(venue.maps_link ?? "");
+      setForm({
+        name: venue.name ?? "",
+        description: venue.description ?? "",
+        address: venue.address ?? "",
+        city: venue.city ?? "",
+        mapsLink: venue.maps_link ?? "",
+        startTime: venue.start_time?.slice(0, 5) ?? "",
+        endTime: venue.end_time?.slice(0, 5) ?? "",
+        contactPhone: venue.contact_phone ?? "",
+        whatsappNumber: venue.whatsapp_number ?? "",
+        rating: venue.rating > 0 ? String(venue.rating) : "",
+        rulesAndPolicies: venue.rules_and_policies ?? "",
+        amenities: venue.amenities ?? [],
+        isactive: venue.isactive,
+      });
       setInitialized(true);
     }
   }, [venue, initialized]);
 
   const handleSave = async () => {
-    if (!isValidName(name)) return Alert.alert("Invalid Name", `Venue name must be ${NAME_REQUIREMENT_HINT}.`);
-    if (looksLikeLink(address)) return Alert.alert("Invalid Address", "Address can't contain a link. Paste the Google Maps link in the field below instead.");
-    if (looksLikeLink(city)) return Alert.alert("Invalid City", "City can't contain a link. Paste the Google Maps link in the field below instead.");
-    if (startTime && !/^\d{2}:\d{2}$/.test(startTime)) return Alert.alert("Invalid Time", "Start time must be in HH:MM format, e.g. 06:00.");
-    if (endTime && !/^\d{2}:\d{2}$/.test(endTime)) return Alert.alert("Invalid Time", "End time must be in HH:MM format, e.g. 23:00.");
-    const trimmedRating = rating.trim();
-    const ratingValue = trimmedRating ? Number(trimmedRating) : 0;
-    if (trimmedRating && (Number.isNaN(ratingValue) || ratingValue < 0 || ratingValue > 5)) return Alert.alert("Invalid Rating", "Rating must be a number between 0 and 5, e.g. 4.5.");
-    const trimmedLink = mapsLink.trim();
-    let coords: { lat: number; lng: number } | null = null;
-    if (trimmedLink) {
-      setSavingLocation(true);
-      coords = await extractCoordsFromGoogleMapsLink(trimmedLink);
-      setSavingLocation(false);
-      if (!coords) {
-        // A browser can't follow a maps.app.goo.gl short link (cross-origin),
-        // so on the web the full link from the address bar is needed.
-        return Alert.alert(
-          "Couldn't Read That Link",
-          isShortMapsLink(trimmedLink)
-            ? "Short maps.app.goo.gl links can't be read in a web browser. Open the link, then copy the full Google Maps address from your browser's address bar and paste it here."
-            : "No location could be found in this Google Maps link. Open the pin in Google Maps, use Share, and paste that link here."
-        );
-      }
-    }
-    updateVenue.mutate(
-      {
-        name: name.trim(),
-        description: description.trim(),
-        address: address.trim(),
-        city: city.trim(),
-        start_time: startTime || null,
-        end_time: endTime || null,
-        contact_phone: contactPhone.trim() || null,
-        whatsapp_number: whatsappNumber.trim() || null,
-        rating: ratingValue,
-        rules_and_policies: rules.trim() || null,
-        isactive,
-        maps_link: trimmedLink || null,
-        latitude: coords?.lat ?? null,
-        longitude: coords?.lng ?? null,
-      },
-      { onSuccess: goBack, onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not save venue.")) }
-    );
+    if (savingLocation || updateVenue.isPending) return;
+    setSavingLocation(true);
+    const payload = await buildVenuePayload(form);
+    setSavingLocation(false);
+    if (!payload) return;
+    updateVenue.mutate(payload, { onSuccess: goBack, onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not save venue.")) });
   };
 
   if (isLoading || !initialized) return <Loading />;
@@ -151,36 +93,9 @@ export function EditVenueDetailsPage() {
     <>
       <AdminPageHeader narrow title="Edit Venue" backTo={p.venue(venueId)} right={<GradientAction onPress={handleSave} pending={updateVenue.isPending || savingLocation} label="Save" />} />
       <PageBody narrow>
-        <form onSubmit={(e) => (e.preventDefault(), handleSave())}>
-          <FieldLabel>Venue Name</FieldLabel>
-          {field({ value: name, onChange: setName, placeholder: "e.g. Elite Sports Arena", maxLength: 80, label: "Venue name" })}
-          <FieldLabel>Description</FieldLabel>
-          <TextArea value={description} onChange={setDescription} placeholder="Describe your venue..." maxLength={500} label="Description" />
-          <FieldLabel>Address</FieldLabel>
-          {field({ value: address, onChange: setAddress, placeholder: "Street address", maxLength: 200, label: "Address" })}
-          <FieldLabel>City</FieldLabel>
-          {field({ value: city, onChange: setCity, placeholder: "e.g. Karachi", maxLength: 60, label: "City" })}
-          <FieldLabel hint={`Open this venue's pin in Google Maps, tap Share, and paste the link here. Shown to customers so they can open it directly, and also sets where this venue shows up in "Venues near you" distance sorting.`}>Google Maps Link</FieldLabel>
-          {field({ value: mapsLink, onChange: setMapsLink, placeholder: "https://maps.google.com/...", inputMode: "url", label: "Google Maps link" })}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <FieldLabel>Opens (HH:MM)</FieldLabel>
-              {field({ value: startTime, onChange: setStartTime, placeholder: "06:00", maxLength: 5, label: "Opens" })}
-            </div>
-            <div>
-              <FieldLabel>Closes (HH:MM)</FieldLabel>
-              {field({ value: endTime, onChange: setEndTime, placeholder: "23:00", maxLength: 5, label: "Closes" })}
-            </div>
-          </div>
-          <FieldLabel>Contact Phone</FieldLabel>
-          {field({ value: contactPhone, onChange: setContactPhone, placeholder: "e.g. 03001234567", maxLength: 20, inputMode: "tel", label: "Contact phone" })}
-          <FieldLabel>WhatsApp Number</FieldLabel>
-          {field({ value: whatsappNumber, onChange: setWhatsappNumber, placeholder: "e.g. 03001234567", maxLength: 20, inputMode: "tel", label: "WhatsApp number" })}
-          <FieldLabel hint="A number from 0 to 5, e.g. 4.5. Shown to customers on this venue's page.">Rating (optional)</FieldLabel>
-          {field({ value: rating, onChange: (v) => setRating(v.replace(/[^\d.]/g, "")), placeholder: "e.g. 4.5", maxLength: 3, inputMode: "decimal", label: "Rating" })}
-          <FieldLabel>Rules &amp; Policies</FieldLabel>
-          <TextArea value={rules} onChange={setRules} placeholder="e.g. Cancellations must be made 2 hours in advance. Proper sports shoes required." maxLength={1000} rows={4} label="Rules and policies" />
-          <SwitchRow title="Open for bookings" subtitle="Turn off to temporarily hide this venue from customers." value={isactive} onChange={setIsactive} />
+        <form onSubmit={(e) => (e.preventDefault(), void handleSave())}>
+          <VenueFormFields value={form} onChange={setForm} />
+          <button type="submit" className="hidden" />
         </form>
       </PageBody>
     </>
@@ -541,25 +456,6 @@ export function EditCourtPage() {
           ))}
           {surfaceType && !SURFACE_TYPE_OPTIONS.includes(surfaceType) && <option value={surfaceType}>{surfaceType}</option>}
         </select>
-        <FieldLabel>Amenities (optional)</FieldLabel>
-        <div className="mb-4 grid grid-cols-2 gap-2.5">
-          {AMENITY_OPTIONS.map(({ label, icon }) => {
-            const selected = amenities.includes(label);
-            return (
-              <button
-                key={label}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => setAmenities((prev) => (prev.includes(label) ? prev.filter((a) => a !== label) : [...prev, label]))}
-                className={`flex items-center gap-2 rounded-xl border-[1.5px] px-3 py-2.5 text-left text-sm ${selected ? "border-primary bg-primary-light font-bold text-primary" : "border-border bg-surface font-medium text-ink"}`}
-              >
-                <MCIcon name={icon} size={20} color={selected ? colors.primary : colors.muted} />
-                <span className="flex-1 truncate">{label}</span>
-                {selected && <Ionicon name="checkmark-circle" size={16} color={colors.primary} />}
-              </button>
-            );
-          })}
-        </div>
         <FieldLabel>Description (optional)</FieldLabel>
         <TextArea value={description} onChange={setDescription} placeholder="Describe this court..." maxLength={500} label="Court description" />
         <SwitchRow title="Active" subtitle="Turn off to hide this court from bookings." value={isactive} onChange={setIsactive} />

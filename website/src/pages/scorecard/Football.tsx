@@ -35,7 +35,7 @@ import {
   type Team,
   type GoalEvent,
 } from "@app/lib/footballScoring";
-import { namesClash, entryCollides, hasBlockingDuplicateNames, disambiguateRoster, type NamedEntry } from "@app/lib/matchNameValidation";
+import { namesClash, hasBlockingDuplicateNames, disambiguateRoster, type NamedEntry } from "@app/lib/matchNameValidation";
 import type { ScorecardPrefill } from "@app/lib/api/tournamentMatches";
 import { buildGenericMatchReportHtml } from "@app/lib/matchReport/genericMatchReport";
 import { generateAndShareMatchReport } from "@app/lib/matchReport/pdfShare";
@@ -47,9 +47,9 @@ import FieldInput from "@/components/ui/FieldInput";
 import Modal from "@/components/ui/Modal";
 import { PillRow } from "@/components/forms/FormControls";
 import SportNewMatchHeader from "@/components/scorecard/SportNewMatchHeader";
-import AddPlayersFromGroupModal from "@/components/scorecard/AddPlayersFromGroupModal";
-import AddPlayersFromFriendsModal from "@/components/scorecard/AddPlayersFromFriendsModal";
-import { AddFriendsButton, CardSection, InfoBox, NumberPresetSection, StartMatchButton, LOCKED_FIELD, DUPLICATE_PLAYERS_REASON } from "@/components/scorecard/NewMatchParts";
+import MatchRosterField from "@/components/scorecard/MatchRosterField";
+import ScorecardVenueField from "@/components/scorecard/ScorecardVenueField";
+import { CardSection, InfoBox, NumberPresetSection, StartMatchButton, LOCKED_FIELD, DUPLICATE_PLAYERS_REASON } from "@/components/scorecard/NewMatchParts";
 import { LiveMark, OfflineScoringBanner, ScoreHeader, ScoringCodeBadge, TEAM_A_COLOR, TEAM_B_BRAND, TEAM_B_COLOR, TEAM_B_LIGHT } from "@/components/scorecard/ScorecardParts";
 import { BrandButton } from "@/components/ui/Button";
 import { LiveLoading, RacketCompleteView, useLiveMatchChannel } from "@/components/scorecard/RacketLive";
@@ -59,85 +59,6 @@ import { paths } from "@/routes/paths";
 const HOME = `${paths.scorecard}/football`;
 const STANDARD_MATCH_TOTAL_MINUTES = 90;
 const STANDARD_EXTRA_TIME_TOTAL_MINUTES = 30;
-
-// Free-form team roster: type-and-add names, "Add From a Team", removable chips.
-function AddPlayersField({ players, onPlayersChange, playersLocked, otherTeamPlayers, team }: { players: NamedEntry[]; onPlayersChange: (p: NamedEntry[]) => void; playersLocked?: boolean; otherTeamPlayers: NamedEntry[]; team: "A" | "B" }) {
-  const [draft, setDraft] = useState("");
-  const [groupOpen, setGroupOpen] = useState(false);
-  const [friendsOpen, setFriendsOpen] = useState(false);
-  const [addError, setAddError] = useState<string | null>(null);
-
-  const addPlayer = () => {
-    const trimmed = draft.trim();
-    if (!trimmed) return;
-    if (entryCollides({ name: trimmed, sourceId: null }, [...players, ...otherTeamPlayers])) {
-      setAddError("Someone with this name is already in the match.");
-      return;
-    }
-    onPlayersChange([...players, { name: trimmed, sourceId: null }]);
-    setDraft("");
-    setAddError(null);
-  };
-
-  return (
-    <>
-      <p className="mb-2 mt-4 text-sm font-semibold text-ink">Players</p>
-      {!playersLocked && (
-        <form className="flex items-center gap-2" onSubmit={(e) => (e.preventDefault(), addPlayer())}>
-          <div className="min-w-0 flex-1">
-            <FieldInput
-              value={draft}
-              onChange={(e) => (setDraft(e.target.value), setAddError(null))}
-              placeholder="Add player name"
-              aria-label={`Add Team ${team} player`}
-              enterKeyHint="done"
-              left={<span className="mr-2"><Ionicon name="person-outline" size={17} color={colors.muted} /></span>}
-            />
-          </div>
-          <button type="submit" aria-label="Add player" disabled={!draft.trim()} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${draft.trim() ? "bg-brand" : "bg-gray-200"}`}>
-            <Ionicon name="add" size={20} color="white" />
-          </button>
-        </form>
-      )}
-      {addError && <p className="mt-1.5 text-xs text-danger">{addError}</p>}
-      {!playersLocked && (
-        <>
-          <button type="button" onClick={() => setGroupOpen(true)} className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-sm font-semibold text-primary-dark hover:bg-primary-light/50">
-            <Ionicon name="people-outline" size={16} color={colors.primaryDark} />
-            Add From a Team
-          </button>
-          <AddFriendsButton onPress={() => setFriendsOpen(true)} />
-        </>
-      )}
-      {players.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {players.map((p, i) => (
-            <span key={`${p.name}-${i}`} className="flex items-center gap-1.5 rounded-full bg-primary-light py-1.5 pl-3 pr-2 text-sm font-medium text-primary">
-              {p.name}
-              {!playersLocked && (
-                <button type="button" aria-label={`Remove ${p.name}`} onClick={() => onPlayersChange(players.filter((_, idx) => idx !== i))}>
-                  <Ionicon name="close-circle" size={16} color={colors.primary} />
-                </button>
-              )}
-            </span>
-          ))}
-        </div>
-      )}
-      <AddPlayersFromGroupModal
-        open={groupOpen}
-        onClose={() => setGroupOpen(false)}
-        excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
-        onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
-      />
-      <AddPlayersFromFriendsModal
-        open={friendsOpen}
-        onClose={() => setFriendsOpen(false)}
-        excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
-        onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
-      />
-    </>
-  );
-}
 
 // Port of FootballNewMatchScreen.
 export function FootballNewMatchPage() {
@@ -154,6 +75,9 @@ export function FootballNewMatchPage() {
   const [teamBName, setTeamBName] = useState(prefill?.teamBName ?? teamFixture?.teamBName ?? "");
   const [teamAPlayers, setTeamAPlayers] = useState<NamedEntry[]>((prefill?.teamAPlayers ?? []).map((p) => ({ name: p.name, sourceId: p.userId })));
   const [teamBPlayers, setTeamBPlayers] = useState<NamedEntry[]>((prefill?.teamBPlayers ?? []).map((p) => ({ name: p.name, sourceId: p.userId })));
+  // "Add Team" on each side: that team's name is used for the side.
+  const [teamAAdded, setTeamAAdded] = useState<string | null>(null);
+  const [teamBAdded, setTeamBAdded] = useState<string | null>(null);
   const [requiresWinner, setRequiresWinner] = useState<"NO" | "YES" | null>("NO");
   const [totalMatchMinutes, setTotalMatchMinutes] = useState<string | null>(String(STANDARD_MATCH_TOTAL_MINUTES));
   const [totalExtraTimeMinutes, setTotalExtraTimeMinutes] = useState<string | null>(String(STANDARD_EXTRA_TIME_TOTAL_MINUTES));
@@ -212,6 +136,8 @@ export function FootballNewMatchPage() {
 
   const teamSection = (team: "A" | "B") => {
     const isA = team === "A";
+    const added = isA ? teamAAdded : teamBAdded;
+    const nameFixed = !!prefill || !!added;
     return (
       <CardSection icon="shirt-outline" title={`Team ${team}`}>
         <FieldInput
@@ -219,12 +145,24 @@ export function FootballNewMatchPage() {
           onChange={(e) => (isA ? setTeamAName : setTeamBName)(e.target.value)}
           placeholder={isA ? "e.g. Strikers FC" : "e.g. United FC"}
           maxLength={40}
-          disabled={!!prefill}
+          disabled={nameFixed}
           aria-label={`Team ${team} name`}
-          containerClassName={prefill ? LOCKED_FIELD : ""}
+          containerClassName={nameFixed ? LOCKED_FIELD : ""}
         />
         {clash && <p className="mt-1.5 text-xs text-danger">Team A and Team B can't have the same name.</p>}
-        <AddPlayersField team={team} players={isA ? teamAPlayers : teamBPlayers} onPlayersChange={isA ? setTeamAPlayers : setTeamBPlayers} playersLocked={!!prefill} otherTeamPlayers={isA ? teamBPlayers : teamAPlayers} />
+        <p className="mb-2 mt-4 text-sm font-semibold text-ink">Players</p>
+        <MatchRosterField
+          sport="football"
+          players={isA ? teamAPlayers : teamBPlayers}
+          onPlayersChange={isA ? setTeamAPlayers : setTeamBPlayers}
+          otherTeamPlayers={isA ? teamBPlayers : teamAPlayers}
+          locked={!!prefill}
+          addedTeamName={added}
+          onTeamChange={(name) => {
+            (isA ? setTeamAAdded : setTeamBAdded)(name);
+            (isA ? setTeamAName : setTeamBName)(name ?? "");
+          }}
+        />
       </CardSection>
     );
   };
@@ -232,7 +170,7 @@ export function FootballNewMatchPage() {
   return (
     <div className="mx-auto max-w-5xl pb-16 lg:px-8">
       <SportNewMatchHeader sport="football" title="New Match" subtitle="Set up your match details" onBack={goBack} />
-      <div className="px-5 pt-1 lg:px-0">
+      <div className="px-5 pt-4 lg:px-0">
         {prefill && (
           <div className="mb-4">
             <InfoBox text="Team names and venue come from the tournament match and can't be changed here — everything else is up to you." />
@@ -244,7 +182,7 @@ export function FootballNewMatchPage() {
         </div>
 
         <CardSection icon="location-outline" title="Venue">
-          <FieldInput value={venue} onChange={(e) => setVenue(e.target.value)} placeholder="e.g. City Stadium" maxLength={60} disabled={!!prefill} aria-label="Venue" containerClassName={prefill ? LOCKED_FIELD : ""} />
+          <ScorecardVenueField value={venue} onChange={setVenue} placeholder="e.g. City Stadium" locked={!!prefill} />
         </CardSection>
 
         <NumberPresetSection

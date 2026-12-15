@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams } from "react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toPng } from "html-to-image";
 import { colors } from "@app/constants/theme";
 import {
@@ -20,7 +20,9 @@ import { useAuthStore } from "@app/store/authStore";
 import { useProfileStore } from "@app/store/profileStore";
 import { useSyncCricketMatchResult } from "@app/hooks/useTournamentMatches";
 import { ballRowToEvent, friendlyCricketError } from "@app/lib/api/cricket";
-import { replayInnings, formatOvers, computeRunRate, computeRequiredRunRate, matchResultSummary, groupBallsByOver, type BallEvent, type ExtraType, type WicketType, type InningsState } from "@app/lib/cricketScoring";
+import { fetchCricketMatchContext } from "@app/lib/api/cricketMatchInfo";
+import { buildMatchShareUrl, shareImageWithLink, shareWithLink } from "@app/lib/shareLinks";
+import { replayInnings, formatOvers, computeRunRate, computeRequiredRunRate, matchResultSummary, wicketsRemaining, groupBallsByOver, type BallEvent, type ExtraType, type WicketType, type InningsState } from "@app/lib/cricketScoring";
 import { computePlayerOfTheMatch } from "@app/lib/cricketCommentary";
 import { resourcePercent, computeDuckworthLewis } from "@app/lib/duckworthLewis";
 import { buildCricketMatchReportHtml } from "@app/lib/matchReport/cricketReport";
@@ -29,13 +31,14 @@ import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import { supabase } from "@app/lib/supabase";
 import { uniqueChannelName } from "@app/lib/realtimeChannel";
 import { Alert } from "@/lib/alert";
-import { downloadBlob } from "@/lib/download";
 import { Ionicon, MCIcon } from "@/components/icons/Icon";
 import Spinner from "@/components/ui/Spinner";
 import { CornerAccents, OfflineScoringBanner, ScoreHeader, ScoringCodeBadge, TeamCrest, TEAM_A_COLOR, TEAM_B_COLOR } from "@/components/scorecard/ScorecardParts";
 import { BrandPill } from "@/components/home/BrandVisuals";
 import { LiveLoading } from "@/components/scorecard/RacketLive";
-import { ballLabel, BallsTab, InfoTab, InningsCard, PlayerInitialAvatar, SegmentedPill, SummaryTab } from "@/components/cricket/CricketTabs";
+import MatchCentreBallsTab from "@/components/cricket/MatchCentreBallsTab";
+import MatchCentreInfoTab from "@/components/cricket/MatchCentreInfoTab";
+import { ballLabel, inningsLabel, InningsCard, PlayerInitialAvatar, SegmentedPill, SummaryTab } from "@/components/cricket/CricketTabs";
 import { ConfirmDialog, KeypadCell, KeypadRow, RunOutPanel, SelectPlayerPanel, type RunOutResult } from "@/components/cricket/CricketPanels";
 import MatchSummaryShareCard, { type ShareCardInningsEntry } from "@/components/cricket/MatchSummaryShareCard";
 import { useGoBack } from "@/routes/navigation";
@@ -73,6 +76,8 @@ const LIVE_TABS: { key: TabKey; label: string }[] = [
   { key: "scorecard", label: "Scorecard" },
   { key: "stats", label: "Stats" },
   { key: "superstars", label: "Super Stars" },
+  { key: "balls", label: "Balls" },
+  { key: "info", label: "Info" },
 ];
 const COMPLETED_TABS: { key: TabKey; label: string }[] = [
   { key: "summary", label: "Summary" },
@@ -82,7 +87,7 @@ const COMPLETED_TABS: { key: TabKey; label: string }[] = [
   { key: "balls", label: "Balls" },
   { key: "info", label: "Info" },
 ];
-type Panel = ExtraType | "WICKET" | "MORE_RUNS" | "BONUS_RUNS" | "MORE_MENU" | "RETIRED_HURT" | "PENALTY_TEAM" | "CHANGE_TARGET" | null;
+type Panel = ExtraType | "WICKET" | "MORE_RUNS" | "BONUS_RUNS" | "MORE_MENU" | "RETIRED_HURT" | "PENALTY_TEAM" | "CHANGE_TARGET" | "CHANGE_OVERS" | "CHANGE_WICKETS" | null;
 type Dialog = "ABANDON" | "END_INNINGS" | "TARGET_BLOCKED" | "RAIN_DL" | "RAIN_DL_CHASE" | null;
 
 // Outlined choice button on the green keypad sheet.
@@ -117,7 +122,20 @@ export default function CricketLivePage() {
   const qc = useQueryClient();
   const currentUserId = useAuthStore((s) => s.session?.user.id);
   const profile = useProfileStore((s) => s.profile);
-  const isScorer = !!currentUserId && !!match && currentUserId === match.user_id;
+  // The tournament/game match this scorecard belongs to (if any): its
+  // assigned scorer, and the details the Info tab shows.
+  const contextQuery = useQuery({
+    queryKey: ["cricketMatchContext", matchId],
+    queryFn: () => fetchCricketMatchContext(matchId, match!.user_id, match!.sport_id),
+    enabled: !!match,
+    staleTime: 30_000,
+  });
+  // With an assigned scorer only that person can score; otherwise the
+  // scorecard's creator does. The controls stay hidden until that is known,
+  // except offline, where the creator keeps scoring.
+  const assignedScorerId = contextQuery.data?.assignedScorerId ?? null;
+  const scorerKnown = contextQuery.isSuccess || contextQuery.isError || contextQuery.fetchStatus === "paused";
+  const isScorer = !!currentUserId && !!match && scorerKnown && currentUserId === (assignedScorerId ?? match.user_id);
   const [generatingReport, setGeneratingReport] = useState(false);
   const [generatingSummaryImage, setGeneratingSummaryImage] = useState(false);
   const shareCardRef = useRef<HTMLDivElement>(null);
@@ -131,6 +149,8 @@ export default function CricketLivePage() {
       .channel(uniqueChannelName(`liveScoring:${matchId}`))
       .on("postgres_changes", { event: "*", schema: "public", table: "cricket_matches", filter: `id=eq.${matchId}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "cricket_innings", filter: `match_id=eq.${matchId}` }, refresh)
+      // The host assigning or changing this match's scorer.
+      .on("postgres_changes", { event: "*", schema: "public", table: "tournament_matches", filter: `cricket_match_id=eq.${matchId}` }, () => qc.invalidateQueries({ queryKey: ["cricketMatchContext", matchId] }))
       .on("postgres_changes", { event: "*", schema: "public", table: "cricket_balls" }, () => {
         if (!isScorer) refresh();
       })
@@ -145,6 +165,8 @@ export default function CricketLivePage() {
   const [manualStrikeSwapped, setManualStrikeSwapped] = useState(false);
   const [pendingBowler, setPendingBowler] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
+  const [oversDraft, setOversDraft] = useState(0);
+  const [wicketsDraft, setWicketsDraft] = useState(0);
   const [wicketType, setWicketType] = useState<WicketType | null>(null);
   const [wicketEnd, setWicketEnd] = useState<"striker" | "nonStriker" | null>(null);
   const [fielderName, setFielderName] = useState("");
@@ -188,18 +210,41 @@ export default function CricketLivePage() {
     const opener1 = ballEvents[0]?.strikerName ?? pendingStriker ?? "";
     const opener2 = ballEvents[0]?.nonStrikerName ?? pendingNonStriker ?? "";
     if (!opener1 || !opener2) return null;
-    const startingRuns = battingTeam === "A" ? match.team_a_penalty_runs : match.team_b_penalty_runs;
-    return replayInnings(ballEvents, battingTeam, match.overs_limit, battingPlayers.length, opener1, opener2, startingRuns, match.last_man_stand);
-  }, [ballEvents, battingTeam, match, battingPlayers.length, pendingStriker, pendingNonStriker]);
+    // A Test side's penalty runs count once, on its first innings.
+    const startingRuns = (currentInnings?.innings_number ?? 1) > 2 ? 0 : battingTeam === "A" ? match.team_a_penalty_runs : match.team_b_penalty_runs;
+    return replayInnings(ballEvents, battingTeam, match.overs_limit, battingPlayers.length, opener1, opener2, startingRuns, match.last_man_stand, match.wickets_limit ?? null);
+  }, [ballEvents, battingTeam, match, battingPlayers.length, pendingStriker, pendingNonStriker, currentInnings?.innings_number]);
+
+  // Test format (stored as "Club"): each side bats twice — innings 1 & 3 by
+  // one side, 2 & 4 by the other — with Declare, an aggregate target in the
+  // 4th innings, and innings wins / draws.
+  const isTest = match?.format === "Club";
+  const testPriorRuns = useMemo(() => {
+    const totals = { A: 0, B: 0 };
+    if (!match || match.format !== "Club") return totals;
+    for (const inn of match.cricket_innings) {
+      if (inn.id === currentInnings?.id) continue;
+      const balls = [...inn.cricket_balls].sort((a, b) => a.seq - b.seq).map(ballRowToEvent);
+      const team = inn.batting_team as "A" | "B";
+      const penalty = inn.innings_number <= 2 ? (team === "A" ? match.team_a_penalty_runs : match.team_b_penalty_runs) : 0;
+      if (balls.length === 0) {
+        totals[team] += penalty;
+        continue;
+      }
+      const players = team === "A" ? match.team_a_players : match.team_b_players;
+      totals[team] += replayInnings(balls, team, match.overs_limit, players.length, balls[0].strikerName, balls[0].nonStrikerName ?? "", penalty, match.last_man_stand, match.wickets_limit ?? null).runs;
+    }
+    return totals;
+  }, [match, currentInnings?.id]);
 
   const firstInnings = useMemo(() => {
-    if (!match || currentInnings?.innings_number !== 2) return null;
+    if (!match || match.format === "Club" || currentInnings?.innings_number !== 2) return null;
     const first = match.cricket_innings.find((i) => i.innings_number === 1);
     if (!first) return null;
     const balls = [...first.cricket_balls].sort((a, b) => a.seq - b.seq).map(ballRowToEvent);
     if (balls.length === 0) return null;
     const t = first.batting_team as "A" | "B";
-    return replayInnings(balls, t, match.overs_limit, (t === "A" ? match.team_a_players : match.team_b_players).length, balls[0].strikerName, balls[0].nonStrikerName ?? "", t === "A" ? match.team_a_penalty_runs : match.team_b_penalty_runs, match.last_man_stand);
+    return replayInnings(balls, t, match.overs_limit, (t === "A" ? match.team_a_players : match.team_b_players).length, balls[0].strikerName, balls[0].nonStrikerName ?? "", t === "A" ? match.team_a_penalty_runs : match.team_b_penalty_runs, match.last_man_stand, match.wickets_limit ?? null);
   }, [match, currentInnings]);
 
   const scorecardInnings = useMemo(() => {
@@ -210,13 +255,15 @@ export default function CricketLivePage() {
         const teamName = inn.batting_team === "A" ? match.team_a_name : match.team_b_name;
         const totalPlayers = inn.batting_team === "A" ? match.team_a_players.length : match.team_b_players.length;
         const balls = [...inn.cricket_balls].sort((a, b) => a.seq - b.seq).map(ballRowToEvent);
-        const state = balls.length === 0 ? null : replayInnings(balls, inn.batting_team as "A" | "B", match.overs_limit, totalPlayers, balls[0].strikerName, balls[0].nonStrikerName ?? "", 0, match.last_man_stand);
+        const state = balls.length === 0 ? null : replayInnings(balls, inn.batting_team as "A" | "B", match.overs_limit, totalPlayers, balls[0].strikerName, balls[0].nonStrikerName ?? "", 0, match.last_man_stand, match.wickets_limit ?? null);
         return { inn, teamName, state };
       })
       .filter((x): x is typeof x & { state: InningsState } => x.state !== null);
   }, [match]);
 
-  const target = match?.target_override ?? (firstInnings ? firstInnings.runs + 1 : null);
+  const otherTeam: "A" | "B" = battingTeam === "A" ? "B" : "A";
+  const testTarget = isTest && currentInnings?.innings_number === 4 && battingTeam ? Math.max(testPriorRuns[otherTeam] - testPriorRuns[battingTeam] + 1, 1) : null;
+  const target = match?.target_override ?? (firstInnings ? firstInnings.runs + 1 : testTarget);
   const chaseComplete = !!(target && inningsState && inningsState.runs >= target);
   const inningsOver = !!inningsState?.isComplete || chaseComplete;
 
@@ -245,7 +292,16 @@ export default function CricketLivePage() {
 
   const innings1Row = match?.cricket_innings.find((i) => i.innings_number === 1);
   const innings2Row = match?.cricket_innings.find((i) => i.innings_number === 2);
-  const isBetweenInnings = !!innings1Row?.is_completed && !innings2Row;
+  const lastInningsRow = match ? [...match.cricket_innings].sort((a, b) => b.innings_number - a.innings_number)[0] : undefined;
+  const isBetweenInnings = isTest
+    ? !!lastInningsRow?.is_completed && lastInningsRow.innings_number < 4 && match?.status !== "COMPLETED"
+    : !!innings1Row?.is_completed && !innings2Row;
+  // Test: the side batting 1st & 3rd, still behind after its 2nd innings, has
+  // lost by an innings — there is no 4th innings.
+  const testInningsDefeat = isTest && currentInnings?.innings_number === 3 && !!battingTeam && !!inningsState ? testPriorRuns[battingTeam] + inningsState.runs < testPriorRuns[otherTeam] : false;
+  // Whether finishing the current innings leads to another one.
+  const hasNextInnings = isTest ? (currentInnings?.innings_number ?? 1) < 4 && !testInningsDefeat : currentInnings?.innings_number === 1;
+  const nextInningsNumber = (currentInnings?.innings_number ?? lastInningsRow?.innings_number ?? 1) + 1;
   const isMatchCompleted = match?.status === "COMPLETED";
 
   const switchedToSummary = useRef(false);
@@ -351,16 +407,41 @@ export default function CricketLivePage() {
 
   const handleStartSecondInnings = () => {
     if (!currentInnings || !battingTeam) return;
+    // Innings always alternate, in a Test too (1 & 3 one side, 2 & 4 the other).
+    const nextNumber = currentInnings.innings_number + 1;
     markInningsComplete.mutate(currentInnings.id, {
-      onSuccess: () => startSecondInnings.mutate(battingTeam === "A" ? "B" : "A", { onError: err("Could not start 2nd innings.") }),
+      onSuccess: () => startSecondInnings.mutate(nextNumber === 2 ? otherTeam : { battingTeam: otherTeam, inningsNumber: nextNumber }, { onError: err(`Could not start ${inningsLabel(nextNumber).toLowerCase()}.`) }),
       onError: err("Could not finish the innings."),
     });
   };
 
+  // Test result: an innings win after the 3rd innings, otherwise decided in
+  // the 4th — chased (wickets), bowled out short (runs / tie), or neither
+  // (overs ran out or declared), which is a draw.
+  const testResult = (): { summary: string; teamAWon: boolean | null } | null => {
+    if (!currentInnings || !inningsState || !battingTeam) return null;
+    const nameOf = (t: "A" | "B") => (t === "A" ? match.team_a_name : match.team_b_name);
+    const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    if (currentInnings.innings_number === 3 && testInningsDefeat) {
+      const margin = testPriorRuns[otherTeam] - (testPriorRuns[battingTeam] + inningsState.runs);
+      return { summary: `${nameOf(otherTeam)} won by an innings and ${plural(margin, "run")}`, teamAWon: otherTeam === "A" };
+    }
+    if (currentInnings.innings_number !== 4 || !target) return null;
+    if (inningsState.runs >= target) return { summary: `${nameOf(battingTeam)} won by ${plural(wicketsRemaining(inningsState), "wicket")}`, teamAWon: battingTeam === "A" };
+    if (inningsState.isComplete && inningsState.legalBalls < match.overs_limit * 6) {
+      const margin = target - 1 - inningsState.runs;
+      if (margin === 0) return { summary: "Match tied", teamAWon: null };
+      return { summary: `${nameOf(otherTeam)} won by ${plural(margin, "run")}`, teamAWon: otherTeam === "A" };
+    }
+    return { summary: "Match drawn", teamAWon: null };
+  };
+
   const handleFinishMatch = () => {
-    if (!currentInnings || !inningsState || !firstInnings) return;
-    const summary = matchResultSummary(match.team_a_name, match.team_b_name, firstInnings, inningsState);
-    const teamAWon: boolean | null = inningsState.runs === firstInnings.runs ? null : (inningsState.runs > firstInnings.runs) === (inningsState.battingTeam === "A");
+    if (!currentInnings || !inningsState) return;
+    const test = isTest ? testResult() : null;
+    if (!test && !firstInnings) return;
+    const summary = test ? test.summary : matchResultSummary(match.team_a_name, match.team_b_name, firstInnings!, inningsState);
+    const teamAWon: boolean | null = test ? test.teamAWon : inningsState.runs === firstInnings!.runs ? null : (inningsState.runs > firstInnings!.runs) === (inningsState.battingTeam === "A");
     markInningsComplete.mutate(currentInnings.id, {
       onSuccess: () =>
         completeMatch.mutate({ matchId: match.id, resultSummary: summary }, { onSuccess: () => syncTournamentResult.mutate({ cricketMatchId: match.id, teamAWon }), onError: err("Could not complete match.") }),
@@ -374,12 +455,32 @@ export default function CricketLivePage() {
   };
   const handleConfirmEndInnings = () => {
     setDialog(null);
-    if (currentInnings?.innings_number === 1) handleStartSecondInnings();
+    if (hasNextInnings) handleStartSecondInnings();
     else handleFinishMatch();
   };
   const handleOpenChangeTarget = () => (currentInnings?.innings_number !== 2 ? setDialog("TARGET_BLOCKED") : setPanel("CHANGE_TARGET"));
   const handleOpenDL = () => setDialog(currentInnings?.innings_number === 2 ? "RAIN_DL_CHASE" : "RAIN_DL");
   const rainDLOvers = Math.floor((inningsState?.legalBalls ?? 0) / 6);
+  // More → Total Overs (1st innings only, not Test): never below the over
+  // being bowled now. It is the match's limit, so both innings get it.
+  const canChangeTotalOvers = !isTest && !isMatchCompleted && hasActiveInnings && !inningsOver && currentInnings?.innings_number === 1;
+  const minTotalOvers = Math.max(1, Math.ceil((inningsState?.legalBalls ?? 0) / 6));
+  const handleApplyTotalOvers = () => {
+    const value = Math.max(oversDraft, minTotalOvers);
+    if (value === match.overs_limit) return setPanel(null);
+    updateSettings.mutate({ oversLimit: value }, { onSuccess: () => setPanel(null), onError: err("Could not change the total overs.") });
+  };
+  // More → Total Wickets: how many wickets end an innings, up to the team
+  // size and at least one more than have already fallen.
+  const maxTotalWickets = Math.max(1, match.team_a_players.length, match.team_b_players.length);
+  const currentWicketsLimit = match.wickets_limit ?? Math.max(1, match.last_man_stand ? battingPlayers.length : battingPlayers.length - 1);
+  const minTotalWickets = Math.min(maxTotalWickets, Math.max(1, (inningsState?.wickets ?? 0) + 1));
+  const canChangeTotalWickets = !isMatchCompleted && hasActiveInnings && !inningsOver;
+  const handleApplyTotalWickets = () => {
+    const value = Math.min(maxTotalWickets, Math.max(wicketsDraft, minTotalWickets));
+    if (value === match.wickets_limit) return setPanel(null);
+    updateSettings.mutate({ wicketsLimit: value }, { onSuccess: () => setPanel(null), onError: err("Could not change the total wickets.") });
+  };
   const handleToggleLastManStand = () => {
     setPanel(null);
     updateSettings.mutate({ lastManStand: !match.last_man_stand }, { onError: err("Could not change the Last Man Stand setting.") });
@@ -451,20 +552,8 @@ export default function CricketLivePage() {
       return next;
     });
 
-  // Web stand-ins for the app's native share sheet: the Web Share API where
-  // available, otherwise copy the text / download the image.
-  const handleShare = async () => {
-    const message = `${match.team_a_name} vs ${match.team_b_name} — follow live scoring with code ${match.scoring_code} in the app.`;
-    try {
-      if (navigator.share) await navigator.share({ text: message });
-      else {
-        await navigator.clipboard.writeText(message);
-        Alert.alert("Copied", "The match link text was copied — paste it anywhere to share.");
-      }
-    } catch {
-      // share sheet dismissed
-    }
-  };
+  // A link to this match (hitlit.pk/match/<id>), the same one the app shares.
+  const handleShare = () => void shareWithLink(buildMatchShareUrl(match.id), `${match.team_a_name} vs ${match.team_b_name} — Live Score`);
   const handleGenerateMatchReport = async () => {
     setGeneratingReport(true);
     try {
@@ -480,10 +569,7 @@ export default function CricketLivePage() {
     setGeneratingSummaryImage(true);
     try {
       const dataUrl = await toPng(shareCardRef.current, { pixelRatio: 1, cacheBust: true });
-      const blob = await (await fetch(dataUrl)).blob();
-      const file = new File([blob], `match-summary-${match.scoring_code ?? match.id}.png`, { type: "image/png" });
-      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: "Share Match Summary" });
-      else downloadBlob(blob, file.name);
+      await shareImageWithLink(dataUrl, buildMatchShareUrl(match.id), `${match.team_a_name} vs ${match.team_b_name} — Match Summary`, `match-summary-${match.scoring_code ?? match.id}.png`);
     } catch (e) {
       if ((e as Error)?.name !== "AbortError") Alert.alert("Error", friendlyCricketError(e, "Could not generate the match summary image."));
     } finally {
@@ -491,26 +577,22 @@ export default function CricketLivePage() {
     }
   };
 
-  const shareCardInnings: ShareCardInningsEntry[] = scorecardInnings.map((si) => {
-    const opposing = scorecardInnings.find((o) => o.inn.id !== si.inn.id);
-    return {
-      teamName: si.teamName,
-      score: `${si.state.runs}-${si.state.wickets}`,
-      oversLabel: formatOvers(si.state.legalBalls),
-      topBatters: si.state.battingOrder
-        .map((n) => si.state.battingStats[n])
-        .sort((a, b) => b.runs - a.runs)
-        .slice(0, 3)
-        .map((b) => ({ name: b.name, statLabel: `${b.runs} (${b.balls})` })),
-      topBowlers: opposing
-        ? opposing.state.bowlingOrder
-            .map((n) => opposing.state.bowlingStats[n])
-            .sort((a, b) => b.wickets - a.wickets || a.runsConceded - b.runsConceded)
-            .slice(0, 3)
-            .map((b) => ({ name: b.name, statLabel: `${b.wickets} - ${b.runsConceded}` }))
-        : [],
-    };
-  });
+  const shareCardInnings: ShareCardInningsEntry[] = scorecardInnings.map((si) => ({
+    teamName: si.teamName,
+    score: `${si.state.runs}-${si.state.wickets}`,
+    oversLabel: formatOvers(si.state.legalBalls),
+    topBatters: si.state.battingOrder
+      .map((n) => si.state.battingStats[n])
+      .sort((a, b) => b.runs - a.runs)
+      .slice(0, 3)
+      .map((b) => ({ name: b.name, statLabel: `${b.runs} (${b.balls})` })),
+    // This innings' own bowling figures, i.e. the side that bowled at them.
+    topBowlers: si.state.bowlingOrder
+      .map((n) => si.state.bowlingStats[n])
+      .sort((a, b) => b.wickets - a.wickets || a.runsConceded - b.runsConceded)
+      .slice(0, 3)
+      .map((b) => ({ name: b.name, statLabel: `${b.wickets} - ${b.runsConceded}` })),
+  }));
   const shareCardDate = new Date(match.completed_at ?? match.created_at).toLocaleDateString("en-US", { day: "2-digit", month: "short", year: "numeric" });
 
   const legalBallsFromOversLabel = (label: string) => {
@@ -660,6 +742,8 @@ export default function CricketLivePage() {
               { label: "D / L", onPress: handleOpenDL },
               { label: "Change Target", onPress: handleOpenChangeTarget },
               { label: `Last Man Stand: ${match.last_man_stand ? "On" : "Off"}`, onPress: handleToggleLastManStand },
+              ...(canChangeTotalOvers ? [{ label: `Total Overs: ${match.overs_limit}`, onPress: () => (setOversDraft(Math.max(match.overs_limit, minTotalOvers)), setPanel("CHANGE_OVERS")) }] : []),
+              ...(canChangeTotalWickets ? [{ label: `Total Wickets: ${currentWicketsLimit}`, onPress: () => (setWicketsDraft(Math.min(maxTotalWickets, Math.max(currentWicketsLimit, minTotalWickets))), setPanel("CHANGE_WICKETS")) }] : []),
               { label: "Share Match", onPress: handleShare },
             ].map((item) => (
               <SheetChip key={item.label} onPress={item.onPress} className="px-4 py-3 font-semibold">
@@ -670,6 +754,46 @@ export default function CricketLivePage() {
           {cancelRow}
         </>
       );
+    if (panel === "CHANGE_OVERS" || panel === "CHANGE_WICKETS") {
+      const overs = panel === "CHANGE_OVERS";
+      const noun = overs ? "total overs" : "total wickets";
+      const value = overs ? oversDraft : wicketsDraft;
+      const setValue = overs ? setOversDraft : setWicketsDraft;
+      const min = overs ? minTotalOvers : minTotalWickets;
+      const max = overs ? Infinity : maxTotalWickets;
+      const step = (by: 1 | -1) => (
+        <button
+          type="button"
+          aria-label={`${by > 0 ? "Increase" : "Decrease"} ${noun}`}
+          disabled={by > 0 ? value >= max : value <= min}
+          onClick={() => setValue((v) => Math.min(max, Math.max(min, v + by)))}
+          className="flex h-12 w-12 items-center justify-center rounded-full border-[1.5px] border-white/60 hover:bg-white/10 disabled:opacity-40"
+        >
+          <Ionicon name={by > 0 ? "add" : "remove"} size={22} color="white" />
+        </button>
+      );
+      return (
+        <>
+          <p className="mb-1 text-lg font-bold text-white">{overs ? "Total Overs" : "Total Wickets"}</p>
+          <p className="mb-4 text-xs text-white/80">
+            {overs
+              ? `Applies to both innings. Can't go below ${minTotalOvers} — overs already bowled (${formatOvers(inningsState?.legalBalls ?? 0)}).`
+              : `The innings ends when this many wickets fall. Max ${maxTotalWickets} (team size), min ${minTotalWickets}.`}
+          </p>
+          <div className="flex items-center justify-center gap-[22px]">
+            {step(-1)}
+            <span aria-live="polite" className="font-sans-only min-w-[70px] text-center text-4xl font-extrabold text-white">
+              {value}
+            </span>
+            {step(1)}
+          </div>
+          <button type="button" onClick={overs ? handleApplyTotalOvers : handleApplyTotalWickets} disabled={updateSettings.isPending} className="mt-5 w-full rounded-xl bg-surface py-3 font-bold text-primary-dark disabled:opacity-60">
+            {updateSettings.isPending ? "Saving…" : overs ? "Save Total Overs" : "Save Total Wickets"}
+          </button>
+          {cancelRow}
+        </>
+      );
+    }
     if (panel === "RETIRED_HURT")
       return (
         <>
@@ -849,25 +973,28 @@ export default function CricketLivePage() {
             {/* Score card */}
             {hasActiveInnings && (
               <div className="lg:rounded-[22px] lg:border lg:border-border lg:bg-surface lg:px-8 lg:pb-7 lg:pt-6 lg:shadow-card">
-                <div className="mt-2 flex flex-col items-center lg:mt-0">
-                  <p className="font-sans-only w-full truncate text-center text-lg font-extrabold text-ink">{(battingTeamName ?? "").toUpperCase()}</p>
-                  <p className="mt-0.5 text-sm font-bold text-muted">{currentInnings?.innings_number === 2 ? "2nd Innings" : "1st Innings"}</p>
-                  <p className="font-sans-only text-[52px] font-extrabold leading-[56px] text-primary lg:my-1 lg:text-[76px] lg:leading-[80px]" style={{ marginTop: -2 }}>
+                <div className="relative mt-2 flex flex-col items-center lg:mt-0">
+                  <button type="button" onClick={handleShare} aria-label="Share match" title="Share match" className="press absolute right-0 top-0 z-[1] flex h-9 w-9 items-center justify-center rounded-full bg-primary-light">
+                    <Ionicon name="share-social-outline" size={16} color={colors.primaryDark} />
+                  </button>
+                  <p className="font-sans-only w-full truncate px-11 text-center text-xs lg:text-lg font-extrabold text-ink">{(battingTeamName ?? "").toUpperCase()}</p>
+                  <p className="text-xs font-bold text-muted lg:mt-0.5 lg:text-sm">{inningsLabel(currentInnings?.innings_number)}</p>
+                  <p className="font-sans-only text-[34px] font-extrabold leading-[38px] text-primary lg:my-1 lg:text-[76px] lg:leading-[80px]" style={{ marginTop: -2 }}>
                     {inningsState?.runs ?? 0}-{inningsState?.wickets ?? 0}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center justify-center gap-x-[18px] text-sm font-bold text-muted">
+                <div className="flex flex-wrap items-center justify-center gap-x-3.5 text-xs font-bold text-muted lg:gap-x-[18px] lg:text-sm">
                   <span>Extras - {extrasTotal}</span>
                   <span>
                     Overs - {formatOvers(inningsState?.legalBalls ?? 0)} / {match.overs_limit}
                   </span>
                   <span>CRR - {runRate.toFixed(1)}</span>
                 </div>
-                <p className="mt-1 text-center text-sm font-bold text-muted">
+                <p className="text-center text-xs font-bold text-muted lg:mt-1 lg:text-sm">
                   Partnership - {partnershipRuns}({partnershipBalls})
                 </p>
                 {target ? (
-                  <div className="mt-1 flex flex-wrap items-center justify-center gap-x-[18px] text-sm text-muted">
+                  <div className="flex flex-wrap items-center justify-center gap-x-3.5 text-xs text-muted lg:mt-1 lg:gap-x-[18px] lg:text-sm">
                     <span>Target - {target}</span>
                     <span>RRR - {requiredRunRate !== null ? requiredRunRate.toFixed(1) : "—"}</span>
                     {runsNeeded !== null && ballsLeft !== null ? (
@@ -877,19 +1004,37 @@ export default function CricketLivePage() {
                     ) : null}
                   </div>
                 ) : null}
+                {isTest && isScorer && !inningsOver && !isMatchCompleted && (currentInnings?.innings_number ?? 1) < 4 && (
+                  <div className="mt-1.5 flex justify-center lg:mt-3">
+                    <button
+                      type="button"
+                      disabled={markInningsComplete.isPending || startSecondInnings.isPending || completeMatch.isPending}
+                      onClick={() =>
+                        Alert.alert("Declare Innings", `Declare ${battingTeamName ?? "this team"}'s innings at ${inningsState?.runs ?? 0}-${inningsState?.wickets ?? 0}?`, [
+                          { text: "Cancel", style: "cancel" },
+                          { text: "Declare", style: "destructive", onPress: () => (hasNextInnings ? handleStartSecondInnings() : handleFinishMatch()) },
+                        ])
+                      }
+                      className="press font-sans-only flex items-center gap-1.5 rounded-full bg-brand px-[18px] py-2 text-[13.5px] font-extrabold text-obsidian shadow-cta disabled:opacity-60"
+                    >
+                      <Ionicon name="flag" size={15} color={colors.onPrimary} />
+                      Declare
+                    </button>
+                  </div>
+                )}
               </div>
             )}
-            <div className="mb-1 mt-4 h-px bg-border lg:hidden" />
+            <div className="mb-1 mt-2 h-px bg-border lg:hidden" />
 
             <div className="lg:mt-6 lg:rounded-[22px] lg:border lg:border-border lg:bg-surface lg:px-7 lg:pb-5 lg:pt-2 lg:shadow-card">
             {(inningsOver || !hasActiveInnings) && !isMatchCompleted ? (
               <div className="flex flex-col items-center py-6">
                 <Ionicon name="checkmark-circle" size={40} color={colors.primary} />
-                <p className="mt-2 text-lg font-bold text-ink">{currentInnings?.innings_number === 1 || isBetweenInnings ? "Innings Complete" : "Match Complete"}</p>
-                {currentInnings?.innings_number === 1 || isBetweenInnings ? (
+                <p className="mt-2 text-lg font-bold text-ink">{(hasNextInnings && !!currentInnings) || isBetweenInnings ? "Innings Complete" : "Match Complete"}</p>
+                {(hasNextInnings && !!currentInnings) || isBetweenInnings ? (
                   isScorer && (
                     <button type="button" onClick={handleStartSecondInnings} disabled={markInningsComplete.isPending || startSecondInnings.isPending} className="press mt-4 rounded-xl bg-brand px-5 py-3 font-semibold text-white shadow-cta disabled:opacity-60">
-                      Start 2nd Innings
+                      Start {inningsLabel(nextInningsNumber)}
                     </button>
                   )
                 ) : hasActiveInnings ? (
@@ -1017,7 +1162,7 @@ export default function CricketLivePage() {
                   const isTeamA = selected.inn.batting_team === "A";
                   return (
                     <>
-                      {scorecardInnings.length > 1 && <SegmentedPill options={scorecardInnings.map((si) => ({ key: si.inn.id, label: si.teamName.toUpperCase() }))} selected={selectedId} onSelect={setScorecardInningsId} />}
+                      {scorecardInnings.length > 1 && <SegmentedPill options={scorecardInnings.map((si) => ({ key: si.inn.id, label: `${si.teamName.toUpperCase()}${scorecardInnings.length > 2 ? ` · ${si.inn.innings_number <= 2 ? "1st" : "2nd"}` : ""}` }))} selected={selectedId} onSelect={setScorecardInningsId} />}
                       <InningsCard
                         key={selected.inn.id}
                         teamName={selected.teamName}
@@ -1037,9 +1182,9 @@ export default function CricketLivePage() {
             <SummaryTab match={match} scorecardInnings={scorecardInnings} onShareReport={handleGenerateMatchReport} generatingReport={generatingReport} onShareSummary={handleShareMatchSummary} generatingSummaryImage={generatingSummaryImage} />
           )}
           {tab === "balls" && (
-            <BallsTab match={match} scorecardInnings={scorecardInnings} selectedInningsNumber={ballsInningsNumber ?? scorecardInnings[scorecardInnings.length - 1]?.inn.innings_number ?? 1} onSelectInnings={setBallsInningsNumber} />
+            <MatchCentreBallsTab match={match} innings={scorecardInnings} selectedInningsNumber={ballsInningsNumber ?? scorecardInnings[scorecardInnings.length - 1]?.inn.innings_number ?? 1} onSelectInnings={setBallsInningsNumber} />
           )}
-          {tab === "info" && <InfoTab match={match} />}
+          {tab === "info" && <MatchCentreInfoTab match={match} context={contextQuery.data} contextLoading={contextQuery.isLoading} innings={scorecardInnings} />}
           {tab === "stats" && (
             <div className="rounded-2xl border border-border bg-surface p-4 shadow-card lg:max-w-xl">
               <p className="mb-3 text-base font-bold text-ink">This Innings</p>
@@ -1107,6 +1252,14 @@ export default function CricketLivePage() {
         <SelectPlayerPanel
           title="Select Bowler"
           names={bowlingPlayers}
+          sections={
+            inningsState && inningsState.bowlingOrder.length > 0
+              ? [
+                  { label: "Already Bowled", names: bowlingPlayers.filter((n) => inningsState.bowlingOrder.includes(n)) },
+                  { label: "Yet to Bowl", names: bowlingPlayers.filter((n) => !inningsState.bowlingOrder.includes(n)) },
+                ]
+              : undefined
+          }
           excluded={inningsState?.previousOverBowler ? [inningsState.previousOverBowler] : []}
           selectedName={effectiveBowler}
           benchedNames={benchedNames}

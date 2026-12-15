@@ -20,7 +20,7 @@ export function SectionLabel({ title, required, variant, icon, compact }: { titl
   );
 }
 
-export function PillRow<T extends string>({ options, value, onChange, variant }: { options: { label: string; value: T }[]; value: T | null; onChange: (v: T) => void; variant?: "onGreen" }) {
+export function PillRow<T extends string>({ options, value, onChange, variant }: { options: { label: string; value: T; disabled?: boolean }[]; value: T | null; onChange: (v: T) => void; variant?: "onGreen" }) {
   const onGreen = variant === "onGreen";
   return (
     <div className="flex flex-wrap gap-2" role="radiogroup">
@@ -39,8 +39,9 @@ export function PillRow<T extends string>({ options, value, onChange, variant }:
             type="button"
             role="radio"
             aria-checked={selected}
+            disabled={o.disabled}
             onClick={() => onChange(o.value)}
-            className={`rounded-2xl border-[1.5px] px-4 py-2.5 text-sm font-medium transition active:scale-95 ${cls}`}
+            className={`rounded-2xl border-[1.5px] px-4 py-2.5 text-sm font-medium transition active:scale-95 disabled:pointer-events-none disabled:opacity-40 ${cls}`}
           >
             {o.label}
           </button>

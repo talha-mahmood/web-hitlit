@@ -9,11 +9,13 @@ import { useMyOwnedSquads, useMySquads } from "@app/hooks/useSquadTeamFill";
 import type { UserSearchResult } from "@app/lib/api/users";
 import type { SquadListItem } from "@app/lib/api/squads";
 import type { Database } from "@app/types/database.types";
-import { isValidName, NAME_REQUIREMENT_HINT } from "@app/lib/nameValidation";
+import { capitalizeFirstLetter, isValidName, NAME_REQUIREMENT_HINT } from "@app/lib/nameValidation";
+import { GMAIL_REQUIREMENT_HINT, isValidGmail, normalizeGmail } from "@app/lib/gmail";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import { Alert } from "@/lib/alert";
 import { Ionicon } from "../icons/Icon";
 import { Avatar } from "../ui/Avatar";
+import { PlayerRatingWrap } from "../ui/RatingBadge";
 import Modal from "../ui/Modal";
 import Spinner from "../ui/Spinner";
 import FieldInput from "../ui/FieldInput";
@@ -71,7 +73,9 @@ function MemberRow({ m }: { m: SquadListItem["squad_members"][number] }) {
   const name = m.profiles?.full_name ?? "Member";
   return (
     <>
-      <Avatar url={m.profiles?.avatar} name={name} size={36} />
+      <PlayerRatingWrap userId={m.user_id} size={36}>
+        <Avatar url={m.profiles?.avatar} name={name} size={36} />
+      </PlayerRatingWrap>
       <span className="flex-1 truncate text-sm font-medium text-ink">{name}</span>
     </>
   );
@@ -199,7 +203,9 @@ export function InviteUsersModal({
             const inviting = invitingId === user.id;
             return (
               <div key={user.id} className="flex items-center gap-2.5 border-b border-border py-2.5">
-                <Avatar url={user.avatar} name={user.full_name} size={40} />
+                <PlayerRatingWrap userId={user.id} size={40}>
+                  <Avatar url={user.avatar} name={user.full_name} size={40} />
+                </PlayerRatingWrap>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-ink">{user.full_name ?? "Unnamed player"}</p>
                   <p className="mt-0.5 truncate text-xs text-muted">ID: {user.user_code}</p>
@@ -388,76 +394,162 @@ function NameSheet({
   );
 }
 
-// Port of AddManualMemberModal: one name row per player (blank rows are
-// ignored), capped at the open slots when known; they're added right away,
-// without an app account.
+// One player from this sheet; `email` is set only for "Add with Gmail".
+export type ManualPlayerInput = { name: string; email: string | null };
+
+function ManualOptionCard({ icon, title, subtitle, onPress }: { icon: string; title: string; subtitle: string; onPress: () => void }) {
+  return (
+    <button type="button" onClick={onPress} className="mb-3 flex w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3.5 text-left shadow-card hover:border-primary/50">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-light">
+        <Ionicon name={icon} size={20} color={colors.primaryDark} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-bold text-ink">{title}</span>
+        <span className="mt-0.5 block text-xs text-muted">{subtitle}</span>
+      </span>
+      <Ionicon name="chevron-forward" size={18} color={colors.muted} />
+    </button>
+  );
+}
+
+// Port of AddManualMemberModal: opens on "Add by Name" or "Add with Gmail"
+// (the Gmail lets the player's stats follow them once they sign in with it),
+// then one row per player. Blank rows are ignored, rows are capped at the
+// open slots when known, and players are added right away.
 export function AddManualMemberModal({
   open,
   onClose,
   onSubmit,
   submitting,
   maxPlayers,
+  nameOptionSubtitle,
 }: {
   open: boolean;
   onClose: () => void;
-  onSubmit: (names: string[]) => void;
+  onSubmit: (players: ManualPlayerInput[]) => void;
   submitting: boolean;
   maxPlayers?: number | null;
+  nameOptionSubtitle?: string;
 }) {
-  const [names, setNames] = useState<string[]>([""]);
+  const [mode, setMode] = useState<"choose" | "name" | "gmail">("choose");
+  const [rows, setRows] = useState([{ name: "", email: "" }]);
   useEffect(() => {
-    if (open) setNames([""]);
+    if (!open) return;
+    setMode("choose");
+    setRows([{ name: "", email: "" }]);
   }, [open]);
-  const canAddRow = maxPlayers == null || names.length < maxPlayers;
-  const trimmed = names.map((n) => n.trim()).filter((n) => n.length > 0);
+  const isGmail = mode === "gmail";
+  const canAddRow = maxPlayers == null || rows.length < maxPlayers;
+  const filled = rows.map((r) => ({ name: r.name.trim(), email: r.email.trim() })).filter((r) => r.name || (isGmail && r.email));
+  const update = (i: number, patch: Partial<{ name: string; email: string }>) => setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const save = () => {
-    if (trimmed.find((n) => !isValidName(n))) return Alert.alert("Invalid Name", `Player name must be ${NAME_REQUIREMENT_HINT}.`);
-    if (trimmed.length === 0) return;
-    onSubmit(trimmed);
+    if (filled.length === 0 || submitting) return;
+    if (filled.some((r) => !isValidName(r.name))) return Alert.alert("Invalid Name", `Player name must be ${NAME_REQUIREMENT_HINT}.`);
+    if (isGmail) {
+      const bad = filled.find((r) => !isValidGmail(r.email));
+      if (bad) return Alert.alert("Invalid Gmail", `${bad.name || "Each player"} needs ${GMAIL_REQUIREMENT_HINT}.`);
+      if (new Set(filled.map((r) => normalizeGmail(r.email))).size !== filled.length) return Alert.alert("Duplicate Gmail", "Each player needs a different Gmail address.");
+    }
+    onSubmit(filled.map((r) => ({ name: capitalizeFirstLetter(r.name), email: isGmail ? normalizeGmail(r.email) : null })));
   };
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Add Players Manually"
-      subtitle="For players who don't have an app account — they're added to the team right away."
+      title={
+        <span className="flex items-center gap-2.5">
+          {mode !== "choose" && (
+            <button type="button" aria-label="Back" onClick={() => setMode("choose")} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-surface-raised">
+              <Ionicon name="chevron-back" size={16} color={colors.ink} />
+            </button>
+          )}
+          {isGmail ? "Add with Gmail" : "Add Players Manually"}
+        </span>
+      }
+      subtitle={
+        mode === "choose"
+          ? "How do you want to add players?"
+          : isGmail
+            ? "Only Gmail addresses are accepted. The player is added to the team right away."
+            : "For players who don't have an app account — they're added to the team right away."
+      }
       footer={
-        <button
-          type="button"
-          onClick={save}
-          disabled={trimmed.length === 0 || submitting}
-          className={`flex h-12 w-full items-center justify-center rounded-btn font-display text-[17px] font-extrabold tracking-[0.06em] ${trimmed.length > 0 ? "press bg-brand text-obsidian shadow-cta" : "bg-surface-raised text-muted"}`}
-        >
-          {submitting ? <Spinner size={20} color="white" /> : trimmed.length > 1 ? `Add ${trimmed.length} Players` : "Add Player"}
-        </button>
+        mode === "choose" ? undefined : (
+          <button
+            type="button"
+            onClick={save}
+            disabled={filled.length === 0 || submitting}
+            className={`flex h-12 w-full items-center justify-center rounded-btn font-display text-[17px] font-extrabold tracking-[0.06em] ${filled.length > 0 ? "press bg-brand text-obsidian shadow-cta" : "bg-surface-raised text-muted"}`}
+          >
+            {submitting ? <Spinner size={20} color="white" /> : filled.length > 1 ? `Add ${filled.length} Players` : "Add Player"}
+          </button>
+        )
       }
     >
-      <form onSubmit={(e) => (e.preventDefault(), save())} className="pb-1 pt-1">
-        {names.map((name, i) => (
-          <div key={i} className="mb-3">
-            <p className="mb-1.5 text-sm font-semibold text-ink">
-              Player {i + 1} Name{i === 0 && <span className="text-danger"> *</span>}
-            </p>
-            <div className="flex items-center gap-2">
-              <div className="min-w-0 flex-1">
-                <FieldInput value={name} onChange={(e) => setNames((prev) => prev.map((n, j) => (j === i ? e.target.value : n)))} placeholder="e.g. Imran Khan" maxLength={60} autoFocus={i === 0} aria-label={`Player ${i + 1} name`} />
+      {mode === "choose" ? (
+        <div className="pb-1">
+          <ManualOptionCard icon="person-add-outline" title="Add by Name" subtitle={nameOptionSubtitle ?? "Just type the player's name — they're added to the team right away."} onPress={() => setMode("name")} />
+          <ManualOptionCard
+            icon="logo-google"
+            title="Add with Gmail"
+            subtitle="Enter the player's Gmail and name to keep their stats. When they sign in with that Gmail, their profile and team stats are already there."
+            onPress={() => setMode("gmail")}
+          />
+        </div>
+      ) : (
+        <form onSubmit={(e) => (e.preventDefault(), save())} className="pb-1 pt-1">
+          {rows.map((row, i) => (
+            <div key={i} className="mb-3">
+              <div className="mb-1.5 flex items-center justify-between">
+                <p className="text-sm font-semibold text-ink">
+                  Player {i + 1}
+                  {!isGmail && " Name"}
+                  {i === 0 && <span className="text-danger"> *</span>}
+                </p>
+                {rows.length > 1 && (
+                  <button type="button" aria-label={`Remove player ${i + 1}`} onClick={() => setRows((prev) => prev.filter((_, j) => j !== i))}>
+                    <Ionicon name="close-circle" size={22} color={colors.muted} />
+                  </button>
+                )}
               </div>
-              {names.length > 1 && (
-                <button type="button" aria-label={`Remove player ${i + 1}`} onClick={() => setNames((prev) => prev.filter((_, j) => j !== i))}>
-                  <Ionicon name="close-circle" size={22} color={colors.muted} />
-                </button>
+              {isGmail && (
+                <div className="mb-2">
+                  <FieldInput
+                    value={row.email}
+                    onChange={(e) => update(i, { email: e.target.value })}
+                    placeholder="e.g. player@gmail.com"
+                    maxLength={120}
+                    autoFocus={i === 0}
+                    inputMode="email"
+                    autoCapitalize="none"
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-label={`Player ${i + 1} Gmail`}
+                    left={<Ionicon name="mail-outline" size={17} color={colors.muted} style={{ marginRight: 8 }} />}
+                  />
+                  {row.email.trim() && !isValidGmail(row.email) && <p className="mt-1 text-xs text-danger">Enter a valid Gmail address (only @gmail.com).</p>}
+                </div>
               )}
+              <FieldInput
+                value={row.name}
+                onChange={(e) => update(i, { name: e.target.value })}
+                placeholder="e.g. Imran Khan"
+                maxLength={60}
+                autoFocus={!isGmail && i === 0}
+                aria-label={`Player ${i + 1} name`}
+                left={isGmail ? <Ionicon name="person-outline" size={17} color={colors.muted} style={{ marginRight: 8 }} /> : undefined}
+              />
             </div>
-          </div>
-        ))}
-        {canAddRow && (
-          <button type="button" onClick={() => setNames((prev) => [...prev, ""])} className="mb-2 flex w-full items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-primary py-2.5 text-sm font-bold text-primary hover:bg-primary-light">
-            <Ionicon name="add" size={16} color={colors.primary} />
-            Add Another Player
-          </button>
-        )}
-        <button type="submit" className="hidden" />
-      </form>
+          ))}
+          {canAddRow && (
+            <button type="button" onClick={() => setRows((prev) => [...prev, { name: "", email: "" }])} className="mb-2 flex w-full items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-primary py-2.5 text-sm font-bold text-primary hover:bg-primary-light">
+              <Ionicon name="add" size={16} color={colors.primary} />
+              Add Another Player
+            </button>
+          )}
+          <button type="submit" className="hidden" />
+        </form>
+      )}
     </Modal>
   );
 }

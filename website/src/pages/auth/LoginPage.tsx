@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { GOOGLE_BUTTON_ENABLED, promptGoogleSignIn, renderGoogleButton } from "@/lib/googleIdentity";
 import { useNavigate } from "react-router";
+import { colors } from "@app/constants/theme";
 import { paths } from "@/routes/paths";
 import { peekReturnTo } from "@/routes/returnTo";
 import { signInWithGoogle } from "@app/lib/googleAuth";
@@ -15,6 +16,7 @@ import TermsContent from "@/components/onboarding/TermsContent";
 import SiteFooter from "@/components/site/SiteFooter";
 import ThemeToggle from "@/components/ThemeToggle";
 import { getResolvedTheme, useThemeStore } from "@app/store/themeStore";
+import { useLoginIntentStore, type LoginIntent } from "@app/store/loginIntentStore";
 import BrandMark from "@/components/site/BrandMark";
 import { Blaze, Meta, ScreenPhone, StoreButtons } from "@/components/landing/LandingParts";
 import screenHome from "@/assets/web/app/screen-home.webp";
@@ -46,6 +48,13 @@ const HERO_SPORTS = [cricketArt, footballArt, padelArt, tennisArt];
 export default function LoginPage() {
   const [isSigningIn, setIsSigningIn] = useState<"google" | "apple" | null>(null);
   const [termsOpen, setTermsOpen] = useState(false);
+  // "Login as User" (default) / "Login as Venue Owner", remembered across the
+  // sign-in round trip; RootGate sends a not-yet-approved owner to the venue
+  // request flow.
+  const [loginAs, setLoginAs] = useState<LoginIntent>("user");
+  const loginAsRef = useRef(loginAs);
+  loginAsRef.current = loginAs;
+  const setIntent = useLoginIntentStore((s) => s.setIntent);
 
   const preference = useThemeStore((s) => s.preference);
   const systemTheme = useThemeStore((s) => s.systemTheme);
@@ -69,6 +78,7 @@ export default function LoginPage() {
   }, [navigate]);
 
   const handleSignIn = async (provider: "google" | "apple") => {
+    setIntent(loginAs);
     setIsSigningIn(provider);
     try {
       await (provider === "google" ? signInWithGoogle() : signInWithApple());
@@ -93,7 +103,10 @@ export default function LoginPage() {
     renderGoogleButton(el, {
       theme: theme === "light" ? "light" : "dark",
       width: el.clientWidth,
-      onStart: () => setIsSigningIn("google"),
+      onStart: () => {
+        setIntent(loginAsRef.current);
+        setIsSigningIn("google");
+      },
       onError: (err) => {
         Alert.alert("Sign-in failed", getFriendlyErrorMessage(err, "Something went wrong. Please try again."));
         setIsSigningIn(null);
@@ -101,12 +114,37 @@ export default function LoginPage() {
     })
       .then(() => setGoogleButtonShown(true))
       .catch(() => setGoogleButtonFailed(true));
-  }, [theme]);
+  }, [theme, setIntent]);
 
   // The hero's sign-in buttons (Google, plus Apple when enabled) and the
   // terms link: the app's LoginScreen actions, without the card around them.
   const signInActions = (
     <div id="sign-in" className="w-full max-w-[360px] scroll-mt-28">
+      <div role="tablist" aria-label="Login as" className="mb-3 flex items-center gap-2">
+        {(
+          [
+            { key: "user", label: "Login as User", icon: "person" },
+            { key: "owner", label: "Login as Venue Owner", icon: "business" },
+          ] as const
+        ).map((tab) => {
+          const selected = loginAs === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              disabled={!!isSigningIn}
+              onClick={() => setLoginAs(tab.key)}
+              className={`press flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-[1.5px] px-2 font-sans-only text-[12.5px] transition ${tab.key === "user" ? "flex-1" : "flex-[1.3]"} ${selected ? "border-transparent bg-brand font-bold text-obsidian" : "border-border bg-surface font-semibold text-muted hover:text-ink"}`}
+            >
+              <Ionicon name={tab.icon} size={15} color={selected ? "#0B0B14" : colors.muted} />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+      {loginAs === "owner" && <p className="mb-3 text-sm text-muted">List your venue on HitLit: sign in, add your venue's details and send it for approval.</p>}
 
       {/* The green button is always what's seen. Once Google shows its own
           button for this site, that button sits invisibly on top and takes

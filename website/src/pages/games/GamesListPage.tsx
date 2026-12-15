@@ -1,17 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
-import { useQueryClient } from "@tanstack/react-query";
 import { colors } from "@app/constants/theme";
-import { useGames, useJoinGame } from "@app/hooks/useGames";
-import { useRequestToJoinTeam } from "@app/hooks/useTournamentTeams";
+import { useEntryFees } from "@app/hooks/useEntryFees";
+import { useGames } from "@app/hooks/useGames";
 import { useSports } from "@app/hooks/useSports";
 import { useDeviceLocation } from "@app/hooks/useDeviceLocation";
-import { hasGameEnded, isGameLive, type GameListItem } from "@app/lib/api/games";
+import { gameLifecycle, isGameCompleted } from "@app/lib/api/games";
 import { matchesLocationQuery } from "@app/lib/locationFilter";
-import { distanceKm } from "@app/lib/distance";
-import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
+import { distanceKm, sortNearestFirst } from "@app/lib/distance";
 import { useAuthStore } from "@app/store/authStore";
-import { Alert } from "@/lib/alert";
+import { useSportFilter } from "@/lib/useSportFilter";
 import { useUrlTextParam } from "@/lib/useUrlTextParam";
 import { Ionicon } from "@/components/icons/Icon";
 import PlainHeader, { BannerCreateButton, BannerPillRow, BannerSearch } from "@/components/ui/PlainHeader";
@@ -19,8 +17,7 @@ import { SkeletonCardRows } from "@/components/ui/Skeleton";
 import FilterPill from "@/components/filters/FilterPill";
 import { SelectDistanceSheet, SelectLocationSheet, SelectSportSheet } from "@/components/filters/FilterSheets";
 import DateRangeSheet, { type DateSelection } from "@/components/filters/DateRangeSheet";
-import GameCard from "@/components/games/GameCard";
-import { SelectJoinTeamModal, type JoinableTeam } from "@/components/games/JoinSheets";
+import { GameListingCard, useGameCardActions } from "@/components/cards/ListingCards";
 import { useIncrementalList } from "@app/hooks/useIncrementalList";
 import ListLoadingFooter from "@/components/ui/ListLoadingFooter";
 import { useAppNavigate } from "@/routes/navigation";
@@ -39,11 +36,10 @@ function formatShortDate(dateStr: string) {
 // with skill + location) or join a team, straight from the card.
 export default function GamesListPage() {
   const navigate = useAppNavigate();
-  const qc = useQueryClient();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const userId = useAuthStore((s) => s.session?.user.id);
   const gameType = params.get("type") === "TOURNAMENT" ? "TOURNAMENT" : undefined;
-  const selectedSportId = params.get("sport") ?? undefined;
+  const [selectedSportId, setSport] = useSportFilter();
   const [searchInput, setSearchInput] = useUrlTextParam("q");
   const [debouncedSearch, setDebouncedSearch] = useState(searchInput.trim());
   const [showTournaments, setShowTournaments] = useState(gameType === "TOURNAMENT");
@@ -59,17 +55,6 @@ export default function GamesListPage() {
     const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
     return () => clearTimeout(t);
   }, [searchInput]);
-
-  const setSport = (id: string | undefined) =>
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (id) next.set("sport", id);
-        else next.delete("sport");
-        return next;
-      },
-      { replace: true, preventScrollReset: true, state: window.history.state?.usr }
-    );
 
   const { data: sports } = useSports();
   const { data: gamesData, isLoading } = useGames({ sportId: selectedSportId, gameType: showTournaments ? "TOURNAMENT" : "REGULAR" });
@@ -92,11 +77,11 @@ export default function GamesListPage() {
           g.tournament_teams.some((t) => t.tournament_team_members.some((m) => m.user_id === userId && m.status === "JOINED"))
       );
     } else if (listFilter === "upcoming") {
-      list = list.filter((g) => !hasGameEnded(g.game_date, g.end_date, g.end_time) && !isGameLive(g.game_date, g.start_time, g.end_date, g.end_time));
+      list = list.filter((g) => gameLifecycle(g) === "upcoming");
     } else if (listFilter === "live") {
-      list = list.filter((g) => isGameLive(g.game_date, g.start_time, g.end_date, g.end_time));
+      list = list.filter((g) => gameLifecycle(g) === "live");
     } else if (listFilter === "completed") {
-      list = list.filter((g) => g.status === "COMPLETED");
+      list = list.filter((g) => isGameCompleted(g));
     }
     if (timeRange) list = list.filter((g) => (g.end_date ?? g.game_date) >= timeRange.start && g.game_date <= timeRange.end);
     list = [...list].sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -107,28 +92,13 @@ export default function GamesListPage() {
         return lat != null && lng != null && distanceKm(myCoords.latitude, myCoords.longitude, lat, lng) <= distanceKmFilter;
       });
     }
-    return list;
+    // Nearest first (same rule as Home); newest first where distance is unknown.
+    return sortNearestFirst(list, myCoords, (g) => ({ lat: g.venues?.latitude ?? g.custom_venue_lat, lng: g.venues?.longitude ?? g.custom_venue_lng }));
   }, [gamesData, debouncedSearch, locationTags, listFilter, userId, timeRange, distanceKmFilter, myCoords]);
   // Cards appear 10 at a time as the list is scrolled.
   const listPage = useIncrementalList(games);
-
-  const [teamJoinTarget, setTeamJoinTarget] = useState<GameListItem | null>(null);
-  const joinGame = useJoinGame();
-  // "Join" sends the request straight away — no extra sheet.
-  const handleJoin = (target: GameListItem) => {
-    if (!userId || joinGame.isPending) return;
-    joinGame.mutate(
-      { gameId: target.id, userId, skillLevel: null, location: "" },
-      { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")) }
-    );
-  };
-  const requestToJoinTeam = useRequestToJoinTeam(teamJoinTarget?.id ?? "");
-  const joinableTeams: JoinableTeam[] = teamJoinTarget
-    ? teamJoinTarget.tournament_teams
-        .filter((t) => t.status !== "REJECTED")
-        .map((t) => ({ id: t.id, name: t.name, joinedCount: t.tournament_team_members.filter((m) => m.status === "JOINED").length, requiredSize: teamJoinTarget.players_per_team ?? 0 }))
-        .filter((t) => t.requiredSize <= 0 || t.joinedCount < t.requiredSize)
-    : [];
+  const { data: entryFees } = useEntryFees(games.map((g) => g.id));
+  const gameActions = useGameCardActions();
 
   const isTournamentList = showTournaments;
   const noun = isTournamentList ? "tournaments" : "games";
@@ -233,14 +203,16 @@ export default function GamesListPage() {
         ) : (
           <div className="grid gap-2.5 pb-5 pt-1 md:grid-cols-3 md:gap-4 xl:grid-cols-4">
             {listPage.visible.map((g, i) => (
-              <GameCard
+              <GameListingCard
                 key={g.id}
                 game={g}
                 index={i}
+                fee={entryFees?.get(g.id)}
                 currentUserId={userId}
                 onPress={() => navigate(g.number_of_teams != null ? paths.tournamentMatches(g.id) : paths.game(g.id))}
-                onJoinPress={() => handleJoin(g)}
-                onTeamJoinPress={() => setTeamJoinTarget(g)}
+                onPlusPress={() => navigate(g.number_of_teams != null ? `${paths.tournamentMatches(g.id)}?tab=join` : paths.game(g.id))}
+                onJoinPress={() => gameActions.join(g)}
+                onTeamJoinPress={() => gameActions.teamJoin(g)}
               />
             ))}
           </div>
@@ -266,25 +238,7 @@ export default function GamesListPage() {
         onClear={() => (setTimeRange(null), setSheet(null))}
       />
 
-      <SelectJoinTeamModal
-        open={!!teamJoinTarget}
-        onClose={() => setTeamJoinTarget(null)}
-        teams={joinableTeams}
-        submitting={requestToJoinTeam.isPending}
-        onSelect={(teamId) => {
-          if (!userId || !teamJoinTarget) return;
-          requestToJoinTeam.mutate(
-            { teamId, userId },
-            {
-              onSuccess: () => {
-                setTeamJoinTarget(null);
-                qc.invalidateQueries({ queryKey: ["games"] });
-              },
-              onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not join this team.")),
-            }
-          );
-        }}
-      />
+      {gameActions.modal}
     </div>
   );
 }

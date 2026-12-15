@@ -21,6 +21,7 @@
     "@tanstack/react-query": "^5.105.0",
     "html-to-image": "1.11.11",
     "leaflet": "^1.9.4",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-icons": "^5.7.0",

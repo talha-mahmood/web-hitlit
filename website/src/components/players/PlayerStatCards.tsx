@@ -1,5 +1,5 @@
 import { colors } from "@app/constants/theme";
-import { getRatingTierInfo } from "@app/lib/playerRating";
+import { formatRating, getRatingTierInfo } from "@app/lib/playerRating";
 import { getSportIcon } from "@app/lib/sportIcons";
 import { Ionicon, MCIcon } from "../icons/Icon";
 import { SkeletonBlock } from "../ui/Skeleton";
@@ -82,11 +82,11 @@ export default function PlayerStatCards({
             <MCIcon name="hexagon" size={52} color={tier.bg} className="absolute" />
             <Ionicon name="trophy" size={22} color={tier.color} style={{ position: "relative" }} />
           </span>
-          <span className="text-[25px] font-extrabold leading-[29px] text-ink">{rating}</span>
+          <span className="text-[25px] font-extrabold leading-[29px] text-ink">{formatRating(rating)}</span>
           <Ionicon name="star" size={16} color="#FACC15" style={{ marginTop: -13 }} />
         </div>
         <p className="mb-2 flex items-center gap-1 text-xs text-muted">
-          {tier.nextLabel ? `${tier.remaining} ${tier.remaining === 1 ? "point" : "points"} to ${tier.nextLabel}` : "Top tier"}
+          {tier.nextLabel ? `${formatRating(tier.remaining)} ${tier.remaining === 10 ? "point" : "points"} to ${tier.nextLabel}` : "Top tier"}
           <Ionicon name="information-circle-outline" size={13} color={colors.muted} />
         </p>
         <div className="h-2 rounded bg-gray-100">

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { colors } from "@app/constants/theme";
-import { DAYS, TIME_SLOTS, isTimeSlotPast } from "@app/lib/gameFormHelpers";
+import { DAYS, addDays, addMinutesWithOverflow, diffMinutes, formatTime12, isTimeSlotPast } from "@app/lib/gameFormHelpers";
 import { useSendTeamChallenge } from "@app/hooks/useSquads";
 import type { SquadListItem } from "@app/lib/api/squads";
 import type { TeamChallengeFormat } from "@app/lib/api/teamChallenges";
 import { challengeFormatsForSport } from "@app/lib/teamChallengeFormats";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import { Ionicon } from "@/components/icons/Icon";
+import { SelectTimeRangeModal } from "../games/HubModals";
 import Spinner from "@/components/ui/Spinner";
 import GeneratedEntityVisual from "@/components/GeneratedEntityVisual";
 
@@ -111,6 +112,8 @@ export function TeamChallengeComposerModal({
   const [venue, setVenue] = useState("");
   const [date, setDate] = useState(DAYS[0]?.iso ?? "");
   const [time, setTime] = useState("");
+  const [endTime, setEndTime] = useState("");
+  const [timeOpen, setTimeOpen] = useState(false);
   const [format, setFormat] = useState<TeamChallengeFormat>("5v5");
   const [totalPlayers, setTotalPlayers] = useState("");
   const [idempotencyKey, setIdempotencyKey] = useState(requestKey);
@@ -126,6 +129,8 @@ export function TeamChallengeComposerModal({
     setVenue("");
     setDate(DAYS[0]?.iso ?? "");
     setTime("");
+    setEndTime("");
+    setTimeOpen(false);
     setFormat(initialFormat && formats.some((o) => o.value === initialFormat) ? initialFormat : (formats[0]?.value ?? "5v5"));
     setTotalPlayers("");
     setIdempotencyKey(requestKey());
@@ -142,10 +147,12 @@ export function TeamChallengeComposerModal({
       venue.trim().length >= 2 &&
       date &&
       time &&
+      endTime &&
+      endTime !== time &&
       !isTimeSlotPast(date, time) &&
       totalPlayersValid
   );
-  const times = TIME_SLOTS.filter((slot) => !isTimeSlotPast(date, slot.value));
+  const timeIsPast = !!date && !!time && isTimeSlotPast(date, time);
 
   const submit = async () => {
     if (!valid || !opponent) return;
@@ -155,6 +162,11 @@ export function TeamChallengeComposerModal({
         receiverSquadId: opponent.id,
         venue: venue.trim(),
         scheduledAt: new Date(`${date}T${time}:00+05:00`).toISOString(),
+        // The match runs into the next day only when its window crosses midnight.
+        scheduledEndAt: (() => {
+          const overflow = addMinutesWithOverflow(time, diffMinutes(time, endTime)).daysOverflow;
+          return new Date(`${overflow > 0 ? addDays(date, overflow) : date}T${endTime}:00+05:00`).toISOString();
+        })(),
         matchFormat: format,
         sportId: opponent.sport_id!,
         idempotencyKey,
@@ -209,7 +221,7 @@ export function TeamChallengeComposerModal({
         <p className="mb-2 mt-5 font-semibold text-ink">Date</p>
         <div className="no-scrollbar flex gap-2 overflow-x-auto">
           {DAYS.map((day) => (
-            <Choice key={day.iso} selected={date === day.iso} onPress={() => (setDate(day.iso), setTime(""))} className="flex min-w-[62px] flex-col items-center rounded-card px-3 py-2">
+            <Choice key={day.iso} selected={date === day.iso} onPress={() => setDate(day.iso)} className="flex min-w-[62px] flex-col items-center rounded-card px-3 py-2">
               <span className={`text-xs ${date === day.iso ? "text-primary" : "text-muted"}`}>{day.day}</span>
               <span className="mt-0.5 font-bold text-ink">{day.label}</span>
             </Choice>
@@ -220,14 +232,14 @@ export function TeamChallengeComposerModal({
           Time
           <Ionicon name="time-outline" size={18} color={colors.primary} />
         </p>
-        <div className="no-scrollbar flex gap-2 overflow-x-auto pt-2">
-          {times.map((slot) => (
-            <Choice key={slot.value} selected={time === slot.value} onPress={() => setTime(slot.value)} className="px-3 py-2">
-              <span className={`font-semibold ${time === slot.value ? "text-primary" : "text-ink"}`}>{slot.label}</span>
-            </Choice>
-          ))}
-          {times.length === 0 && <span className="py-2 text-muted">No future times left today</span>}
-        </div>
+        <button type="button" onClick={() => setTimeOpen(true)} className={`${inputCls} mt-2 text-left ${timeIsPast ? "!border-danger" : "hover:border-primary/50"}`}>
+          <span className={time ? "text-ink" : "text-muted"}>{time && endTime ? `${formatTime12(time)} – ${formatTime12(endTime)}` : "Select Time"}</span>
+        </button>
+        {timeIsPast ? (
+          <p className="mt-1.5 text-xs text-danger">That time has already passed. Pick a later time.</p>
+        ) : time && time === endTime ? (
+          <p className="mt-1.5 text-xs text-danger">End time must be different from the start time.</p>
+        ) : null}
 
         <p className="mt-5 flex items-center justify-between font-semibold text-ink">
           {sportName} format
@@ -281,6 +293,18 @@ export function TeamChallengeComposerModal({
           </button>
         </div>
       </form>
+      <SelectTimeRangeModal
+        open={timeOpen}
+        onClose={() => setTimeOpen(false)}
+        initialStartTime={time || "17:00"}
+        initialEndTime={endTime || (time ? addMinutesWithOverflow(time, 120).time : "19:00")}
+        description="Set the challenge match's start time and end time."
+        onConfirm={(start, end) => {
+          setTime(start);
+          setEndTime(end);
+          setTimeOpen(false);
+        }}
+      />
     </CenterDialog>
   );
 }

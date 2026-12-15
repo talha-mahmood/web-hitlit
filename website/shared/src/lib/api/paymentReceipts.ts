@@ -24,6 +24,9 @@ export type PaymentDetailsInput = {
   walletName: string;
   walletAccountTitle: string;
   walletNumber: string;
+  // Training camps only: day of the month (1–31) on which every payment
+  // receipt is cleared so members upload a new one ("" = off).
+  refreshDay: string;
 };
 
 export const EMPTY_PAYMENT_DETAILS: PaymentDetailsInput = {
@@ -34,6 +37,7 @@ export const EMPTY_PAYMENT_DETAILS: PaymentDetailsInput = {
   walletName: "",
   walletAccountTitle: "",
   walletNumber: "",
+  refreshDay: "",
 };
 
 export type PaymentReceipt = Database["public"]["Tables"]["payment_receipts"]["Row"] & {
@@ -52,9 +56,22 @@ export function parseEntryFee(value: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+export function parseRefreshDay(value: string): number | null {
+  const n = parseInt(value, 10);
+  return Number.isInteger(n) && n >= 1 && n <= 31 ? n : null;
+}
+
+// "1st", "2nd", "3rd", "4th" … "21st", "31st".
+export function ordinalDay(day: number): string {
+  const mod100 = day % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${day}th`;
+  const suffix = day % 10 === 1 ? "st" : day % 10 === 2 ? "nd" : day % 10 === 3 ? "rd" : "th";
+  return `${day}${suffix}`;
+}
+
 // Bank account / digital wallet only (not the entry fee).
 export function hasBankOrWalletDetails(input: PaymentDetailsInput): boolean {
-  const { entryFee: _fee, ...rest } = input;
+  const { entryFee: _fee, refreshDay: _day, ...rest } = input;
   return Object.values(rest).some((v) => v.trim().length > 0);
 }
 
@@ -72,6 +89,7 @@ export function paymentDetailsToInput(row: PaymentDetailsRow | null): PaymentDet
     walletName: row.wallet_name ?? "",
     walletAccountTitle: row.wallet_account_title ?? "",
     walletNumber: row.wallet_number ?? "",
+    refreshDay: row.monthly_refresh_day ? String(row.monthly_refresh_day) : "",
   };
 }
 
@@ -119,6 +137,7 @@ export async function savePaymentDetails(
     p_wallet_account_title: input.walletAccountTitle.trim(),
     p_wallet_number: input.walletNumber.trim(),
     p_individual_entry_fee: parseEntryFee(input.entryFee),
+    p_monthly_refresh_day: parseRefreshDay(input.refreshDay),
   });
   if (error) throw error;
 }

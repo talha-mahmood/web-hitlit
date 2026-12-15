@@ -2,6 +2,9 @@ import type { ReactNode } from "react";
 import { colors } from "@app/constants/theme";
 import { Ionicon } from "@/components/icons/Icon";
 import { Avatar } from "@/components/ui/Avatar";
+import { PlayerRatingWrap } from "@/components/ui/RatingBadge";
+import { PaymentStar, type PaymentStatus } from "@/components/games/StatusParts";
+import { usePlayerRatingLabel } from "@app/hooks/usePlayerRating";
 
 // Shared by the Squad and Event MANAGE tabs (ports of the app's
 // ManageActionRow, MemberAvatar and SquadPendingRequestRow).
@@ -25,13 +28,17 @@ export function ManageActionRow({ icon, title, subtitle, right, onPress, disable
   );
 }
 
-export function ManageMemberAvatar({ name, avatar, badge, onOpenMenu, onPressAvatar }: { name: string | null; avatar: string | null; badge?: string | null; onOpenMenu?: () => void; onPressAvatar?: () => void }) {
+export function ManageMemberAvatar({ userId, name, avatar, badge, paymentStatus, onOpenMenu, onPressAvatar }: { userId?: string | null; paymentStatus?: PaymentStatus; name: string | null; avatar: string | null; badge?: string | null; onOpenMenu?: () => void; onPressAvatar?: () => void }) {
   return (
     <div className="flex w-16 flex-col items-center">
       <div className="relative">
         <button type="button" onClick={onPressAvatar} disabled={!onPressAvatar} aria-label={name ?? "Member"}>
-          <Avatar url={avatar} name={name} size={48} />
+          <PlayerRatingWrap userId={userId} size={48}>
+            <Avatar url={avatar} name={name} size={48} />
+          </PlayerRatingWrap>
         </button>
+        {/* The menu button takes the right corner when there is one. */}
+        <PaymentStar status={paymentStatus} size={13} style={onOpenMenu ? { right: undefined, left: -3 } : undefined} />
         {onOpenMenu && (
           <button
             type="button"
@@ -49,15 +56,21 @@ export function ManageMemberAvatar({ name, avatar, badge, onOpenMenu, onPressAva
   );
 }
 
-export function PendingRequestRow({ name, avatar, detail, onApprove, onReject, onPressAvatar, disabled }: { name: string | null; avatar: string | null; detail: string; onApprove: () => void; onReject: () => void; onPressAvatar?: () => void; disabled: boolean }) {
+export function PendingRequestRow({ userId, name, avatar, location, onApprove, onReject, onPressAvatar, disabled }: { userId: string; name: string | null; avatar: string | null; location: string | null; onApprove: () => void; onReject: () => void; onPressAvatar?: () => void; disabled: boolean }) {
+  const rating = usePlayerRatingLabel(userId);
   return (
     <div className="flex items-center gap-3 border-b border-border py-3">
       <button type="button" onClick={onPressAvatar} disabled={!onPressAvatar} aria-label={name ?? "Player"}>
-        <Avatar url={avatar} name={name} size={40} />
+        <PlayerRatingWrap userId={userId} size={40}>
+          <Avatar url={avatar} name={name} size={40} />
+        </PlayerRatingWrap>
       </button>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-ink">{name ?? "Player"}</p>
-        <p className="mt-0.5 truncate text-xs text-muted">{detail}</p>
+        <p className="mt-0.5 truncate text-xs text-muted">
+          {rating ? `★ ${rating} rating · ` : ""}
+          {location ?? "Location not set"}
+        </p>
       </div>
       <button type="button" disabled={disabled} onClick={onReject} className="rounded-[10px] border border-border px-3 py-1.5 font-display text-[13px] font-extrabold tracking-[0.05em] text-muted hover:bg-surface-raised disabled:opacity-50">
         REJECT
@@ -72,10 +85,12 @@ export function PendingRequestRow({ name, avatar, detail, onApprove, onReject, o
 // The app's brandbook member row: avatar (or coloured initials), name and
 // role, with a Captain / Host pill.
 const ROW_COLORS = ["#2F5BFF", "#C2370A", "#15803D", "#6D28D9", "#B45309", "#0369A1", "#BE185D"];
-export function MemberListRow({ name, avatar, role, pill, onPress, first }: { name: string; avatar: string | null; role: string; pill?: ReactNode; onPress: () => void; first: boolean }) {
+export function MemberListRow({ userId, name, avatar, role, pill, paymentStatus, onPress, first }: { userId?: string | null; name: string; avatar: string | null; role: string; pill?: ReactNode; paymentStatus?: PaymentStatus; onPress?: () => void; first: boolean }) {
   const ini = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
   return (
-    <button type="button" onClick={onPress} className={`flex w-full items-center gap-[11px] px-3.5 py-[11px] text-left hover:bg-surface-raised/60 ${first ? "" : "border-t border-border"}`}>
+    <button type="button" onClick={onPress} disabled={!onPress} className={`flex w-full items-center gap-[11px] px-3.5 py-[11px] text-left enabled:hover:bg-surface-raised/60 ${first ? "" : "border-t border-border"}`}>
+      <span className="relative inline-flex shrink-0">
+      <PlayerRatingWrap userId={userId} size={38}>
       {avatar ? (
         <img src={avatar} alt="" className="h-[38px] w-[38px] rounded-full object-cover" />
       ) : (
@@ -83,6 +98,9 @@ export function MemberListRow({ name, avatar, role, pill, onPress, first }: { na
           {ini}
         </span>
       )}
+      </PlayerRatingWrap>
+      <PaymentStar status={paymentStatus} size={11} />
+      </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13.5px] font-bold text-ink">{name}</span>
         {role && <span className="mt-px block truncate text-[11.5px] text-muted">{role}</span>}

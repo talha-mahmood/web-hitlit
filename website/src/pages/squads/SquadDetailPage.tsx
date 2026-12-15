@@ -17,6 +17,9 @@ import { useSquadChatUnreadCount } from "@app/hooks/useSquadMessages";
 import { useSquadFollowState, useToggleSquadFollow } from "@app/hooks/useSquadFollows";
 import { usePendingSquadInvites, useRespondToSquadInvite } from "@app/hooks/useSquadTeamFill";
 import { useMyPendingSquadInvite, useCreateSquadInvite, useAcceptSquadInvite, useDeclineSquadInvite } from "@app/hooks/useInvites";
+import { useAddManualSquadMember, useRemoveManualSquadMember, useSquadManualMembers } from "@app/hooks/useManualPlayers";
+import { usePaymentStatusMap } from "@app/hooks/usePaymentReceipts";
+import { buildSquadShareUrl, shareWithLink } from "@app/lib/shareLinks";
 import { useDismissedInvites } from "@app/lib/useDismissedInvites";
 import { useAuthStore } from "@app/store/authStore";
 import { useProfileStore } from "@app/store/profileStore";
@@ -26,6 +29,7 @@ import { addMinutesWithOverflow, addDays, diffMinutes, dailyHoursForWindow } fro
 import { reverseGeocodeViaNominatim } from "@app/lib/locationPicker";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import { classifySportKind } from "@app/lib/genericSportStats";
+import type { SquadListItem } from "@app/lib/api/squads";
 import type { Database } from "@app/types/database.types";
 import { Alert } from "@/lib/alert";
 import { Ionicon } from "@/components/icons/Icon";
@@ -41,7 +45,11 @@ import EditDescriptionModal from "@/components/create/EditDescriptionModal";
 import PaymentSection from "@/components/create/PaymentSection";
 import { StickyActionBar } from "@/components/booking/BookingParts";
 import { JoinRequestModal } from "@/components/games/JoinSheets";
-import { InviteUsersModal } from "@/components/games/GameModals";
+import { AddManualMemberModal, InviteUsersModal, type ManualPlayerInput } from "@/components/games/GameModals";
+import ManualPlayerEmailModal from "@/components/games/ManualPlayerEmailModal";
+import { LifecycleStatusPill, ShareButton, scheduleLifecycle } from "@/components/games/StatusParts";
+import { useChallengeFlow } from "@/components/challenges/useChallengeFlow";
+import SquadTeamRatingCard from "@/components/squads/SquadTeamRatingCard";
 import { InviteBanner } from "@/components/games/DetailParts";
 import { OptionPickerModal, SelectTimeRangeModal } from "@/components/games/HubModals";
 import LocationMapPicker from "@/components/maps/LocationMapPicker";
@@ -88,7 +96,7 @@ export default function SquadDetailPage() {
   const userId = useAuthStore((s) => s.session?.user.id);
   const myGender = useProfileStore((s) => s.profile?.gender);
   const [codeCopied, setCodeCopied] = useState(false);
-  const [modal, setModal] = useState<null | "join" | "invite" | "addById" | "location" | "level" | "gender" | "time" | "description">(null);
+  const [modal, setModal] = useState<null | "join" | "invite" | "addById" | "addManual" | "location" | "level" | "gender" | "time" | "description">(null);
   const [teamTab, setTeamTab] = useState<SquadTeamTab>(initialTab === "manage" ? "manage" : "detail");
   const [confirmingLocation, setConfirmingLocation] = useState(false);
 
@@ -113,6 +121,13 @@ export default function SquadDetailPage() {
   const { data: followState } = useSquadFollowState(userId, squadId);
   const toggleFollow = useToggleSquadFollow(squadId, userId);
   const [openingInvite, setOpeningInvite] = useState(false);
+  const { data: manualMembers = [] } = useSquadManualMembers(squadId);
+  const addManualMember = useAddManualSquadMember(squadId);
+  const removeManualMember = useRemoveManualSquadMember(squadId);
+  const [addingManually, setAddingManually] = useState(false);
+  const [manualMember, setManualMember] = useState<{ id: string; name: string } | null>(null);
+  const paymentStatuses = usePaymentStatusMap("squad", squadId);
+  const challengeFlow = useChallengeFlow(userId, squad?.group_type === "team");
 
   // "Invite Team" (one team slot of a game/tournament): accepting opens the
   // same Add Team steps as the slot's own Add Team button, with this team
@@ -153,8 +168,10 @@ export default function SquadDetailPage() {
   const nounLower = screenLabel.toLowerCase();
   const isFollowable = squad.group_type === "team" || squad.group_type === "club";
   const activeMembers = squad.squad_members.filter((m) => m.status === "ACTIVE");
-  const emptySlots = squad.max_players ? Math.max(0, squad.max_players - activeMembers.length) : 0;
-  const isFull = !!squad.max_players && activeMembers.length >= squad.max_players;
+  // Manually added players take up spots too.
+  const filledCount = activeMembers.length + manualMembers.length;
+  const emptySlots = squad.max_players ? Math.max(0, squad.max_players - filledCount) : 0;
+  const isFull = !!squad.max_players && filledCount >= squad.max_players;
   const isClosedToJoins = isFull || squad.join_requests_blocked;
   const isOwner = squad.squad_owner_id === userId;
   const myMemberRecord = userId ? squad.squad_members.find((m) => m.user_id === userId && m.status === "ACTIVE") : null;
@@ -172,6 +189,7 @@ export default function SquadDetailPage() {
 
   const isTrainingCamp = squad.group_type === "training_camp";
   const hasEnded = isTrainingCamp && hasSquadEnded(squad.start_date, squad.end_date, squad.end_time);
+  const lifecycle = isTrainingCamp ? scheduleLifecycle(squad.start_date, squad.start_time, squad.end_date, squad.end_time) : null;
   const timeNotSet = isTrainingCamp && squad.daily_hours == null;
   const dateRange =
     squad.start_date && squad.end_date && squad.end_date !== squad.start_date
@@ -274,6 +292,39 @@ export default function SquadDetailPage() {
     }
   };
 
+  const addManualPlayers = async (players: ManualPlayerInput[]) => {
+    setAddingManually(true);
+    let added = 0;
+    try {
+      for (const { name, email } of players) {
+        await addManualMember.mutateAsync({ name, email });
+        added++;
+      }
+      setModal(null);
+    } catch (e) {
+      if (added > 0) {
+        Alert.alert("Some Players Weren't Added", `Added ${added} of ${players.length} player(s). ${getFriendlyErrorMessage(e, "Could not add the rest.")}`);
+        setModal(null);
+      } else {
+        Alert.alert("Error", getFriendlyErrorMessage(e, "Could not add the player(s)."));
+      }
+    } finally {
+      setAddingManually(false);
+    }
+  };
+
+  // Any team (in a sport with challenge formats) that isn't mine can be
+  // challenged from its page, next to Join.
+  const challenge = challengeFlow.cardProps({
+    ...squad,
+    profiles: squad.profiles ? { ...squad.profiles, latitude: null, longitude: null, city: null } : null,
+  } as SquadListItem);
+  const cancelRequest = () =>
+    userId &&
+    confirm("Cancel Request", `Withdraw your request to join this ${nounLower}?`, "Keep Request", "Withdraw", () =>
+      leaveSquad.mutate({ squadId: squad.id, userId }, { onError: err("Could not withdraw. Try again.") })
+    );
+
   const heroChips = [
     hasEnded ? { label: "Ended", bg: "#5E5E73" } : isClosedToJoins ? { label: "Full", bg: "#B45309" } : { label: "Open", bg: "#15803D" },
     { label: [screenLabel, squad.sports?.name ?? squad.custom_sport_name, squad.training_camp_type].filter(Boolean).join(" · "), bg: "rgba(11,11,20,0.7)", outline: true },
@@ -290,6 +341,7 @@ export default function SquadDetailPage() {
               <Ionicon name="chevron-back" size={20} color="#F4F3F0" />
             </button>
             <span className="flex-1" />
+            <ShareButton iconOnly label={`Share ${nounLower}`} onPress={() => void shareWithLink(buildSquadShareUrl(squad.id), `${squad.name} · ID: ${squad.squad_code}`)} />
             {isFollowable && !isOwner && !!userId && (
               <button
                 type="button"
@@ -301,9 +353,9 @@ export default function SquadDetailPage() {
                 {toggleFollow.isPending ? (
                   <Spinner size={16} color="#FFFFFF" />
                 ) : followState?.isFollowing ? (
-                  <><Ionicon name="checkmark" size={15} color="#FFFFFF" />Following</>
+                  <><Ionicon name="heart" size={15} color="#FF5A1F" />Following</>
                 ) : (
-                  <><Ionicon name="add" size={15} color="#FFFFFF" />Follow</>
+                  <><Ionicon name="heart-outline" size={15} color="#FFFFFF" />Follow</>
                 )}
               </button>
             )}
@@ -325,6 +377,7 @@ export default function SquadDetailPage() {
                   {c.label}
                 </span>
               ))}
+              {lifecycle && <LifecycleStatusPill status={lifecycle} />}
             </div>
             <h1 className="line-clamp-2 pt-1 font-display text-[36px] font-black uppercase leading-[0.95] text-white lg:text-[48px]">{squad.name}</h1>
             {(squad.location || canManage) && (
@@ -360,7 +413,7 @@ export default function SquadDetailPage() {
                 <div className="flex gap-2.5">
                   <div className="flex-1 rounded-[18px] border border-border bg-surface p-3 shadow-card">
                     <p className="font-display text-[28px] font-black leading-none text-ink">
-                      {activeMembers.length}
+                      {filledCount}
                       {squad.max_players ? <span className="font-sans text-[11px] font-normal not-italic text-muted">/{squad.max_players}</span> : null}
                     </p>
                     <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted">Members</p>
@@ -380,6 +433,8 @@ export default function SquadDetailPage() {
                     </div>
                   )}
                 </div>
+
+                {isTeamGroup && <SquadTeamRatingCard squad={squad} />}
 
                 {(isOwner || hasJoined) && !hasEnded && <BrandButton label="Invite" kind="out" icon="person-add-outline" onClick={() => setModal("invite")} className="mt-3" />}
 
@@ -417,7 +472,7 @@ export default function SquadDetailPage() {
                 {!!dateRange && <p className="mt-2 text-[11.5px] text-muted">{dateRange}</p>}
 
                 {/* Payment details + receipts (only when the host added payment details). */}
-                {squad.group_type !== "team" && <PaymentSection entityType="squad" entityId={squad.id} viewerKey={`${hasJoined}-${hasRequested}`} className="mt-6" />}
+                {squad.group_type !== "team" && <PaymentSection entityType="squad" entityId={squad.id} viewerKey={`${hasJoined}-${hasRequested}`} allowMonthlyRefresh={isTrainingCamp || squad.group_type === "club"} className="mt-6" />}
 
                 {(!!squad.description || canManage) && (
                   <button
@@ -443,7 +498,7 @@ export default function SquadDetailPage() {
                 <div className="mb-3 flex items-center gap-[7px]">
                   <Ionicon name="people" size={17} color={colors.primaryDark} />
                   <h2 className="flex-1 text-[18.5px] font-black text-ink">
-                    Members · {activeMembers.length}
+                    Members · {filledCount}
                     {squad.max_players ? `/${squad.max_players}` : ""}
                   </h2>
                   {!!squad.max_players && (emptySlots > 0 ? <BrandPill label={`${emptySlots} spot${emptySlots !== 1 ? "s" : ""} left`} kind="soft" /> : <BrandPill label="Full" kind="mute" />)}
@@ -455,6 +510,8 @@ export default function SquadDetailPage() {
                     return (
                       <MemberListRow
                         key={m.id}
+                        userId={m.user_id}
+                        paymentStatus={paymentStatuses.get(m.user_id)}
                         first={i === 0}
                         name={m.profiles?.full_name ?? "Member"}
                         avatar={m.profiles?.avatar ?? null}
@@ -464,6 +521,17 @@ export default function SquadDetailPage() {
                       />
                     );
                   })}
+                  {manualMembers.map((m, i) => (
+                    <MemberListRow
+                      key={m.id}
+                      first={activeMembers.length === 0 && i === 0}
+                      name={m.manual_name}
+                      avatar={null}
+                      role="Added manually"
+                      pill={canManage ? <Ionicon name="mail-outline" size={17} color={colors.muted} /> : null}
+                      onPress={canManage ? () => setManualMember({ id: m.id, name: m.manual_name }) : undefined}
+                    />
+                  ))}
                 </div>
 
                 {hasJoined && !isOwner && (
@@ -487,7 +555,38 @@ export default function SquadDetailPage() {
 
           {!hasJoined && (
             <StickyActionBar>
-              {isBusy ? (
+              {challenge.onChallenge ? (
+                <div className="flex gap-2">
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    {isBusy ? (
+                      <div className="flex h-12 items-center justify-center">
+                        <Spinner />
+                      </div>
+                    ) : hasRequested ? (
+                      <>
+                        <BrandButton label="Requested" kind="soft" icon="time-outline" disabled />
+                        <BrandButton label="Cancel Request" kind="dan" onClick={cancelRequest} />
+                      </>
+                    ) : isClosedToJoins ? (
+                      <BrandButton label="Full" kind="mute" disabled />
+                    ) : isGenderRestricted ? (
+                      <BrandButton label={squad.gender === "male" ? "Male Only" : "Female Only"} kind="mute" disabled />
+                    ) : (
+                      <BrandButton label="Join" icon="person-add-outline" kind="out" onClick={() => userId && setModal("join")} />
+                    )}
+                  </div>
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    {challenge.challengePending ? (
+                      <>
+                        <BrandButton label="Pending" kind="mute" icon="time-outline" disabled />
+                        <BrandButton label="Cancel Challenge" kind="dan" onClick={challenge.onCancelChallenge} />
+                      </>
+                    ) : (
+                      <BrandButton label="Challenge" icon="flash" onClick={challenge.onChallenge} />
+                    )}
+                  </div>
+                </div>
+              ) : isBusy ? (
                 <div className="flex justify-center py-2">
                   <Spinner />
                 </div>
@@ -497,12 +596,7 @@ export default function SquadDetailPage() {
                   <BrandButton
                     label="Cancel Request"
                     kind="dan"
-                    onClick={() =>
-                      userId &&
-                      confirm("Cancel Request", `Withdraw your request to join this ${nounLower}?`, "Keep Request", "Withdraw", () =>
-                        leaveSquad.mutate({ squadId: squad.id, userId }, { onError: err("Could not withdraw. Try again.") })
-                      )
-                    }
+                    onClick={cancelRequest}
                   />
                 </div>
               ) : hasEnded ? (
@@ -514,7 +608,7 @@ export default function SquadDetailPage() {
                   This {nounLower} is open to {squad.gender === "male" ? "male" : "female"} players only, so you can't request to join.
                 </p>
               ) : (
-                <BrandButton label="Request to Join" kind="soft" onClick={() => userId && setModal("join")} />
+                <BrandButton label="Request to Join" onClick={() => userId && setModal("join")} />
               )}
             </StickyActionBar>
           )}
@@ -568,7 +662,8 @@ export default function SquadDetailPage() {
                     key={m.id}
                     name={name}
                     avatar={m.profiles?.avatar ?? null}
-                    detail={`${skillLabel(m.skill_level ?? m.profiles?.skill_level ?? null)} · ${m.location ?? m.profiles?.city ?? "Location not set"}`}
+                    userId={m.user_id}
+                    location={m.location ?? m.profiles?.city ?? null}
                     disabled={isApprovingOrRejecting || isFull}
                     onApprove={() => approveMember.mutate(m.id, { onError: err(`Could not approve ${name ?? "member"}.`) })}
                     onReject={() => confirm("Reject Request", `Reject ${name ?? "this player"}'s request to join?`, "Cancel", "Reject", () => rejectMember.mutate(m.id, { onError: err("Could not reject request.") }))}
@@ -581,13 +676,23 @@ export default function SquadDetailPage() {
           )}
 
           <section>
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
               <h2 className="text-sm font-semibold text-ink">Manage Members</h2>
               {!hasEnded && (
-                <button type="button" onClick={() => setModal("addById")} className="flex items-center gap-[5px] rounded-full border border-primary px-3 py-[9px] text-xs font-bold text-primary hover:bg-primary-light">
-                  <Ionicon name="key-outline" size={14} color={colors.primary} />
-                  Add by ID
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => (isFull ? Alert.alert(`${screenLabel} Full`, `This ${nounLower} is full.`) : setModal("addManual"))}
+                    className="flex items-center gap-[5px] rounded-full border border-primary px-3 py-[9px] text-xs font-bold text-primary hover:bg-primary-light"
+                  >
+                    <Ionicon name="person-add-outline" size={14} color={colors.primary} />
+                    Add Player Manually
+                  </button>
+                  <button type="button" onClick={() => setModal("addById")} className="flex items-center gap-[5px] rounded-full border border-primary px-3 py-[9px] text-xs font-bold text-primary hover:bg-primary-light">
+                    <Ionicon name="key-outline" size={14} color={colors.primary} />
+                    Add by ID
+                  </button>
+                </div>
               )}
             </div>
             <div className="flex flex-wrap gap-3">
@@ -597,6 +702,8 @@ export default function SquadDetailPage() {
                 return (
                   <ManageMemberAvatar
                     key={m.id}
+                    userId={m.user_id}
+                    paymentStatus={paymentStatuses.get(m.user_id)}
                     name={name}
                     avatar={m.profiles?.avatar ?? null}
                     badge={rowIsOwner ? "Captain" : m.role === "host" ? "Host" : null}
@@ -605,6 +712,10 @@ export default function SquadDetailPage() {
                   />
                 );
               })}
+              {/* Manually added players: click the icon to add their Gmail (or remove them). */}
+              {manualMembers.map((m) => (
+                <ManageMemberAvatar key={m.id} name={m.manual_name} avatar={null} onPressAvatar={() => setManualMember({ id: m.id, name: m.manual_name })} />
+              ))}
             </div>
           </section>
         </div>
@@ -631,6 +742,30 @@ export default function SquadDetailPage() {
           userId && joinSquad.mutate({ squadId: squad.id, userId, skillLevel, location }, { onSuccess: () => setModal(null), onError: err("Could not send request. Try again.") })
         }
       />
+      {challengeFlow.modals}
+      <AddManualMemberModal
+        open={modal === "addManual"}
+        onClose={() => setModal(null)}
+        submitting={addingManually}
+        maxPlayers={squad.max_players ? emptySlots : null}
+        nameOptionSubtitle="Just type the player's name — they're added to the team right away. You can add their Gmail later (tap their icon) to keep their stats."
+        onSubmit={(players) => void addManualPlayers(players)}
+      />
+      <ManualPlayerEmailModal
+        open={!!manualMember}
+        onClose={() => setManualMember(null)}
+        kind="squad_manual"
+        memberId={manualMember?.id ?? null}
+        name={manualMember?.name ?? ""}
+        removing={removeManualMember.isPending}
+        onRemove={() => {
+          const target = manualMember;
+          if (!target) return;
+          confirm("Remove Player", `Remove ${target.name} from this ${nounLower}?`, "Cancel", "Remove", () =>
+            removeManualMember.mutate(target.id, { onSuccess: () => setManualMember(null), onError: err("Could not remove the player.") })
+          );
+        }}
+      />
       <AddMemberByIdModal
         open={modal === "addById"}
         onClose={() => setModal(null)}
@@ -643,7 +778,7 @@ export default function SquadDetailPage() {
         open={modal === "invite"}
         onClose={() => setModal(null)}
         title={`Invite Players · ${squad.name}`}
-        excludeIds={[squad.squad_owner_id, ...squad.squad_members.map((m) => m.user_id)]}
+        excludeIds={[squad.squad_owner_id, ...squad.squad_members.filter((m) => m.status === "ACTIVE" || m.status === "PENDING").map((m) => m.user_id)]}
         onInvite={async (user) => {
           if (!userId) return;
           await createInvite.mutateAsync({ invitedUserId: user.id, invitedBy: userId });

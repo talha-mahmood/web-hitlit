@@ -6,6 +6,7 @@ import { useSports } from "@app/hooks/useSports";
 import { useCreateSquad } from "@app/hooks/useSquads";
 import type { SquadGroupType } from "@app/lib/api/squads";
 import type { AddTeamReturnTo } from "@app/navigation/addTeamTypes";
+import { useSportFilterStore } from "@app/store/sportFilterStore";
 import { useAuthStore } from "@app/store/authStore";
 import { isValidName, NAME_REQUIREMENT_HINT, capitalizeFirstLetter, NAME_MAX_LENGTH, TITLE_MAX_LENGTH } from "@app/lib/nameValidation";
 import { supabase } from "@app/lib/supabase";
@@ -31,7 +32,7 @@ const GROUP_TYPES = new Set<SquadGroupType>(["group", "club", "training_camp", "
 
 // Port of CreateSquadScreen (the simplified single-screen form): name,
 // Team/Club, sport chips (clubs can also type in an "Other" sport), location,
-// a cover image (required for teams), the optional entry fee and payment
+// a banner image (required), the optional entry fee and payment
 // details (clubs and camps only) and — for a training camp — its type and
 // start/end dates. Skill level and gender are set later from the group's
 // own page. Query params mirror the app's route params:
@@ -53,7 +54,7 @@ export default function CreateSquadPage() {
   const [groupType, setGroupType] = useState<SquadGroupType>(presetType && GROUP_TYPES.has(presetType) ? presetType : "team");
   const isTrainingCampLocked = lockType && groupType === "training_camp";
   const noun = isTrainingCampLocked ? "Training Camp" : groupType === "club" ? "Club" : "Team";
-  const [sportId, setSportId] = useState<string | null>(params.get("sport"));
+  const [sportId, setSportId] = useState<string | null>(() => params.get("sport") ?? useSportFilterStore.getState().sportId);
   // Clubs can be for a sport the app doesn't list (MMA, boxing, kabaddi…) —
   // "Other" lets the creator type it in instead of picking a sport chip.
   const [useCustomSport, setUseCustomSport] = useState(false);
@@ -89,7 +90,8 @@ export default function CreateSquadPage() {
     if (!isTrainingCampLocked && !customSportActive && !sportId) return Alert.alert("Missing Info", "Please select a sport.");
     if (isTrainingCampLocked && !trainingCampType.trim()) return Alert.alert("Missing Info", "Please enter the training camp type.");
     if (isTrainingCampLocked && !endDate) return Alert.alert("Missing Info", "Please select an end date.");
-    if (groupType === "team" && !imageAsset) return Alert.alert("Missing Info", "Please upload a cover image for your team.");
+    if (!location?.trim()) return Alert.alert("Missing Info", `Please set the location of your ${noun.toLowerCase()}.`);
+    if (!imageAsset) return Alert.alert("Missing Info", `Please upload a banner image for your ${noun.toLowerCase()}.`);
 
     setSubmitting(true);
     // Daily timing isn't collected here — a 2-hour single-day window, or the
@@ -134,7 +136,7 @@ export default function CreateSquadPage() {
         }
       }
       if (groupType !== "team") {
-        await savePaymentDetailsAfterCreate("squad", squad.id, paymentDetails, noun.toLowerCase());
+        await savePaymentDetailsAfterCreate("squad", squad.id, groupType === "training_camp" || groupType === "club" ? paymentDetails : { ...paymentDetails, refreshDay: "" }, noun.toLowerCase());
       }
       if (returnTo) navigate(paths.addTeam(returnTo.gameId), { replace: true, state: { addTeam: { ...returnTo, squadId: squad.id } } });
       else navigate(paths.squad(squad.id), { replace: true });
@@ -157,7 +159,7 @@ export default function CreateSquadPage() {
             onChange={setImageAsset}
             title={name.trim() || `Your ${noun}`}
             preview={<BrandSquadTile id={name.trim() || "new-squad"} sport={customSportActive ? customSport : selectedSportName} size={64} />}
-            required={groupType === "team"}
+            required
           />
         </div>
         <FieldLabel label={`${noun} Name`} required />
@@ -222,7 +224,7 @@ export default function CreateSquadPage() {
         )}
 
         <div className="mt-4">
-          <FieldLabel label="Location" />
+          <FieldLabel label="Location" required />
           <UnderlineRow>
             <TapField value={location} placeholder="Tap to set location" onClick={() => setLocationOpen(true)} />
           </UnderlineRow>
@@ -246,7 +248,7 @@ export default function CreateSquadPage() {
         {groupType !== "team" && (
           <div className="mt-1.5">
             <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} />
-            <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
+            <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} allowMonthlyRefresh={groupType === "training_camp" || groupType === "club"} />
           </div>
         )}
 

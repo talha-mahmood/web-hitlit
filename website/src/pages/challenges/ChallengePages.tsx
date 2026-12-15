@@ -1,3 +1,4 @@
+import { TeamRatingWrap } from "@/components/ui/RatingBadge";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -29,12 +30,15 @@ import SquareCardBody from "@/components/ui/SquareCardBody";
 import ListLoadingFooter from "@/components/ui/ListLoadingFooter";
 import { SelectCitySheet, SelectSportSheet } from "@/components/filters/FilterSheets";
 import { TeamChallengeComposerModal, TeamManagerRequiredModal } from "@/components/challenges/ChallengeModals";
+import { useSportFilter } from "@/lib/useSportFilter";
 import { useAppNavigate } from "@/routes/navigation";
 import { paths, type MatchSport } from "@/routes/paths";
 
 const KARACHI = "Asia/Karachi";
 const formatDate = (v: string) => new Intl.DateTimeFormat("en-PK", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: KARACHI }).format(new Date(v));
 const formatTime = (v: string) => new Intl.DateTimeFormat("en-PK", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: KARACHI }).format(new Date(v));
+// "–8:00 PM" when the match has an end time.
+const endSuffix = (v: string | null | undefined, sep = "–") => (v ? `${sep}${formatTime(v)}` : "");
 const dateTime = (v: string) => new Intl.DateTimeFormat("en-PK", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: KARACHI }).format(new Date(v));
 
 const isChallengeTeam = (t: { group_type: string; sports?: { name: string } | null }) => t.group_type === "team" && challengeFormatsForSport(t.sports?.name).length > 0;
@@ -81,7 +85,8 @@ export function ChallengeTeamsPage() {
   const { coords } = useDeviceLocation();
   const { data: sports = [], isLoading: sportsLoading } = useSports();
   const { data: managedTeams = [], refetch: refetchManagedTeams } = useMyOwnedSquads(userId);
-  const [sportId, setSportId] = useState(params.get("sport") ?? "");
+  const [globalSportId, setSportId] = useSportFilter();
+  const sportId = globalSportId ?? "";
   const [search, setSearch] = useState("");
   const [scope, setScope] = useState<"near" | "city">("near");
   const [selectedCity, setSelectedCity] = useState<string | null>(null);
@@ -289,7 +294,7 @@ export function ChallengeTeamsPage() {
         }}
       />
       <SelectCitySheet open={cityOpen} value={selectedCity} onClose={() => setCityOpen(false)} onSelect={(city) => (setSelectedCity(city), setScope(city ? "city" : "near"), setCityOpen(false))} />
-      <SelectSportSheet open={sportOpen} onClose={() => setSportOpen(false)} sports={sports} selectedSportId={sportId || undefined} subtitle="Choose a sport to filter teams" onApply={(id) => (setSportId(id ?? ""), setSportOpen(false))} />
+      <SelectSportSheet open={sportOpen} onClose={() => setSportOpen(false)} sports={sports} selectedSportId={sportId || undefined} subtitle="Choose a sport to filter teams" onApply={(id) => (setSportId(id), setSportOpen(false))} />
       <TeamChallengeComposerModal
         open={composerOpen}
         senderTeams={managedTeams.filter((t) => t.group_type === "team")}
@@ -308,7 +313,9 @@ export function ChallengeTeamsPage() {
 function TeamBadge({ team }: { team: TeamChallenge["sender"] }) {
   return (
     <span className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
-      <GeneratedEntityVisual id={team.id} name={team.name} sport={team.sports?.name} kind="team" imageUrl={team.icon_url} size={28} />
+      <TeamRatingWrap teamName={team.name} sportName={team.sports?.name} size={28}>
+        <GeneratedEntityVisual id={team.id} name={team.name} sport={team.sports?.name} kind="team" imageUrl={team.icon_url} size={28} />
+      </TeamRatingWrap>
       <span className="w-full truncate text-center text-[10.5px] font-semibold text-ink">{team.name}</span>
     </span>
   );
@@ -430,7 +437,7 @@ export function TeamChallengesPage() {
       </span>
       <span className="mt-1.5 flex items-center gap-1.5 text-xs text-muted">
         <Ionicon name="calendar-outline" size={14} color={colors.primary} />
-        {formatDate(f.scheduled_at)} · {formatTime(f.scheduled_at)}
+        {formatDate(f.scheduled_at)} · {formatTime(f.scheduled_at)}{endSuffix(f.scheduled_end_at)}
       </span>
       {f.result && <span className="mt-2 block text-center font-bold text-ink">{f.result}</span>}
     </button>
@@ -504,7 +511,7 @@ export function TeamChallengesPage() {
                       <span className="flex items-center gap-1 text-[11px] text-muted">
                         <Ionicon name="calendar-outline" size={13} color={colors.primary} />
                         <span className="truncate">
-                          {formatDate(c.scheduled_at)} · {formatTime(c.scheduled_at)} · {c.sender.sports?.name} · {c.match_format}
+                          {formatDate(c.scheduled_at)} · {formatTime(c.scheduled_at)}{endSuffix(c.scheduled_end_at)} · {c.sender.sports?.name} · {c.match_format}
                         </span>
                       </span>
                       {c.fixture && <span className="text-[11px] font-semibold text-primary">Confirmed fixture · {c.fixture.id.slice(0, 8).toUpperCase()}</span>}
@@ -681,7 +688,7 @@ export function TeamChallengeDetailsPage() {
               </div>
               <div className="mt-5 flex flex-col gap-4 lg:mt-0 lg:gap-5 lg:border-l lg:border-border lg:pl-12">
                 <DetailRow icon="location" label="Venue" value={challenge.venue} />
-                <DetailRow icon="calendar" label="Date and time" value={dateTime(challenge.scheduled_at)} />
+                <DetailRow icon="calendar" label="Date and time" value={dateTime(challenge.scheduled_at) + endSuffix(challenge.scheduled_end_at, " – ")} />
                 <DetailRow icon="trophy" label="Sport and format" value={`${challenge.sender.sports?.name ?? "Sport"} · ${challenge.match_format}`} />
                 <DetailRow icon="time-outline" label="Sent" value={dateTime(challenge.created_at)} />
               </div>
@@ -847,7 +854,7 @@ export function TeamFixtureDetailsPage() {
             <div className="lg:border-l lg:border-border lg:pl-12">
             <div className="mt-5 flex flex-col gap-4 lg:mt-0 lg:gap-5">
               <DetailRow icon="location" label="Venue" value={fixture.venue} />
-              <DetailRow icon="calendar" label="Date and time" value={dateTime(fixture.scheduled_at)} />
+              <DetailRow icon="calendar" label="Date and time" value={dateTime(fixture.scheduled_at) + endSuffix(fixture.scheduled_end_at, " – ")} />
               <DetailRow icon="trophy" label="Sport and format" value={`${fixture.sportName} · ${fixture.match_format}`} />
             </div>
             {fixture.result && (

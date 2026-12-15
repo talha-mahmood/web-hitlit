@@ -16,13 +16,17 @@ import { useCreateTeamInvite, usePendingTeamInviteCount } from "@app/hooks/useIn
 import { useTeamChatUnreadCount } from "@app/hooks/useTeamMessages";
 import { useSendGameSquadInvite, useGameSquadInvitesForGame, useConfirmCancelGameSquadInvite } from "@app/hooks/useSquadTeamFill";
 import { useSetMatchScorer, useTournamentMatches } from "@app/hooks/useTournamentMatches";
+import { usePaymentStatusMap } from "@app/hooks/usePaymentReceipts";
+import { useProfileNames } from "@app/hooks/useProfileNames";
+import { useGameDetail } from "@app/hooks/useGames";
+import { usesTournamentJoinFlow } from "@app/lib/gameJoinMode";
 import { manualSportForName } from "@app/lib/manualScore";
 import { isCricketFamily } from "@app/lib/api/sports";
 import { useAuthStore } from "@app/store/authStore";
 import { useProfileStore } from "@app/store/profileStore";
 import type { GameDetail } from "@app/lib/api/games";
-import type { TournamentTeam } from "@app/lib/api/tournamentTeams";
-import { soloAwareTeamName, type ScorecardPrefill, type ScorecardPrefillPlayer } from "@app/lib/api/tournamentMatches";
+import { teamCaptainUserId, type TournamentTeam } from "@app/lib/api/tournamentTeams";
+import { soloAwareTeamName, type ScorecardPrefill, type ScorecardPrefillPlayer, type TournamentMatch } from "@app/lib/api/tournamentMatches";
 import { disambiguateRoster } from "@app/lib/matchNameValidation";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import { Alert } from "@/lib/alert";
@@ -35,6 +39,8 @@ import GeneratedEntityVisual from "../GeneratedEntityVisual";
 import { LinkedMatchScoreDetails } from "./MatchScoreDetails";
 import { AddManualMemberModal, CreateTeamModal, InviteSquadModal, InviteUsersModal, RenameTeamModal } from "./GameModals";
 import { SelectScorerModal, type ScorerCandidate } from "./FixtureModals";
+import { PaymentStar, type PaymentStatus } from "./StatusParts";
+import { PlayerRatingWrap, TeamRatingWrap } from "../ui/RatingBadge";
 import { SkeletonCardRows } from "../ui/Skeleton";
 
 export const TEAM_STATUS_META: Record<string, { label: string; iconColor: string }> = {
@@ -70,11 +76,12 @@ export function linkedScorecardId(
   return ids[sport] ?? null;
 }
 
-export function MemberAvatar({ name, avatar, colorIndex, isManual, onRemove, onPressAvatar }: { name: string | null; avatar: string | null; colorIndex: number; isManual?: boolean; onRemove?: () => void; onPressAvatar?: () => void }) {
+export function MemberAvatar({ userId, name, avatar, colorIndex, isManual, onRemove, onPressAvatar, paymentStatus }: { userId?: string | null; paymentStatus?: PaymentStatus; name: string | null; avatar: string | null; colorIndex: number; isManual?: boolean; onRemove?: () => void; onPressAvatar?: () => void }) {
   return (
     <div className="flex w-14 flex-col items-center">
       <div className="relative">
         <button type="button" onClick={onPressAvatar} disabled={!onPressAvatar} aria-label={name ?? "Player"}>
+          <PlayerRatingWrap userId={userId} size={40}>
           {isManual ? (
             <img src={manualAvatar} alt="" className="h-10 w-10 rounded-full bg-gray-200 object-cover" />
           ) : avatar ? (
@@ -84,8 +91,9 @@ export function MemberAvatar({ name, avatar, colorIndex, isManual, onRemove, onP
               {(name ?? "?").charAt(0).toUpperCase()}
             </span>
           )}
+          </PlayerRatingWrap>
         </button>
-        <span className="absolute -bottom-px -right-px h-3 w-3 rounded-full border-2 border-white bg-[#22C55E]" />
+        <PaymentStar status={paymentStatus} size={12} style={{ right: undefined, left: -5, top: -5 }} />
         {onRemove && (
           <button type="button" onClick={onRemove} aria-label={`Remove ${name ?? "player"}`} className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-danger">
             <Ionicon name="close" size={11} color="white" />
@@ -120,6 +128,7 @@ function TeamCard({
   onRemoveMember,
   genderMismatch,
   noun,
+  teamFlow = false,
   gameClosed = false,
 }: {
   team: TournamentTeam;
@@ -148,6 +157,9 @@ function TeamCard({
   onRemoveMember?: (memberId: string, name: string | null) => void;
   genderMismatch: boolean;
   noun: "tournament" | "game";
+  // A game created "as a Team": whole teams claim a slot with "Add Team",
+  // like a tournament.
+  teamFlow?: boolean;
   // Completed game/tournament: a still-FORMING team reads "Closed" and its
   // join/recruit area isn't rendered.
   gameClosed?: boolean;
@@ -165,6 +177,11 @@ function TeamCard({
   const { data: pendingInviteCount } = usePendingTeamInviteCount(team.id);
   const updateTeamName = useUpdateTeamName(team.game_id);
   const [renameOpen, setRenameOpen] = useState(false);
+  // Payment stars: the captain pays for the whole team in a tournament (star
+  // on the team icon); in a game every player pays (star on each avatar).
+  const paymentStatuses = usePaymentStatusMap("game", team.game_id);
+  const captainPays = noun === "tournament" || teamFlow;
+  const captainId = teamCaptainUserId(team);
   const canEditName = isHost && !isTeamFull;
   const activeStatus = team.status === "FORMING" || team.status === "PENDING_HOST_APPROVAL" || team.status === "APPROVED";
   // A typed-in location counts as "booked" from creation, so for those games
@@ -184,26 +201,31 @@ function TeamCard({
 
   // Regular games: "Join Team" + "Invite a Player" on every team card, for the
   // host and everyone else alike.
-  const isGameCard = noun === "game";
+  const isGameCard = noun === "game" && !teamFlow;
   const showJoinTeam = isGameCard && canJoin && !gameClosed && !!onJoinTeam;
   // Tournament: only a joined (non-host) member invites players (the host uses
   // Add Team). Game: the host gets it on every card too.
   const showInvitePlayer = (isGameCard || !isHost) && canManageRecruiting && !gameClosed && !!onInvitePlayer;
   const inviteInJoinRow = isGameCard && showInvitePlayer;
-  // "Add Team" — claim this still-empty slot with one of my own teams (tournaments only).
+  // "Add Team" — claim this still-empty slot with one of my own teams (tournaments and "as a Team" games).
   const showAddTeam = !isGameCard && isEmpty && !!onAddTeam && isRosterEditable && !isTeamFull && !gameClosed && (isHost ? canManageRecruiting : true);
 
   return (
     <div className="overflow-hidden rounded-card border border-border bg-surface shadow-card">
       <div className="brand-banner p-4">
         <div className="flex items-center gap-2.5">
-          {team.squad ? (
-            <button type="button" aria-label={`Open ${team.squad.name}`} onClick={() => navigate(paths.squad(team.squad!.id))} className="shrink-0">
-              <GeneratedEntityVisual id={team.squad.id} name={team.squad.name} sport={team.squad.sport} kind={team.squad.kind} imageUrl={team.squad.imageUrl} size={40} />
-            </button>
-          ) : (
-            <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={40} />
-          )}
+          <span className="relative shrink-0">
+            {team.squad ? (
+              <button type="button" aria-label={`Open ${team.squad.name}`} onClick={() => navigate(paths.squad(team.squad!.id))} className="block">
+                <TeamRatingWrap teamName={team.squad.kind === "team" ? team.squad.name : null} sportName={team.squad.sport} size={40}>
+                  <GeneratedEntityVisual id={team.squad.id} name={team.squad.name} sport={team.squad.sport} kind={team.squad.kind} imageUrl={team.squad.imageUrl} size={40} />
+                </TeamRatingWrap>
+              </button>
+            ) : (
+              <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={40} />
+            )}
+            <PaymentStar status={captainPays && captainId ? paymentStatuses.get(captainId) : undefined} size={13} style={{ top: -6, right: -6 }} />
+          </span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <p className="truncate font-display text-[19px] font-black leading-none text-[#F4F3F0]">{team.name}</p>
@@ -233,6 +255,8 @@ function TeamCard({
             {joined.map((m, i) => (
               <MemberAvatar
                 key={m.id}
+                userId={m.user_id}
+                paymentStatus={!captainPays && m.user_id ? paymentStatuses.get(m.user_id) : undefined}
                 name={m.profiles?.full_name ?? m.manual_name ?? null}
                 avatar={m.profiles?.avatar ?? null}
                 isManual={!m.user_id}
@@ -385,6 +409,42 @@ export function useGoToScorecard() {
   };
 }
 
+// "Score this Match" for a match's assigned scorer, from any match card: opens
+// the scorecard already started, or that sport's New Match page with both
+// rosters and the venue filled in.
+export function useScoreMatchAction(gameId: string) {
+  const goToScorecard = useGoToScorecard();
+  const { data: game } = useGameDetail(gameId);
+  const { data: teams } = useTournamentTeams(gameId);
+  return (match: TournamentMatch) => {
+    if (!game || !match.team_a || !match.team_b) return;
+    const teamA = teams?.find((t) => t.id === match.team_a!.id);
+    const teamB = teams?.find((t) => t.id === match.team_b!.id);
+    if (teamA?.status !== "APPROVED" || teamB?.status !== "APPROVED") {
+      Alert.alert("Complete the team members", "Both teams in this match need their full roster filled and approved before scoring can continue.");
+      return;
+    }
+    const roster = (t: TournamentTeam): ScorecardPrefillPlayer[] =>
+      t.tournament_team_members.filter((m) => m.status === "JOINED").map((m) => ({ name: m.profiles?.full_name ?? m.manual_name ?? "Player", userId: m.user_id }));
+    const rawA = roster(teamA);
+    const rawB = roster(teamB);
+    const { teamANames, teamBNames } = disambiguateRoster(
+      rawA.map((p) => ({ name: p.name, sourceId: p.userId })),
+      rawB.map((p) => ({ name: p.name, sourceId: p.userId }))
+    );
+    goToScorecard((game.sports?.name ?? "").trim().toLowerCase(), match, {
+      tournamentMatchId: match.id,
+      gameId,
+      teamAName: match.team_a.name,
+      teamBName: match.team_b.name,
+      teamAPlayers: rawA.map((p, i) => ({ ...p, name: teamANames[i] })),
+      teamBPlayers: rawB.map((p, i) => ({ ...p, name: teamBNames[i] })),
+      venue: game.venues?.name ?? game.custom_venue_name ?? undefined,
+      sportId: game.sports?.id,
+    });
+  };
+}
+
 function HeadToHeadMatchCard({ game, isHost, teams }: { game: GameDetail; isHost: boolean; teams: TournamentTeam[] }) {
   const navigate = useAppNavigate();
   const goToScorecard = useGoToScorecard();
@@ -393,6 +453,8 @@ function HeadToHeadMatchCard({ game, isHost, teams }: { game: GameDetail; isHost
   const currentUserId = useAuthStore((st) => st.session?.user.id);
   const [scorerOpen, setScorerOpen] = useState(false);
   const match = (matches ?? [])[0] ?? null;
+  // Name of a scorer picked from outside the game.
+  const { data: outsideNames } = useProfileNames([match?.scorer_user_id]);
   const displayName = (t: TournamentTeam | undefined, fallback: string) =>
     t ? soloAwareTeamName(t.name, t.tournament_team_members.map((m) => ({ status: m.status, full_name: m.profiles?.full_name }))) : fallback;
   const sportName = (game.sports?.name ?? "").trim().toLowerCase();
@@ -405,7 +467,7 @@ function HeadToHeadMatchCard({ game, isHost, teams }: { game: GameDetail; isHost
   const scorerCandidates = Array.from(new Map(rawCandidates.map((c) => [c.id, c])).values()).map((c) =>
     c.id === game.creator_id || (game.co_host_ids ?? []).includes(c.id) ? { ...c, name: `${c.name} (Host)` } : c
   );
-  const scorerName = match?.scorer_user_id ? (scorerCandidates.find((c) => c.id === match.scorer_user_id)?.name ?? "Assigned scorer") : null;
+  const scorerName = match?.scorer_user_id ? (scorerCandidates.find((c) => c.id === match.scorer_user_id)?.name ?? outsideNames?.get(match.scorer_user_id) ?? "Assigned scorer") : null;
   const isAssignedScorer = !!currentUserId && match?.scorer_user_id === currentUserId;
   const sport = scorecardSportFor(sportName);
   const linkedId = match && sport ? linkedScorecardId(sport, match) : null;
@@ -496,7 +558,7 @@ function HeadToHeadMatchCard({ game, isHost, teams }: { game: GameDetail; isHost
               }
               className="press mt-2 w-full h-[34px] rounded-[10px] bg-brand font-display text-[14px] font-extrabold tracking-[0.05em] text-obsidian"
             >
-              Go To Scorecard
+              Score this Match
             </button>
             <button
               type="button"
@@ -708,6 +770,7 @@ export default function TournamentTeamsSection({ game, isGameHost, hideMatchesLi
               }
               genderMismatch={genderMismatch}
               noun={noun}
+              teamFlow={!isTournament && usesTournamentJoinFlow(game)}
             />
           ))
         )}
@@ -762,19 +825,19 @@ export default function TournamentTeamsSection({ game, isGameHost, hideMatchesLi
         onClose={() => setAddManuallyTeamId(null)}
         submitting={addingManually}
         maxPlayers={addManuallyRemainingSlots}
-        onSubmit={async (names) => {
+        onSubmit={async (players) => {
           if (!addManuallyTeamId) return;
           setAddingManually(true);
           let added = 0;
           try {
-            for (const name of names) {
-              await addManualMember.mutateAsync({ teamId: addManuallyTeamId, name });
+            for (const player of players) {
+              await addManualMember.mutateAsync({ teamId: addManuallyTeamId, ...player });
               added++;
             }
             setAddManuallyTeamId(null);
           } catch (e) {
             if (added > 0) {
-              Alert.alert("Some Players Weren't Added", `Added ${added} of ${names.length} player(s). ${getFriendlyErrorMessage(e, "Could not add the rest.")}`);
+              Alert.alert("Some Players Weren't Added", `Added ${added} of ${players.length} player(s). ${getFriendlyErrorMessage(e, "Could not add the rest.")}`);
               setAddManuallyTeamId(null);
             } else Alert.alert("Error", getFriendlyErrorMessage(e, "Could not add the player(s)."));
           } finally {

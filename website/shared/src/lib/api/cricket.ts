@@ -1,3 +1,4 @@
+import { isTimeoutError, TIMEOUT_USER_MESSAGE } from "../network/requestTimeout";
 import { supabase } from "../supabase";
 import { OFFLINE_PATTERN } from "../friendlyError";
 import type { Database } from "../../types/database.types";
@@ -15,6 +16,7 @@ export type CricketBallRow = Database["public"]["Tables"]["cricket_balls"]["Row"
 // already read fine and pass through untouched.
 export function friendlyCricketError(err: unknown, fallback: string): string {
   const message = err instanceof Error ? err.message : "";
+  if (isTimeoutError(err)) return TIMEOUT_USER_MESSAGE;
   if (OFFLINE_PATTERN.test(message)) {
     return "You're offline — please check your internet connection and try again.";
   }
@@ -153,11 +155,13 @@ export async function startSecondInnings(
   // locally (so scoring can continue offline before this insert has ever
   // reached the server — see useCricket.ts) — omitted, the column's own
   // gen_random_uuid() default applies, same as before this existed.
-  inningsId?: string
+  inningsId?: string,
+  // 2 normally; 3 and 4 in a Test match (each side bats twice).
+  inningsNumber = 2
 ): Promise<{ inningsId: string }> {
   const { data, error } = await supabase
     .from("cricket_innings")
-    .insert({ id: inningsId, match_id: matchId, innings_number: 2, batting_team: battingTeam })
+    .insert({ id: inningsId, match_id: matchId, innings_number: inningsNumber, batting_team: battingTeam })
     .select()
     .single();
   if (error) throw new Error(error.message);
@@ -215,6 +219,7 @@ export type CricketMatchSettingsUpdate = {
   teamAPenaltyRuns?: number;
   teamBPenaltyRuns?: number;
   lastManStand?: boolean;
+  wicketsLimit?: number | null;
 };
 
 export async function updateCricketMatchSettings(matchId: string, updates: CricketMatchSettingsUpdate): Promise<void> {
@@ -228,6 +233,7 @@ export async function updateCricketMatchSettings(matchId: string, updates: Crick
       ...(updates.teamAPenaltyRuns !== undefined ? { team_a_penalty_runs: updates.teamAPenaltyRuns } : {}),
       ...(updates.teamBPenaltyRuns !== undefined ? { team_b_penalty_runs: updates.teamBPenaltyRuns } : {}),
       ...(updates.lastManStand !== undefined ? { last_man_stand: updates.lastManStand } : {}),
+      ...(updates.wicketsLimit !== undefined ? { wickets_limit: updates.wicketsLimit } : {}),
     })
     .eq("id", matchId);
   if (error) throw new Error(error.message);

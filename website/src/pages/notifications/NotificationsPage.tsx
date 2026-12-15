@@ -57,6 +57,7 @@ const TYPE_META: Record<string, { icon: string; color: string; bg: string }> = {
   team_challenge_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
   team_challenge_cancelled: { icon: "remove-circle", color: "#DC2626", bg: "bg-red-50" },
   team_fixture_confirmed: { icon: "calendar", color: colors.primary, bg: "bg-primary-light" },
+  scorer_assigned: { icon: "clipboard", color: colors.primary, bg: "bg-primary-light" },
   new_follower: { icon: "person-add", color: colors.primary, bg: "bg-primary-light" },
   squad_new_follower: { icon: "person-add", color: colors.primary, bg: "bg-primary-light" },
   squad_team_invite: { icon: "mail", color: "#4F72FF", bg: "bg-blue-50" },

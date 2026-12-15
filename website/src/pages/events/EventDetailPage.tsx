@@ -15,6 +15,8 @@ import {
 } from "@app/hooks/useEvents";
 import { useEventChatUnreadCount } from "@app/hooks/useEventMessages";
 import { useMyPendingEventInvite, useCreateEventInvite, useAcceptEventInvite, useDeclineEventInvite } from "@app/hooks/useInvites";
+import { usePaymentStatusMap } from "@app/hooks/usePaymentReceipts";
+import { buildEventShareUrl, shareWithLink } from "@app/lib/shareLinks";
 import { useDismissedInvites } from "@app/lib/useDismissedInvites";
 import { useAuthStore } from "@app/store/authStore";
 import { useProfileStore } from "@app/store/profileStore";
@@ -34,6 +36,7 @@ import { BrandButton } from "@/components/ui/Button";
 import { BackLink } from "@/components/ui/PlainHeader";
 import { BrandGameTile, BrandPill } from "@/components/home/BrandVisuals";
 import { InviteUsersModal } from "@/components/games/GameModals";
+import { LifecycleStatusPill, ShareButton, scheduleLifecycle } from "@/components/games/StatusParts";
 import { InviteBanner } from "@/components/games/DetailParts";
 import { OptionPickerModal, SelectTimeRangeModal } from "@/components/games/HubModals";
 import { CoverImageBackdrop } from "@/components/create/CreateImagePickerCard";
@@ -83,6 +86,7 @@ export default function EventDetailPage() {
   const createInvite = useCreateEventInvite(eventId);
   const acceptInvite = useAcceptEventInvite(eventId);
   const declineInvite = useDeclineEventInvite(eventId);
+  const paymentStatuses = usePaymentStatusMap("event", eventId);
 
   if (isLoading) {
     return (
@@ -116,6 +120,7 @@ export default function EventDetailPage() {
   const isBusy = joinEvent.isPending || leaveEvent.isPending;
   const isApprovingOrRejecting = approveMember.isPending || rejectMember.isPending || removeMember.isPending;
   const hasEnded = hasEventEnded(event.event_date, event.end_date, event.end_time);
+  const lifecycle = scheduleLifecycle(event.event_date, event.start_time, event.end_date, event.end_time);
   const timeNotSet = event.daily_hours == null;
   const timeLine = `${formatTime(event.event_date, event.start_time)} – ${formatTime(event.event_date, event.end_time)}`;
   const dateRange = event.end_date && event.end_date !== event.event_date ? `${formatDateOnly(event.event_date)} – ${formatDateOnly(event.end_date)}` : formatDateOnly(event.event_date);
@@ -238,7 +243,8 @@ export default function EventDetailPage() {
           <div className="flex min-h-[38px] items-center justify-between gap-3">
             <BackLink fallback={paths.events()} light />
             <span className="font-sans-only flex-1 text-center text-[11px] font-bold uppercase tracking-[0.14em] text-[#FF7A45]">Event</span>
-            {canOpenChat ? (
+            <ShareButton iconOnly label="Share event" onPress={() => void shareWithLink(buildEventShareUrl(event.id), `${event.name} · Event ID: ${event.event_code}`)} />
+            {canOpenChat && (
               <button
                 type="button"
                 aria-label="Open chat"
@@ -247,8 +253,6 @@ export default function EventDetailPage() {
               >
                 <ChatIcon size={20} unreadCount={chatUnreadCount} />
               </button>
-            ) : (
-              <span className="w-[38px]" />
             )}
           </div>
           <div className="mt-4 flex items-center gap-3 sm:gap-4">
@@ -264,6 +268,7 @@ export default function EventDetailPage() {
                 {c.label}
               </span>
             ))}
+            {lifecycle && <LifecycleStatusPill status={lifecycle} />}
           </div>
           <div role="tablist" aria-label="Event sections" className="-mx-4 mt-4 flex gap-5 border-t border-white/10 px-4 lg:-mx-8 lg:gap-7 lg:px-8">
             {tabs.map((t) => {
@@ -352,7 +357,7 @@ export default function EventDetailPage() {
               <div className="overflow-hidden rounded-[18px] border border-border bg-surface shadow-card">
                 {activeMembers.map((m, i) => {
                   const role = m.user_id === event.event_owner_id ? "Host" : m.role === "host" ? "Co-host" : "";
-                  return <MemberListRow key={m.id} first={i === 0} name={m.profiles?.full_name ?? "Member"} avatar={m.profiles?.avatar ?? null} role={role} onPress={() => navigate(paths.player(m.user_id))} />;
+                  return <MemberListRow key={m.id} userId={m.user_id} paymentStatus={paymentStatuses.get(m.user_id)} first={i === 0} name={m.profiles?.full_name ?? "Member"} avatar={m.profiles?.avatar ?? null} role={role} onPress={() => navigate(paths.player(m.user_id))} />;
                 })}
               </div>
               {(isOwner || hasJoined) && !hasEnded && <BrandButton label="Invite" kind="out" icon="person-add-outline" onClick={() => setModal("invite")} className="mt-3" />}
@@ -438,7 +443,8 @@ export default function EventDetailPage() {
                     key={m.id}
                     name={name}
                     avatar={m.profiles?.avatar ?? null}
-                    detail={m.location ?? m.profiles?.city ?? "Location not set"}
+                    userId={m.user_id}
+                    location={m.location ?? m.profiles?.city ?? null}
                     disabled={isApprovingOrRejecting}
                     onApprove={() => approveMember.mutate(m.id, { onError: err(`Could not approve ${name ?? "member"}.`) })}
                     onReject={() => confirm("Reject Request", `Reject ${name ?? "this player"}'s request to join?`, "Cancel", "Reject", () => rejectMember.mutate(m.id, { onError: err("Could not reject request.") }))}
@@ -458,6 +464,8 @@ export default function EventDetailPage() {
                 return (
                   <ManageMemberAvatar
                     key={m.id}
+                    userId={m.user_id}
+                    paymentStatus={paymentStatuses.get(m.user_id)}
                     name={name}
                     avatar={m.profiles?.avatar ?? null}
                     badge={rowIsOwner ? "Host" : m.role === "host" ? "Co-host" : null}

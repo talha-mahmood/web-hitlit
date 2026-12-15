@@ -4,6 +4,7 @@ import type { UserCodeLookupResult } from "@app/lib/api/squads";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import { Alert } from "@/lib/alert";
 import { Avatar } from "@/components/ui/Avatar";
+import { PlayerRatingWrap } from "@/components/ui/RatingBadge";
 import FieldInput from "@/components/ui/FieldInput";
 import Modal from "@/components/ui/Modal";
 import Spinner from "@/components/ui/Spinner";
@@ -71,7 +72,9 @@ export function AddMemberByIdField({
       </form>
       {result && result !== "not_searched" && (
         <div className="mt-3 flex items-center rounded-xl border border-primary bg-primary-light px-4 py-3">
-          <Avatar url={result.avatar} name={result.full_name ?? "?"} size={40} className="mr-3" />
+          <PlayerRatingWrap userId={result.id} size={40} className="mr-3">
+            <Avatar url={result.avatar} name={result.full_name ?? "?"} size={40} />
+          </PlayerRatingWrap>
           <div className="mr-3 min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-ink">{result.full_name || "No name set"}</p>
             <p className="mt-0.5 text-xs text-muted">ID: {result.user_code}</p>

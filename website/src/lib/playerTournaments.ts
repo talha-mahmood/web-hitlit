@@ -14,7 +14,9 @@ export async function fetchTournamentsForMatches(matchIdColumn: string, matchIds
   if (tmError) throw new Error(tmError.message);
   const gameIds = Array.from(new Set((tms ?? []).map((t) => t.game_id)));
   if (gameIds.length === 0) return [];
-  const { data: games, error } = await supabase.from("games").select("id, title, icon_url, game_date").in("id", gameIds);
+  const { data: games, error } = await supabase.from("games").select("id, title, icon_url, game_date").in("id", gameIds)
+    // A regular game can also have fixture rows for its two teams.
+    .eq("game_type", "TOURNAMENT");
   if (error) throw new Error(error.message);
   return (games ?? []).map((g) => ({ gameId: g.id, title: g.title ?? "Tournament", iconUrl: g.icon_url, gameDate: g.game_date }));
 }

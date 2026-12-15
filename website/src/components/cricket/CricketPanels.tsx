@@ -111,10 +111,13 @@ export function SelectPlayerPanel({
   headerExtra,
   listLabel,
   submitting,
+  sections,
   zIndex = 100,
 }: {
   title: string;
   names: string[];
+  // Optional grouping of `names` under headings (the bowler picker).
+  sections?: { label: string; names: string[] }[];
   excluded: string[];
   selectedName: string | null;
   benchedNames: Set<string>;
@@ -151,7 +154,18 @@ export function SelectPlayerPanel({
     >
       {headerExtra}
       {listLabel && <p className="mb-3 text-sm font-bold text-ink">{listLabel}</p>}
-      {names.map((name, i) => {
+      {(sections ?? [{ label: "", names }]).map((section, si, all) => {
+        if (sections && section.names.length === 0) return null;
+        const offset = all.slice(0, si).reduce((sum, x) => sum + x.names.length, 0);
+        return (
+          <div key={section.label}>
+            {sections && (
+              <p className={`mb-3 text-sm font-bold text-ink ${offset > 0 ? "mt-2" : ""}`}>
+                {section.label} ({section.names.length})
+              </p>
+            )}
+      {section.names.map((name, idx) => {
+        const i = offset + idx;
         const isExcluded = excluded.includes(name);
         const isBenched = benchedNames.has(name);
         const isSelected = name === selectedName;
@@ -171,24 +185,9 @@ export function SelectPlayerPanel({
               <PlayerInitialAvatar name={name} />
             </span>
             <span className="min-w-0 flex-1 truncate text-base font-semibold text-ink">{name}</span>
-            {!isExcluded && (
-              <span className="flex gap-1.5">
-                <button
-                  type="button"
-                  onClick={(e) => (e.stopPropagation(), isBenched && onToggleBench(name))}
-                  className={`rounded-lg px-2.5 py-1.5 text-xs font-bold ${!isBenched ? "bg-primary-light text-primary-dark" : "bg-gray-100 text-muted"}`}
-                >
-                  Playing
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => (e.stopPropagation(), !isBenched && onToggleBench(name))}
-                  className={`rounded-lg px-2.5 py-1.5 text-xs font-bold ${isBenched ? "bg-red-100 text-red-600" : "bg-gray-100 text-muted"}`}
-                >
-                  Bench
-                </button>
-              </span>
-            )}
+          </div>
+        );
+      })}
           </div>
         );
       })}

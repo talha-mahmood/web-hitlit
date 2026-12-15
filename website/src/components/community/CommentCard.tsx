@@ -1,3 +1,4 @@
+import { PlayerRatingWrap } from "../ui/RatingBadge";
 import { colors } from "@app/constants/theme";
 import type { CommunityComment } from "@app/lib/api/communityChat";
 import { formatCommunityTimeAgo } from "@app/lib/communityTime";
@@ -80,7 +81,9 @@ export default function CommentCard({
     <article id={`comment-${comment.id}`} className={box}>
       <div className={`flex items-start ${isFeed ? "gap-2" : "gap-2.5"}`}>
         <button type="button" onClick={onOpenProfile} aria-label={`Open ${name}'s profile`}>
-          <GradientAvatar name={comment.profiles?.full_name ?? null} avatar={comment.profiles?.avatar ?? null} size={isFeed ? 30 : 36} />
+          <PlayerRatingWrap userId={comment.user_id} size={isFeed ? 30 : 36}>
+            <GradientAvatar name={comment.profiles?.full_name ?? null} avatar={comment.profiles?.avatar ?? null} size={isFeed ? 30 : 36} />
+          </PlayerRatingWrap>
         </button>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between">
@@ -111,7 +114,7 @@ export default function CommentCard({
             </button>
             <button type="button" onClick={onReply} className="flex items-center gap-[5px] hover:underline">
               <Ionicon name="arrow-undo-outline" size={iconSize - 1} color={colors.primary} />
-              <span className={`${actionText} font-medium text-primary`}>Reply</span>
+              <span className={`${actionText} font-medium text-primary`}>{comment.replyCount} {comment.replyCount === 1 ? "Reply" : "Replies"}</span>
             </button>
             <button type="button" onClick={onShare} className="flex items-center gap-[5px] hover:underline">
               <Ionicon name="share-social-outline" size={iconSize - 1} color={colors.muted} />

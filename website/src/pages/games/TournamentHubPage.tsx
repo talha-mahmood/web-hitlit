@@ -1,9 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "react-router";
 import { colors } from "@app/constants/theme";
 import { useGameDetail, useFavoriteGameIds, useToggleFavoriteGame, useUpdateGame, useCancelGame } from "@app/hooks/useGames";
 import { useGameChatUnreadCount } from "@app/hooks/useGameMessages";
-import { useTournamentTeams } from "@app/hooks/useTournamentTeams";
+import { useTournamentTeams, useUpdateTeamName } from "@app/hooks/useTournamentTeams";
+import { usePaymentStatusMap } from "@app/hooks/usePaymentReceipts";
+import { gameLifecycle } from "@app/lib/api/games";
+import { teamCaptainUserId } from "@app/lib/api/tournamentTeams";
+import { usesTournamentJoinFlow } from "@app/lib/gameJoinMode";
 import { useTournamentMatches, useTournamentNRR, useTournamentMatchNRREntries, useLiveCricketMatches } from "@app/hooks/useTournamentMatches";
 import { useTournamentPools } from "@app/hooks/useTournamentPools";
 import { useTournamentCricketStats } from "@app/hooks/useTournamentCricketStats";
@@ -27,7 +32,10 @@ import { ChatIcon } from "@/components/ui/Decor";
 import GeneratedEntityVisual from "@/components/GeneratedEntityVisual";
 import { BrandGameTile } from "@/components/home/BrandVisuals";
 import { LinkedMatchScoreDetails } from "@/components/games/MatchScoreDetails";
-import TournamentTeamsSection from "@/components/games/TournamentTeamsSection";
+import TournamentTeamsSection, { useScoreMatchAction } from "@/components/games/TournamentTeamsSection";
+import { LifecycleStatusPill, PaymentStar, ScoreThisMatchButton, ShareButton, type PaymentStatus } from "@/components/games/StatusParts";
+import { RenameTeamModal } from "@/components/games/GameModals";
+import { TeamRatingWrap } from "@/components/ui/RatingBadge";
 import {
   TournamentDashboardTab,
   TournamentScoringTab,
@@ -94,10 +102,14 @@ function SectionLabel({ children, className = "" }: { children: ReactNode; class
 
 function TeamVisual({ team, size }: { team: { id: string; name: string; squad: SquadVisual | null }; size: number }) {
   const sq = team.squad;
-  return sq ? (
-    <GeneratedEntityVisual id={sq.id} name={sq.name} sport={sq.sport} kind={sq.kind} imageUrl={sq.imageUrl} size={size} />
+  if (!sq) return <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={size} />;
+  const image = <GeneratedEntityVisual id={sq.id} name={sq.name} sport={sq.sport} kind={sq.kind} imageUrl={sq.imageUrl} size={size} />;
+  return sq.kind === "team" ? (
+    <TeamRatingWrap teamName={sq.name} sportName={sq.sport} size={size}>
+      {image}
+    </TeamRatingWrap>
   ) : (
-    <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={size} />
+    image
   );
 }
 
@@ -134,6 +146,10 @@ function groupLabelForMatch(m: TournamentMatch, poolsById: Map<string, { name: s
   return `Round ${m.round}`;
 }
 
+// The viewer is this match's assigned scorer and it isn't finished: their
+// match card shows "Score this Match".
+const isMyMatchToScore = (m: TournamentMatch, userId: string | null | undefined) => !!userId && m.scorer_user_id === userId && m.status !== "COMPLETED" && !!m.team_a && !!m.team_b;
+
 function useMatchPress(isCricketSport: boolean) {
   const navigate = useAppNavigate();
   return (m: TournamentMatch) => {
@@ -146,7 +162,7 @@ function useTeamPress(gameId: string) {
   return (t: { id: string; squad: SquadVisual | null }) => (t.squad ? navigate(paths.squad(t.squad.id)) : navigate(paths.tournamentTeam(gameId, t.id)));
 }
 
-function HubMatchCard({ match, groupLabel, nrrByTeam, liveIds, onPress, className = "" }: { match: TournamentMatch; groupLabel: string; nrrByTeam?: Map<string, number>; liveIds: Set<string>; onPress: () => void; className?: string }) {
+function HubMatchCard({ match, groupLabel, nrrByTeam, liveIds, onPress, onScore, className = "" }: { match: TournamentMatch; groupLabel: string; nrrByTeam?: Map<string, number>; liveIds: Set<string>; onPress: () => void; onScore?: () => void; className?: string }) {
   const aName = match.team_a?.name ?? "TBD";
   const bName = match.team_b?.name ?? "Bye";
   const isLive = !!match.cricket_match_id && liveIds.has(match.cricket_match_id);
@@ -188,6 +204,80 @@ function HubMatchCard({ match, groupLabel, nrrByTeam, liveIds, onPress, classNam
         match.cricket_match_id && !match.manual_score && <MatchRunRates cricketMatchId={match.cricket_match_id} />
       )}
       <LinkedMatchScoreDetails match={match} />
+      {onScore && !isCompleted && (
+        <div className="mt-3">
+          <ScoreThisMatchButton onPress={onScore} compact />
+        </div>
+      )}
+    </div>
+  );
+}
+
+const vsDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }).replace(",", "") : "Date not set");
+const vsTime = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }) : "Time not set");
+
+function VsMatchSide({ team, name }: { team: TournamentMatch["team_a"]; name: string }) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col items-center gap-2">
+      {team ? (
+        <TeamIdentityIcon team={team} size={72} />
+      ) : (
+        // No team decided for this side yet.
+        <span className="flex h-[72px] w-[72px] items-center justify-center rounded-full border-[1.5px] border-dashed border-border bg-surface-raised">
+          <Ionicon name="add" size={30} color={colors.muted} />
+        </span>
+      )}
+      <span className="max-w-full truncate font-sans-only text-[14.5px] font-bold text-ink">{name}</span>
+    </div>
+  );
+}
+
+// Matches tab card: stage title with the status pill, Team A VS Team B,
+// venue, date and time, then the team size and sport.
+function MatchVsCard({ match, groupLabel, summary, nrrByTeam, liveIds, onPress, onScore }: { match: TournamentMatch; groupLabel: string; summary: string; nrrByTeam?: Map<string, number>; liveIds: Set<string>; onPress: () => void; onScore?: () => void }) {
+  const aName = match.team_a?.name ?? "TBD";
+  const bName = match.team_b?.name ?? "Bye";
+  const isLive = !!match.cricket_match_id && liveIds.has(match.cricket_match_id);
+  const isCompleted = match.status === "COMPLETED";
+  const clickable = !!match.cricket_match_id;
+  const cell = "truncate border-b border-border pb-[5px] text-center text-[13px] text-ink";
+  return (
+    <div
+      role={clickable ? "button" : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      onClick={clickable ? onPress : undefined}
+      onKeyDown={clickable ? (e) => e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPress()) : undefined}
+      className={`rounded-[22px] border border-border bg-surface px-[18px] pb-3.5 pt-4 shadow-card ${clickable ? "lift cursor-pointer" : ""}`}
+    >
+      <div className="flex items-center justify-between gap-2.5">
+        <p className="min-w-0 truncate font-display text-[22px] font-black uppercase leading-tight text-ink">{groupLabel}</p>
+        <StatusPill completed={isCompleted} live={isLive} />
+      </div>
+      <div className="mt-3 flex gap-3">
+        <VsMatchSide team={match.team_a} name={aName} />
+        <span className="flex h-[72px] items-center font-display text-[22px] font-black text-muted">VS</span>
+        <VsMatchSide team={match.team_b} name={bName} />
+      </div>
+      <p className={`${cell} mt-2.5`}>{match.venue_name || "Venue not set"}</p>
+      <div className="mt-2 flex gap-3.5">
+        <p className={`${cell} flex-1`}>{vsDate(match.scheduled_at)}</p>
+        <p className={`${cell} flex-1`}>{vsTime(match.scheduled_at)}</p>
+      </div>
+      {summary && <p className="mt-2 truncate text-center text-[13px] text-ink">{summary}</p>}
+      {isCompleted ? (
+        <>
+          {match.cricket_match_id && !match.manual_score && <MatchNetRunRates aId={match.team_a?.id} bId={match.team_b?.id} aName={aName} bName={bName} nrr={nrrByTeam} />}
+          {match.is_draw || match.winner_team ? <p className="mt-1.5 text-center text-[13px] font-semibold text-primary-dark">{match.is_draw ? "Draw" : `${match.winner_team?.name} won`}</p> : null}
+        </>
+      ) : (
+        match.cricket_match_id && !match.manual_score && <MatchRunRates cricketMatchId={match.cricket_match_id} />
+      )}
+      <LinkedMatchScoreDetails match={match} />
+      {onScore && !isCompleted && (
+        <div className="mt-3">
+          <ScoreThisMatchButton onPress={onScore} />
+        </div>
+      )}
     </div>
   );
 }
@@ -283,6 +373,10 @@ function HomeTab({ gameId }: { gameId: string }) {
   const [genderOpen, setGenderOpen] = useState(false);
   const [descriptionOpen, setDescriptionOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const updateTeamName = useUpdateTeamName(gameId);
+  const paymentStatuses = usePaymentStatusMap("game", gameId);
+  const scoreMatch = useScoreMatchAction(gameId);
 
   if (!core.game) {
     return (
@@ -377,10 +471,31 @@ function HomeTab({ gameId }: { gameId: string }) {
   const genderColor = game.gender === "male" ? GENDER_COLORS.male : game.gender === "female" ? GENDER_COLORS.female : isHost ? colors.primary : colors.muted;
 
   const teams = (core.teamsData ?? []).filter((t) => t.status !== "REJECTED");
+  // Tournaments and games created "as a Team": the entry fee is per team,
+  // paid by each team's captain.
+  const teamFlow = usesTournamentJoinFlow(game);
+  const teamCaptains = new Map<string, string>();
+  teams.forEach((t) => {
+    const c = teamCaptainUserId(t);
+    if (c && !teamCaptains.has(c)) teamCaptains.set(c, t.name);
+  });
+  // Star on a team: its captain's receipt, or (in a game where every player
+  // pays) green once all joined players are approved, red if any is rejected.
+  const teamPaymentStatus = (t: (typeof teams)[number]): PaymentStatus => {
+    if (teamFlow) {
+      const c = teamCaptainUserId(t);
+      return c ? paymentStatuses.get(c) : undefined;
+    }
+    const statuses = t.tournament_team_members.filter((m) => m.status === "JOINED" && m.user_id).map((m) => paymentStatuses.get(m.user_id as string));
+    if (statuses.length === 0) return undefined;
+    if (statuses.some((s) => s === "rejected")) return "rejected";
+    return statuses.every((s) => s === "approved") ? "approved" : undefined;
+  };
+  // Matches the viewer scores (not finished yet) come first.
   const recent = core.matches
-    .filter((m) => m.status === "COMPLETED" || !!m.cricket_match_id)
+    .filter((m) => m.status === "COMPLETED" || !!m.cricket_match_id || isMyMatchToScore(m, userId))
     .slice()
-    .sort((a, b) => new Date(b.updated_at ?? b.created_at).getTime() - new Date(a.updated_at ?? a.created_at).getTime())
+    .sort((a, b) => Number(isMyMatchToScore(b, userId)) - Number(isMyMatchToScore(a, userId)) || new Date(b.updated_at ?? b.created_at).getTime() - new Date(a.updated_at ?? a.created_at).getTime())
     .slice(0, 8);
   const players = stats?.players ?? [];
   const topRuns = [...players].sort((a, b) => b.batting.runs - a.batting.runs)[0];
@@ -443,6 +558,7 @@ function HomeTab({ gameId }: { gameId: string }) {
             </div>
           )}
           <div className="mt-3 flex flex-wrap gap-2">
+            <LifecycleStatusPill status={gameLifecycle(game)} />
             {(!!game.skill_level || isHost) && pill(skillLabel, skillColor, () => setLevelOpen(true))}
             {(game.gender !== "mixed" || isHost) && pill(genderLabel, genderColor, () => setGenderOpen(true))}
             {game.entry_fee > 0 && <span className="rounded-full bg-surface-raised px-2.5 py-1 text-[11px] font-bold text-ink">Entry Fee ₹{game.entry_fee} / team</span>}
@@ -451,7 +567,7 @@ function HomeTab({ gameId }: { gameId: string }) {
         <div className="flex shrink-0 flex-col items-center gap-2">
           <div className="flex gap-2">
             {circle(isFavorite ? "Unfollow" : "Follow", isFavorite ? "heart" : "heart-outline", isFavorite ? colors.danger : colors.ink, () => userId && toggleFavorite.mutate({ gameId, isFavorite: !isFavorite }))}
-            {circle("Share", "share-social-outline", colors.ink, share)}
+            <ShareButton onPress={share} />
           </div>
           <span className="text-[11px] font-bold text-muted">{isFavorite ? "Following" : "Follow"}</span>
           {sportIcon && (
@@ -463,7 +579,7 @@ function HomeTab({ gameId }: { gameId: string }) {
       </div>
 
       {/* Payment details + receipts (only when the host added payment details). */}
-      <PaymentSection entityType="game" entityId={game.id} viewerKey={paymentViewerKey} className="mt-4 px-4 lg:px-0" />
+      <PaymentSection entityType="game" entityId={game.id} viewerKey={paymentViewerKey} teamCaptains={teamFlow ? teamCaptains : undefined} className="mt-4 px-4 lg:px-0" />
 
       {/* Host-only placeholder, same as "Select Time" above — a member sees
           nothing until the host has actually written one. */}
@@ -489,10 +605,22 @@ function HomeTab({ gameId }: { gameId: string }) {
           <SectionLabel>Teams</SectionLabel>
           <div className="no-scrollbar mt-3 flex gap-4 overflow-x-auto pb-1">
             {teams.map((t) => (
-              <button key={t.id} type="button" onClick={() => onTeam(t)} className="lift flex w-[84px] shrink-0 flex-col items-center text-center">
-                <TeamVisual team={t} size={60} />
-                <span className="mt-1.5 line-clamp-2 text-[11px] font-bold text-ink">{displayTeamName(t)}</span>
-              </button>
+              <div key={t.id} className="flex w-[84px] shrink-0 flex-col items-center pt-1 text-center">
+                <button type="button" onClick={() => onTeam(t)} aria-label={t.name} className="lift relative">
+                  <TeamVisual team={t} size={60} />
+                  <PaymentStar status={teamPaymentStatus(t)} size={13} />
+                </button>
+                <span className="mt-1.5 flex max-w-full items-center justify-center gap-1">
+                  <button type="button" onClick={() => onTeam(t)} className="line-clamp-2 min-w-0 text-[11px] font-bold text-ink">
+                    {t.name}
+                  </button>
+                  {isHost && (
+                    <button type="button" aria-label={`Rename ${t.name}`} onClick={() => setRenaming({ id: t.id, name: t.name })} className="shrink-0 p-0.5">
+                      <Ionicon name="pencil" size={12} color={colors.primary} />
+                    </button>
+                  )}
+                </span>
+              </div>
             ))}
           </div>
         </section>
@@ -523,12 +651,21 @@ function HomeTab({ gameId }: { gameId: string }) {
           <SectionLabel className="px-4 lg:px-0">Recent Matches</SectionLabel>
           <div className="no-scrollbar mt-3 flex gap-3 overflow-x-auto px-4 pb-2 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0 xl:grid-cols-3">
             {recent.map((m) => (
-              <HubMatchCard key={m.id} match={m} groupLabel={groupLabelForMatch(m, poolsById)} nrrByTeam={core.nrrByTeam} liveIds={core.liveCricketMatchIds} onPress={() => onMatch(m)} className="w-[280px] shrink-0 lg:w-auto" />
+              <HubMatchCard key={m.id} match={m} groupLabel={groupLabelForMatch(m, poolsById)} nrrByTeam={core.nrrByTeam} liveIds={core.liveCricketMatchIds} onPress={() => onMatch(m)} onScore={isMyMatchToScore(m, userId) ? () => scoreMatch(m) : undefined} className="w-[280px] shrink-0 lg:w-auto" />
             ))}
           </div>
         </section>
       )}
 
+      {isHost && (
+        <RenameTeamModal
+          open={!!renaming}
+          initialName={renaming?.name ?? ""}
+          onClose={() => setRenaming(null)}
+          submitting={updateTeamName.isPending}
+          onSubmit={(name) => renaming && updateTeamName.mutate({ teamId: renaming.id, name }, { onSuccess: () => setRenaming(null), onError: err("Could not rename team.") })}
+        />
+      )}
       <LocationChoiceModal open={locationOpen} onClose={() => setLocationOpen(false)} sportId={game.sport_id} onConfirm={saveLocation} />
       <SelectTimeRangeModal
         open={timeOpen}
@@ -603,6 +740,7 @@ function TeamsTab({ gameId }: { gameId: string }) {
   const { data: teamsData, isLoading } = useTournamentTeams(gameId);
   const onTeam = useTeamPress(gameId);
   const [query, setQuery] = useState("");
+  const paymentStatuses = usePaymentStatusMap("game", gameId);
   if (isLoading) return <TabSpinner />;
   const teams = (teamsData ?? []).filter((t) => t.status !== "REJECTED");
   const q = query.trim().toLowerCase();
@@ -619,7 +757,10 @@ function TeamsTab({ gameId }: { gameId: string }) {
         <div className="mt-5 grid grid-cols-3 gap-5 sm:grid-cols-4 md:grid-cols-6">
           {filtered.map((t) => (
             <button key={t.id} type="button" onClick={() => onTeam(t)} className="lift flex flex-col items-center text-center">
-              <TeamVisual team={t} size={72} />
+              <span className="relative">
+                <TeamVisual team={t} size={72} />
+                <PaymentStar status={paymentStatuses.get(teamCaptainUserId(t) ?? "")} size={14} />
+              </span>
               <span className="mt-2 line-clamp-2 text-xs font-bold uppercase text-ink">{displayTeamName(t)}</span>
             </button>
           ))}
@@ -634,14 +775,25 @@ function TeamsTab({ gameId }: { gameId: string }) {
 function MatchesTab({ gameId }: { gameId: string }) {
   const core = useHubCore(gameId);
   const onMatch = useMatchPress(core.isCricketSport);
+  const scoreMatch = useScoreMatchAction(gameId);
   if (core.isLoading) return <TabSpinner />;
+  const summary = [core.game?.players_per_team ? `${core.game.players_per_team} Players` : null, core.game?.sports?.name].filter(Boolean).join(" - ");
   const poolsById = new Map(core.pools.map((p) => [p.id, { name: p.name }]));
   const matches = [...core.matches].sort((a, b) => a.round - b.round || a.sort_order - b.sort_order);
   if (matches.length === 0) return <EmptyNote text="No matches have been scheduled yet." />;
   return (
     <div className="grid gap-3 px-4 pb-10 pt-4 lg:grid-cols-2 lg:px-0 xl:grid-cols-3">
       {matches.map((m) => (
-        <HubMatchCard key={m.id} match={m} groupLabel={groupLabelForMatch(m, poolsById)} nrrByTeam={core.nrrByTeam} liveIds={core.liveCricketMatchIds} onPress={() => onMatch(m)} />
+        <MatchVsCard
+          key={m.id}
+          match={m}
+          groupLabel={groupLabelForMatch(m, poolsById)}
+          summary={summary}
+          nrrByTeam={core.nrrByTeam}
+          liveIds={core.liveCricketMatchIds}
+          onPress={() => onMatch(m)}
+          onScore={isMyMatchToScore(m, core.userId) ? () => scoreMatch(m) : undefined}
+        />
       ))}
     </div>
   );
@@ -827,6 +979,20 @@ export default function TournamentHubPage() {
   const { data: game, isLoading } = useGameDetail(gameId);
   const { data: teamsData } = useTournamentTeams(gameId);
   const { data: chatUnread } = useGameChatUnreadCount(gameId, userId);
+  // The server marks the game COMPLETED once its last match is scored; reload
+  // it then so this page and the lists show it straight away.
+  const queryClient = useQueryClient();
+  const { data: hubMatches } = useTournamentMatches(gameId);
+  const allScoredKey = hubMatches?.length && hubMatches.every((m) => m.status === "COMPLETED") ? hubMatches.map((m) => m.id).join(",") : "";
+  const gameStatus = game?.status;
+  useEffect(() => {
+    if (!allScoredKey || !gameStatus || gameStatus === "COMPLETED" || gameStatus === "CANCELLED") return;
+    const t = setTimeout(() => {
+      queryClient.invalidateQueries({ queryKey: ["game", gameId] });
+      queryClient.invalidateQueries({ queryKey: ["games"] });
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [allScoredKey, gameStatus, gameId, queryClient]);
 
   const isHost = !!game && (game.creator_id === userId || (!!userId && (game.co_host_ids ?? []).includes(userId)));
   const isApprovedParticipant = !!userId && (teamsData ?? []).some((t) => t.status === "APPROVED" && t.tournament_team_members.some((m) => m.user_id === userId && m.status === "JOINED"));

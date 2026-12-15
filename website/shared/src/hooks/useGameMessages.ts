@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import type { ChatImageUpload } from "../lib/chatImages";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   fetchGameMessages,
@@ -61,13 +62,15 @@ export function useSendGameMessage(gameId: string) {
       parentId,
       pollId,
       mentions,
+      image,
     }: {
       senderId: string;
       message: string;
       parentId?: string;
       pollId?: string;
       mentions?: Mention[];
-    }) => sendGameMessage(gameId, senderId, message, parentId, pollId, mentions),
+      image?: ChatImageUpload;
+    }) => sendGameMessage(gameId, senderId, message, parentId, pollId, mentions, image),
     // Don't rely only on the realtime INSERT to show the sender's own
     // message — when that event doesn't arrive the message was saved but
     // stayed invisible until the chat was reopened. Refetching is harmless

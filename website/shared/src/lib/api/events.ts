@@ -1,4 +1,5 @@
 import { supabase } from "../supabase";
+import { currentLocationLabelForRequest } from "../locationPicker";
 import type { Database } from "../../types/database.types";
 
 type EventRow = Database["public"]["Tables"]["events"]["Row"];
@@ -232,12 +233,14 @@ export async function setEventJoinBlocked(eventId: string, blocked: boolean): Pr
 }
 
 export async function joinEvent(eventId: string, userId: string, location: string): Promise<void> {
+  // Where the request is sent from (shown to the host on the request).
+  const where = location.trim() || (await currentLocationLabelForRequest());
   const { error } = await supabase.from("event_members").insert({
     event_id: eventId,
     user_id: userId,
     role: "member",
     status: "PENDING",
-    location: location || null,
+    location: where || null,
   });
   if (error) throw new Error(error.message);
 }

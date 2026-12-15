@@ -6,8 +6,8 @@ import { Ionicon } from "../icons/Icon";
 import FieldInput from "../ui/FieldInput";
 import { BrandButton } from "../ui/Button";
 import { PillRow } from "../forms/FormControls";
-import AddPlayersFromGroupModal from "./AddPlayersFromGroupModal";
-import AddPlayersFromFriendsModal from "./AddPlayersFromFriendsModal";
+import type { MatchSport } from "@/lib/matchSport";
+import AddMatchTeamModal, { AddedTeamChip, AddTeamButton } from "./AddMatchTeamModal";
 
 export type PlayMode = "SINGLES" | "DOUBLES";
 export type PlayerPair = [NamedEntry, NamedEntry];
@@ -52,25 +52,6 @@ export function InfoBox({ text }: { text: string }) {
   );
 }
 
-function AddFromGroupButton({ onPress }: { onPress: () => void }) {
-  return (
-    <button type="button" onClick={onPress} className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-sm font-semibold text-primary-dark hover:bg-primary-light/50">
-      <Ionicon name="people-outline" size={16} color={colors.primaryDark} />
-      Add From a Team
-    </button>
-  );
-}
-
-// "Add Friends" — sits under "Add From a Team" and opens AddPlayersFromFriendsModal.
-export function AddFriendsButton({ onPress }: { onPress: () => void }) {
-  return (
-    <button type="button" onClick={onPress} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-sm font-semibold text-primary-dark hover:bg-primary-light/50">
-      <Ionicon name="person-add-outline" size={16} color={colors.primaryDark} />
-      Add Friends
-    </button>
-  );
-}
-
 function Label({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <p className={`mb-2 text-sm font-semibold text-ink ${className}`}>
@@ -80,9 +61,10 @@ function Label({ children, className = "" }: { children: ReactNode; className?: 
 }
 
 // Port of the racket sports' TeamCard: a side's name (singles player or
-// doubles team), its two doubles players, "Add From a Team", name-clash
+// doubles team), its two doubles players, "Add Team" (doubles), name-clash
 // warnings and (Tennis/Badminton) which partner serves for the side.
 export function TeamCard({
+  sport,
   letter,
   name,
   onNameChange,
@@ -97,6 +79,7 @@ export function TeamCard({
   serverIndex,
   onServerIndexChange,
 }: {
+  sport: MatchSport;
   letter: "A" | "B";
   name: string;
   onNameChange: (v: string) => void;
@@ -112,24 +95,13 @@ export function TeamCard({
   onServerIndexChange?: (v: 0 | 1) => void;
 }) {
   const isDoubles = playMode === "DOUBLES";
-  const [groupOpen, setGroupOpen] = useState(false);
-  const [friendsOpen, setFriendsOpen] = useState(false);
-  const emptySlots = players.filter((p) => !p.name.trim()).length;
+  const [teamOpen, setTeamOpen] = useState(false);
+  // Doubles "Add Team": the team added to this side (its name is used).
+  const [addedTeamName, setAddedTeamName] = useState<string | null>(null);
+  const fixed = locked || (isDoubles && !!addedTeamName);
   const nameClash = namesClash(name, otherTeamName);
   const dup0 = isDoubles && !!players[0].name.trim() && entryCollides(players[0], [players[1], ...otherTeamPlayers]);
   const dup1 = isDoubles && !!players[1].name.trim() && entryCollides(players[1], [players[0], ...otherTeamPlayers]);
-
-  const addFromGroup = (picked: { userId: string; name: string }[]) => {
-    const next: PlayerPair = [...players];
-    let i = 0;
-    for (let slot = 0; slot < 2 && i < picked.length; slot++) {
-      if (!next[slot].name.trim()) {
-        next[slot] = { name: picked[i].name, sourceId: picked[i].userId };
-        i++;
-      }
-    }
-    onPlayersChange(next);
-  };
 
   const playerField = (idx: 0 | 1, placeholder: string, dup: boolean) => (
     <>
@@ -139,9 +111,9 @@ export function TeamCard({
         onChange={(e) => onPlayersChange(idx === 0 ? [{ name: e.target.value, sourceId: null }, players[1]] : [players[0], { name: e.target.value, sourceId: null }])}
         placeholder={placeholder}
         maxLength={40}
-        disabled={locked}
+        disabled={fixed}
         aria-label={`Team ${letter} player ${idx + 1}`}
-        containerClassName={locked ? LOCKED_FIELD : ""}
+        containerClassName={fixed ? LOCKED_FIELD : ""}
         left={<span className="mr-2"><Ionicon name="person-outline" size={17} color={colors.muted} /></span>}
       />
       {dup && <p className="mt-1.5 text-xs text-danger">Someone with this name is already in the match.</p>}
@@ -161,28 +133,32 @@ export function TeamCard({
           onChange={(e) => onNameChange(e.target.value)}
           placeholder={namePlaceholder}
           maxLength={40}
-          disabled={locked}
+          disabled={fixed}
           aria-label={isDoubles ? `Team ${letter} name` : `Player ${letter} name`}
-          containerClassName={locked ? LOCKED_FIELD : ""}
+          containerClassName={fixed ? LOCKED_FIELD : ""}
         />
         {nameClash && <p className="mt-1.5 text-xs text-danger">{isDoubles ? "Team A and Team B can't have the same name." : "Player A and Player B can't have the same name."}</p>}
-        {!isDoubles && !locked && (
-          <>
-            <AddFromGroupButton onPress={() => setGroupOpen(true)} />
-            <AddFriendsButton onPress={() => setFriendsOpen(true)} />
-          </>
-        )}
 
         {isDoubles && (
           <>
             {playerField(0, "e.g. Alex", dup0)}
             {playerField(1, player2Placeholder, dup1)}
-            {!locked && emptySlots > 0 && (
-              <>
-                <AddFromGroupButton onPress={() => setGroupOpen(true)} />
-                <AddFriendsButton onPress={() => setFriendsOpen(true)} />
-              </>
-            )}
+            {!locked &&
+              (addedTeamName ? (
+                <AddedTeamChip
+                  name={addedTeamName}
+                  onRemove={() => {
+                    setAddedTeamName(null);
+                    onNameChange("");
+                    onPlayersChange([
+                      { name: "", sourceId: null },
+                      { name: "", sourceId: null },
+                    ]);
+                  }}
+                />
+              ) : (
+                <AddTeamButton onPress={() => setTeamOpen(true)} />
+              ))}
             {onServerIndexChange && (
               <>
                 <p className="mb-2 mt-4 text-sm font-semibold text-ink">Serves for {name.trim() || `Team ${letter}`}</p>
@@ -197,19 +173,20 @@ export function TeamCard({
         )}
       </div>
 
-      <AddPlayersFromGroupModal
-        open={groupOpen}
-        onClose={() => setGroupOpen(false)}
-        excludedUserIds={isDoubles ? [...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id) : []}
-        maxSelect={isDoubles ? emptySlots : 1}
-        onAdd={(picked) => (isDoubles ? addFromGroup(picked) : onNameChange(picked[0].name))}
-      />
-      <AddPlayersFromFriendsModal
-        open={friendsOpen}
-        onClose={() => setFriendsOpen(false)}
-        excludedUserIds={isDoubles ? [...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id) : []}
-        maxSelect={isDoubles ? emptySlots : 1}
-        onAdd={(picked) => (isDoubles ? addFromGroup(picked) : onNameChange(picked[0].name))}
+      <AddMatchTeamModal
+        sport={sport}
+        requiredSize={2}
+        open={teamOpen}
+        onClose={() => setTeamOpen(false)}
+        excludedUserIds={otherTeamPlayers.map((p) => p.sourceId).filter((id): id is string => !!id)}
+        onAdd={(team) => {
+          setAddedTeamName(team.name);
+          onNameChange(team.name);
+          onPlayersChange([
+            { name: team.players[0].name, sourceId: team.players[0].userId },
+            { name: team.players[1].name, sourceId: team.players[1].userId },
+          ]);
+        }}
       />
     </section>
   );

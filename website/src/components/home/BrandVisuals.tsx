@@ -114,17 +114,18 @@ export function BrandCourtArt({ sport }: { sport?: string | null }) {
 }
 
 // Brandbook status pill: 30px tall, 10px corners, condensed caps label.
-export type PillKind = "pri" | "soft" | "mute" | "line";
+export type PillKind = "pri" | "soft" | "mute" | "line" | "outline";
 const PILL_CLASSES: Record<PillKind, string> = {
   pri: "bg-brand text-obsidian",
   soft: "bg-primary-light text-primary-dark",
   line: "border border-border bg-surface-raised text-muted",
   mute: "bg-surface-overlay text-muted",
+  outline: "border-[1.5px] border-primary text-primary-dark",
 };
-export function BrandPill({ label, kind, className = "" }: { label: string; kind: PillKind; className?: string }) {
+export function BrandPill({ label, kind, small, className = "" }: { label: string; kind: PillKind; small?: boolean; className?: string }) {
   return (
     <span
-      className={`inline-flex h-[30px] shrink-0 items-center justify-center rounded-[10px] px-[11px] font-display text-[14.5px] font-extrabold tracking-[0.05em] ${PILL_CLASSES[kind]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap font-display font-extrabold ${small ? "h-[25px] rounded-lg px-2 text-[12.5px] tracking-[0.03em]" : "h-[30px] rounded-[10px] px-[11px] text-[14.5px] tracking-[0.05em]"} ${PILL_CLASSES[kind]} ${className}`}
     >
       {label}
     </span>

@@ -4,6 +4,7 @@ import { useQueryClient, type UseMutationResult, type UseQueryResult } from "@ta
 import { colors } from "@app/constants/theme";
 import { useDeleteChatMessage } from "@app/hooks/useChatThread";
 import { useSeenBy } from "@app/hooks/useChatReads";
+import { pickChatImage, uploadChatImage, type ChatImageUpload } from "@app/lib/chatImages";
 import { useBlockedUserIds, useBlockUser, useReportMessage } from "@app/hooks/useModeration";
 import { useCreatePoll } from "@app/hooks/usePolls";
 import { useAuthStore } from "@app/store/authStore";
@@ -14,7 +15,9 @@ import { paths } from "@/routes/paths";
 import { Ionicon } from "../icons/Icon";
 import { Avatar } from "../ui/Avatar";
 import Modal from "../ui/Modal";
+import { PlayerRatingWrap } from "../ui/RatingBadge";
 import Spinner from "../ui/Spinner";
+import { ChatImageViewer, ChatMessagePhoto, messagePreviewText } from "./ChatPhotos";
 import { ChatIcon } from "../ui/Decor";
 import { PollCreateModal, PollMessageCard } from "./Polls";
 import { TagSuggestions, TaggedMessageText, type TagOption } from "./ChatTagging";
@@ -31,11 +34,15 @@ export type ChatMessage = {
   poll_id?: string | null;
   deleted_at: string | null;
   profiles: { full_name: string | null; avatar: string | null } | null;
-  /** @tagged players / teams (game chat only). */
+  /** @tagged players / teams / everyone. */
   mentions?: Mention[] | null;
+  /** A photo, deleted 24 hours after it was sent. */
+  image_url?: string | null;
+  image_path?: string | null;
+  image_expires_at?: string | null;
 };
 
-type SendVars = { senderId: string; message: string; parentId?: string; pollId?: string; mentions?: Mention[] };
+type SendVars = { senderId: string; message: string; parentId?: string; pollId?: string; mentions?: Mention[]; image?: ChatImageUpload };
 
 const REPORT_REASONS = ["Spam", "Harassment or abuse", "Inappropriate content", "Other"];
 
@@ -77,6 +84,7 @@ function MessageBubble({
   onJumpToParent,
   onPressAvatar,
   onPressMention,
+  onOpenImage,
 }: {
   m: ChatMessage;
   isOwn: boolean;
@@ -90,6 +98,7 @@ function MessageBubble({
   onJumpToParent: () => void;
   onPressAvatar: () => void;
   onPressMention?: (mention: Mention) => void;
+  onOpenImage: (uri: string) => void;
 }) {
   const name = m.profiles?.full_name ?? fallbackName;
   const deleted = !!m.deleted_at;
@@ -99,9 +108,10 @@ function MessageBubble({
       {!isOwn && (
         <div className="relative shrink-0">
           <button type="button" onClick={onPressAvatar} aria-label={`Open ${name}'s profile`}>
-            <Avatar url={m.profiles?.avatar} name={name} size={44} />
+            <PlayerRatingWrap userId={m.sender_id} size={44}>
+              <Avatar url={m.profiles?.avatar} name={name} size={44} />
+            </PlayerRatingWrap>
           </button>
-          <span className="absolute -bottom-px -right-px h-3 w-3 rounded-full border-2 border-white bg-[#22C55E]" />
         </div>
       )}
       <div className="max-w-[75%] lg:max-w-[60%]">
@@ -123,11 +133,12 @@ function MessageBubble({
                     >
                       <span className={`block truncate text-xs font-semibold ${isOwn ? "text-white" : "text-primary"}`}>{parent.profiles?.full_name ?? fallbackName}</span>
                       <span className={`block truncate text-xs ${isOwn ? "text-white/80" : "text-muted"} ${parent.deleted_at ? "italic" : ""}`}>
-                        {parent.deleted_at ? "This message was deleted" : parent.message}
+                        {parent.deleted_at ? "This message was deleted" : messagePreviewText(parent)}
                       </span>
                     </button>
                   )}
-                  {m.mentions && m.mentions.length > 0 && onPressMention ? (
+                  <ChatMessagePhoto message={m} isOwn={isOwn} onOpen={onOpenImage} />
+                  {!m.message.trim() ? null : m.mentions && m.mentions.length > 0 && onPressMention ? (
                     <TaggedMessageText body={m.message} mentions={m.mentions} isOwn={isOwn} onPressMention={onPressMention} />
                   ) : (
                     <p className={`whitespace-pre-wrap break-words text-sm ${isOwn ? "text-white" : "text-ink"}`}>{m.message}</p>
@@ -186,6 +197,7 @@ export default function ChatRoom({
   backFallback,
   titleContent,
   allowPolls = true,
+  allowPhotos = true,
   tagOptions,
   onPressMention,
 }: {
@@ -208,7 +220,9 @@ export default function ChatRoom({
   titleContent?: ReactNode;
   /** Direct messages have no polls. */
   allowPolls?: boolean;
-  /** Who can be @tagged (game chat only); leaving it out turns tagging off. */
+  /** Direct messages have no photos. */
+  allowPhotos?: boolean;
+  /** Who can be @tagged; leaving it out turns tagging off. */
   tagOptions?: TagOption[];
   onPressMention?: (mention: Mention) => void;
 }) {
@@ -229,6 +243,10 @@ export default function ChatRoom({
   const [cursor, setCursor] = useState(0);
   const [confirmedTags, setConfirmedTags] = useState<MentionCandidate[]>([]);
   const [justInsertedEnd, setJustInsertedEnd] = useState<number | null>(null);
+  // Picked-but-not-sent photo, its upload, and the full-screen viewer.
+  const [photo, setPhoto] = useState<Awaited<ReturnType<typeof pickChatImage>>>(null);
+  const [uploading, setUploading] = useState(false);
+  const [viewerUri, setViewerUri] = useState<string | null>(null);
   const pendingSelection = useRef<number | null>(null);
 
   const { data: all, isLoading, error } = messagesQuery;
@@ -284,23 +302,48 @@ export default function ChatRoom({
     inputRef.current?.focus();
   };
 
-  const handleSend = () => {
+  const choosePhoto = async () => {
+    try {
+      const picked = await pickChatImage();
+      if (!picked) return;
+      setPhoto(picked);
+      inputRef.current?.focus();
+    } catch {
+      Alert.alert("Error", "Could not open your photos. Try again.");
+    }
+  };
+
+  const handleSend = async () => {
     const text = draft.trim();
-    if (!text || !userId) return;
-    if (containsObjectionableContent(text)) {
+    if ((!text && !photo) || !userId || uploading || send.isPending) return;
+    if (text && containsObjectionableContent(text)) {
       Alert.alert("Message not sent", "Your message contains language that violates our community guidelines.");
       return;
     }
     // Worked out against the trimmed text, since trimming shifts positions.
     const mentions = tagOptions ? computeMentions(text, confirmedTags) : [];
     const tagsBeforeSend = confirmedTags;
+    // Photo first (shrunk and uploaded), then the message carrying it.
+    let image: ChatImageUpload | undefined;
+    if (photo) {
+      setUploading(true);
+      try {
+        image = await uploadChatImage(photo, userId);
+      } catch (err) {
+        Alert.alert("Photo not sent", getFriendlyErrorMessage(err, "Could not upload the photo. Try again."));
+        return;
+      } finally {
+        setUploading(false);
+      }
+      setPhoto(null);
+    }
     setConfirmedTags([]);
     setJustInsertedEnd(null);
     setDraft("");
     const parentId = replyTarget?.id;
     setReplyTarget(null);
     send.mutate(
-      { senderId: userId, message: text, parentId, ...(mentions.length > 0 ? { mentions } : {}) },
+      { senderId: userId, message: text, parentId, ...(mentions.length > 0 ? { mentions } : {}), ...(image ? { image } : {}) },
       {
         onError: (err) => {
           Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send message."));
@@ -337,7 +380,7 @@ export default function ChatRoom({
               text: reason,
               onPress: () =>
                 reportMessage.mutate(
-                  { reporterId: userId, reportedUserId: m.sender_id, source: reportSource, sourceId: m.id, contextId, messageSnapshot: m.message, reason },
+                  { reporterId: userId, reportedUserId: m.sender_id, source: reportSource, sourceId: m.id, contextId, messageSnapshot: messagePreviewText(m), reason },
                   {
                     onSuccess: () => Alert.alert("Reported", "Thanks — we'll review this message."),
                     onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not submit report.")),
@@ -366,7 +409,7 @@ export default function ChatRoom({
     }
   };
 
-  const canSend = !!draft.trim() && !send.isPending;
+  const canSend = (!!draft.trim() || !!photo) && !send.isPending && !uploading;
 
   return (
     <div className="relative mx-auto flex h-[calc(100dvh-var(--header-h))] max-w-4xl flex-col overflow-hidden bg-surface lg:px-8 lg:pt-6">
@@ -430,6 +473,7 @@ export default function ChatRoom({
               onJumpToParent={() => m.parent_id && jumpTo(m.parent_id)}
               onPressAvatar={() => navigate(paths.player(m.sender_id))}
               onPressMention={onPressMention}
+              onOpenImage={setViewerUri}
             />
           ))
         )}
@@ -440,7 +484,7 @@ export default function ChatRoom({
         <div className="relative flex items-center justify-between border-t border-border bg-primary-light px-4 py-2">
           <div className="mr-2 min-w-0 flex-1">
             <p className="truncate text-xs font-semibold text-primary">Replying to {replyTarget.profiles?.full_name ?? fallbackName}</p>
-            <p className="truncate text-xs text-muted">{replyTarget.message}</p>
+            <p className="truncate text-xs text-muted">{messagePreviewText(replyTarget)}</p>
           </div>
           <button type="button" aria-label="Cancel reply" onClick={() => setReplyTarget(null)}>
             <Ionicon name="close" size={18} color={colors.primary} />
@@ -451,10 +495,32 @@ export default function ChatRoom({
       {/* @tag suggestions — players and teams. */}
       <TagSuggestions options={visibleTagOptions} onSelect={handleSelectTag} />
 
+      {photo && (
+        <div className="relative flex items-center gap-3 border-t border-border bg-surface px-4 py-2">
+          <div className="relative shrink-0">
+            <img src={photo.uri} alt="Selected" className="h-14 w-14 rounded-xl bg-gray-100 object-cover" />
+            {!uploading && (
+              <button type="button" onClick={() => setPhoto(null)} aria-label="Remove photo" className="absolute -right-1.5 -top-1.5 flex h-[22px] w-[22px] items-center justify-center rounded-full bg-ink">
+                <Ionicon name="close" size={13} color={colors.surface} />
+              </button>
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-ink">{uploading ? "Sending photo…" : "Photo ready to send"}</p>
+            <p className="mt-0.5 text-xs text-muted">Add a caption if you like · disappears after 24 hours</p>
+          </div>
+        </div>
+      )}
+
       <div className="relative flex items-end gap-2 rounded-t-[22px] bg-surface px-3 py-2.5 shadow-card lg:mb-4 lg:rounded-[22px] lg:border lg:border-border">
         {allowPolls && (
           <button type="button" onClick={() => setPollOpen(true)} aria-label="Create poll" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-light hover:brightness-95">
             <Ionicon name="bar-chart-outline" size={19} color={colors.primary} />
+          </button>
+        )}
+        {allowPhotos && (
+          <button type="button" onClick={choosePhoto} disabled={uploading} aria-label="Share a photo" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-light hover:brightness-95 disabled:opacity-50">
+            <Ionicon name="image-outline" size={19} color={colors.primary} />
           </button>
         )}
         <textarea
@@ -467,7 +533,7 @@ export default function ChatRoom({
           }}
           onSelect={(e) => setCursor(e.currentTarget.selectionStart ?? 0)}
           onKeyDown={onKeyDown}
-          placeholder={placeholder}
+          placeholder={photo ? "Add a caption... (optional)" : placeholder}
           aria-label={placeholder}
           maxLength={500}
           rows={1}
@@ -477,6 +543,8 @@ export default function ChatRoom({
           <Ionicon name="send" size={17} color="white" />
         </button>
       </div>
+
+      <ChatImageViewer uri={viewerUri} onClose={() => setViewerUri(null)} />
 
       <Modal open={!!seenByTarget} onClose={() => setSeenByTarget(null)} title="Seen By">
         {seenByLoading ? (
@@ -488,7 +556,9 @@ export default function ChatRoom({
         ) : (
           (seenBy ?? []).map((u) => (
             <button key={u.userId} type="button" onClick={() => navigate(paths.player(u.userId))} className="flex w-full items-center gap-2.5 py-2.5 text-left">
-              <Avatar url={u.avatar} name={u.fullName} size={36} />
+              <PlayerRatingWrap userId={u.userId} size={36}>
+                <Avatar url={u.avatar} name={u.fullName} size={36} />
+              </PlayerRatingWrap>
               <span className="flex-1 truncate text-sm font-medium text-ink">{u.fullName ?? "Player"}</span>
               <span className="text-xs text-muted">{formatMessageTime(u.lastReadAt)}</span>
             </button>
