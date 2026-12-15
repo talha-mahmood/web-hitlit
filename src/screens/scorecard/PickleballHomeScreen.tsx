@@ -1,4 +1,6 @@
 import PullToRefresh from "../../components/PullToRefresh";
+import { useAppScorecardMatches } from "../../hooks/useAppScorecardMatches";
+import FieldInput from "../../components/FieldInput";
 import { useMemo, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
@@ -142,7 +144,7 @@ export default function PickleballHomeScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
-  const { data: matches, isLoading, refetch, isRefetching } = useMyPickleballMatches(userId);
+  const { data: matches, isLoading: myLoading, refetch: myRefetch, isRefetching: myRefetching } = useMyPickleballMatches(userId);
   const deleteMatch = useDeletePickleballMatch();
   const [activeTab, setActiveTab] = useState<TabKey>("all");
 
@@ -170,18 +172,23 @@ export default function PickleballHomeScreen() {
     return result?.id ?? null;
   };
 
+  // All Matches / Live / Completed list every match of this sport in the
+  // app (searchable by match ID).
+  const [idSearch, setIdSearch] = useState("");
+  const isAppWideTab = activeTab === "all" || activeTab === "live" || activeTab === "completed";
+  const appWide = useAppScorecardMatches<PickleballMatchDetail>("pickleball_matches", "*, pickleball_rallies(*)", activeTab, idSearch);
+  const isLoading = isAppWideTab ? appWide.isLoading : myLoading;
+  const refetch = isAppWideTab ? appWide.refetch : myRefetch;
+  const isRefetching = isAppWideTab ? appWide.isRefetching : myRefetching;
+
   const allMatches = matches ?? [];
-  const filteredMatches = allMatches.filter((m) => {
-    if (activeTab === "live") return m.status === "IN_PROGRESS";
-    if (activeTab === "completed") return m.status === "COMPLETED";
-    return true;
-  });
+  const filteredMatches = isAppWideTab ? (appWide.data ?? []) : allMatches;
 
   return (
     <View className="flex-1 bg-app">
       {/* Brandbook header: title, New Match pill and the tabs inside the
           dark banner. */}
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, marginBottom: 20 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, marginBottom: 20 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => navigation.navigate("ScorecardHome")} />
           <BrandHeaderTitle title="Pickleball" subtitle="Track and manage matches" />
@@ -206,6 +213,27 @@ export default function PickleballHomeScreen() {
           </ScrollView>
         </View>
       </BrandHeader>
+
+      {isAppWideTab ? (
+        <View style={{ paddingHorizontal: 14, marginTop: -6, marginBottom: 12 }}>
+          <FieldInput
+            value={idSearch}
+            onChangeText={setIdSearch}
+            placeholder="Search by match ID"
+            autoCapitalize="characters"
+            autoCorrect={false}
+            maxLength={16}
+            left={<Ionicons name="search" size={17} color={colors.muted} style={{ marginRight: 8 }} />}
+            right={
+              idSearch ? (
+                <Pressable onPress={() => setIdSearch("")} hitSlop={8} accessibilityLabel="Clear search">
+                  <Ionicons name="close-circle" size={18} color={colors.muted} />
+                </Pressable>
+              ) : null
+            }
+          />
+        </View>
+      ) : null}
 
       {activeTab === "view" ? (
         <ViewScoringPanel onLookup={handleLookupScoringCode} />
@@ -242,7 +270,11 @@ export default function PickleballHomeScreen() {
             <MatchCard
               match={item}
               onPress={() => navigation.navigate("PickleballLiveScoring", { matchId: item.id })}
-              onDelete={() => handleDelete(item)}
+              onDelete={() =>
+                item.user_id === userId
+                  ? handleDelete(item)
+                  : Alert.alert("Not allowed", "Only the person who created this scorecard can delete it.")
+              }
             />
           )}
         />

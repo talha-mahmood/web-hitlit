@@ -1,3 +1,5 @@
+import { fetchWithTimeout } from "./network/requestTimeout";
+
 // Pulls lat/lng straight out of a Google Maps URL so a venue owner only
 // ever has to paste one link — no separate coordinate fields to fill in.
 //
@@ -42,7 +44,7 @@ function isShortLink(url: string): boolean {
 // landed-on address via `response.url`, so a plain request is enough.
 async function resolveShortLink(url: string): Promise<string> {
   try {
-    const response = await fetch(url, { method: "GET" });
+    const response = await fetchWithTimeout(url, { method: "GET", timeoutMs: 15_000 });
     return response.url || url;
   } catch {
     return url;

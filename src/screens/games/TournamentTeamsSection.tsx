@@ -29,10 +29,14 @@ import { useSetMatchScorer, useTournamentMatches, useUpdateMatchSchedule } from 
 import { MatchRow, formatMatchSchedule } from "./TournamentMatchesScreen";
 import SetMatchTimeModal from "../../components/SetMatchTimeModal";
 import { useAuthStore } from "../../store/authStore";
+import { useProfileNames } from "../../hooks/useProfileNames";
 import { useProfileStore } from "../../store/profileStore";
 import { colors, cardShadow } from "../../constants/theme";
 import CreateTeamModal from "../../components/CreateTeamModal";
 import RenameTeamModal from "../../components/RenameTeamModal";
+import PaymentStar from "../../components/PaymentStar";
+import { usePaymentStatusMap } from "../../hooks/usePaymentReceipts";
+import { teamCaptainUserId } from "../../lib/api/tournamentTeams";
 import InviteUsersModal from "../../components/InviteUsersModal";
 import AddManualMemberModal from "../../components/AddManualMemberModal";
 import SelectScorerModal, { type ScorerCandidate } from "../../components/SelectScorerModal";
@@ -46,6 +50,8 @@ import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import GradientFill from "../../components/GradientFill";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
+import { TeamRatingWrap, PlayerRatingWrap } from "../../components/RatingBadge";
+import { usesTournamentJoinFlow } from "../../lib/gameJoinMode";
 
 type Nav = NativeStackNavigationProp<GamesStackParamList>;
 
@@ -64,16 +70,22 @@ export const TEAM_STATUS_META: Record<string, { label: string }> = {
 const MEMBER_COLORS = ["#7C3AED", "#16A34A", "#D97706", "#DB2777", "#0891B2", "#4F46E5", "#65A30D", "#DC2626"];
 
 export function MemberAvatar({
+  userId,
   name,
   avatar,
   colorIndex,
   isManual,
   onRemove,
   onPressAvatar,
+  paymentStatus,
 }: {
+  // The player shown (for their rating badge).
+  userId?: string | null;
   name: string | null;
   avatar: string | null;
   colorIndex: number;
+  // Host's decision on this player's payment receipt (green/red star).
+  paymentStatus?: "pending" | "approved" | "rejected" | null;
   // A host-entered player with no app account — shown with the app's
   // default avatar image instead of a colored-initial circle, so it's
   // visually distinct from a real member.
@@ -87,6 +99,7 @@ export function MemberAvatar({
     <View className="items-center" style={{ width: 56 }}>
       <View style={{ position: "relative" }}>
         <Pressable onPress={onPressAvatar} disabled={!onPressAvatar}>
+          <PlayerRatingWrap userId={userId} size={40}>
           {isManual ? (
             <Image source={require("../../../assets/avatar.png")} className="w-10 h-10 rounded-full bg-gray-200" />
           ) : avatar ? (
@@ -99,20 +112,9 @@ export function MemberAvatar({
               <Text className="text-jazba-white font-bold text-sm">{initials}</Text>
             </View>
           )}
+          </PlayerRatingWrap>
         </Pressable>
-        <View
-          style={{
-            position: "absolute",
-            bottom: -1,
-            right: -1,
-            width: 12,
-            height: 12,
-            borderRadius: 6,
-            backgroundColor: "#22C55E",
-            borderWidth: 2,
-            borderColor: "white",
-          }}
-        />
+        <PaymentStar status={paymentStatus} size={12} style={{ right: undefined, left: -5, top: -5 }} />
         {onRemove && (
           <Pressable
             onPress={onRemove}
@@ -154,6 +156,7 @@ function TeamCard({
   genderMismatch,
   gameGenderLabel,
   noun,
+  teamFlow = false,
   gameClosed = false,
 }: {
   team: TournamentTeam;
@@ -205,6 +208,9 @@ function TeamCard({
   // default to 2 teams — copy that mentions "the tournament" needs to say
   // "the game" there instead.
   noun: "tournament" | "game";
+  // A game created "as a Team" (games.join_mode = 'team'): its cards work
+  // like a tournament's — whole teams claim a slot with "Add Team".
+  teamFlow?: boolean;
   // The game/tournament is completed — nobody can join or recruit any more,
   // so a still-FORMING team reads "Closed" instead of "Recruiting" and its
   // (now empty) join/progress area isn't rendered.
@@ -233,6 +239,13 @@ function TeamCard({
   const { data: pendingInviteCount } = usePendingTeamInviteCount(team.id);
   const updateTeamName = useUpdateTeamName(team.game_id);
   const [renameOpen, setRenameOpen] = useState(false);
+  // Payment receipt stars: in a tournament the team captain pays for the
+  // whole team (star on the team icon); in a game every player pays for
+  // themselves (star on each player's avatar).
+  const paymentStatuses = usePaymentStatusMap("game", team.game_id);
+  const captainId = teamCaptainUserId(team);
+  const captainPays = noun === "tournament" || teamFlow;
+  const teamPaymentStatus = captainPays && captainId ? paymentStatuses.get(captainId) : undefined;
   // Host-only, and only while this specific team still has open slots —
   // once it's full its roster (and name) is settled.
   const canEditTeamName = isHost && !isTeamFull;
@@ -280,7 +293,7 @@ function TeamCard({
 
   // Regular (non-tournament) games get their own "Join Team" + "Invite a
   // Player" pair on every team card, for the host and everyone else alike.
-  const isGameCard = noun === "game";
+  const isGameCard = noun === "game" && !teamFlow;
   // "Join Team" (games only) — straight onto this team, same one-tap join
   // as before; hidden once the user is on a team already (leave it first).
   const showJoinTeam = isGameCard && canJoinTeam && !gameClosed && !!onJoinTeam;
@@ -325,20 +338,26 @@ function TeamCard({
                 page when this team was claimed by one (team.squad, set by
                 "Add Team"/squad_fill_tournament_team), showing that squad's
                 own name/sport/icon exactly as its own listing card does. */}
+            <View>
             {team.squad ? (
               <Pressable onPress={() => navigation.navigate("SquadDetail", { squadId: team.squad!.id })} hitSlop={6}>
-                <GeneratedEntityVisual
-                  id={team.squad.id}
-                  name={team.squad.name}
-                  sport={team.squad.sport}
-                  kind={team.squad.kind}
-                  imageUrl={team.squad.imageUrl}
-                  size={40}
-                />
+                <TeamRatingWrap teamName={team.squad.kind === "team" ? team.squad.name : null} sportName={team.squad.sport} size={40}>
+                  <GeneratedEntityVisual
+                    id={team.squad.id}
+                    name={team.squad.name}
+                    sport={team.squad.sport}
+                    kind={team.squad.kind}
+                    imageUrl={team.squad.imageUrl}
+                    size={40}
+                  />
+                </TeamRatingWrap>
               </Pressable>
             ) : (
               <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={40} />
             )}
+            {/* Top-right corner of the team icon. */}
+            <PaymentStar status={teamPaymentStatus} size={13} style={{ top: -6, right: -6 }} />
+            </View>
             <View className="flex-1">
               <View className="flex-row items-center" style={{ gap: 6 }}>
                 <Text className="text-jazba-white font-bold text-base flex-shrink" numberOfLines={1}>{team.name}</Text>
@@ -371,10 +390,12 @@ function TeamCard({
           {joinedMembers.map((m, i) => (
             <MemberAvatar
               key={m.id}
+              userId={m.user_id}
               name={m.profiles?.full_name ?? m.manual_name ?? null}
               avatar={m.profiles?.avatar ?? null}
               isManual={!m.user_id}
               colorIndex={i}
+              paymentStatus={!captainPays && m.user_id ? paymentStatuses.get(m.user_id) : undefined}
               onRemove={
                 canHostRemoveMembers && m.user_id !== userId && onRemoveMember
                   ? () => onRemoveMember(m.id, m.profiles?.full_name ?? m.manual_name ?? null)
@@ -629,6 +650,8 @@ export function HeadToHeadMatchCard({
   const updateMatchSchedule = useUpdateMatchSchedule(game.id);
 
   const match = (matches ?? [])[0] ?? null;
+  // Name of a scorer picked from outside the game (Select Scorer's search).
+  const { data: outsideScorerNames } = useProfileNames([match?.scorer_user_id]);
   // A team with just one joined player is shown by that player's name.
   const displayName = (t: TournamentTeam | undefined, fallback: string) =>
     t
@@ -666,7 +689,9 @@ export function HeadToHeadMatchCard({
       : candidate);
   const scorerNameById = new Map(scorerCandidates.map((candidate) => [candidate.id, candidate.name]));
   const isAssignedScorer = !!currentUserId && match?.scorer_user_id === currentUserId;
-  const scorerName = match?.scorer_user_id ? scorerNameById.get(match.scorer_user_id) ?? "Assigned scorer" : null;
+  const scorerName = match?.scorer_user_id
+    ? scorerNameById.get(match.scorer_user_id) ?? outsideScorerNames?.get(match.scorer_user_id) ?? "Assigned scorer"
+    : null;
 
   const sportName = (game.sports?.name ?? "").trim().toLowerCase();
   const isCricketSport = isCricketFamily(sportName);
@@ -935,7 +960,7 @@ export function HeadToHeadMatchCard({
         <View className="mt-2" style={{ gap: 8 }}>
           <Pressable onPress={handleGoToScorecard}>
             <GradientFill className="rounded-lg py-2 items-center">
-              <Text className="text-jazba-white text-xs font-semibold">Go To Scorecard</Text>
+              <Text className="text-jazba-white text-xs font-semibold">Score this Match</Text>
             </GradientFill>
           </Pressable>
           <Pressable onPress={handleEnterScoreManually} className="border border-primary rounded-lg py-2 items-center">
@@ -1257,6 +1282,7 @@ export default function TournamentTeamsSection({
               genderMismatch={genderMismatch}
               gameGenderLabel={gameGenderLabel}
               noun={noun}
+              teamFlow={!isTournament && usesTournamentJoinFlow(game)}
             />
           ))
         )}
@@ -1326,13 +1352,13 @@ export default function TournamentTeamsSection({
         onClose={() => setAddManuallyTeamId(null)}
         submitting={addingManually}
         maxPlayers={addManuallyRemainingSlots}
-        onSubmit={async (names) => {
+        onSubmit={async (players) => {
           if (!addManuallyTeamId) return;
           setAddingManually(true);
           let addedCount = 0;
           try {
-            for (const name of names) {
-              await addManualMember.mutateAsync({ teamId: addManuallyTeamId, name });
+            for (const { name, email } of players) {
+              await addManualMember.mutateAsync({ teamId: addManuallyTeamId, name, email });
               addedCount++;
             }
             setAddManuallyTeamId(null);
@@ -1340,7 +1366,7 @@ export default function TournamentTeamsSection({
             if (addedCount > 0) {
               Alert.alert(
                 "Some Players Weren't Added",
-                `Added ${addedCount} of ${names.length} player(s). ${getFriendlyErrorMessage(err, "Could not add the rest.")}`
+                `Added ${addedCount} of ${players.length} player(s). ${getFriendlyErrorMessage(err, "Could not add the rest.")}`
               );
               setAddManuallyTeamId(null);
             } else {

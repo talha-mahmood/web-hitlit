@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ScorecardVenueField from "../../components/ScorecardVenueField";
 import { View, Text, Pressable, ScrollView, Alert, ActivityIndicator, KeyboardAvoidingView, Platform } from "react-native";
 import { BrandButton } from "../../components/BrandForm";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -12,13 +13,15 @@ import { useLinkScorecardMatch } from "../../hooks/useTournamentMatches";
 import { linkTeamFixtureScorecard } from "../../lib/api/teamChallenges";
 import { PillRow } from "../../components/GameFormControls";
 import FieldInput from "../../components/FieldInput";
-import AddPlayersFromGroupModal from "../../components/AddPlayersFromGroupModal";
-import AddPlayersFromFriendsModal from "../../components/AddPlayersFromFriendsModal";
+import AddManualMemberModal, { type ManualPlayerInput } from "../../components/AddManualMemberModal";
+import { recordManualPlayerIdentity } from "../../lib/api/manualPlayers";
+import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL } from "../../lib/gameFormHelpers";
+import AddMatchTeamModal, { AddTeamButton, AddPlayerManuallyButton, AddedTeamChip, type AddedMatchTeam } from "../../components/AddMatchTeamModal";
 import GradientFill from "../../components/GradientFill";
 import { namesClash, entryCollides, hasBlockingDuplicateNames, disambiguateRoster, type NamedEntry } from "../../lib/matchNameValidation";
 import type { ScorecardStackParamList } from "../../navigation/ScorecardStackNavigator";
 import SportNewMatchHeader from "../../components/SportNewMatchHeader";
-import { SHORT_NAME_MAX_LENGTH } from "../../lib/nameValidation";
 
 // See NewMatchScreen.tsx (cricket) for why this carries a sourceId.
 type PlayerEntry = NamedEntry;
@@ -86,94 +89,65 @@ function AddPlayersField({
   onPlayersChange,
   playersLocked,
   otherTeamPlayers,
+  addedTeamName,
+  onTeamAdded,
+  onTeamRemoved,
 }: {
   players: PlayerEntry[];
   onPlayersChange: (players: PlayerEntry[]) => void;
   playersLocked?: boolean;
+  // "Add Team": the app team added to this side (its name is the side's name).
+  addedTeamName: string | null;
+  onTeamAdded: (team: AddedMatchTeam) => void;
+  onTeamRemoved: () => void;
   // The sibling team's current roster — a name can't be reused across
   // teams, not just within this one.
   otherTeamPlayers: PlayerEntry[];
 }) {
-  const [draft, setDraft] = useState("");
-  const [showGroupModal, setShowGroupModal] = useState(false);
-  const [showFriendsModal, setShowFriendsModal] = useState(false);
+  const [showManualModal, setShowManualModal] = useState(false);
+  const [showTeamModal, setShowTeamModal] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
 
-  const addPlayer = () => {
-    const trimmed = draft.trim();
-    if (!trimmed) return;
-    if (entryCollides({ name: trimmed, sourceId: null }, [...players, ...otherTeamPlayers])) {
-      setAddError("Someone with this name is already in the match.");
-      return;
+  // "Add Player Manually" sheet: name only, or Gmail + name. A Gmail is
+  // saved privately so the player's stats follow them when they sign in
+  // with it. Names already in the match are skipped.
+  const addManualPlayers = (entries: ManualPlayerInput[]) => {
+    const next = [...players];
+    const skipped: string[] = [];
+    for (const e of entries) {
+      if (entryCollides({ name: e.name, sourceId: null }, [...next, ...otherTeamPlayers])) {
+        skipped.push(e.name);
+        continue;
+      }
+      next.push({ name: e.name, sourceId: null });
+      if (e.email) {
+        recordManualPlayerIdentity(e.name, e.email).catch((err) =>
+          Alert.alert("Gmail Not Saved", `${e.name} was added, but their Gmail couldn't be saved. ${getFriendlyErrorMessage(err, "")}`.trim())
+        );
+      }
     }
-    onPlayersChange([...players, { name: trimmed, sourceId: null }]);
-    setDraft("");
-    setAddError(null);
+    onPlayersChange(next);
+    setShowManualModal(false);
+    setAddError(skipped.length > 0 ? `Already in the match: ${skipped.join(", ")}` : null);
   };
 
   return (
     <>
       <Text className="text-ink font-semibold text-sm mb-2 mt-4">Players</Text>
       {!playersLocked && (
-        <View className="flex-row items-center" style={{ gap: 8 }}>
-          <View className="flex-1">
-            <FieldInput maxLength={SHORT_NAME_MAX_LENGTH}
-              value={draft}
-              onChangeText={(v) => {
-                setDraft(v);
-                setAddError(null);
-              }}
-              placeholder="Add player name"
-              onSubmitEditing={addPlayer}
-              returnKeyType="done"
-              left={<Ionicons name="person-outline" size={17} color={colors.muted} style={{ marginRight: 8 }} />}
-            />
-          </View>
-          <Pressable
-            onPress={addPlayer}
-            disabled={!draft.trim()}
-          >
-            {draft.trim() ? (
-              <GradientFill className="w-11 h-11 rounded-xl items-center justify-center">
-                <Ionicons name="add" size={20} color="white" />
-              </GradientFill>
-            ) : (
-              <View className="w-11 h-11 rounded-xl items-center justify-center bg-gray-200">
-                <Ionicons name="add" size={20} color="white" />
-              </View>
-            )}
-          </Pressable>
-        </View>
+        <AddPlayerManuallyButton onPress={() => setShowManualModal(true)} />
       )}
       {addError && (
         <Text className="text-xs mt-1.5" style={{ color: colors.danger }}>
           {addError}
         </Text>
       )}
-      {!playersLocked && (
-        <>
-          <Pressable
-            onPress={() => setShowGroupModal(true)}
-            className="flex-row items-center justify-center rounded-xl py-2.5 mt-2.5"
-            style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
-          >
-            <Ionicons name="people-outline" size={16} color={colors.primaryDark} />
-            <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
-              Add From a Team
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setShowFriendsModal(true)}
-            className="flex-row items-center justify-center rounded-xl py-2.5 mt-2"
-            style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
-          >
-            <Ionicons name="person-add-outline" size={16} color={colors.primaryDark} />
-            <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
-              Add Friends
-            </Text>
-          </Pressable>
-        </>
-      )}
+      {!playersLocked &&
+        (addedTeamName ? (
+          <AddedTeamChip name={addedTeamName} onRemove={onTeamRemoved} />
+        ) : (
+          <AddTeamButton onPress={() => setShowTeamModal(true)} />
+        ))}
       {players.length > 0 && (
         <View className="flex-row flex-wrap mt-3" style={{ gap: 8 }}>
           {players.map((p, i) => (
@@ -193,17 +167,20 @@ function AddPlayersField({
         </View>
       )}
 
-      <AddPlayersFromGroupModal
-        visible={showGroupModal}
-        onClose={() => setShowGroupModal(false)}
-        excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
-        onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
+      <AddManualMemberModal
+        visible={showManualModal}
+        onClose={() => setShowManualModal(false)}
+        submitting={false}
+        maxPlayers={Math.max(1, MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL - players.length)}
+        onSubmit={addManualPlayers}
       />
-      <AddPlayersFromFriendsModal
-        visible={showFriendsModal}
-        onClose={() => setShowFriendsModal(false)}
-        excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
-        onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
+
+      <AddMatchTeamModal
+        sport="football"
+        visible={showTeamModal}
+        onClose={() => setShowTeamModal(false)}
+        excludedUserIds={otherTeamPlayers.map((p) => p.sourceId).filter((id): id is string => !!id)}
+        onAdd={onTeamAdded}
       />
     </>
   );
@@ -221,6 +198,9 @@ export default function FootballNewMatchScreen() {
 
   const [teamAName, setTeamAName] = useState(prefill?.teamAName ?? teamFixture?.teamAName ?? "");
   const [teamBName, setTeamBName] = useState(prefill?.teamBName ?? teamFixture?.teamBName ?? "");
+  // "Add Team" on each side — that team's name is used for the side.
+  const [teamAAdded, setTeamAAdded] = useState<string | null>(null);
+  const [teamBAdded, setTeamBAdded] = useState<string | null>(null);
   // Players come pre-filled from the tournament roster and are locked, same
   // as cricket's NewMatchScreen — each carries the real tournament member's
   // user_id as its sourceId.
@@ -318,15 +298,31 @@ export default function FootballNewMatchScreen() {
             onChangeText={setTeamAName}
             placeholder="e.g. Strikers FC"
             maxLength={40}
-            editable={!fieldsLocked}
-            containerStyle={fieldsLocked ? lockedFieldStyle() : undefined}
+            editable={!fieldsLocked && !teamAAdded}
+            containerStyle={fieldsLocked || teamAAdded ? lockedFieldStyle() : undefined}
           />
           {namesClash(teamAName, teamBName) && (
             <Text className="text-xs mt-1.5" style={{ color: colors.danger }}>
               Team A and Team B can't have the same name.
             </Text>
           )}
-          <AddPlayersField players={teamAPlayers} onPlayersChange={setTeamAPlayers} playersLocked={!!prefill} otherTeamPlayers={teamBPlayers} />
+          <AddPlayersField
+            players={teamAPlayers}
+            onPlayersChange={setTeamAPlayers}
+            playersLocked={!!prefill}
+            otherTeamPlayers={teamBPlayers}
+            addedTeamName={teamAAdded}
+            onTeamAdded={(team) => {
+              setTeamAAdded(team.name);
+              setTeamAName(team.name);
+              setTeamAPlayers(team.players.map((p) => ({ name: p.name, sourceId: p.userId })));
+            }}
+            onTeamRemoved={() => {
+              setTeamAAdded(null);
+              setTeamAName("");
+              setTeamAPlayers([]);
+            }}
+          />
         </CardSection>
 
         <CardSection icon="shirt-outline" title="Team B">
@@ -335,25 +331,40 @@ export default function FootballNewMatchScreen() {
             onChangeText={setTeamBName}
             placeholder="e.g. United FC"
             maxLength={40}
-            editable={!fieldsLocked}
-            containerStyle={fieldsLocked ? lockedFieldStyle() : undefined}
+            editable={!fieldsLocked && !teamBAdded}
+            containerStyle={fieldsLocked || teamBAdded ? lockedFieldStyle() : undefined}
           />
           {namesClash(teamAName, teamBName) && (
             <Text className="text-xs mt-1.5" style={{ color: colors.danger }}>
               Team A and Team B can't have the same name.
             </Text>
           )}
-          <AddPlayersField players={teamBPlayers} onPlayersChange={setTeamBPlayers} playersLocked={!!prefill} otherTeamPlayers={teamAPlayers} />
+          <AddPlayersField
+            players={teamBPlayers}
+            onPlayersChange={setTeamBPlayers}
+            playersLocked={!!prefill}
+            otherTeamPlayers={teamAPlayers}
+            addedTeamName={teamBAdded}
+            onTeamAdded={(team) => {
+              setTeamBAdded(team.name);
+              setTeamBName(team.name);
+              setTeamBPlayers(team.players.map((p) => ({ name: p.name, sourceId: p.userId })));
+            }}
+            onTeamRemoved={() => {
+              setTeamBAdded(null);
+              setTeamBName("");
+              setTeamBPlayers([]);
+            }}
+          />
         </CardSection>
 
         <CardSection icon="location-outline" title="Venue">
-          <FieldInput
+          <ScorecardVenueField
             value={venue}
-            onChangeText={setVenue}
+            onChange={setVenue}
             placeholder="e.g. City Stadium"
-            maxLength={60}
-            editable={!fieldsLocked}
-            containerStyle={fieldsLocked ? lockedFieldStyle() : undefined}
+            locked={!!fieldsLocked}
+            lockedStyle={fieldsLocked ? lockedFieldStyle() : undefined}
           />
         </CardSection>
 

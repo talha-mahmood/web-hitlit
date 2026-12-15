@@ -56,7 +56,7 @@ export function BrandIconButton({
 }
 
 // Condensed caps screen title with an optional small subtitle.
-export function BrandHeaderTitle({ title, subtitle, size = 27 }: { title: string; subtitle?: string | null; size?: number }) {
+export function BrandHeaderTitle({ title, subtitle, size = 26 }: { title: string; subtitle?: string | null; size?: number }) {
   return (
     <View style={{ flex: 1, minWidth: 0 }}>
       {/* Shrinks a little (down to 75%) rather than cutting a long title
@@ -87,6 +87,7 @@ export function BrandHeaderPill({
   onPress,
   children,
   style,
+  tone = "glass",
 }: {
   label?: string;
   icon?: IconName;
@@ -95,24 +96,28 @@ export function BrandHeaderPill({
   onPress?: () => void;
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
+  // "glass": inside the dark header. "light": on the page background (the
+  // search/filter rows under a list screen's header).
+  tone?: "glass" | "light";
 }) {
-  const fg = active ? "#0B0B14" : "#FFFFFF";
-  const iconColor = active ? "#0B0B14" : "#FF7A45";
+  const light = tone === "light";
+  const fg = active ? "#0B0B14" : light ? colors.ink : "#FFFFFF";
+  const iconColor = active ? "#0B0B14" : light ? colors.primary : "#FF7A45";
   return (
     <OnPrimaryContext.Provider value={active}>
       <Pressable
         onPress={onPress}
         style={[
           {
-            height: 34,
-            paddingHorizontal: 14,
+            height: 33,
+            paddingHorizontal: 13,
             borderRadius: 999,
             flexDirection: "row",
             alignItems: "center",
             gap: 6,
-            backgroundColor: active ? colors.blaze : GLASS_BG,
+            backgroundColor: active ? colors.blaze : light ? colors.surface : GLASS_BG,
             borderWidth: active ? 0 : 1,
-            borderColor: GLASS_LINE,
+            borderColor: light ? colors.border : GLASS_LINE,
           },
           style,
         ]}
@@ -133,9 +138,24 @@ export function BrandHeaderPill({
 
 // Container style for a search field sitting inside the dark header.
 export const brandHeaderSearchStyle: ViewStyle = {
-  height: 46,
+  height: 40,
   borderRadius: 14,
   backgroundColor: GLASS_BG,
   borderColor: GLASS_LINE,
+  borderWidth: 1,
+};
+
+// Search field on the page background, right under a list screen's header.
+// Colours are getters (read when the style is used, not once at import), so
+// the field follows the current light/dark theme instead of staying white.
+export const listSearchStyle: ViewStyle = {
+  height: 46,
+  borderRadius: 14,
+  get backgroundColor() {
+    return colors.surface;
+  },
+  get borderColor() {
+    return colors.border;
+  },
   borderWidth: 1,
 };

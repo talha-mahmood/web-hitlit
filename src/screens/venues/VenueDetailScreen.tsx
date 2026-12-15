@@ -1,4 +1,5 @@
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useDetailHeaderHeight } from "../../lib/detailHeader";
 import PullToRefresh from "../../components/PullToRefresh";
 import { useState } from "react";
 import {
@@ -58,7 +59,13 @@ export default function VenueDetailScreen() {
   const insets = useSafeAreaInsets();
   const { params } = useRoute<RouteProp<VenueDetailParams, "VenueDetail">>();
   const navigation = useNavigation<VenueDetailNav>();
-  const { width } = useWindowDimensions();
+  const { width, height: screenHeight } = useWindowDimensions();
+  // Hero photo: the same height as the venue listing card's photo (below
+  // the status bar) — the size every details page header uses.
+  // A little taller than the other details pages' header, so the venue's
+  // photos have more room.
+  const detailHeaderHeight = useDetailHeaderHeight();
+  const heroHeight = Math.max(Math.round((detailHeaderHeight - insets.top) * 1.35) + insets.top, insets.top + 150);
   const [activeImage, setActiveImage] = useState(0);
 
   const { data: venue, isLoading, refetch, isRefetching } = useVenueDetail(params.venueId);
@@ -103,10 +110,14 @@ export default function VenueDetailScreen() {
   // bundled photos the admin dashboard uses) instead of a flat color block.
   const sportFallbackImage = getVenuePhoto(venue.id) ?? getSportImage(venue.court[0]?.sports?.name ?? "");
 
-  // Amenities live per-court (set by the admin in Edit Court), so the venue
-  // page shows the union across all its courts — a player browsing a venue
-  // wants to know what's available there overall, not court-by-court.
-  const amenities = Array.from(new Set(venue.court.flatMap((c) => c.amenities ?? [])));
+  // Amenities are set once for the whole venue (Create/Edit Venue). Older
+  // data had them per court — those were copied up to the venue, and are
+  // only used as a fallback if the venue has no list of its own.
+  const venueAmenities = (venue as { amenities?: string[] | null }).amenities;
+  const amenities =
+    venueAmenities != null
+      ? venueAmenities
+      : Array.from(new Set(venue.court.flatMap((c) => c.amenities ?? [])));
 
   return (
     <View className="flex-1 bg-app">
@@ -117,11 +128,11 @@ export default function VenueDetailScreen() {
     >
       {/* Brandbook hero: photo (or court illustration), glass back button,
           rating + location chips and the condensed venue name on top. */}
-      <View style={{ height: 270, borderBottomLeftRadius: 26, borderBottomRightRadius: 26, overflow: "hidden", backgroundColor: "#0B0B14" }}>
+      <View style={{ height: heroHeight, borderBottomLeftRadius: 26, borderBottomRightRadius: 26, overflow: "hidden", backgroundColor: "#0B0B14" }}>
         {images.length > 0 ? (
           <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={onScrollImages}>
             {images.map((img) => (
-              <Image key={img.id} source={{ uri: img.image_url }} style={{ width, height: 270 }} resizeMode="cover" />
+              <Image key={img.id} source={{ uri: img.image_url }} style={{ width, height: heroHeight }} resizeMode="cover" />
             ))}
           </ScrollView>
         ) : (
@@ -133,11 +144,11 @@ export default function VenueDetailScreen() {
           locations={[0, 0.35, 1]}
           style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
         />
-        <View style={{ position: "absolute", top: 52, left: 16 }}>
+        <View style={{ position: "absolute", top: insets.top + 6, left: 16 }}>
           <BrandIconButton onPress={() => navigation.goBack()} style={{ backgroundColor: "rgba(11,11,20,0.55)" }} />
         </View>
-        <View pointerEvents="none" style={{ position: "absolute", left: 16, right: 16, bottom: 20 }}>
-          <View className="flex-row items-center" style={{ gap: 6, marginBottom: 8 }}>
+        <View pointerEvents="none" style={{ position: "absolute", left: 16, right: 16, bottom: 12 }}>
+          <View className="flex-row items-center" style={{ gap: 6, marginBottom: 4 }}>
             <View className="flex-row items-center" style={{ height: 22, paddingHorizontal: 7, gap: 4, borderRadius: 7, backgroundColor: "rgba(11,11,20,0.72)" }}>
               <Ionicons name="star" size={11} color={colors.ember} />
               <Text style={{ color: "#FFFFFF", fontSize: 12 }} className="font-extrabold">{venue.rating > 0 ? venue.rating.toFixed(1) : "New"}</Text>
@@ -149,12 +160,12 @@ export default function VenueDetailScreen() {
               </View>
             )}
           </View>
-          <Text numberOfLines={2} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 34, lineHeight: 32, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 4 }}>
+          <Text numberOfLines={1} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 26, lineHeight: 27, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 3 }}>
             {venue.name}
           </Text>
         </View>
         {images.length > 1 && (
-          <View className="absolute flex-row" style={{ top: 64, right: 16, gap: 5 }}>
+          <View className="absolute flex-row" style={{ top: insets.top + 22, right: 16, gap: 5 }}>
             {images.map((img, i) => (
               <View key={img.id} style={{ height: 6, width: i === activeImage ? 18 : 6, borderRadius: 3, backgroundColor: i === activeImage ? colors.blaze : "rgba(255,255,255,0.5)" }} />
             ))}
@@ -275,6 +286,7 @@ export default function VenueDetailScreen() {
                   </Text>
                 </View>
                 <View className="items-end">
+                  <Text className="text-muted font-semibold" style={{ fontSize: 10 }}>Estimated price</Text>
                   <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 18 }}>Rs {court.price_per_hour.toLocaleString()}</Text>
                   <Text className="text-muted" style={{ fontSize: 10 }}>per hour</Text>
                 </View>

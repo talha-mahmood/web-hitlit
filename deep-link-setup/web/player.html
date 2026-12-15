@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0B0B14" />
+    <title>Player Profile · HitLit</title>
+    <meta name="description" content="View this player's profile, stats and teams on HitLit." />
+    <meta property="og:type" content="profile" />
+    <meta property="og:site_name" content="HitLit" />
+    <meta property="og:title" content="Player Profile on HitLit" />
+    <meta property="og:description" content="View this player's profile, stats and teams on HitLit." />
+    <meta property="og:image" content="https://www.hitlit.pk/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://www.hitlit.pk/og-image.jpg" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        background: radial-gradient(120% 70% at 50% 0%, #3a1608 0%, #0b0b14 58%);
+        color: #f4f3f0;
+        font-family: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        padding: 24px 16px 40px;
+        min-height: 100vh;
+      }
+      main { width: 100%; max-width: 460px; margin: 0 auto; }
+      .brand { display: flex; align-items: center; gap: 8px; text-decoration: none; color: #f4f3f0; font-weight: 800; letter-spacing: 1px; }
+      .brand img { width: 30px; height: 30px; border-radius: 8px; }
+      .card { margin-top: 18px; border-radius: 22px; padding: 20px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09); }
+      .id-row { display: flex; align-items: center; gap: 14px; }
+      .avatar { width: 84px; height: 84px; border-radius: 50%; border: 3px solid #ff5a1f; object-fit: cover; background: #232338; flex-shrink: 0;
+        display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 800; }
+      h1 { margin: 0; font-size: 22px; line-height: 1.2; font-weight: 800; word-break: break-word; }
+      .code { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(255,90,31,0.55); color: #ff5a1f; font-size: 12px; font-weight: 700; letter-spacing: .5px; }
+      .muted { color: rgba(244,243,240,0.62); font-size: 13px; margin-top: 6px; }
+      .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 18px; }
+      .tile { border-radius: 14px; padding: 10px 4px; text-align: center; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09); }
+      .tile b { display: block; font-size: 22px; }
+      .tile span { color: #ff5a1f; font-size: 10.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; }
+      h2 { font-size: 12px; letter-spacing: .6px; text-transform: uppercase; margin: 20px 0 8px; border-left: 3px solid #ff5a1f; padding-left: 8px; }
+      .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+      .chip { padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,0.07); font-size: 12.5px; }
+      .chip b { color: #ffc21a; margin-left: 4px; }
+      table { width: 100%; border-collapse: collapse; font-size: 12.5px; border-radius: 12px; overflow: hidden; background: rgba(255,255,255,0.04); }
+      th { color: rgba(244,243,240,0.62); font-weight: 600; padding: 7px 4px; text-align: center; font-size: 11px; }
+      td { padding: 7px 4px; text-align: center; border-top: 1px solid rgba(255,255,255,0.08); font-weight: 700; }
+      td:first-child, th:first-child { text-align: left; padding-left: 12px; color: #ffc21a; }
+      .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 15px 18px; margin-top: 12px; border-radius: 14px;
+        font-weight: 700; font-size: 16px; text-decoration: none; border: 0; cursor: pointer; font-family: inherit; }
+      .open { background: linear-gradient(90deg, #ffb547, #ff5a1f); color: #0b0b14; }
+      .store { background: #000; color: #fff; border: 1px solid #2a2a3a; }
+      .center { text-align: center; padding: 40px 10px; }
+      .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.15); border-top-color: #ff5a1f; margin: 0 auto; animation: spin 0.9s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .hidden { display: none; }
+      footer { margin-top: 26px; text-align: center; color: rgba(244,243,240,0.45); font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a class="brand" href="/"><img src="/icon-192.png" alt="" /> HITLIT</a>
+
+      <div id="loading" class="card center"><div class="spinner"></div><p class="muted">Loading player…</p></div>
+      <div id="message" class="card center hidden"><h1 id="message-title"></h1><p class="muted" id="message-text"></p></div>
+      <div id="profile" class="card hidden"></div>
+
+      <div id="actions">
+        <button id="open-app" class="btn open" type="button">Open in HitLit app</button>
+        <a id="get-android" class="btn store" href="https://play.google.com/store/apps/details?id=com.playoye.app">Get it on Google Play</a>
+        <a id="get-ios" class="btn store" href="https://apps.apple.com/pk/app/hitlit/id6809699311">Download on the App Store</a>
+      </div>
+      <footer>Find players, join games and tournaments, and keep live scorecards on HitLit.</footer>
+    </main>
+
+    <script>
+      (function () {
+        // Public, read-only: get_public_player_card returns only public-safe
+        // fields (no email/phone/address) and nothing for private profiles.
+        var SUPABASE_URL = "https://gexddahyiaphsjevsnng.supabase.co";
+        var SUPABASE_ANON_KEY = "sb_publishable_NvmjpkCVqCzMWgpb05VL6A_fxJe0Y_1";
+        var PLAY = "https://play.google.com/store/apps/details?id=com.playoye.app";
+        var APPLE = "https://apps.apple.com/pk/app/hitlit/id6809699311";
+
+        var ua = navigator.userAgent || "";
+        var isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+        var isAndroid = /Android/i.test(ua);
+        if (isIOS) document.getElementById("get-android").classList.add("hidden");
+        if (isAndroid) document.getElementById("get-ios").classList.add("hidden");
+
+        var slug = (location.pathname.split("/player/")[1] || "").split("/")[0];
+        try { slug = decodeURIComponent(slug); } catch (e) {}
+        var code = (slug.split("-").pop() || "").trim().toUpperCase();
+
+        var openBtn = document.getElementById("open-app");
+        if (!isIOS && !isAndroid) openBtn.classList.add("hidden");
+        openBtn.addEventListener("click", function () {
+          var appUrl = "playoye://player/" + encodeURIComponent(slug || code);
+          if (isAndroid) {
+            location.href = "intent://player/" + encodeURIComponent(slug || code) +
+              "#Intent;scheme=playoye;package=com.playoye.app;S.browser_fallback_url=" + encodeURIComponent(PLAY) + ";end";
+            return;
+          }
+          var t = setTimeout(function () { if (!document.hidden) location.href = APPLE; }, 1600);
+          document.addEventListener("visibilitychange", function () { if (document.hidden) clearTimeout(t); });
+          location.href = appUrl;
+        });
+
+        function el(tag, cls, text) {
+          var e = document.createElement(tag);
+          if (cls) e.className = cls;
+          if (text != null) e.textContent = String(text);
+          return e;
+        }
+        function show(id) {
+          ["loading", "message", "profile"].forEach(function (x) { document.getElementById(x).classList.toggle("hidden", x !== id); });
+        }
+        function message(title, text) {
+          document.getElementById("message-title").textContent = title;
+          document.getElementById("message-text").textContent = text;
+          show("message");
+        }
+        function n(v) { var x = Number(v); return isFinite(x) ? x : 0; }
+        function f2(v) { var x = n(v); return x > 0 ? x.toFixed(2) : "-"; }
+        function table(headers, rows) {
+          var t = el("table"), tr = el("tr");
+          headers.forEach(function (h) { tr.appendChild(el("th", null, h)); });
+          t.appendChild(tr);
+          rows.forEach(function (r) {
+            var row = el("tr");
+            r.forEach(function (c) { row.appendChild(el("td", null, c)); });
+            t.appendChild(row);
+          });
+          return t;
+        }
+
+        function render(p) {
+          var s = p.stats || {};
+          document.title = (p.full_name || "Player") + " · HitLit";
+          var box = document.getElementById("profile");
+          box.innerHTML = "";
+
+          var idRow = el("div", "id-row");
+          if (p.avatar && /^https:\/\//.test(p.avatar)) {
+            var img = el("img", "avatar"); img.src = p.avatar; img.alt = ""; img.referrerPolicy = "no-referrer";
+            idRow.appendChild(img);
+          } else {
+            var initials = (p.full_name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0].toUpperCase(); }).join("");
+            idRow.appendChild(el("div", "avatar", initials));
+          }
+          var who = el("div");
+          who.appendChild(el("h1", null, p.full_name || "HitLit Player"));
+          who.appendChild(el("span", "code", "ID #" + p.user_code));
+          var meta = [];
+          if (p.city) meta.push(p.city);
+          if (p.jersey_number != null) meta.push("#" + p.jersey_number);
+          if (p.member_since) meta.push("Member since " + new Date(p.member_since).toLocaleDateString(undefined, { month: "short", year: "numeric" }));
+          if (meta.length) who.appendChild(el("div", "muted", meta.join("  •  ")));
+          idRow.appendChild(who);
+          box.appendChild(idRow);
+
+          var tiles = [["Games", n(s.games_played)], ["Matches Won", n(s.matches_won)], ["Hours", Math.round(n(s.hours_played))]];
+          if (n(s.total_runs) > 0 || n(s.total_wickets) > 0) tiles = [["Matches", n(s.matches_played)], ["Runs", n(s.total_runs)], ["Wickets", n(s.total_wickets)]];
+          else if (n(s.total_goals) > 0) tiles = [["Matches", n(s.matches_played)], ["Goals", n(s.total_goals)], ["Assists", n(s.total_assists)]];
+          var tg = el("div", "tiles");
+          tiles.forEach(function (t) { var d = el("div", "tile"); d.appendChild(el("b", null, t[1])); d.appendChild(el("span", null, t[0])); tg.appendChild(d); });
+          box.appendChild(tg);
+
+          var sports = (s.sport_breakdown || []).filter(function (x) { return n(x.count) > 0; }).sort(function (a, b) { return n(b.count) - n(a.count); });
+          if (sports.length) {
+            box.appendChild(el("h2", null, "Sports Played"));
+            var chips = el("div", "chips");
+            sports.forEach(function (x) { var c = el("span", "chip", x.sportName); c.appendChild(el("b", null, n(x.count))); chips.appendChild(c); });
+            box.appendChild(chips);
+          }
+
+          (p.imported_cricket || []).forEach(function (imp) {
+            var fm = (imp.stats && imp.stats.formats) || {};
+            var order = [["T10", "T10"], ["T20", "T20"], ["Club", "Club"], ["ODI", "OD"]];
+            var bat = [], bowl = [];
+            order.forEach(function (o) {
+              var f = fm[o[0]]; if (!f) return;
+              if (f.batting && n(f.batting.innings) > 0) bat.push([o[1], n(f.batting.matches), n(f.batting.innings), n(f.batting.runs), f2(f.batting.average), f2(f.batting.strikeRate), n(f.batting.highScore)]);
+              if (f.bowling && n(f.bowling.innings) > 0) bowl.push([o[1], n(f.bowling.innings), n(f.bowling.wickets), f2(f.bowling.economy), f2(f.bowling.average), f.bowling.hasBest ? n(f.bowling.bestWickets) + "/" + n(f.bowling.bestRuns) : "-"]);
+            });
+            var label = imp.sport ? " · " + imp.sport : "";
+            if (bat.length) { box.appendChild(el("h2", null, "Career Batting" + label)); box.appendChild(table(["", "M", "Inn", "Runs", "Avg", "SR", "HS"], bat)); }
+            if (bowl.length) { box.appendChild(el("h2", null, "Career Bowling" + label)); box.appendChild(table(["", "Inn", "Wkts", "Econ", "Avg", "Best"], bowl)); }
+          });
+
+          if ((p.teams || []).length) {
+            box.appendChild(el("h2", null, "Teams & Clubs"));
+            var tc = el("div", "chips");
+            p.teams.forEach(function (t) { tc.appendChild(el("span", "chip", t.name + (t.sport ? " · " + t.sport : ""))); });
+            box.appendChild(tc);
+          }
+          show("profile");
+        }
+
+        if (!/^[A-Z0-9]{4,16}$/.test(code)) {
+          message("Player not found", "This profile link isn't valid.");
+          return;
+        }
+
+        var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 20000);
+        fetch(SUPABASE_URL + "/rest/v1/rpc/get_public_player_card", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + SUPABASE_ANON_KEY },
+          body: JSON.stringify({ p_code: code }),
+          signal: ctrl ? ctrl.signal : undefined,
+        })
+          .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+          .then(function (data) {
+            clearTimeout(timer);
+            if (!data || data.status === "not_found") return message("Player not found", "This player profile is no longer available.");
+            if (data.status === "private") return message("Private profile", "Player #" + data.user_code + " keeps their profile private. Open HitLit to connect with them.");
+            render(data);
+          })
+          .catch(function () {
+            clearTimeout(timer);
+            message("Couldn't load this profile", "Please check your connection and try again, or open it in the HitLit app.");
+          });
+      })();
+    </script>
+  </body>
+</html>

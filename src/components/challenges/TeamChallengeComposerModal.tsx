@@ -7,7 +7,9 @@ import LocationChoiceModal from "../LocationChoiceModal";
 import { BrandButton, BrandInputBox, BrandLabel, BrandSeg, BrandSegRow, BrandSheet } from "../BrandForm";
 import { OnPrimaryContext } from "../../lib/fontPolyfill";
 import { colors } from "../../constants/theme";
-import { DAYS, TIME_SLOTS, isTimeSlotPast } from "../../lib/gameFormHelpers";
+import { DAYS, isTimeSlotPast, formatTime12, addMinutesWithOverflow, diffMinutes, addDays } from "../../lib/gameFormHelpers";
+import CalendarPickerModal from "../CalendarPickerModal";
+import SelectTimeRangeModal from "../SelectTimeRangeModal";
 import { useSendTeamChallenge } from "../../hooks/useSquads";
 import type { SquadListItem } from "../../lib/api/squads";
 import type { TeamChallengeFormat } from "../../lib/api/teamChallenges";
@@ -26,6 +28,16 @@ function requestKey() {
     const random = Math.floor(Math.random() * 16);
     return (char === "x" ? random : (random & 0x3) | 0x8).toString(16);
   });
+}
+
+function todayIso(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+function formatDateDisplay(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
 function displayError(error: unknown) {
@@ -54,6 +66,9 @@ export default function TeamChallengeComposerModal({
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [date, setDate] = useState(DAYS[0]?.iso ?? "");
   const [time, setTime] = useState("");
+  const [endTime, setEndTime] = useState("");
+  const [datePickerVisible, setDatePickerVisible] = useState(false);
+  const [timePickerVisible, setTimePickerVisible] = useState(false);
   const [format, setFormat] = useState<TeamChallengeFormat>("5v5");
   const [totalPlayers, setTotalPlayers] = useState("");
   const [idempotencyKey, setIdempotencyKey] = useState(requestKey);
@@ -72,6 +87,9 @@ export default function TeamChallengeComposerModal({
     setLocationModalVisible(false);
     setDate(DAYS[0]?.iso ?? "");
     setTime("");
+    setEndTime("");
+    setDatePickerVisible(false);
+    setTimePickerVisible(false);
     setFormat(initialFormat && formats.some((option) => option.value === initialFormat) ? initialFormat : formats[0]?.value ?? "5v5");
     setTotalPlayers("");
     setIdempotencyKey(requestKey());
@@ -82,9 +100,9 @@ export default function TeamChallengeComposerModal({
   const totalPlayersValid = totalPlayers.length > 0 && Number.isInteger(totalPlayersValue) && totalPlayersValue >= 1 && totalPlayersValue <= 20;
   const valid = Boolean(
     opponent && matchingSenderTeams.some((team) => team.id === senderSquadId) && senderSquadId !== opponent.id && formats.some((option) => option.value === format) && venue.trim().length >= 2 &&
-    date && time && !isTimeSlotPast(date, time) && totalPlayersValid
+    date && time && endTime && endTime !== time && !isTimeSlotPast(date, time) && totalPlayersValid
   );
-  const times = TIME_SLOTS.filter((slot) => !isTimeSlotPast(date, slot.value));
+  const timeIsPast = !!date && !!time && isTimeSlotPast(date, time);
 
   async function submit() {
     if (!valid || !opponent) return;
@@ -94,6 +112,13 @@ export default function TeamChallengeComposerModal({
         receiverSquadId: opponent.id,
         venue: venue.trim(),
         scheduledAt: new Date(`${date}T${time}:00+05:00`).toISOString(),
+        // Same rule as Create Game: the match only runs into the next day
+        // when the Start→End window itself crosses midnight.
+        scheduledEndAt: (() => {
+          const overflow = addMinutesWithOverflow(time, diffMinutes(time, endTime)).daysOverflow;
+          const endDate = overflow > 0 ? addDays(date, overflow) : date;
+          return new Date(`${endDate}T${endTime}:00+05:00`).toISOString();
+        })(),
         matchFormat: format,
         sportId: opponent.sport_id!,
         idempotencyKey,
@@ -187,37 +212,25 @@ export default function TeamChallengeComposerModal({
         </Text>
       </BrandInputBox>
 
+      {/* Date + Time — same fields as Create Game. */}
       <BrandLabel style={{ marginTop: 14 }}>Date</BrandLabel>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-        {DAYS.map((day) => {
-          const selected = date === day.iso;
-          return (
-            <OnPrimaryContext.Provider key={day.iso} value={selected}>
-              <Pressable onPress={() => { setDate(day.iso); setTime(""); }} style={[seg(selected), { minWidth: 58, paddingVertical: 6 }]}>
-                {selected ? <SunsetBackdrop radius={11} /> : null}
-                <Text style={{ fontSize: 10.5, color: selected ? colors.onPrimary : colors.muted }}>{day.day}</Text>
-                <Text className="font-bold" style={{ fontSize: 13, color: selected ? colors.onPrimary : colors.ink }}>{day.label}</Text>
-              </Pressable>
-            </OnPrimaryContext.Provider>
-          );
-        })}
-      </ScrollView>
+      <BrandInputBox icon="calendar-outline" onPress={() => { Keyboard.dismiss(); setDatePickerVisible(true); }}>
+        <Text numberOfLines={1} className="text-ink" style={{ fontSize: 13.5 }}>
+          {date ? formatDateDisplay(date) : "Select Date"}
+        </Text>
+      </BrandInputBox>
 
       <BrandLabel style={{ marginTop: 14 }}>Time</BrandLabel>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-        {times.map((slot) => {
-          const selected = time === slot.value;
-          return (
-            <OnPrimaryContext.Provider key={slot.value} value={selected}>
-              <Pressable onPress={() => setTime(slot.value)} style={seg(selected)}>
-                {selected ? <SunsetBackdrop radius={11} /> : null}
-                <Text className="font-bold" style={segText(selected)}>{slot.label}</Text>
-              </Pressable>
-            </OnPrimaryContext.Provider>
-          );
-        })}
-        {times.length === 0 ? <Text className="py-2 text-muted">No future times left today</Text> : null}
-      </ScrollView>
+      <BrandInputBox icon="time-outline" onPress={() => { Keyboard.dismiss(); setTimePickerVisible(true); }} active={timeIsPast}>
+        <Text numberOfLines={1} style={{ fontSize: 13.5, color: time ? colors.ink : colors.muted }}>
+          {time && endTime ? `${formatTime12(time)} – ${formatTime12(endTime)}` : "Select Time"}
+        </Text>
+      </BrandInputBox>
+      {timeIsPast ? (
+        <Text className="mt-1.5 text-xs" style={{ color: colors.danger }}>That time has already passed. Pick a later time.</Text>
+      ) : time && endTime && time === endTime ? (
+        <Text className="mt-1.5 text-xs" style={{ color: colors.danger }}>End time must be different from the start time.</Text>
+      ) : null}
 
       <BrandLabel style={{ marginTop: 14 }}>{`${sportName} format`}</BrandLabel>
       <BrandSegRow>
@@ -252,13 +265,35 @@ export default function TeamChallengeComposerModal({
           ) : null}
         </>
       )}
+      {/* Pickers live INSIDE the sheet so iOS opens them on top of it (a
+          second Modal next to an open one is refused on iPhone). */}
+      <CalendarPickerModal
+        visible={datePickerVisible}
+        onClose={() => setDatePickerVisible(false)}
+        value={date || todayIso()}
+        title="Select Date"
+        minDateIso={todayIso()}
+        onConfirm={(iso) => setDate(iso)}
+      />
+      <SelectTimeRangeModal
+        visible={timePickerVisible}
+        onClose={() => setTimePickerVisible(false)}
+        initialStartTime={time || "17:00"}
+        initialEndTime={endTime || (time ? addMinutesWithOverflow(time, 120).time : "19:00")}
+        description="Set the challenge match's start time and end time."
+        onConfirm={(start, end) => {
+          setTime(start);
+          setEndTime(end);
+          setTimePickerVisible(false);
+        }}
+      />
+      <LocationChoiceModal
+        visible={locationModalVisible}
+        onClose={() => setLocationModalVisible(false)}
+        sportId={opponent?.sport_id ?? null}
+        onConfirm={(result) => setVenue((result.kind === "venue" ? result.label : result.name).slice(0, 160))}
+      />
     </BrandSheet>
-    <LocationChoiceModal
-      visible={locationModalVisible}
-      onClose={() => setLocationModalVisible(false)}
-      sportId={opponent?.sport_id ?? null}
-      onConfirm={(result) => setVenue((result.kind === "venue" ? result.label : result.name).slice(0, 160))}
-    />
     </>
   );
 }

@@ -1,4 +1,6 @@
 // Tournament Hub — the screen "Groups & Matches List"/"Matches List" on the
+import { useDetailHeaderHeight, TOURNAMENT_DETAIL_IMAGE_RATIO } from "../../lib/detailHeader";
+import { SunsetBackdrop } from "../../components/GradientFill";
 // Tournament Details page (TournamentTeamsSection.tsx) opens into, replacing
 // the old single-screen TournamentMatchesScreen with a tabbed hub modeled on
 // a reference tournament app's HOME/TEAMS/MATCHES/POINTS/STATISTICS layout,
@@ -29,9 +31,16 @@
 // mode too; nothing about the visual result in light mode changes.
 import BrandHeader from "../../components/BrandHeader";
 import PaymentSection from "../../components/PaymentSection";
+import PaymentStar from "../../components/PaymentStar";
+import LifecycleStatusPill from "../../components/LifecycleStatusPill";
+import RenameTeamModal from "../../components/RenameTeamModal";
+import { usePaymentStatusMap } from "../../hooks/usePaymentReceipts";
+import { useUpdateTeamName } from "../../hooks/useTournamentTeams";
+import { teamCaptainUserId } from "../../lib/api/tournamentTeams";
 import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandGameTile } from "../../components/BrandSportVisual";
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal, TextInput, Alert } from "react-native";
 import { buildGameShareUrl, shareWithLink } from "../../lib/shareLinks";
 import * as Clipboard from "expo-clipboard";
@@ -64,6 +73,7 @@ import { useGameChatUnreadCount } from "../../hooks/useGameMessages";
 import { useTournamentTeams } from "../../hooks/useTournamentTeams";
 import { useTournamentMatches, useTournamentNRR, useTournamentMatchNRREntries, useLiveCricketMatches } from "../../hooks/useTournamentMatches";
 import { aggregateNRRForMatches } from "../../lib/api/tournamentMatches";
+import { isGameCompleted, gameLifecycle } from "../../lib/api/games";
 import { useTournamentPools } from "../../hooks/useTournamentPools";
 import { useTournamentCricketStats } from "../../hooks/useTournamentCricketStats";
 import type { TournamentPlayerRow } from "../../lib/tournamentCricketStats";
@@ -82,8 +92,11 @@ import { isCricketFamily } from "../../lib/api/sports";
 import { soloAwareTeamName, type TournamentMatch, type SquadVisual } from "../../lib/api/tournamentMatches";
 import { LinkedMatchScoreDetails } from "../../components/MatchScoreDetails";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
+import { TeamRatingWrap, PlayerRatingWrap } from "../../components/RatingBadge";
 import ChatIcon from "../../components/ChatIcon";
 import TournamentTeamsSection, { HeadToHeadMatchCard } from "./TournamentTeamsSection";
+import ScoreThisMatchButton from "../../components/ScoreThisMatchButton";
+import { useScoreMatchAction } from "../../hooks/useScoreMatchAction";
 import {
   TournamentDashboardTab,
   TournamentScoringTab,
@@ -96,6 +109,7 @@ import {
   computePointsSections,
 } from "./TournamentMatchesScreen";
 import type { GamesStackParamList } from "../../navigation/GamesStackNavigator";
+import { usesTournamentJoinFlow } from "../../lib/gameJoinMode";
 
 type Route = RouteProp<GamesStackParamList, "TournamentMatches">;
 type Nav = NativeStackNavigationProp<GamesStackParamList, "TournamentMatches">;
@@ -137,16 +151,16 @@ function HubTabBar({
   // Brandbook: tabs sit inside the dark header — faded white labels, the
   // active one white with a Blaze underline.
   return (
-    <View style={{ marginTop: 16, marginHorizontal: -16, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
+    <View style={{ marginTop: 8, marginHorizontal: -16, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 18 }}>
         {tabs.map((t) => {
           const isActive = t === active;
           return (
-            <Pressable key={t} onPress={() => onChange(t)} style={{ paddingTop: 13 }}>
+            <Pressable key={t} onPress={() => onChange(t)} style={{ paddingTop: 10 }}>
               <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15, color: isActive ? "#FFFFFF" : "rgba(255,255,255,0.5)", letterSpacing: 1.4, textTransform: "uppercase" }}>
                 {hubTabLabel(t, isHost, isTournament)}
               </Text>
-              <View style={{ height: 3, marginTop: 10, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
+              <View style={{ height: 3, marginTop: 8, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
             </Pressable>
           );
         })}
@@ -184,6 +198,7 @@ function HubMatchCard({
   nrrByTeam,
   liveCricketMatchIds,
   onPress,
+  onScore,
   style,
 }: {
   match: TournamentMatch;
@@ -191,6 +206,8 @@ function HubMatchCard({
   nrrByTeam?: Map<string, number>;
   liveCricketMatchIds: Set<string>;
   onPress: () => void;
+  // Only for the match's assigned scorer — "Score this Match".
+  onScore?: () => void;
   style?: object;
 }) {
   const teamAName = match.team_a?.name ?? "TBD";
@@ -238,6 +255,164 @@ function HubMatchCard({
         match.cricket_match_id && !match.manual_score && <MatchRunRates cricketMatchId={match.cricket_match_id} />
       )}
       <LinkedMatchScoreDetails match={match} />
+      {onScore && !isCompleted ? (
+        <View style={{ marginTop: 12 }}>
+          <ScoreThisMatchButton onPress={onScore} compact />
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+const VS_LOGO = 76;
+const VS_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const VS_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// "Tue 15 Dec 2026" and "9:00 AM" from a match's scheduled time (device's
+// local time, same as formatMatchSchedule).
+function vsMatchDate(iso: string | null): string {
+  if (!iso) return "Date not set";
+  const d = new Date(iso);
+  return `${VS_WEEKDAYS[d.getDay()]} ${d.getDate()} ${VS_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+function vsMatchTime(iso: string | null): string {
+  if (!iso) return "Time not set";
+  const d = new Date(iso);
+  const h = d.getHours();
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(d.getMinutes()).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+
+function VsMatchSide({ team, name }: { team: TournamentMatch["team_a"]; name: string }) {
+  return (
+    <View className="flex-1 items-center" style={{ gap: 8 }}>
+      {team ? (
+        <TeamRatingWrap
+          teamName={team.squad?.kind === "team" ? team.squad.name : null}
+          sportName={team.squad?.sport ?? null}
+          size={VS_LOGO}
+        >
+          <View style={{ ...cardShadow, width: VS_LOGO, height: VS_LOGO, borderRadius: VS_LOGO / 2, backgroundColor: colors.surface, overflow: "hidden" }}>
+            <TeamIdentityIcon team={team} size={VS_LOGO} showRating={false} />
+          </View>
+        </TeamRatingWrap>
+      ) : (
+        // No team decided for this side yet.
+        <View
+          className="items-center justify-center"
+          style={{ width: VS_LOGO, height: VS_LOGO, borderRadius: VS_LOGO / 2, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.border, backgroundColor: colors.background }}
+        >
+          <Ionicons name="add" size={30} color={colors.muted} />
+        </View>
+      )}
+      <Text className="font-bold text-center" style={{ color: colors.ink, fontSize: 15, lineHeight: 19 }} numberOfLines={1}>
+        {name}
+      </Text>
+    </View>
+  );
+}
+
+// Matches tab card: stage/group title with the match status pill, Team A
+// VS Team B logos + names, venue, date | time, then the game's team size and
+// sport. Result, run rates and score details stay below, same as before.
+function MatchVsCard({
+  match,
+  groupLabel,
+  summary,
+  nrrByTeam,
+  liveCricketMatchIds,
+  onPress,
+  onScore,
+}: {
+  match: TournamentMatch;
+  groupLabel: string;
+  summary: string;
+  nrrByTeam?: Map<string, number>;
+  liveCricketMatchIds: Set<string>;
+  onPress: () => void;
+  // Only for the match's assigned scorer — "Score this Match".
+  onScore?: () => void;
+}) {
+  const teamAName = match.team_a?.name ?? "TBD";
+  const teamBName = match.team_b?.name ?? "Bye";
+  const isLive = !!match.cricket_match_id && liveCricketMatchIds.has(match.cricket_match_id);
+  const isCompleted = match.status === "COMPLETED";
+  const pillLabel = isCompleted ? "Completed" : isLive ? "Live" : "Upcoming";
+  const pillColor = isCompleted ? colors.primaryDark : isLive ? "#DC2626" : "#2F5BFF";
+  const pillBg = isCompleted ? colors.primaryLight : isLive ? colors.dangerLight : colors.infoLight;
+  const cell = { paddingBottom: 5, borderBottomWidth: 1, borderBottomColor: colors.border };
+  const infoText = { color: colors.ink, fontSize: 13.5, lineHeight: 18 };
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 22, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 14 }}
+    >
+      <View className="flex-row items-center justify-between" style={{ gap: 10 }}>
+        <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 24, color: colors.ink, letterSpacing: 0.3, flexShrink: 1 }} numberOfLines={1}>
+          {groupLabel.toUpperCase()}
+        </Text>
+        <View style={{ height: 34, paddingHorizontal: 14, borderRadius: 12, backgroundColor: pillBg, justifyContent: "center" }}>
+          <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 16, letterSpacing: 0.6, textTransform: "uppercase", color: pillColor }}>
+            {pillLabel}
+          </Text>
+        </View>
+      </View>
+
+      <View className="flex-row" style={{ gap: 12, marginTop: 10 }}>
+        <VsMatchSide team={match.team_a} name={teamAName} />
+        <View className="items-center justify-center" style={{ height: VS_LOGO }}>
+          <Text style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 22, color: colors.muted, letterSpacing: 0.5 }}>VS</Text>
+        </View>
+        <VsMatchSide team={match.team_b} name={teamBName} />
+      </View>
+
+      <View style={[cell, { marginTop: 8 }]}>
+        <Text className="text-center" style={infoText} numberOfLines={1}>
+          {match.venue_name || "Venue not set"}
+        </Text>
+      </View>
+
+      <View className="flex-row" style={{ gap: 14, marginTop: 8 }}>
+        <View className="flex-1" style={cell}>
+          <Text className="text-center" style={infoText} numberOfLines={1}>{vsMatchDate(match.scheduled_at)}</Text>
+        </View>
+        <View className="flex-1" style={cell}>
+          <Text className="text-center" style={infoText} numberOfLines={1}>{vsMatchTime(match.scheduled_at)}</Text>
+        </View>
+      </View>
+
+      {summary ? (
+        <Text className="text-center" style={[infoText, { marginTop: 8 }]} numberOfLines={1}>
+          {summary}
+        </Text>
+      ) : null}
+
+      {isCompleted ? (
+        <>
+          {match.cricket_match_id && !match.manual_score && (
+            <MatchNetRunRates
+              teamAId={match.team_a?.id}
+              teamBId={match.team_b?.id}
+              teamAName={teamAName}
+              teamBName={teamBName}
+              nrrByTeam={nrrByTeam}
+            />
+          )}
+          {match.is_draw ? (
+            <Text className="font-semibold mt-1.5 text-center" style={{ color: colors.primaryDark, fontSize: 13 }}>Draw</Text>
+          ) : match.winner_team ? (
+            <Text className="font-semibold mt-1.5 text-center" style={{ color: colors.primaryDark, fontSize: 13 }}>{match.winner_team.name} won</Text>
+          ) : null}
+        </>
+      ) : (
+        match.cricket_match_id && !match.manual_score && <MatchRunRates cricketMatchId={match.cricket_match_id} />
+      )}
+      <LinkedMatchScoreDetails match={match} />
+      {onScore && !isCompleted ? (
+        <View style={{ marginTop: 12 }}>
+          <ScoreThisMatchButton onPress={onScore} />
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -294,6 +469,12 @@ function groupLabelForMatch(match: TournamentMatch, poolsById: Map<string, { nam
   return `Round ${match.round}`;
 }
 
+// The viewer is this match's assigned scorer and it isn't finished — their
+// match card shows "Score this Match".
+function isMyMatchToScore(match: TournamentMatch, userId: string | undefined | null): boolean {
+  return !!userId && match.scorer_user_id === userId && match.status !== "COMPLETED" && !!match.team_a && !!match.team_b;
+}
+
 function useMatchPress(gameId: string, isCricketSport: boolean) {
   const navigation = useNavigation<Nav>();
   return (match: TournamentMatch) => {
@@ -313,6 +494,7 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   const toggleFavorite = useToggleFavoriteGame();
   const { data: stats } = useTournamentCricketStats(gameId, core.matches);
   const handleMatchPress = useMatchPress(gameId, core.isCricketSport);
+  const scoreMatch = useScoreMatchAction(gameId);
   const [codeCopied, setCodeCopied] = useState(false);
   const updateGame = useUpdateGame();
   const [locationModalVisible, setLocationModalVisible] = useState(false);
@@ -324,6 +506,9 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   const [descriptionVisible, setDescriptionVisible] = useState(false);
   const [levelPickerVisible, setLevelPickerVisible] = useState(false);
   const [genderPickerVisible, setGenderPickerVisible] = useState(false);
+  const [renamingTeam, setRenamingTeam] = useState<{ id: string; name: string } | null>(null);
+  const updateTeamName = useUpdateTeamName(gameId);
+  const paymentStatuses = usePaymentStatusMap("game", gameId);
 
   // Only waits on the game itself, not teams — when it arrived via a
   // seeded placeholder (see toPlaceholderGameDetail) this renders the hero
@@ -461,10 +646,38 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
   const hasEnded = new Date(`${game.end_date ?? game.game_date}T${game.end_time}+05:00`).getTime() < Date.now();
 
   const approvedTeams = (core.teamsData ?? []).filter((t) => t.status !== "REJECTED");
+  // Tournaments (and games created "as a Team"): the entry fee is per team,
+  // paid by each team's captain.
+  const isTournamentGame = usesTournamentJoinFlow(game);
+  // Star on a team: its captain's receipt (tournament) — in a game, every
+  // player pays for themselves, so a team is starred only once all of its
+  // joined players were approved (green) or any was rejected (red).
+  const teamPaymentStatus = (t: (typeof approvedTeams)[number]) => {
+    if (isTournamentGame) {
+      const c = teamCaptainUserId(t);
+      return c ? paymentStatuses.get(c) : undefined;
+    }
+    const ids = t.tournament_team_members.filter((m) => m.status === "JOINED" && m.user_id).map((m) => m.user_id as string);
+    if (ids.length === 0) return undefined;
+    const st = ids.map((id) => paymentStatuses.get(id));
+    if (st.some((x) => x === "rejected")) return "rejected" as const;
+    return st.every((x) => x === "approved") ? ("approved" as const) : undefined;
+  };
+  const teamCaptains = new Map<string, string>();
+  approvedTeams.forEach((t) => {
+    const c = teamCaptainUserId(t);
+    if (c && !teamCaptains.has(c)) teamCaptains.set(c, t.name);
+  });
+  // Matches the viewer has been made the scorer of (not finished yet) are
+  // listed first, so their "Score this Match" button is right here.
   const recentMatches = core.matches
-    .filter((m) => m.status === "COMPLETED" || !!m.cricket_match_id)
+    .filter((m) => m.status === "COMPLETED" || !!m.cricket_match_id || isMyMatchToScore(m, userId))
     .slice()
-    .sort((a, b) => new Date(b.updated_at ?? b.created_at).getTime() - new Date(a.updated_at ?? a.created_at).getTime())
+    .sort(
+      (a, b) =>
+        Number(isMyMatchToScore(b, userId)) - Number(isMyMatchToScore(a, userId)) ||
+        new Date(b.updated_at ?? b.created_at).getTime() - new Date(a.updated_at ?? a.created_at).getTime()
+    )
     .slice(0, 8);
 
   const players = stats?.players ?? [];
@@ -542,6 +755,7 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
               </Pressable>
             )}
             <View className="flex-row flex-wrap mt-2" style={{ gap: 8 }}>
+              <LifecycleStatusPill status={gameLifecycle(game)} />
               {(!!game.skill_level || isHost) && (
                 <Pressable disabled={!isHost} onPress={() => setLevelPickerVisible(true)} style={{ backgroundColor: skillPillColor, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
                   <Text className="font-bold" style={{ color: "white", fontSize: 11 }}>{skillLabel}</Text>
@@ -570,10 +784,14 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
               </Pressable>
               <Pressable
                 onPress={handleShare}
-                className="items-center justify-center rounded-full"
-                style={{ width: 36, height: 36, backgroundColor: colors.surfaceRaised, ...cardShadow }}
+                accessibilityRole="button"
+                accessibilityLabel="Share"
+                className="flex-row items-center justify-center rounded-full overflow-hidden"
+                style={{ height: 36, paddingHorizontal: 14, gap: 6, backgroundColor: colors.blaze, ...cardShadow }}
               >
-                <Ionicons name="share-social-outline" size={16} color={colors.ink} />
+                <SunsetBackdrop radius={18} />
+                <Ionicons name="share-social" size={16} color={colors.onPrimary} />
+                <Text className="font-extrabold" style={{ fontSize: 13, color: colors.onPrimary }}>Share</Text>
               </Pressable>
             </View>
             <View className="flex-row" style={{ gap: 4 }}>
@@ -589,7 +807,13 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
       </View>
 
       {/* Payment details + receipts (only when the host added payment details). */}
-      <PaymentSection entityType="game" entityId={game.id} viewerKey={paymentViewerKey} style={{ marginTop: 16 }} />
+      <PaymentSection
+        entityType="game"
+        entityId={game.id}
+        viewerKey={paymentViewerKey}
+        teamCaptains={isTournamentGame ? teamCaptains : undefined}
+        style={{ marginTop: 16 }}
+      />
 
       {/* Host-only placeholder, same as "Select Time" above — a member
           sees nothing until the host has actually written one. */}
@@ -627,10 +851,20 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
                   className="items-center"
                   style={{ width: 72 }}
                 >
-                  <TeamVisual team={{ id: t.id, name: t.name, squad: t.squad }} size={56} />
-                  <Text className="text-center font-bold mt-1.5" style={{ color: colors.ink, fontSize: 11 }} numberOfLines={2}>
-                    {displayTeamName(t)}
-                  </Text>
+                  <View>
+                    <TeamVisual team={{ id: t.id, name: t.name, squad: t.squad }} size={56} />
+                    <PaymentStar status={teamPaymentStatus(t)} size={13} />
+                  </View>
+                  <View className="flex-row items-center justify-center mt-1.5" style={{ gap: 3 }}>
+                    <Text className="text-center font-bold flex-shrink" style={{ color: colors.ink, fontSize: 11 }} numberOfLines={2}>
+                      {t.name}
+                    </Text>
+                    {isHost ? (
+                      <Pressable onPress={() => setRenamingTeam({ id: t.id, name: t.name })} hitSlop={8} accessibilityLabel={`Rename ${t.name}`}>
+                        <Ionicons name="pencil" size={12} color={colors.primary} />
+                      </Pressable>
+                    ) : null}
+                  </View>
                 </Pressable>
               ))}
             </ScrollView>
@@ -678,6 +912,7 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
                   nrrByTeam={core.nrrByTeam}
                   liveCricketMatchIds={core.liveCricketMatchIds}
                   onPress={() => handleMatchPress(m)}
+                  onScore={isMyMatchToScore(m, userId) ? () => scoreMatch(m) : undefined}
                   style={{ width: 280 }}
                 />
               ))}
@@ -686,6 +921,25 @@ function TournamentHomeTab({ gameId }: { gameId: string }) {
         </>
       )}
     </ScrollView>
+
+    {isHost && (
+      <RenameTeamModal
+        visible={!!renamingTeam}
+        initialName={renamingTeam?.name ?? ""}
+        onClose={() => setRenamingTeam(null)}
+        onSubmit={(name) =>
+          renamingTeam &&
+          updateTeamName.mutate(
+            { teamId: renamingTeam.id, name },
+            {
+              onSuccess: () => setRenamingTeam(null),
+              onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not rename team.")),
+            }
+          )
+        }
+        submitting={updateTeamName.isPending}
+      />
+    )}
 
     <LocationChoiceModal
       visible={locationModalVisible}
@@ -804,10 +1058,16 @@ function displayTeamName(t: { name: string; tournament_team_members: { status: s
 // used where the team icon sits inside a bigger Pressable of our own (whole
 // team row/cell navigates, not just the icon), so there's no nested tap target.
 function TeamVisual({ team, size }: { team: { id: string; name: string; squad: SquadVisual | null }; size: number }) {
-  return team.squad ? (
+  if (!team.squad) return <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={size} />;
+  const image = (
     <GeneratedEntityVisual id={team.squad.id} name={team.squad.name} sport={team.squad.sport} kind={team.squad.kind} imageUrl={team.squad.imageUrl} size={size} />
+  );
+  return team.squad.kind === "team" ? (
+    <TeamRatingWrap teamName={team.squad.name} sportName={team.squad.sport} size={size}>
+      {image}
+    </TeamRatingWrap>
   ) : (
-    <GeneratedEntityVisual id={team.id} name={team.name} kind="team" size={size} />
+    image
   );
 }
 
@@ -876,6 +1136,7 @@ function TournamentTeamsTab({ gameId }: { gameId: string }) {
   const navigation = useNavigation<Nav>();
   const { data: teamsData, isLoading } = useTournamentTeams(gameId);
   const [query, setQuery] = useState("");
+  const paymentStatuses = usePaymentStatusMap("game", gameId);
 
   if (isLoading) return <HubLoading />;
   const teams = (teamsData ?? []).filter((t) => t.status !== "REJECTED");
@@ -910,7 +1171,10 @@ function TournamentTeamsTab({ gameId }: { gameId: string }) {
               className="items-center"
               style={{ width: "28%" }}
             >
-              <TeamVisual team={{ id: t.id, name: t.name, squad: t.squad }} size={72} />
+              <View>
+                <TeamVisual team={{ id: t.id, name: t.name, squad: t.squad }} size={72} />
+                <PaymentStar status={(() => { const c = teamCaptainUserId(t); return c ? paymentStatuses.get(c) : undefined; })()} size={14} />
+              </View>
               <Text className="text-center font-bold mt-2" style={{ color: colors.ink, fontSize: 12 }} numberOfLines={2}>
                 {displayTeamName(t).toUpperCase()}
               </Text>
@@ -927,23 +1191,32 @@ function TournamentTeamsTab({ gameId }: { gameId: string }) {
 function TournamentMatchesTab({ gameId }: { gameId: string }) {
   const core = useHubCore(gameId);
   const handleMatchPress = useMatchPress(gameId, core.isCricketSport);
+  const scoreMatch = useScoreMatchAction(gameId);
   if (core.isLoading) return <HubLoading />;
 
   const poolsById = new Map(core.pools.map((p) => [p.id, { name: p.name }]));
   const matches = [...core.matches].sort((a, b) => a.round - b.round || a.sort_order - b.sort_order);
 
   if (matches.length === 0) return <EmptyNote text="No matches have been scheduled yet." />;
+  const summary = [
+    core.game?.players_per_team ? `${core.game.players_per_team} Players` : null,
+    core.game?.sports?.name ?? null,
+  ]
+    .filter(Boolean)
+    .join(" - ");
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}>
       {matches.map((m) => (
-        <HubMatchCard
+        <MatchVsCard
           key={m.id}
           match={m}
           groupLabel={groupLabelForMatch(m, poolsById)}
+          summary={summary}
           nrrByTeam={core.nrrByTeam}
           liveCricketMatchIds={core.liveCricketMatchIds}
           onPress={() => handleMatchPress(m)}
+          onScore={isMyMatchToScore(m, core.userId) ? () => scoreMatch(m) : undefined}
         />
       ))}
     </ScrollView>
@@ -1244,7 +1517,7 @@ function GameManageTab({ gameId }: { gameId: string }) {
   const isFull = game.status === "FULL" || joinedPlayers.length >= game.max_players;
   const hasEnded = new Date(`${game.end_date ?? game.game_date}T${game.end_time}+05:00`).getTime() < Date.now();
   const isCancelled = game.status === "CANCELLED";
-  const isCompleted = game.status === "COMPLETED";
+  const isCompleted = isGameCompleted(game);
   const isApprovingOrRejecting = approvePlayer.isPending || rejectPlayer.isPending;
 
   // Same Book Venue / Cancel logic GameDetailScreen's own details page used
@@ -1402,18 +1675,18 @@ function GameManageTab({ gameId }: { gameId: string }) {
         onClose={() => setShowAddManualPlayer(false)}
         submitting={addingManualPlayer}
         maxPlayers={emptySlots}
-        onSubmit={async (names) => {
+        onSubmit={async (players) => {
           setAddingManualPlayer(true);
           let addedCount = 0;
           try {
-            for (const name of names) {
-              await addManualPlayer.mutateAsync(name);
+            for (const { name, email } of players) {
+              await addManualPlayer.mutateAsync({ name, email });
               addedCount++;
             }
             setShowAddManualPlayer(false);
           } catch (err) {
             if (addedCount > 0) {
-              Alert.alert("Some Players Weren't Added", `Added ${addedCount} of ${names.length} player(s). ${getFriendlyErrorMessage(err, "Could not add the rest.")}`);
+              Alert.alert("Some Players Weren't Added", `Added ${addedCount} of ${players.length} player(s). ${getFriendlyErrorMessage(err, "Could not add the rest.")}`);
               setShowAddManualPlayer(false);
             } else {
               Alert.alert("Error", getFriendlyErrorMessage(err, "Could not add the player(s)."));
@@ -1447,6 +1720,8 @@ export default function TournamentHubScreen() {
   const { params } = useRoute<Route>();
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
+  const defaultHeaderHeight = useDetailHeaderHeight();
+  const tournamentHeaderHeight = useDetailHeaderHeight(TOURNAMENT_DETAIL_IMAGE_RATIO);
   const gameId = params.gameId;
   // Home's "Join" on a Games near you card opens straight on the JOIN tab
   // (falls back to HOME below if that tab isn't shown for this game).
@@ -1455,6 +1730,23 @@ export default function TournamentHubScreen() {
   const userId = useAuthStore((s) => s.session?.user.id);
   const { data: game } = useGameDetail(gameId);
   const { data: teamsData } = useTournamentTeams(gameId);
+  // The server marks the game COMPLETED the moment its last match is scored
+  // (or the final is decided) — reload it then so this page and the lists
+  // show "Completed" straight away instead of on the next refresh.
+  const queryClient = useQueryClient();
+  const { data: hubMatches } = useTournamentMatches(gameId);
+  const hubAllScoredKey = (hubMatches ?? []).length > 0 && (hubMatches ?? []).every((m) => m.status === "COMPLETED")
+    ? (hubMatches ?? []).map((m) => m.id).join(",")
+    : "";
+  useEffect(() => {
+    if (!hubAllScoredKey || !game || game.status === "COMPLETED" || game.status === "CANCELLED") return;
+    const t = setTimeout(() => {
+      queryClient.invalidateQueries({ queryKey: ["game", gameId] });
+      queryClient.invalidateQueries({ queryKey: ["games"] });
+    }, 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hubAllScoredKey, game?.status, gameId]);
   const { data: chatUnreadCount } = useGameChatUnreadCount(gameId, userId);
   // Same gating GameDetailScreen's own chat icon uses — the host/co-host,
   // or a player actually seated (JOINED) on an approved team, not just
@@ -1494,13 +1786,35 @@ export default function TournamentHubScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }} coverImageUrl={game?.cover_url}>
-        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+      {/* Compact header (max ~20% of the screen): back, the game's tile,
+          name and one info line, chat — then the tabs. */}
+      <BrandHeader style={{ paddingTop: insets.top + 6, paddingHorizontal: 16, minHeight: game?.game_type === "TOURNAMENT" ? tournamentHeaderHeight : defaultHeaderHeight, justifyContent: "space-between" }} coverImageUrl={game?.cover_url}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 44 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
-          <BrandHeaderTitle
-            title={isTournament ? "Tournament" : "Game"}
-            subtitle={[isTournament ? "Tournament" : "Game", game?.sports?.name].filter(Boolean).join(" · ")}
-          />
+          {game ? <BrandGameTile id={game.id} sport={game.sports?.name} imageUrl={game.icon_url} size={40} /> : null}
+          <View className="flex-1">
+            <Text numberOfLines={1} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 21, lineHeight: 23, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 2 }}>
+              {game?.title ?? (isTournament ? "Tournament" : "Game")}
+            </Text>
+            <View className="flex-row items-center" style={{ gap: 6, marginTop: 1 }}>
+              {game?.status === "CANCELLED" ? (
+                <View style={{ height: 16, paddingHorizontal: 5, borderRadius: 5, backgroundColor: "#E11D48", justifyContent: "center" }}>
+                  <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 11, letterSpacing: 0.8, textTransform: "uppercase", color: "#FFFFFF" }}>Cancelled</Text>
+                </View>
+              ) : null}
+              <Text numberOfLines={1} className="flex-1" style={{ fontSize: 11.5, color: "rgba(255,255,255,0.72)" }}>
+                {[
+                  isTournament ? "Tournament" : "Game",
+                  game?.sports?.name,
+                  game?.tournament_format ? (game.tournament_format === "POOL" ? "Groups + Knockout" : game.tournament_format) : null,
+                  game?.number_of_teams ? `${game.number_of_teams} Teams` : null,
+                  game?.venues?.name ?? game?.custom_venue_name,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Text>
+            </View>
+          </View>
           {canOpenChat && (
             <Pressable
               onPress={() =>
@@ -1520,34 +1834,6 @@ export default function TournamentHubScreen() {
             </Pressable>
           )}
         </View>
-        {game ? (
-          <>
-            <View className="flex-row items-center" style={{ gap: 12, marginTop: 16 }}>
-              <BrandGameTile id={game.id} sport={game.sports?.name} imageUrl={game.icon_url} size={54} />
-              <View className="flex-1">
-                <Text numberOfLines={2} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 26, lineHeight: 26, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 3 }}>
-                  {game.title}
-                </Text>
-                {(game.venues?.name ?? game.custom_venue_name) ? (
-                  <Text numberOfLines={1} style={{ fontSize: 11.5, color: "rgba(255,255,255,0.7)", marginTop: 3 }}>
-                    {game.venues?.name ?? game.custom_venue_name}
-                  </Text>
-                ) : null}
-              </View>
-            </View>
-            <View className="flex-row flex-wrap" style={{ gap: 6, marginTop: 12 }}>
-              {[
-                ...(game.status === "CANCELLED" ? [{ label: "Cancelled", bg: "#E11D48" }] : []),
-                ...(game.tournament_format ? [{ label: game.tournament_format === "POOL" ? "Groups + Knockout" : game.tournament_format, bg: "rgba(255,255,255,0.12)" }] : []),
-                ...(game.number_of_teams ? [{ label: `${game.number_of_teams} Teams`, bg: "rgba(255,255,255,0.12)" }] : []),
-              ].map((c) => (
-                <View key={c.label} style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, backgroundColor: c.bg, justifyContent: "center" }}>
-                  <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, letterSpacing: 1.1, textTransform: "uppercase", color: "#FFFFFF" }}>{c.label}</Text>
-                </View>
-              ))}
-            </View>
-          </>
-        ) : null}
         <HubTabBar tabs={visibleTabs} active={activeTab} onChange={setActiveTab} isHost={isHost} isTournament={isTournament} />
       </BrandHeader>
       <View style={{ flex: 1 }}>

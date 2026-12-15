@@ -1,9 +1,16 @@
 // Event Hub — same tabbed-hub pattern as Game/Tournament's own details
+import { useDetailHeaderHeight } from "../../lib/detailHeader";
+import ShareButton from "../../components/ShareButton";
+import { buildEventShareUrl, shareWithLink } from "../../lib/shareLinks";
 // screens (HOME everyone, MANAGE host-only, omitted entirely for non-hosts
 // rather than relabeled, since there's no non-host alternative content for
 // that slot). Route name/params are unchanged ("EventDetail", { eventId }).
 import PullToRefresh from "../../components/PullToRefresh";
 import PaymentSection from "../../components/PaymentSection";
+import PaymentStar from "../../components/PaymentStar";
+import { usePlayerRatingLabel } from "../../hooks/usePlayerRating";
+import LifecycleStatusPill, { scheduleLifecycle } from "../../components/LifecycleStatusPill";
+import { usePaymentStatusMap } from "../../hooks/usePaymentReceipts";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandHeaderTitle, BrandIconButton } from "../../components/BrandHeaderParts";
 import { BrandGameTile } from "../../components/BrandSportVisual";
@@ -55,6 +62,7 @@ import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
 import EditDescriptionModal from "../../components/EditDescriptionModal";
 import { hasEventEnded } from "../../lib/api/events";
 import { useDismissedInvites } from "../../lib/useDismissedInvites";
+import { PlayerRatingWrap } from "../../components/RatingBadge";
 
 type DetailRoute = RouteProp<CommunityStackParamList, "EventDetail">;
 type Nav = NativeStackNavigationProp<CommunityStackParamList, "EventDetail">;
@@ -67,13 +75,13 @@ type HubTab = (typeof HUB_TABS)[number];
 function HubTabBar({ tabs, active, onChange }: { tabs: readonly HubTab[]; active: HubTab; onChange: (t: HubTab) => void }) {
   // Brandbook: tabs inside the dark header.
   return (
-    <View className="flex-row" style={{ marginTop: 16, marginHorizontal: -16, paddingHorizontal: 16, gap: 18, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
+    <View className="flex-row" style={{ marginTop: 8, marginHorizontal: -16, paddingHorizontal: 16, gap: 18, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
       {tabs.map((t) => {
         const isActive = t === active;
         return (
-          <Pressable key={t} onPress={() => onChange(t)} style={{ paddingTop: 13 }}>
+          <Pressable key={t} onPress={() => onChange(t)} style={{ paddingTop: 10 }}>
             <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15, color: isActive ? "#FFFFFF" : "rgba(255,255,255,0.5)", letterSpacing: 1.4, textTransform: "uppercase" }}>{t}</Text>
-            <View style={{ height: 3, marginTop: 10, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
+            <View style={{ height: 3, marginTop: 8, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
           </Pressable>
         );
       })}
@@ -107,24 +115,30 @@ function formatTime(dateStr: string, timeStr: string): string {
 }
 
 function MemberAvatar({
+  userId,
   name,
   avatar,
   isOwner,
   isHost,
   onOpenMenu,
   onPressAvatar,
+  paymentStatus,
 }: {
+  // The player shown (for their rating badge).
+  userId?: string | null;
   name: string | null;
   avatar: string | null;
   isOwner: boolean;
   isHost?: boolean;
   onOpenMenu?: () => void;
   onPressAvatar?: () => void;
+  paymentStatus?: "pending" | "approved" | "rejected" | null;
 }) {
   const initials = (name ?? "?").charAt(0).toUpperCase();
   return (
     <View className="items-center" style={{ width: 64 }}>
       <Pressable onPress={onPressAvatar} disabled={!onPressAvatar}>
+        <PlayerRatingWrap userId={userId} size={48}>
         {avatar ? (
           <Image source={{ uri: avatar }} className="w-12 h-12 rounded-full bg-primary-light" />
         ) : (
@@ -132,6 +146,8 @@ function MemberAvatar({
             <Text className="text-primary font-bold text-base">{initials}</Text>
           </View>
         )}
+        </PlayerRatingWrap>
+        <PaymentStar status={paymentStatus} size={12} style={{ right: undefined, left: -5, top: -5 }} />
         {onOpenMenu && (
           <Pressable
             onPress={onOpenMenu}
@@ -160,8 +176,9 @@ function MemberAvatar({
 }
 
 // An event join request shows the requester's location so the host can
-// judge fit before approving — mirrors SquadPendingRequestRow minus skill.
+// judge fit before approving — mirrors SquadPendingRequestRow (rating + location).
 function EventPendingRequestRow({
+  userId,
   name,
   avatar,
   location,
@@ -170,6 +187,7 @@ function EventPendingRequestRow({
   onPressAvatar,
   disabled,
 }: {
+  userId: string;
   name: string | null;
   avatar: string | null;
   location: string | null;
@@ -178,11 +196,13 @@ function EventPendingRequestRow({
   onPressAvatar?: () => void;
   disabled: boolean;
 }) {
+  const rating = usePlayerRatingLabel(userId);
   const initials = (name ?? "?").charAt(0).toUpperCase();
   return (
     <View className="py-3 border-b border-border">
       <View className="flex-row items-center" style={{ gap: 12 }}>
         <Pressable onPress={onPressAvatar} disabled={!onPressAvatar}>
+          <PlayerRatingWrap userId={userId} size={40}>
           {avatar ? (
             <Image source={{ uri: avatar }} className="w-10 h-10 rounded-full bg-primary-light" />
           ) : (
@@ -190,13 +210,14 @@ function EventPendingRequestRow({
               <Text className="text-primary font-bold">{initials}</Text>
             </View>
           )}
+          </PlayerRatingWrap>
         </Pressable>
         <View className="flex-1">
           <Text className="text-ink font-medium text-sm" numberOfLines={1}>
             {name ?? "Player"}
           </Text>
           <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>
-            {location ?? "Location not set"}
+            {`★ ${rating ?? "–"} rating`}{location ? ` · ${location}` : ""}
           </Text>
         </View>
         <Pressable onPress={onReject} disabled={disabled} className="border border-border rounded-[10px] px-3 py-1.5">
@@ -251,6 +272,7 @@ function EventHomeTab({ eventId }: { eventId: string }) {
   const navigation = useNavigation<Nav>();
   const core = useEventCore(eventId);
   const { userId, isOwner, canManage, hasJoined } = core;
+  const paymentStatuses = usePaymentStatusMap("event", eventId);
   const myGender = useProfileStore((s) => s.profile?.gender);
   const [codeCopied, setCodeCopied] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -462,6 +484,14 @@ function EventHomeTab({ eventId }: { eventId: string }) {
       )}
 
       <View className="px-3.5" style={{ paddingTop: 20 }}>
+        {(() => {
+          const lc = scheduleLifecycle(event.event_date, event.start_time, event.end_date, event.end_time);
+          return lc ? (
+            <View className="flex-row" style={{ marginBottom: 10 }}>
+              <LifecycleStatusPill status={lc} />
+            </View>
+          ) : null;
+        })()}
         <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, overflow: "hidden" }}>
           <InfoRowB
             first
@@ -537,6 +567,8 @@ function EventHomeTab({ eventId }: { eventId: string }) {
                 className="flex-row items-center"
                 style={{ gap: 11, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}
               >
+                <View>
+                <PlayerRatingWrap userId={m.user_id} size={38}>
                 {m.profiles?.avatar ? (
                   <Image source={{ uri: m.profiles.avatar }} style={{ width: 38, height: 38, borderRadius: 19 }} />
                 ) : (
@@ -544,6 +576,9 @@ function EventHomeTab({ eventId }: { eventId: string }) {
                     <Text style={{ color: "#FFFFFF", fontSize: 12 }} className="font-extrabold">{ini}</Text>
                   </View>
                 )}
+                </PlayerRatingWrap>
+                <PaymentStar status={paymentStatuses.get(m.user_id)} size={11} />
+                </View>
                 <View className="flex-1">
                   <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>{nm}</Text>
                   {role ? <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }}>{role}</Text> : null}
@@ -720,6 +755,7 @@ function EventManageTab({ eventId }: { eventId: string }) {
   const navigation = useNavigation<Nav>();
   const core = useEventCore(eventId);
   const { canManage } = core;
+  const paymentStatuses = usePaymentStatusMap("event", eventId);
   const approveMember = useApproveMember(eventId);
   const rejectMember = useRejectMember(eventId);
   const removeMember = useRemoveMember(eventId);
@@ -845,6 +881,7 @@ function EventManageTab({ eventId }: { eventId: string }) {
           {pendingRequests.map((m) => (
             <EventPendingRequestRow
               key={m.id}
+              userId={m.user_id}
               name={m.profiles?.full_name ?? null}
               avatar={m.profiles?.avatar ?? null}
               location={m.location ?? m.profiles?.city ?? null}
@@ -865,10 +902,12 @@ function EventManageTab({ eventId }: { eventId: string }) {
             return (
               <MemberAvatar
                 key={m.id}
+                userId={m.user_id}
                 name={m.profiles?.full_name ?? null}
                 avatar={m.profiles?.avatar ?? null}
                 isOwner={rowIsOwner}
                 isHost={m.role === "host"}
+                paymentStatus={paymentStatuses.get(m.user_id)}
                 onOpenMenu={!rowIsOwner && !isApprovingOrRejecting ? () => handleOpenMemberMenu(m.id, m.profiles?.full_name ?? null, m.role === "host") : undefined}
                 onPressAvatar={() => navigation.navigate("PlayerProfile", { userId: m.user_id })}
               />
@@ -886,6 +925,7 @@ export default function EventDetailScreen() {
   const { params } = useRoute<DetailRoute>();
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
+  const headerHeight = useDetailHeaderHeight();
   const eventId = params.eventId;
   const [activeTab, setActiveTab] = useState<HubTab>("HOME");
 
@@ -902,10 +942,35 @@ export default function EventDetailScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }} coverImageUrl={event?.cover_url}>
-        <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
+      {/* Compact header (max ~20% of the screen): back, the event's tile,
+          name and one info line, share, chat — then the tabs. */}
+      <BrandHeader style={{ paddingTop: insets.top + 6, paddingHorizontal: 16, minHeight: headerHeight, justifyContent: "space-between" }} coverImageUrl={event?.cover_url}>
+        <View className="flex-row items-center" style={{ gap: 10, minHeight: 44 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
-          <BrandHeaderTitle title="Event" />
+          {event ? <BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={40} /> : null}
+          <View className="flex-1">
+            <Text numberOfLines={1} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 21, lineHeight: 23, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 2 }}>
+              {event?.name ?? "Event"}
+            </Text>
+            {event ? (
+              <Text numberOfLines={1} style={{ fontSize: 11.5, color: "rgba(255,255,255,0.72)", marginTop: 1 }}>
+                {[
+                  hasEventEnded(event.event_date, event.end_date, event.end_time) ? "Ended" : event.join_requests_blocked ? "Closed" : "Open",
+                  event.gender === "male" ? "Male Only" : event.gender === "female" ? "Female Only" : "Everyone",
+                  formatDateOnly(event.event_date),
+                  event.location,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Text>
+            ) : null}
+          </View>
+          {event ? (
+            <ShareButton
+              style={{ height: 34, paddingHorizontal: 11 }}
+              onPress={() => shareWithLink(buildEventShareUrl(event.id), `${event.name}${event.event_code ? ` · Event ID: ${event.event_code}` : ""}`)}
+            />
+          ) : null}
           {canOpenChat && (
             <Pressable
               onPress={() => navigation.navigate("EventChat", { eventId, eventName: event?.name })}
@@ -918,31 +983,6 @@ export default function EventDetailScreen() {
             </Pressable>
           )}
         </View>
-        {event ? (
-          <>
-            <View className="flex-row items-center" style={{ gap: 12, marginTop: 16 }}>
-              <BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={54} />
-              <View className="flex-1">
-                <Text numberOfLines={2} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 26, lineHeight: 26, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 3 }}>
-                  {event.name}
-                </Text>
-                <Text numberOfLines={1} style={{ fontSize: 11.5, color: "rgba(255,255,255,0.7)", marginTop: 3 }}>
-                  {[formatDateOnly(event.event_date), event.location].filter(Boolean).join(" · ")}
-                </Text>
-              </View>
-            </View>
-            <View className="flex-row flex-wrap" style={{ gap: 6, marginTop: 12 }}>
-              {[
-                hasEventEnded(event.event_date, event.end_date, event.end_time) ? { label: "Ended", bg: "#5E5E73" } : event.join_requests_blocked ? { label: "Closed", bg: "#5E5E73" } : { label: "Open", bg: "#15803D" },
-                { label: event.gender === "male" ? "Male Only" : event.gender === "female" ? "Female Only" : "Everyone", bg: "rgba(255,255,255,0.12)" },
-              ].map((c) => (
-                <View key={c.label} style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, backgroundColor: c.bg, justifyContent: "center" }}>
-                  <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, letterSpacing: 1.1, textTransform: "uppercase", color: "#FFFFFF" }}>{c.label}</Text>
-                </View>
-              ))}
-            </View>
-          </>
-        ) : null}
         <HubTabBar tabs={tabs} active={activeTab} onChange={setActiveTab} />
       </BrandHeader>
       <View style={{ flex: 1 }}>

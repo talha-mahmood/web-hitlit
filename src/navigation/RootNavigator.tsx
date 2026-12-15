@@ -17,14 +17,20 @@ import AuthNavigator from "./AuthNavigator";
 import MainTabNavigator from "./MainTabNavigator";
 import AdminNavigator from "./AdminNavigator";
 import SuperAdminNavigator from "./SuperAdminNavigator";
+import { claimManualPlayerIdentities } from "../lib/api/manualPlayers";
 import CompleteDetailsScreen from "../screens/onboarding/CompleteDetailsScreen";
 import AcceptTermsScreen from "../screens/onboarding/AcceptTermsScreen";
 import AccountSuspendedScreen from "../screens/onboarding/AccountSuspendedScreen";
 import { setActiveThemePalette, themePalettes } from "../constants/theme";
 import { getResolvedTheme, hydrateThemePreference, useThemeStore } from "../store/themeStore";
+import { hydrateSportFilter } from "../store/sportFilterStore";
+import AppUpdateGate from "../components/AppUpdateGate";
+import { hydrateLoginIntent, useLoginIntentStore } from "../store/loginIntentStore";
+import VenueOwnerGateScreen from "../screens/auth/VenueOwnerGateScreen";
 import InAppNotificationBanner from "../components/InAppNotificationBanner";
 import { fetchNotificationById } from "../lib/api/notifications";
 import { fetchGameDetail } from "../lib/api/games";
+import { playerCodeFromSlug, resolvePlayerIdByCode } from "../lib/playerShare/playerLinks";
 import { resolveNotificationRecordId, resolveNotificationTarget } from "../lib/notificationTarget";
 import { fetchShortTeamInviteGameId } from "../lib/api/squadTeamFill";
 
@@ -198,6 +204,8 @@ export default function RootNavigator() {
 
   useEffect(() => {
     void hydrateThemePreference();
+    void hydrateSportFilter();
+    void hydrateLoginIntent();
     const subscription = Appearance.addChangeListener(({ colorScheme }) => {
       setSystemTheme(colorScheme === "light" ? "light" : "dark");
     });
@@ -212,6 +220,8 @@ export default function RootNavigator() {
   }, [palette.app, resolvedTheme]);
   const session = useAuthStore((s) => s.session);
   const isInitializing = useAuthStore((s) => s.isInitializing);
+  const loginIntent = useLoginIntentStore((s) => s.intent);
+  const loginIntentHydrated = useLoginIntentStore((s) => s.hydrated);
   const init = useAuthStore((s) => s.init);
 
   const profile = useProfileStore((s) => s.profile);
@@ -270,8 +280,22 @@ export default function RootNavigator() {
     }
     fetchProfile(session.user.id);
     const unsubscribe = subscribeToProfile(session.user.id);
-    return unsubscribe;
-  }, [session?.user.id, fetchProfile, subscribeToProfile, clearProfile]);
+    // If a host added this person manually with their Gmail, link those
+    // rows to this account now (team memberships + stats, and the host's
+    // typed name for a brand-new profile). Runs alongside the profile load
+    // so it never delays app start; refreshes only when something linked.
+    const signedInUserId = session.user.id;
+    let cancelled = false;
+    claimManualPlayerIdentities().then((linked) => {
+      if (cancelled || linked <= 0) return;
+      fetchProfile(signedInUserId);
+      qc.invalidateQueries();
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [session?.user.id, fetchProfile, subscribeToProfile, clearProfile, qc]);
 
   // A superadmin revoking venue-admin access while that person is already
   // signed in flips their profile.type live via the subscription above —
@@ -401,6 +425,41 @@ export default function RootNavigator() {
         return;
       }
 
+      // A shared player profile: /player/<name>-<PLAYERID> (or just
+      // /player/<PLAYERID>) — only the player ID after the last "-" is
+      // used, so an old link still opens after a name change. Also accepts
+      // playoye://player/<slug>, the public web page's "Open in App" button.
+      const playerMatch =
+        path?.match(/^player\/([^/?#]+)/) ?? url.match(/^playoye:\/\/player\/([^/?#]+)/i);
+      if (playerMatch) {
+        const code = playerCodeFromSlug(playerMatch[1]);
+        let userId: string | null = null;
+        if (code) {
+          try {
+            userId = await resolvePlayerIdByCode(code);
+          } catch {
+            userId = null;
+          }
+        }
+        if (userId) {
+          const id = userId;
+          openWithRetry(() => navigateIntoTab("Home", "PlayerProfile", { userId: id }));
+        } else {
+          Alert.alert("Player not found", "This player profile link is no longer available.");
+        }
+        return;
+      }
+
+      // A shared cricket match (Live Scoring's "Share Match"):
+      // /match/<cricketMatchId> opens its Match Centre — scoring controls
+      // only for its scorer, everyone else watches live.
+      const cricketMatchLink = path?.match(/^match\/([^/?#]+)/);
+      if (cricketMatchLink) {
+        const matchId = cricketMatchLink[1];
+        openWithRetry(() => navigateIntoTab("Home", "LiveScoring", { matchId }));
+        return;
+      }
+
       const squadMatch = path?.match(/^squad\/([^/?]+)/);
       if (squadMatch) {
         openWithRetry(() => navigateIntoTab("Home", "SquadDetail", { squadId: squadMatch[1] }));
@@ -437,7 +496,7 @@ export default function RootNavigator() {
     return () => subscription.remove();
   }, []);
 
-  if (isInitializing) {
+  if (isInitializing || !loginIntentHydrated) {
     return <SplashScreen />;
   }
 
@@ -458,6 +517,10 @@ export default function RootNavigator() {
     // sign-up and any pre-existing account/session that predates this
     // requirement.
     content = <AcceptTermsScreen />;
+  } else if (loginIntent === "owner" && profile?.type === "user") {
+    // Signed in from "Login as Venue Owner" and not an owner yet — only the
+    // venue request flow (form / waiting / rejected), never the player app.
+    content = <VenueOwnerGateScreen />;
   } else if (!isProfileComplete(profile)) {
     // Google/Apple sign-in doesn't give us a phone number or gender — a
     // brand-new account stops here to fill those in; a returning account
@@ -519,6 +582,8 @@ export default function RootNavigator() {
         onDismiss={handleForegroundNotificationDismiss}
         onPress={handleForegroundNotificationPress}
       />
+      {/* "Update Required" / "Update Available" (public.app_versions). */}
+      <AppUpdateGate />
     </View>
   );
 }

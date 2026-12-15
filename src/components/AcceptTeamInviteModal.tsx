@@ -7,6 +7,7 @@ import { colors, heroShadow } from "../constants/theme";
 import GradientFill from "./GradientFill";
 import FieldInput from "./FieldInput";
 import SheetKeyboardAvoidingView from "./SheetKeyboardAvoidingView";
+import { PlayerRatingWrap } from "./RatingBadge";
 
 export type InviteMember = { userId: string; name: string | null; avatar: string | null };
 
@@ -109,6 +110,7 @@ export default function AcceptTeamInviteModal({
                     className="flex-row items-center rounded-xl px-3 py-2.5 mb-2"
                     style={{ gap: 10, borderWidth: 1.5, borderColor: isSelected ? colors.primary : colors.border, backgroundColor: isSelected ? colors.primaryLight : colors.surface }}
                   >
+                    <PlayerRatingWrap userId={m.userId} size={32}>
                     {m.avatar ? (
                       <Image source={{ uri: m.avatar }} style={{ width: 32, height: 32, borderRadius: 16 }} />
                     ) : (
@@ -116,6 +118,7 @@ export default function AcceptTeamInviteModal({
                         <Text className="text-jazba-white font-bold text-sm">{(m.name ?? "?").charAt(0).toUpperCase()}</Text>
                       </GradientFill>
                     )}
+                    </PlayerRatingWrap>
                     <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>
                       {m.name ?? "Player"}
                     </Text>

@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useSportFilterStore } from "../../store/sportFilterStore";
 import { Modal, View, Text, Pressable, ScrollView, TextInput, Alert, ActivityIndicator, Keyboard } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -21,6 +22,9 @@ import { PLAYERS_PER_TEAM_OPTIONS, MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL, addMin
 import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
 import { addHostToFirstTeam, createTournamentTeamPlaceholders } from "../../lib/api/tournamentTeams";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { squadFillTournamentTeam } from "../../lib/api/squadTeamFill";
+import AddMatchTeamModal, { AddTeamButton, AddedTeamChip, type AddedMatchTeam } from "../../components/AddMatchTeamModal";
+import type { MatchSport } from "../../components/AddPlayersFromGroupModal";
 import type { ImagePickerAsset } from "expo-image-picker";
 import { useQueryClient } from "@tanstack/react-query";
 import CreateImagePickerCard, { uploadCreatedImage } from "../../components/CreateImagePickerCard";
@@ -133,7 +137,18 @@ function formatDateDisplay(iso: string): string {
   return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-export default function CreateGameModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+// `openedOver`: "list" (default) — opened from the Games/Tournaments list,
+// which the new game's page replaces; "home" — opened straight from Home's
+// Create (+) button, so the new game's page is pushed on top of Home.
+export default function CreateGameModal({
+  visible,
+  onClose,
+  openedOver = "list",
+}: {
+  visible: boolean;
+  onClose: () => void;
+  openedOver?: "list" | "home";
+}) {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
@@ -143,10 +158,17 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
   const { data: sports } = useSports();
 
   const [title, setTitle] = useState("");
-  const [sportId, setSportId] = useState<string | null>(null);
+  const [sportId, setSportId] = useState<string | null>(() => useSportFilterStore.getState().sportId);
+  // Defaults to the app-wide sport pick (sportFilterStore) — also when it
+  // changed since this sheet was first mounted.
+  const globalSportId = useSportFilterStore((s) => s.sportId);
+  useEffect(() => {
+    if (visible && !sportId && globalSportId && (sports ?? []).some((s) => s.id === globalSportId)) setSportId(globalSportId);
+  }, [visible, sportId, globalSportId, sports]);
   const [location, setLocation] = useState<LocationChoiceResult | null>(null);
   const [locationModalVisible, setLocationModalVisible] = useState(false);
-  const [date, setDate] = useState(todayIso());
+  // Required — starts empty so the host has to pick the day.
+  const [date, setDate] = useState("");
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   // Start/End time ("HH:MM") — picked with the same Select Time wheel as the
   // game's own detail page; required.
@@ -154,12 +176,29 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
   const [endTime, setEndTime] = useState<string | null>(null);
   const [timePickerVisible, setTimePickerVisible] = useState(false);
   const [playersPerTeam, setPlayersPerTeam] = useState<number | null>(null);
+  // "Create as": a Player (the host starts out on Team A — the default) or
+  // only the Host (manages the game, isn't put on a team).
+  const [createAs, setCreateAs] = useState<"player" | "team">("player");
+  // Create as a Team: the host's own team, claimed into Team A once the game
+  // exists — same as "Add Team" on a tournament's Join tab.
+  const [hostTeam, setHostTeam] = useState<AddedMatchTeam | null>(null);
+  const [addTeamOpen, setAddTeamOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsInput>(EMPTY_PAYMENT_DETAILS);
 
   const selectedSportName = sports?.find((s) => s.id === sportId)?.name ?? null;
   const isCricketSport = isCricketFamily(selectedSportName);
   const isFootballSport = (selectedSportName ?? "").toLowerCase().includes("football");
+  const matchSport: MatchSport | undefined = isCricketSport
+    ? "cricket"
+    : (["football", "badminton", "padel", "tennis", "pickleball", "table tennis"] as const).find(
+        (s) => s === (selectedSportName ?? "").trim().toLowerCase()
+      );
+  // The picked lineup is for this sport and exactly this team size — start
+  // over if either changes.
+  useEffect(() => {
+    setHostTeam(null);
+  }, [sportId, playersPerTeam]);
   const playersPerTeamOptions = isCricketSport
     ? PLAYERS_PER_TEAM_OPTIONS.filter((n) => n !== 1 && n <= MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL)
     : !isFootballSport && selectedSportName
@@ -208,6 +247,10 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
       Alert.alert("Missing Info", "Please select a team size.");
       return;
     }
+    if (!date) {
+      Alert.alert("Missing Info", "Please select a date.");
+      return;
+    }
     if (!startTime || !endTime) {
       Alert.alert("Missing Info", "Please select a time.");
       return;
@@ -253,6 +296,7 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
         tournamentFormat: null,
         dailyHours: dailyHoursValue,
         poolQualifiersPerGroup: null,
+        joinMode: createAs,
       });
 
       // Optional custom image — uploaded once the game exists (game-icons
@@ -273,13 +317,27 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
 
       await savePaymentDetailsAfterCreate("game", game.id, paymentDetails, "game");
 
-      navigation.replace("TournamentMatches", { gameId: game.id });
+      if (openedOver === "home") navigation.navigate("TournamentMatches", { gameId: game.id });
+      else navigation.replace("TournamentMatches", { gameId: game.id });
       navigatedAway = true;
       onClose();
 
       const gameTeams = await createTournamentTeamPlaceholders(game.id, ["Team A", "Team B"]);
-      // The host starts out on Team A.
-      await addHostToFirstTeam(gameTeams, userId);
+      // Created as a Player: the host starts out on Team A and players join
+      // one by one. Created as a Team: both slots start empty and whole teams
+      // claim them with "Add Team", like a tournament.
+      if (createAs === "player") await addHostToFirstTeam(gameTeams, userId);
+      else if (hostTeam) {
+        const teamA = gameTeams.find((t) => t.name === "Team A") ?? gameTeams[0];
+        if (teamA) {
+          await squadFillTournamentTeam(
+            teamA.id,
+            hostTeam.squadId,
+            hostTeam.players.map((p) => p.userId),
+            hostTeam.name
+          );
+        }
+      }
       queryClient.invalidateQueries({ queryKey: ["tournamentTeams", game.id] });
     } catch (err) {
       Alert.alert(
@@ -336,10 +394,10 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
           </Text>
         </BrandInputBox>
 
-        <BrandLabel style={{ marginTop: 14 }}>Date</BrandLabel>
+        <BrandLabel required style={{ marginTop: 14 }}>Date</BrandLabel>
         <BrandInputBox icon="calendar-outline" onPress={() => setDatePickerVisible(true)}>
-          <Text numberOfLines={1} className="text-ink" style={{ fontSize: 13.5 }}>
-            {formatDateDisplay(date)}
+          <Text numberOfLines={1} style={{ fontSize: 13.5, color: date ? colors.ink : colors.muted }}>
+            {date ? formatDateDisplay(date) : "Select date"}
           </Text>
         </BrandInputBox>
 
@@ -364,36 +422,70 @@ export default function CreateGameModal({ visible, onClose }: { visible: boolean
           }}
         />
 
-        <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} />
-        <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
-      </BrandSheet>
+        <BrandLabel style={{ marginTop: 14 }}>Create As</BrandLabel>
+        <BrandSegRow>
+          <BrandSeg label="Create as a Player" selected={createAs === "player"} onPress={() => setCreateAs("player")} style={{ flexGrow: 1 }} />
+          <BrandSeg label="Create as a Team" selected={createAs === "team"} onPress={() => setCreateAs("team")} style={{ flexGrow: 1 }} />
+        </BrandSegRow>
+        <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 6 }}>
+          {createAs === "player"
+            ? "Players join Team A / Team B one by one. You'll be added to Team A."
+            : "Teams join by adding one of their teams."}
+        </Text>
+        {createAs === "team" &&
+          (hostTeam ? (
+            <AddedTeamChip name={hostTeam.name} onRemove={() => setHostTeam(null)} />
+          ) : (
+            <AddTeamButton
+              onPress={() => {
+                if (!sportId || !playersPerTeam) {
+                  Alert.alert("Missing Info", "Please select a sport and team size first.");
+                  return;
+                }
+                setAddTeamOpen(true);
+              }}
+            />
+          ))}
 
-      <LocationChoiceModal
-        visible={locationModalVisible}
-        onClose={() => setLocationModalVisible(false)}
-        sportId={sportId}
-        onConfirm={(result) => setLocation(result)}
-      />
-      <SelectTimeRangeModal
-        visible={timePickerVisible}
-        onClose={() => setTimePickerVisible(false)}
-        initialStartTime={startTime ?? "09:00"}
-        initialEndTime={endTime ?? "10:00"}
-        description="Set your game's start time and end time."
-        onConfirm={(start, end) => {
-          setStartTime(start);
-          setEndTime(end);
-          setTimePickerVisible(false);
-        }}
-      />
-      <CalendarPickerModal
-        visible={datePickerVisible}
-        onClose={() => setDatePickerVisible(false)}
-        value={date}
-        title="Select Date"
-        minDateIso={todayIso()}
-        onConfirm={(iso) => setDate(iso)}
-      />
+        <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} perTeam={createAs === "team"} />
+        <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
+
+        {/* Pickers live INSIDE the sheet so iOS opens them on top of it (a
+          second Modal next to an open one is refused on iPhone). */}
+        <AddMatchTeamModal
+          visible={addTeamOpen}
+          onClose={() => setAddTeamOpen(false)}
+          sport={matchSport}
+          requiredSize={playersPerTeam ?? undefined}
+          onAdd={setHostTeam}
+        />
+        <LocationChoiceModal
+          visible={locationModalVisible}
+          onClose={() => setLocationModalVisible(false)}
+          sportId={sportId}
+          onConfirm={(result) => setLocation(result)}
+        />
+        <SelectTimeRangeModal
+          visible={timePickerVisible}
+          onClose={() => setTimePickerVisible(false)}
+          initialStartTime={startTime ?? "09:00"}
+          initialEndTime={endTime ?? "10:00"}
+          description="Set your game's start time and end time."
+          onConfirm={(start, end) => {
+            setStartTime(start);
+            setEndTime(end);
+            setTimePickerVisible(false);
+          }}
+        />
+        <CalendarPickerModal
+          visible={datePickerVisible}
+          onClose={() => setDatePickerVisible(false)}
+          value={date || todayIso()}
+          title="Select Date"
+          minDateIso={todayIso()}
+          onConfirm={(iso) => setDate(iso)}
+        />
+      </BrandSheet>
     </>
   );
 }

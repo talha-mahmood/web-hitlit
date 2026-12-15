@@ -117,10 +117,14 @@ export default function CreateMenuSheet({
   visible,
   onClose,
   onSelect,
+  onDismissed,
 }: {
   visible: boolean;
   onClose: () => void;
   onSelect: (choice: CreateChoice) => void;
+  // iOS only: called once the sheet has fully slid away (another popup can
+  // only be presented after that on iOS).
+  onDismissed?: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -191,7 +195,7 @@ export default function CreateMenuSheet({
   );
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onBack} statusBarTranslucent>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onBack} onDismiss={onDismissed} statusBarTranslucent>
       {/* The shade fades out as the sheet is dragged down, so nothing is
           left behind once it is swiped closed. */}
       <Animated.View

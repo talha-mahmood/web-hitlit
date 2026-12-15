@@ -58,6 +58,13 @@ export default function PollCreateModal({
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View className="flex-1 bg-black/40 justify-end">
+        {/* Tapping the dimmed background above the sheet closes it. */}
+        <Pressable
+          onPress={onClose}
+          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+          accessibilityRole="button"
+          accessibilityLabel="Close poll"
+        />
         {/* "padding" on both platforms — same as every other TextInput-
             carrying bottom sheet in this app (CreateTeamModal,
             InviteUsersModal, …) — pushes the whole sheet up above the

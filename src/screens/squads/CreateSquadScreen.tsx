@@ -1,5 +1,6 @@
 import { BrandLabel, BrandInputBox } from "../../components/BrandForm";
 import { useState, type ReactNode } from "react";
+import { useSportFilterStore } from "../../store/sportFilterStore";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, ScrollView, TextInput, Alert, ActivityIndicator, Modal } from "react-native";
@@ -125,10 +126,12 @@ export default function CreateSquadScreen() {
   // once it's the only reason this flow exists, and every other label reads
   // "Training Camp" instead of "Squad" to match.
   const isTrainingCampLocked = lockType && groupType === "training_camp";
+  // Teams, clubs and training camps must all have a banner (cover) image.
+  const coverRequired = true;
   // "Squad" never appears to the user — a group is always either a Team or
   // a Club (or a Training Camp, locked from elsewhere).
   const noun = isTrainingCampLocked ? "Training Camp" : groupType === "club" ? "Club" : "Team";
-  const [sportId, setSportId] = useState<string | null>(params?.presetSportId ?? null);
+  const [sportId, setSportId] = useState<string | null>(params?.presetSportId ?? useSportFilterStore.getState().sportId);
   const lockSport = !!params?.lockSport;
   // Clubs can be for a sport the app doesn't list (MMA, boxing, kabaddi…) —
   // "Other" lets the creator type it in instead of picking a sport chip.
@@ -184,8 +187,12 @@ export default function CreateSquadScreen() {
       Alert.alert("Missing Info", "Please select an end date.");
       return;
     }
-    if (groupType === "team" && !imageAsset) {
-      Alert.alert("Missing Info", "Please upload a cover image for your team.");
+    if (!location?.trim()) {
+      Alert.alert("Missing Info", `Please set the location of your ${noun.toLowerCase()}.`);
+      return;
+    }
+    if (coverRequired && !imageAsset) {
+      Alert.alert("Missing Info", `Please upload a banner image for your ${noun.toLowerCase()}.`);
       return;
     }
 
@@ -251,7 +258,12 @@ export default function CreateSquadScreen() {
         }
       }
       if (groupType !== "team") {
-        await savePaymentDetailsAfterCreate("squad", squad.id, paymentDetails, noun.toLowerCase());
+        await savePaymentDetailsAfterCreate(
+          "squad",
+          squad.id,
+          groupType === "training_camp" || groupType === "club" ? paymentDetails : { ...paymentDetails, refreshDay: "" },
+          noun.toLowerCase()
+        );
       }
       if (params?.returnTo) {
         navigation.replace("AddTeam", { ...params.returnTo, squadId: squad.id });
@@ -289,7 +301,7 @@ export default function CreateSquadScreen() {
             onChange={setImageAsset}
             title={name.trim() || `Your ${noun}`}
             preview={<BrandSquadTile id={name.trim() || "new-squad"} sport={customSportActive ? customSport : selectedSportName} size={64} />}
-            required={groupType === "team"}
+            required={coverRequired}
           />
         </View>
         <FieldLabel label={`${noun} Name`} required />
@@ -384,7 +396,7 @@ export default function CreateSquadScreen() {
         )}
 
         <View style={{ marginTop: 16 }}>
-          <FieldLabel label="Location" />
+          <FieldLabel label="Location" required />
           <UnderlineRow>
             <TapField value={location} placeholder="Tap to set location" onPress={() => setLocationModalVisible(true)} />
           </UnderlineRow>
@@ -411,7 +423,7 @@ export default function CreateSquadScreen() {
         {groupType !== "team" && (
           <View style={{ marginTop: 6 }}>
             <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} compact />
-            <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} compact />
+            <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} compact allowMonthlyRefresh={groupType === "training_camp" || groupType === "club"} />
           </View>
         )}
 

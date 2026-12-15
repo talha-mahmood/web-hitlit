@@ -40,6 +40,17 @@ export type GameListItem = GameRow & {
       deleted_at?: string | null;
       profiles?: { avatar: string | null; full_name: string | null } | null;
     }[];
+    // The app team that claimed this slot with "Add Team" (if any) — its
+    // name/logo on the "Create as a Team" game card. Optional so other places
+    // that build this shape by hand still type-check.
+    filled_by_squad?: {
+      id: string;
+      name: string;
+      icon_url: string | null;
+      cover_url?: string | null;
+      group_type: string;
+      sports: { name: string | null } | null;
+    } | null;
   }[];
 };
 
@@ -74,6 +85,8 @@ export function toPlaceholderGameDetail(item: GameListItem): GameDetail {
 
 export type CreateGameParams = {
   creatorId: string;
+  // Regular games only: "team" = whole teams claim the slots ("Add Team").
+  joinMode?: "player" | "team";
   title: string;
   sportId: string;
   // Exactly one of these is set (or both null pre-selection) — a real,
@@ -146,7 +159,7 @@ export type UpdateGameParams = {
 };
 
 const LIST_SELECT =
-  "*, sports(id, name), venues(id, name, city, address, latitude, longitude), profiles!games_creator_id_fkey(id, full_name, avatar), game_players(id, status, user_id, manual_name, profiles(avatar, full_name)), tournament_teams(id, name, status, sort_order, tournament_team_members(status, user_id, manual_name, deleted_at, profiles(avatar, full_name)))";
+  "*, sports(id, name), venues(id, name, city, address, latitude, longitude), profiles!games_creator_id_fkey(id, full_name, avatar), game_players(id, status, user_id, manual_name, profiles(avatar, full_name)), tournament_teams(id, name, status, sort_order, tournament_team_members(status, user_id, manual_name, deleted_at, profiles(avatar, full_name)), filled_by_squad:squads!tournament_teams_filled_by_squad_id_fkey(id, name, icon_url, cover_url, group_type, sports(name)))";
 
 const DETAIL_SELECT =
   "*, sports(id, name), venues(id, name, city), profiles!games_creator_id_fkey(id, full_name, avatar), game_players(id, status, user_id, manual_name, joined_at, payment_status, skill_level, location, profiles(id, full_name, avatar))";
@@ -157,6 +170,33 @@ const DETAIL_SELECT =
 // game_date (its first day) — regular games leave end_date null.
 export function hasGameEnded(gameDate: string, endDate: string | null, endTime: string): boolean {
   return new Date(`${endDate ?? gameDate}T${endTime}+05:00`).getTime() < Date.now();
+}
+
+// A game/tournament is over once it's marked COMPLETED (end time passed or
+// every match scored — see 20261207_complete_game_when_all_matches_scored.sql)
+// or, before the server's 10-minute check has caught up, once its end time
+// has passed. A cancelled game is never "completed".
+// Once the end time passes, a game/tournament whose scoring has started but
+// isn't finished keeps going for up to 2 more hours (the server marks it
+// COMPLETED when its last match is scored, or after that buffer — see
+// 20261208_completion_buffer_when_scoring_started.sql). The server's status
+// is the source of truth; this is only the client's fallback for when its
+// 10-minute check hasn't caught up yet, so it waits the full buffer too.
+export const SCORING_BUFFER_MS = 2 * 60 * 60 * 1000;
+
+export function isGameCompleted(game: { status: string; game_date: string; end_date: string | null; end_time: string }): boolean {
+  if (game.status === "COMPLETED") return true;
+  if (game.status === "CANCELLED") return false;
+  return new Date(`${game.end_date ?? game.game_date}T${game.end_time}+05:00`).getTime() + SCORING_BUFFER_MS < Date.now();
+}
+
+// Upcoming / Live / Completed (or Cancelled) for a game or tournament.
+export type GameLifecycle = "upcoming" | "live" | "completed" | "cancelled";
+export function gameLifecycle(game: { status: string; game_date: string; start_time: string; end_date: string | null; end_time: string }): GameLifecycle {
+  if (game.status === "CANCELLED") return "cancelled";
+  if (isGameCompleted(game)) return "completed";
+  const started = new Date(`${game.game_date}T${game.start_time}+05:00`).getTime() <= Date.now();
+  return started ? "live" : "upcoming";
 }
 
 // "Live" = already started and not yet ended — there's no separate status
@@ -306,43 +346,47 @@ export async function markGameVenueContacted(gameId: string): Promise<void> {
 }
 
 export async function createGame(params: CreateGameParams): Promise<GameRow> {
+  const row: Database["public"]["Tables"]["games"]["Insert"] = {
+    creator_id: params.creatorId,
+    title: params.title,
+    sport_id: params.sportId,
+    venue_id: params.venueId,
+    custom_venue_name: params.customVenueName,
+    custom_venue_lat: params.customVenueLat,
+    custom_venue_lng: params.customVenueLng,
+    game_date: params.gameDate,
+    end_date: params.endDate,
+    start_time: params.startTime,
+    end_time: params.endTime,
+    max_players: params.maxPlayers,
+    min_players: 2,
+    skill_level: params.skillLevel,
+    visibility: params.visibility,
+    gender: params.gender,
+    description: params.description || null,
+    entry_fee: params.entryFee,
+    status: "OPEN",
+    game_type: params.gameType,
+    number_of_teams: params.numberOfTeams,
+    players_per_team: params.playersPerTeam,
+    tournament_format: params.tournamentFormat,
+    daily_hours: params.dailyHours,
+    pool_qualifiers_per_group: params.poolQualifiersPerGroup,
+    season: params.season ?? null,
+    bring_equipment: false,
+    cost_shared: false,
+    pay_and_join: params.entryFee > 0,
+  };
+  // "Create as a Team" (games.join_mode, 20261208160000_games_join_mode.sql).
+  // Never silently falls back to a player game — a team game that can't be
+  // saved as one fails with an error instead.
   const { data, error } = await supabase
     .from("games")
-    .insert({
-      creator_id: params.creatorId,
-      title: params.title,
-      sport_id: params.sportId,
-      venue_id: params.venueId,
-      custom_venue_name: params.customVenueName,
-      custom_venue_lat: params.customVenueLat,
-      custom_venue_lng: params.customVenueLng,
-      game_date: params.gameDate,
-      end_date: params.endDate,
-      start_time: params.startTime,
-      end_time: params.endTime,
-      max_players: params.maxPlayers,
-      min_players: 2,
-      skill_level: params.skillLevel,
-      visibility: params.visibility,
-      gender: params.gender,
-      description: params.description || null,
-      entry_fee: params.entryFee,
-      status: "OPEN",
-      game_type: params.gameType,
-      number_of_teams: params.numberOfTeams,
-      players_per_team: params.playersPerTeam,
-      tournament_format: params.tournamentFormat,
-      daily_hours: params.dailyHours,
-      pool_qualifiers_per_group: params.poolQualifiersPerGroup,
-      season: params.season ?? null,
-      bring_equipment: false,
-      cost_shared: false,
-      pay_and_join: params.entryFee > 0,
-    })
+    .insert(params.joinMode === "team" ? { ...row, join_mode: "team" } : row)
     .select()
     .single();
-  if (error) {
-    throw new Error(error.message);
+  if (error || !data) {
+    throw new Error(error?.message ?? "Could not create the game.");
   }
 
   // Creator automatically joins their own game
@@ -414,8 +458,11 @@ export async function joinGame(
 // every normal INSERT policy on this table requires user_id = auth.uid(),
 // which can never be true for a manual, account-less player). Lands as
 // JOINED immediately, same as any other host-initiated add.
-export async function addManualGamePlayer(gameId: string, name: string): Promise<void> {
-  const { error } = await supabase.rpc("add_manual_game_player", { p_game_id: gameId, p_name: name });
+export async function addManualGamePlayer(gameId: string, name: string, email?: string | null): Promise<void> {
+  const { error } = await supabase.rpc(
+    "add_manual_game_player",
+    email ? { p_game_id: gameId, p_name: name, p_email: email } : { p_game_id: gameId, p_name: name }
+  );
   if (error) throw new Error(error.message);
 }
 

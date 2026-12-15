@@ -532,7 +532,7 @@ export default function FootballLiveScoringScreen() {
     };
     return (
       <View className="flex-1 bg-app">
-        <BrandHeader style={{ paddingTop: insets.top + 16, paddingBottom: 14, marginBottom: 14 }}>
+        <BrandHeader style={{ paddingTop: insets.top + 8, paddingBottom: 11, marginBottom: 14 }}>
           <View className="flex-row items-center px-4 pb-3" style={{ gap: 6 }}>
             <BrandIconButton onPress={() => leaveScorecard()} />
             <View className="flex-1">
@@ -650,7 +650,7 @@ export default function FootballLiveScoringScreen() {
   return (
     <View className="flex-1 bg-app">
       {/* Brandbook header: title, LIVE tag and the clock + score card. */}
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18, marginBottom: 16 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 11, marginBottom: 16 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => leaveScorecard()} />
           <BrandHeaderTitle title="Football" subtitle={`${match.team_a_name} vs ${match.team_b_name}`} />
@@ -660,7 +660,7 @@ export default function FootballLiveScoringScreen() {
             <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14, letterSpacing: 1.2, color: "#FF7A45" }}>LIVE</Text>
           </View>
         </View>
-        <View style={{ marginTop: 14, borderRadius: 16, padding: 14, backgroundColor: "rgba(11,11,20,0.55)", borderWidth: 1, borderColor: "rgba(255,255,255,0.1)" }}>
+        <View style={{ marginTop: 9, borderRadius: 16, padding: 14, backgroundColor: "rgba(11,11,20,0.55)", borderWidth: 1, borderColor: "rgba(255,255,255,0.1)" }}>
           <View className="flex-row items-center justify-between">
             <Text style={{ fontSize: 10.5, letterSpacing: 1.3, color: "rgba(255,255,255,0.7)" }} className="font-bold">{(PHASE_LABEL[phase] ?? phase).toUpperCase()}</Text>
             {isRinging ? (

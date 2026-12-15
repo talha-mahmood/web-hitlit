@@ -12,6 +12,9 @@ export type CommunityComment = Pick<
   likeCount: number;
   likedByMe: boolean;
   mentions: Mention[];
+  // Replies to this message: for a main message every reply in its thread,
+  // for a reply the replies made directly to it.
+  replyCount: number;
 };
 
 // The plain `profiles(...)` embed is ambiguous here — PostgREST finds two
@@ -25,8 +28,8 @@ const COMMENT_SELECT =
 
 // mentions comes back from PostgREST as plain jsonb — cast once, here,
 // rather than at every call site.
-function normalizeMentions(rows: unknown[]): (Omit<CommunityComment, "likeCount" | "likedByMe">)[] {
-  return (rows as (Omit<CommunityComment, "likeCount" | "likedByMe" | "mentions"> & { mentions: unknown })[]).map((r) => ({
+function normalizeMentions(rows: unknown[]): (Omit<CommunityComment, "likeCount" | "likedByMe" | "replyCount">)[] {
+  return (rows as (Omit<CommunityComment, "likeCount" | "likedByMe" | "mentions" | "replyCount"> & { mentions: unknown })[]).map((r) => ({
     ...r,
     mentions: Array.isArray(r.mentions) ? (r.mentions as Mention[]) : [],
   }));
@@ -35,17 +38,29 @@ function normalizeMentions(rows: unknown[]): (Omit<CommunityComment, "likeCount"
 // Attaches like counts/whether-I-liked to a batch of comments in one extra
 // query, instead of a per-row round trip.
 async function withLikes(
-  rows: (Omit<CommunityComment, "likeCount" | "likedByMe">)[],
+  rows: (Omit<CommunityComment, "likeCount" | "likedByMe" | "replyCount">)[],
   userId: string | undefined
 ): Promise<CommunityComment[]> {
   if (rows.length === 0) return [];
 
   const ids = rows.map((r) => r.id);
-  const { data: likes, error } = await supabase
-    .from("community_comment_likes")
-    .select("comment_id, user_id")
-    .in("comment_id", ids);
+  // Every thread these messages belong to — one query gives the reply
+  // counts for main messages and replies alike.
+  const threadIds = Array.from(new Set(rows.map((r) => r.root_id ?? r.id)));
+  const [{ data: likes, error }, { data: threadRows, error: threadError }] = await Promise.all([
+    supabase.from("community_comment_likes").select("comment_id, user_id").in("comment_id", ids),
+    supabase.from("community_comments").select("id, parent_id, root_id").in("root_id", threadIds),
+  ]);
   if (error) throw new Error(error.message);
+  if (threadError) throw new Error(threadError.message);
+
+  const threadReplies = new Map<string, number>();
+  const directReplies = new Map<string, number>();
+  for (const t of threadRows ?? []) {
+    if (!t.parent_id) continue;
+    if (t.root_id) threadReplies.set(t.root_id, (threadReplies.get(t.root_id) ?? 0) + 1);
+    directReplies.set(t.parent_id, (directReplies.get(t.parent_id) ?? 0) + 1);
+  }
 
   const counts = new Map<string, number>();
   const mine = new Set<string>();
@@ -58,6 +73,7 @@ async function withLikes(
     ...r,
     likeCount: counts.get(r.id) ?? 0,
     likedByMe: mine.has(r.id),
+    replyCount: r.parent_id ? directReplies.get(r.id) ?? 0 : threadReplies.get(r.id) ?? 0,
   }));
 }
 

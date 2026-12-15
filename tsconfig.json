@@ -10,6 +10,7 @@
     "jest.config.js",
     "android",
     "ios",
-    "src/**/__tests__/**"
+    "src/**/__tests__/**",
+    "supabase/functions"
   ]
 }

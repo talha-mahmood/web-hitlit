@@ -1,39 +1,66 @@
-import { useState } from "react";
-import { Pressable } from "react-native";
+import { useRef, useState } from "react";
+import { Platform, Pressable } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { colors } from "../constants/theme";
 import CreateMenuSheet, { type CreateChoice } from "./CreateMenuSheet";
+import CreateGameModal from "../screens/games/CreateGameModal";
+import CreateTournamentModal from "../screens/games/CreateTournamentModal";
 
 // Floating Create (+) button — bottom-right of the Home screen, just above
 // the tab bar. Opens the Create menu; each option opens the create flow it
-// already has elsewhere in the app (no new create logic). initial:false keeps
-// the tab's own root screen underneath, so Back returns to it.
+// already has elsewhere in the app (no new create logic). Game/Tournament
+// open their popup right over Home; Event/Team/Club/Camp push their create
+// page on Home's stack, so Back returns to Home.
 export default function CreateFab() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const navigation = useNavigation<any>();
   const [open, setOpen] = useState(false);
+  // Game / Tournament popups open right here over Home the moment their card
+  // is tapped — no trip through the Games list first. Kept mounted (hidden)
+  // so the sports they show are already loaded.
+  const [gameOpen, setGameOpen] = useState(false);
+  const [tournamentOpen, setTournamentOpen] = useState(false);
+  // iOS can't present a popup while the Create menu is still sliding away, so
+  // there it opens from the menu's onDismiss; Android opens it immediately.
+  const pendingPopup = useRef<"game" | "tournament" | null>(null);
+  const openPopup = (which: "game" | "tournament") => {
+    if (Platform.OS === "ios") {
+      pendingPopup.current = which;
+      return;
+    }
+    if (which === "game") setGameOpen(true);
+    else setTournamentOpen(true);
+  };
+  const onMenuDismissed = () => {
+    const which = pendingPopup.current;
+    pendingPopup.current = null;
+    if (which === "game") setGameOpen(true);
+    else if (which === "tournament") setTournamentOpen(true);
+  };
 
   const onCreate = (choice: CreateChoice) => {
     setOpen(false);
-    const go = (tab: "Home" | "Scorecard", screen: string, params?: object) =>
+    const go = (tab: "Scorecard", screen: string, params?: object) =>
       navigation.navigate(tab, { screen, params, initial: false });
     // Match → the chosen sport's own new-match screen (Scorecard tab).
     if (choice.kind === "match") return go("Scorecard", choice.route);
     switch (choice.option) {
       case "game":
-        return go("Home", "GamesList", { gameType: "REGULAR", openCreate: Date.now() });
+        return openPopup("game");
       case "tournament":
-        return go("Home", "GamesList", { gameType: "TOURNAMENT", openCreate: Date.now() });
+        return openPopup("tournament");
+      // The (+) button lives on Home, so these open straight in Home's own
+      // stack (no hop through the tab navigator).
       case "event":
-        return go("Home", "HostEvent");
+        return navigation.navigate("HostEvent");
       case "team":
-        return go("Home", "CreateSquad", { presetType: "team", lockType: true });
+        return navigation.navigate("CreateSquad", { presetType: "team", lockType: true });
       case "club":
-        return go("Home", "CreateSquad", { presetType: "club", lockType: true });
+        return navigation.navigate("CreateSquad", { presetType: "club", lockType: true });
       case "training_camp":
-        return go("Home", "CreateSquad", { presetType: "training_camp", lockType: true });
+        return navigation.navigate("CreateSquad", { presetType: "training_camp", lockType: true });
     }
   };
 
@@ -68,7 +95,9 @@ export default function CreateFab() {
           <Ionicons name="add" size={26} color={colors.onPrimary} />
         </LinearGradient>
       </Pressable>
-      <CreateMenuSheet visible={open} onClose={() => setOpen(false)} onSelect={onCreate} />
+      <CreateMenuSheet visible={open} onClose={() => setOpen(false)} onSelect={onCreate} onDismissed={onMenuDismissed} />
+      <CreateGameModal visible={gameOpen} onClose={() => setGameOpen(false)} openedOver="home" />
+      <CreateTournamentModal visible={tournamentOpen} onClose={() => setTournamentOpen(false)} openedOver="home" />
     </>
   );
 }

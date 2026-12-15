@@ -85,6 +85,7 @@ const TYPE_META: Record<string, { icon: keyof typeof Ionicons.glyphMap; color: s
   friend_request_declined: { icon: "close-circle", color: "#DC2626", bg: "bg-red-50" },
   friend_removed: { icon: "person-remove", color: "#DC2626", bg: "bg-red-50" },
   tournament_match_starting: { icon: "alarm", color: "#D97706", bg: "bg-yellow-50" },
+  scorer_assigned: { icon: "clipboard", get color() { return colors.primary; }, bg: "bg-primary-light" },
   new_follower: { icon: "person-add", get color() { return colors.primary; }, bg: "bg-primary-light" },
   squad_new_follower: { icon: "person-add", get color() { return colors.primary; }, bg: "bg-primary-light" },
   squad_team_invite: { icon: "mail", color: "#4F72FF", bg: "bg-blue-50" },
@@ -439,7 +440,7 @@ export default function NotificationsScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 11 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
           <BrandHeaderTitle

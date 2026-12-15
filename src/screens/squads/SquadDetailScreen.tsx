@@ -1,5 +1,12 @@
 import { cancelScheduledFixturesForSquad } from "../../lib/api/teamChallenges";
+import { useDetailHeaderHeight } from "../../lib/detailHeader";
+import ShareButton from "../../components/ShareButton";
+import { buildSquadShareUrl, shareWithLink } from "../../lib/shareLinks";
 import PaymentSection from "../../components/PaymentSection";
+import PaymentStar from "../../components/PaymentStar";
+import { usePlayerRatingLabel } from "../../hooks/usePlayerRating";
+import LifecycleStatusPill, { scheduleLifecycle } from "../../components/LifecycleStatusPill";
+import { usePaymentStatusMap } from "../../hooks/usePaymentReceipts";
 import PullToRefresh from "../../components/PullToRefresh";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BrandHeader from "../../components/BrandHeader";
@@ -50,6 +57,9 @@ import { PillRow } from "../../components/GameFormControls";
 import type { SquadsStackParamList } from "../../navigation/SquadsStackNavigator";
 import InviteUsersModal from "../../components/InviteUsersModal";
 import AddMemberByIdModal from "../../components/AddMemberByIdModal";
+import AddManualMemberModal from "../../components/AddManualMemberModal";
+import ManualPlayerEmailModal from "../../components/ManualPlayerEmailModal";
+import { useSquadManualMembers, useAddManualSquadMember, useRemoveManualSquadMember } from "../../hooks/useManualPlayers";
 import TeamManagerRequiredModal from "../../components/challenges/TeamManagerRequiredModal";
 import TeamChallengeComposerModal from "../../components/challenges/TeamChallengeComposerModal";
 import type { SquadListItem } from "../../lib/api/squads";
@@ -60,6 +70,7 @@ import SquadTeamMatches from "../../components/SquadTeamMatches";
 import SquadTeamTournaments from "../../components/SquadTeamTournaments";
 import SquadTeamStatistics from "../../components/SquadTeamStatistics";
 import SquadTeamCompare from "../../components/SquadTeamCompare";
+import SquadTeamRatingCard from "../../components/SquadTeamRatingCard";
 import { classifySportKind } from "../../lib/genericSportStats";
 import ChatIcon from "../../components/ChatIcon";
 import { SkeletonDetailHeader } from "../../components/Skeleton";
@@ -69,9 +80,11 @@ import { getSportIcon } from "../../lib/sportIcons";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { useDismissedInvites } from "../../lib/useDismissedInvites";
 import { hasSquadEnded } from "../../lib/api/squads";
+import { challengeFormatsForSport } from "../../lib/teamChallengeFormats";
 import { addMinutesWithOverflow, addDays, diffMinutes, dailyHoursForWindow } from "../../lib/gameFormHelpers";
 import SelectTimeRangeModal from "../../components/SelectTimeRangeModal";
 import EditDescriptionModal from "../../components/EditDescriptionModal";
+import { PlayerRatingWrap } from "../../components/RatingBadge";
 
 type DetailRoute = RouteProp<SquadsStackParamList, "SquadDetail">;
 type Nav = NativeStackNavigationProp<SquadsStackParamList, "SquadDetail">;
@@ -109,13 +122,18 @@ function formatTime(dateStr: string, timeStr: string): string {
 // ── sub-components ────────────────────────────────────────────────────────────
 
 function MemberAvatar({
+  userId,
   name,
   avatar,
   isOwner,
   isHost,
   onOpenMenu,
   onPressAvatar,
+  paymentStatus,
 }: {
+  // The player shown (for their rating badge).
+  userId?: string | null;
+  paymentStatus?: "pending" | "approved" | "rejected" | null;
   name: string | null;
   avatar: string | null;
   isOwner: boolean;
@@ -133,6 +151,7 @@ function MemberAvatar({
   return (
     <View className="items-center" style={{ width: 64 }}>
       <Pressable onPress={onPressAvatar} disabled={!onPressAvatar}>
+        <PlayerRatingWrap userId={userId} size={48}>
         {avatar ? (
           <Image source={{ uri: avatar }} className="w-12 h-12 rounded-full bg-primary-light" />
         ) : (
@@ -140,6 +159,8 @@ function MemberAvatar({
             <Text className="text-primary font-bold text-base">{initials}</Text>
           </View>
         )}
+        </PlayerRatingWrap>
+        <PaymentStar status={paymentStatus} size={12} style={{ right: undefined, left: -5, top: -5 }} />
         {onOpenMenu && (
           <Pressable
             onPress={onOpenMenu}
@@ -186,33 +207,34 @@ function EmptySlot() {
 }
 
 // Unlike a game join request (name + avatar only), a squad join request also
-// shows the requester's skill level and location so the captain can judge
-// fit before approving — that's the whole point of squads having those
-// fields at all.
+// shows the requester's profile rating and where the request was sent from
+// so the captain can judge fit before approving.
 function SquadPendingRequestRow({
+  userId,
   name,
   avatar,
-  skill,
   location,
   onApprove,
   onReject,
   onPressAvatar,
   disabled,
 }: {
+  userId: string;
   name: string | null;
   avatar: string | null;
-  skill: string | null;
   location: string | null;
   onApprove: () => void;
   onReject: () => void;
   onPressAvatar?: () => void;
   disabled: boolean;
 }) {
+  const rating = usePlayerRatingLabel(userId);
   const initials = (name ?? "?").charAt(0).toUpperCase();
   return (
     <View className="py-3 border-b border-border">
       <View className="flex-row items-center" style={{ gap: 12 }}>
         <Pressable onPress={onPressAvatar} disabled={!onPressAvatar}>
+          <PlayerRatingWrap userId={userId} size={40}>
           {avatar ? (
             <Image source={{ uri: avatar }} className="w-10 h-10 rounded-full bg-primary-light" />
           ) : (
@@ -220,13 +242,14 @@ function SquadPendingRequestRow({
               <Text className="text-primary font-bold">{initials}</Text>
             </View>
           )}
+          </PlayerRatingWrap>
         </Pressable>
         <View className="flex-1">
           <Text className="text-ink font-medium text-sm" numberOfLines={1}>
             {name ?? "Player"}
           </Text>
           <Text className="text-muted text-xs mt-0.5" numberOfLines={1}>
-            {skillLabel(skill)} · {location ?? "Location not set"}
+            {`★ ${rating ?? "–"} rating`}{location ? ` · ${location}` : ""}
           </Text>
         </View>
         <Pressable
@@ -297,12 +320,18 @@ export default function SquadDetailScreen() {
   const { params } = useRoute<DetailRoute>();
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
+  const headerHeight = useDetailHeaderHeight();
   const focused = useIsFocused();
   const userId = useAuthStore((s) => s.session?.user.id);
   const myGender = useProfileStore((s) => s.profile?.gender);
   const [codeCopied, setCodeCopied] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showAddByIdModal, setShowAddByIdModal] = useState(false);
+  const [showAddManualModal, setShowAddManualModal] = useState(false);
+  const [addingManually, setAddingManually] = useState(false);
+  // The manual (no-account) player whose icon was tapped — opens the
+  // "add their Gmail" sheet.
+  const [selectedManualMember, setSelectedManualMember] = useState<{ id: string; name: string } | null>(null);
   // Challenge flow — only reachable via showChallengeCta (opened from the
   // Challenge a Team list), same hooks/modals that screen itself uses.
   const [challengeManagerModalVisible, setChallengeManagerModalVisible] = useState(false);
@@ -352,10 +381,14 @@ export default function SquadDetailScreen() {
     }, [refetchGameInvites])
   );
   const respondToGameInvite = useRespondToSquadInvite(params.squadId);
+  const paymentStatuses = usePaymentStatusMap("squad", params.squadId);
+  const { data: manualMembers = [] } = useSquadManualMembers(params.squadId);
+  const addManualSquadMember = useAddManualSquadMember(params.squadId);
+  const removeManualSquadMember = useRemoveManualSquadMember(params.squadId);
   const [openingInvite, setOpeningInvite] = useState(false);
-  const { data: myManagedTeams = [], refetch: refetchMyManagedTeams } = useMyOwnedSquads(params.showChallengeCta ? userId : undefined);
+  const { data: myManagedTeams = [], refetch: refetchMyManagedTeams } = useMyOwnedSquads(userId);
   const myManagedTeamIds = useMemo(() => myManagedTeams.map((t) => t.id).sort(), [myManagedTeams]);
-  const { data: myChallenges = [] } = useTeamChallenges(params.showChallengeCta ? myManagedTeamIds : []);
+  const { data: myChallenges = [] } = useTeamChallenges(myManagedTeamIds);
   // Withdraw a challenge my team already sent to this team (still waiting).
   const confirmCancelChallenge = useConfirmCancelChallengeTo(myManagedTeamIds, myChallenges);
 
@@ -363,9 +396,9 @@ export default function SquadDetailScreen() {
   // just created a matching team via TeamManagerRequiredModal's "Create
   // Team" button — same pattern ChallengeTeamsScreen uses for its own list.
   useEffect(() => {
-    if (!params.showChallengeCta || !focused) return;
+    if (!focused) return;
     void refetchMyManagedTeams();
-  }, [focused, params.showChallengeCta, refetchMyManagedTeams]);
+  }, [focused, refetchMyManagedTeams]);
 
   useEffect(() => {
     if (!focused || !pendingChallengeAfterTeamCreate.current || !squad) return;
@@ -395,8 +428,10 @@ export default function SquadDetailScreen() {
   }
 
   const activeMembers = squad.squad_members.filter((m) => m.status === "ACTIVE");
-  const emptySlots = squad.max_players ? Math.max(0, squad.max_players - activeMembers.length) : 0;
-  const isFull = !!squad.max_players && activeMembers.length >= squad.max_players;
+  // Manually added (no-account) players take a roster spot too.
+  const filledCount = activeMembers.length + manualMembers.length;
+  const emptySlots = squad.max_players ? Math.max(0, squad.max_players - filledCount) : 0;
+  const isFull = !!squad.max_players && filledCount >= squad.max_players;
   // Owner-closed via "Block New Join Requests" — treated the same as being
   // full everywhere a player would otherwise see a way to join.
   const isClosedToJoins = isFull || squad.join_requests_blocked;
@@ -595,7 +630,15 @@ export default function SquadDetailScreen() {
   // TeamChallengeComposerModal's SquadListItem shape, just missing the
   // profile/member fields this detail screen's lighter DETAIL_SELECT never
   // fetched (and the modal never reads).
-  const challengeOpponent: SquadListItem | null = params.showChallengeCta
+  // Any team (in a sport with challenge formats) that isn't mine can be
+  // challenged from its page — shown next to Join.
+  const canChallenge =
+    squad.group_type === "team" &&
+    challengeFormatsForSport(squad.sports?.name).length > 0 &&
+    !isOwner &&
+    !hasJoined &&
+    !myManagedTeamIds.includes(squad.id);
+  const challengeOpponent: SquadListItem | null = canChallenge
     ? {
         ...squad,
         profiles: squad.profiles ? { ...squad.profiles, latitude: null, longitude: null, city: null } : null,
@@ -822,17 +865,46 @@ export default function SquadDetailScreen() {
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       {/* Brandbook hero: court illustration + sport cut-out, glass buttons,
           status chips, condensed name, location and the tabs. */}
-      <View style={{ borderBottomLeftRadius: 26, borderBottomRightRadius: 26, overflow: "hidden", backgroundColor: "#0B0B14", zIndex: 5 }}>
+      <View style={{ borderBottomLeftRadius: 26, borderBottomRightRadius: 26, overflow: "hidden", backgroundColor: "#0B0B14", zIndex: 5, minHeight: headerHeight, justifyContent: "space-between" }}>
         {squad.cover_url ? <CoverImageBackdrop uri={squad.cover_url} /> : <BrandCourtArt sport={squad.sports?.name} />}
         <LinearGradient
           colors={["rgba(11,11,20,0.3)", "rgba(11,11,20,0.45)", "rgba(11,11,20,0.94)"]}
           locations={[0, 0.4, 1]}
           style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
         />
-        <View style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }}>
-          <View className="flex-row items-center" style={{ gap: 8 }}>
+        <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 16 }}>
+          <View className="flex-row items-center" style={{ gap: 8, minHeight: 44 }}>
             <BrandIconButton onPress={() => navigation.goBack()} style={{ backgroundColor: "rgba(11,11,20,0.55)" }} />
-            <View className="flex-1" />
+            <View className="flex-1">
+              <Text numberOfLines={1} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 21, lineHeight: 23, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 2 }}>
+                {squad.name}
+              </Text>
+              <View className="flex-row items-center" style={{ gap: 5, marginTop: 1 }}>
+                {(() => {
+                  const c = hasEnded ? { label: "Ended", bg: "#5E5E73" } : isClosedToJoins ? { label: "Full", bg: "#B45309" } : { label: "Open", bg: "#15803D" };
+                  return (
+                    <View style={{ height: 16, paddingHorizontal: 5, borderRadius: 5, backgroundColor: c.bg, justifyContent: "center" }}>
+                      <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 11, letterSpacing: 0.8, textTransform: "uppercase", color: "#FFFFFF" }}>{c.label}</Text>
+                    </View>
+                  );
+                })()}
+                <Text numberOfLines={1} style={{ fontSize: 11, color: "rgba(255,255,255,0.75)", flexShrink: 1 }}>
+                  {[screenLabel, squad.sports?.name ?? squad.custom_sport_name, squad.training_camp_type].filter(Boolean).join(" · ")}
+                </Text>
+              </View>
+              {(squad.location || canManage) && (
+                <Pressable disabled={!canManage} onPress={() => setLocationModalVisible(true)} className="flex-row items-center self-start" style={{ gap: 3, marginTop: 1 }}>
+                  <Ionicons name="location-outline" size={11} color="rgba(255,255,255,0.7)" />
+                  <Text style={{ fontSize: 11, color: squad.location ? "rgba(255,255,255,0.7)" : "#FF7A45" }} numberOfLines={1}>
+                    {squad.location || "Set Location"}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+            <ShareButton
+              iconOnly
+              onPress={() => shareWithLink(buildSquadShareUrl(squad.id), `${squad.name}${squad.squad_code ? ` · ID: ${squad.squad_code}` : ""}`)}
+            />
             {isFollowable && !isOwner && !!userId && (
               <Pressable
                 onPress={() =>
@@ -848,28 +920,25 @@ export default function SquadDetailScreen() {
                 {followState?.isFollowing ? (
                   <View
                     className="flex-row items-center justify-center"
-                    style={{ height: 38, paddingHorizontal: 12, gap: 5, borderRadius: 12, backgroundColor: "rgba(11,11,20,0.55)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}
+                    style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "rgba(11,11,20,0.55)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}
                   >
                     {toggleFollow.isPending ? (
                       <ActivityIndicator size="small" color="#FFFFFF" />
                     ) : (
-                      <>
-                        <Ionicons name="checkmark" size={15} color="#FFFFFF" />
-                        <Text className="text-xs font-bold" style={{ color: "#FFFFFF" }}>Following</Text>
-                      </>
+                      <Ionicons name="heart" size={17} color="#FF5A5F" />
                     )}
                   </View>
                 ) : (
-                  <GradientFill className="flex-row items-center justify-center" style={{ height: 38, paddingHorizontal: 12, gap: 5, borderRadius: 12 }}>
+                  <View
+                    className="items-center justify-center"
+                    style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "rgba(11,11,20,0.55)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}
+                  >
                     {toggleFollow.isPending ? (
                       <ActivityIndicator size="small" color="white" />
                     ) : (
-                      <>
-                        <Ionicons name="add" size={15} color="white" />
-                        <Text className="text-xs font-bold text-jazba-white">Follow</Text>
-                      </>
+                      <Ionicons name="heart-outline" size={17} color="#FFFFFF" />
                     )}
-                  </GradientFill>
+                  </View>
                 )}
               </Pressable>
             )}
@@ -882,29 +951,6 @@ export default function SquadDetailScreen() {
                 style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "rgba(11,11,20,0.55)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }}
               >
                 <ChatIcon size={20} unreadCount={chatUnreadCount} />
-              </Pressable>
-            )}
-          </View>
-          <View style={{ marginTop: 44 }}>
-            <View className="flex-row flex-wrap" style={{ gap: 6, marginBottom: 8 }}>
-              {[
-                hasEnded ? { label: "Ended", bg: "#5E5E73" } : isClosedToJoins ? { label: "Full", bg: "#B45309" } : { label: "Open", bg: "#15803D" },
-                { label: [screenLabel, squad.sports?.name ?? squad.custom_sport_name, squad.training_camp_type].filter(Boolean).join(" · "), bg: "rgba(11,11,20,0.7)" },
-              ].map((c) => (
-                <View key={c.label} style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, backgroundColor: c.bg, justifyContent: "center", borderWidth: c.bg.startsWith("rgba") ? 1 : 0, borderColor: "rgba(255,255,255,0.25)" }}>
-                  <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 12, letterSpacing: 1.1, textTransform: "uppercase", color: "#FFFFFF" }}>{c.label}</Text>
-                </View>
-              ))}
-            </View>
-            <Text numberOfLines={2} style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 36, lineHeight: 34, color: "#FFFFFF", textTransform: "uppercase", paddingTop: 4 }}>
-              {squad.name}
-            </Text>
-            {(squad.location || canManage) && (
-              <Pressable disabled={!canManage} onPress={() => setLocationModalVisible(true)} className="flex-row items-center self-start" style={{ gap: 5, marginTop: 6 }}>
-                <Ionicons name="location-outline" size={12} color="rgba(255,255,255,0.7)" />
-                <Text style={{ fontSize: 11.5, color: squad.location ? "rgba(255,255,255,0.7)" : "#FF7A45" }} numberOfLines={1}>
-                  {squad.location || "Set Location"}
-                </Text>
               </Pressable>
             )}
           </View>
@@ -965,10 +1011,19 @@ export default function SquadDetailScreen() {
 
         {/* Brandbook: stat card, then the info rows card. */}
         <View className="px-3.5" style={{ paddingTop: 20 }}>
+          {/* Training camps run on dates — Live / Upcoming / Completed. */}
+          {(() => {
+            const lc = isTrainingCamp ? scheduleLifecycle(squad.start_date, squad.start_time, squad.end_date, squad.end_time) : null;
+            return lc ? (
+              <View className="flex-row" style={{ marginBottom: 10 }}>
+                <LifecycleStatusPill status={lc} />
+              </View>
+            ) : null;
+          })()}
           <View className="flex-row" style={{ gap: 10 }}>
             <View className="bg-surface border border-border flex-1" style={{ ...cardShadow, borderRadius: 18, padding: 12 }}>
               <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 28 }}>
-                {activeMembers.length}
+                {filledCount}
                 {squad.max_players ? <Text className="text-muted" style={{ fontFamily: undefined, fontSize: 11 }}>/{squad.max_players}</Text> : null}
               </Text>
               <Text className="text-muted font-bold" style={{ fontSize: 10, letterSpacing: 1.2, textTransform: "uppercase", marginTop: 4 }}>Members</Text>
@@ -988,6 +1043,9 @@ export default function SquadDetailScreen() {
               </View>
             )}
           </View>
+
+          {/* Team rating — same formula as a player's rating. */}
+          {isTeamGroup && <SquadTeamRatingCard squad={squad} />}
 
           {(isOwner || hasJoined) && !hasEnded && (
             <BrandButton label="Invite" kind="out" icon="person-add-outline" onPress={() => setShowInviteModal(true)} style={{ marginTop: 12 }} />
@@ -1052,7 +1110,12 @@ export default function SquadDetailScreen() {
         {/* Description */}
         {/* Payment details + receipts (only when the host added payment details). */}
         {squad.group_type !== "team" && (
-          <PaymentSection entityType="squad" entityId={squad.id} viewerKey={`${hasJoined}-${hasRequested}`} />
+          <PaymentSection
+            entityType="squad"
+            entityId={squad.id}
+            viewerKey={`${hasJoined}-${hasRequested}`}
+            allowMonthlyRefresh={squad.group_type === "training_camp" || squad.group_type === "club"}
+          />
         )}
 
         {(!!squad.description || canManage) && (
@@ -1081,7 +1144,7 @@ export default function SquadDetailScreen() {
           <View className="flex-row items-center mb-3" style={{ gap: 7 }}>
             <Ionicons name="people" size={17} color={colors.primaryDark} />
             <Text className="text-ink font-black flex-1" style={{ fontSize: 18.5 }}>
-              Members · {activeMembers.length}{squad.max_players ? `/${squad.max_players}` : ""}
+              Members · {filledCount}{squad.max_players ? `/${squad.max_players}` : ""}
             </Text>
             {!!squad.max_players && (emptySlots > 0 ? <BrandPill label={`${emptySlots} spot${emptySlots !== 1 ? "s" : ""} left`} kind="soft" /> : <BrandPill label="Full" kind="mute" />)}
           </View>
@@ -1098,6 +1161,8 @@ export default function SquadDetailScreen() {
                   className="flex-row items-center"
                   style={{ gap: 11, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}
                 >
+                  <View>
+                  <PlayerRatingWrap userId={m.user_id} size={38}>
                   {m.profiles?.avatar ? (
                     <Image source={{ uri: m.profiles.avatar }} style={{ width: 38, height: 38, borderRadius: 19 }} />
                   ) : (
@@ -1105,11 +1170,36 @@ export default function SquadDetailScreen() {
                       <Text style={{ color: "#FFFFFF", fontSize: 12 }} className="font-extrabold">{ini}</Text>
                     </View>
                   )}
+                  </PlayerRatingWrap>
+                  <PaymentStar status={paymentStatuses.get(m.user_id)} size={11} />
+                  </View>
                   <View className="flex-1">
                     <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>{nm}</Text>
                     <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }} numberOfLines={1}>{isCap ? "Captain" : isHostRole ? "Host" : "Member"}</Text>
                   </View>
                   {isCap ? <BrandPill label="Captain" kind="soft" /> : isHostRole ? <BrandPill label="Host" kind="line" /> : null}
+                </Pressable>
+              );
+            })}
+            {manualMembers.map((m, i) => {
+              const nm = m.manual_name;
+              const ini = nm.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
+              return (
+                <Pressable
+                  key={m.id}
+                  disabled={!canManage}
+                  onPress={() => setSelectedManualMember({ id: m.id, name: nm })}
+                  className="flex-row items-center"
+                  style={{ gap: 11, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: activeMembers.length === 0 && i === 0 ? 0 : 1, borderTopColor: colors.border }}
+                >
+                  <View className="items-center justify-center" style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: ["#2F5BFF", "#C2370A", "#15803D", "#6D28D9", "#B45309", "#0369A1", "#BE185D"][nm.length % 7] }}>
+                    <Text style={{ color: "#FFFFFF", fontSize: 12 }} className="font-extrabold">{ini}</Text>
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>{nm}</Text>
+                    <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }} numberOfLines={1}>Added manually</Text>
+                  </View>
+                  {canManage && <Ionicons name="mail-outline" size={17} color={colors.muted} />}
                 </Pressable>
               );
             })}
@@ -1134,15 +1224,36 @@ export default function SquadDetailScreen() {
           inline above, under "Captained by"). */}
       {!hasJoined && (
       <View className="absolute bottom-0 left-0 right-0 bg-app px-3.5 pt-3 pb-3">
-        {params.showChallengeCta ? (
-          challengePending ? (
-            <View style={{ gap: 8 }}>
-              <BrandButton label="Challenge Pending" kind="mute" disabled />
-              <BrandButton label="Cancel Challenge" kind="dan" onPress={() => confirmCancelChallenge(squad.id, squad.name)} />
+        {canChallenge ? (
+          // Join (shorter) with Challenge to its right.
+          <View className="flex-row" style={{ gap: 8 }}>
+            <View style={{ flex: 1, gap: 8 }}>
+              {isBusy ? (
+                <View style={{ height: 48, justifyContent: "center" }}><ActivityIndicator color={colors.primary} /></View>
+              ) : hasRequested ? (
+                <>
+                  <BrandButton label="Requested" kind="soft" icon="time-outline" disabled />
+                  <BrandButton label="Cancel Request" kind="dan" onPress={handleCancelRequest} />
+                </>
+              ) : isClosedToJoins ? (
+                <BrandButton label="Full" kind="mute" disabled />
+              ) : isGenderRestricted ? (
+                <BrandButton label={squad.gender === "male" ? "Male Only" : "Female Only"} kind="mute" disabled />
+              ) : (
+                <BrandButton label="Join" icon="person-add-outline" kind="out" onPress={handleJoin} />
+              )}
             </View>
-          ) : (
-            <BrandButton label="Challenge" icon="flash" onPress={handleChallenge} />
-          )
+            <View style={{ flex: 1, gap: 8 }}>
+              {challengePending ? (
+                <>
+                  <BrandButton label="Pending" kind="mute" icon="time-outline" disabled />
+                  <BrandButton label="Cancel Challenge" kind="dan" onPress={() => confirmCancelChallenge(squad.id, squad.name)} />
+                </>
+              ) : (
+                <BrandButton label="Challenge" icon="flash" onPress={handleChallenge} />
+              )}
+            </View>
+          </View>
         ) : isBusy ? (
           <ActivityIndicator color={colors.primary} />
         ) : hasRequested ? (
@@ -1245,7 +1356,7 @@ export default function SquadDetailScreen() {
                   key={m.id}
                   name={m.profiles?.full_name ?? null}
                   avatar={m.profiles?.avatar ?? null}
-                  skill={m.skill_level ?? m.profiles?.skill_level ?? null}
+                  userId={m.user_id}
                   location={m.location ?? m.profiles?.city ?? null}
                   disabled={isApprovingOrRejecting || isFull}
                   onApprove={() => handleApprove(m.id, m.profiles?.full_name ?? null)}
@@ -1262,17 +1373,33 @@ export default function SquadDetailScreen() {
           )}
 
           <View>
-            <View className="flex-row items-center justify-between mb-3">
+            <View className="mb-3" style={{ gap: 10 }}>
               <Text className="text-ink font-semibold text-sm">Manage Members</Text>
               {!hasEnded && (
-                <Pressable
-                  onPress={() => setShowAddByIdModal(true)}
-                  className="flex-row items-center rounded-full border border-primary"
-                  style={{ paddingHorizontal: 12, paddingVertical: 9, gap: 5 }}
-                >
-                  <Ionicons name="key-outline" size={14} color={colors.primary} />
-                  <Text className="text-primary text-xs font-bold">Add by ID</Text>
-                </Pressable>
+                <View className="flex-row items-center flex-wrap" style={{ gap: 8 }}>
+                  <Pressable
+                    onPress={() => {
+                      if (isFull) {
+                        Alert.alert(`${screenLabel} Full`, `This ${nounLower} is full.`);
+                        return;
+                      }
+                      setShowAddManualModal(true);
+                    }}
+                    className="flex-row items-center rounded-full border border-primary"
+                    style={{ paddingHorizontal: 12, paddingVertical: 9, gap: 5 }}
+                  >
+                    <Ionicons name="person-add-outline" size={14} color={colors.primary} />
+                    <Text className="text-primary text-xs font-bold">Add Player Manually</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setShowAddByIdModal(true)}
+                    className="flex-row items-center rounded-full border border-primary"
+                    style={{ paddingHorizontal: 12, paddingVertical: 9, gap: 5 }}
+                  >
+                    <Ionicons name="key-outline" size={14} color={colors.primary} />
+                    <Text className="text-primary text-xs font-bold">Add by ID</Text>
+                  </Pressable>
+                </View>
               )}
             </View>
             <View className="flex-row flex-wrap" style={{ gap: 12 }}>
@@ -1281,15 +1408,28 @@ export default function SquadDetailScreen() {
                 return (
                   <MemberAvatar
                     key={m.id}
+                    userId={m.user_id}
                     name={m.profiles?.full_name ?? null}
                     avatar={m.profiles?.avatar ?? null}
                     isOwner={rowIsOwner}
                     isHost={m.role === "host"}
+                    paymentStatus={paymentStatuses.get(m.user_id)}
                     onOpenMenu={!rowIsOwner && !isApprovingOrRejecting ? () => handleOpenMemberMenu(m.id, m.profiles?.full_name ?? null, m.role === "host") : undefined}
                     onPressAvatar={() => navigation.navigate("PlayerProfile", { userId: m.user_id })}
                   />
                 );
               })}
+              {/* Manually added players — tap the icon to add their Gmail
+                  (or remove them). */}
+              {manualMembers.map((m) => (
+                <MemberAvatar
+                  key={m.id}
+                  name={m.manual_name}
+                  avatar={null}
+                  isOwner={false}
+                  onPressAvatar={() => setSelectedManualMember({ id: m.id, name: m.manual_name })}
+                />
+              ))}
             </View>
           </View>
         </ScrollView>
@@ -1328,6 +1468,62 @@ export default function SquadDetailScreen() {
         groupNoun={nounLower}
       />
 
+      <AddManualMemberModal
+        visible={showAddManualModal}
+        onClose={() => setShowAddManualModal(false)}
+        submitting={addingManually}
+        maxPlayers={squad.max_players ? emptySlots : null}
+        nameOptionSubtitle="Just type the player's name — they're added to the team right away. You can add their Gmail later (tap their icon) to keep their stats."
+        onSubmit={async (players) => {
+          setAddingManually(true);
+          let addedCount = 0;
+          try {
+            for (const { name, email } of players) {
+              await addManualSquadMember.mutateAsync({ name, email });
+              addedCount++;
+            }
+            setShowAddManualModal(false);
+          } catch (err) {
+            if (addedCount > 0) {
+              Alert.alert(
+                "Some Players Weren't Added",
+                `Added ${addedCount} of ${players.length} player(s). ${getFriendlyErrorMessage(err, "Could not add the rest.")}`
+              );
+              setShowAddManualModal(false);
+            } else {
+              Alert.alert("Error", getFriendlyErrorMessage(err, "Could not add the player(s)."));
+            }
+          } finally {
+            setAddingManually(false);
+          }
+        }}
+      />
+
+      <ManualPlayerEmailModal
+        visible={!!selectedManualMember}
+        onClose={() => setSelectedManualMember(null)}
+        kind="squad_manual"
+        memberId={selectedManualMember?.id ?? null}
+        name={selectedManualMember?.name ?? ""}
+        removing={removeManualSquadMember.isPending}
+        onRemove={() => {
+          const target = selectedManualMember;
+          if (!target) return;
+          Alert.alert("Remove Player", `Remove ${target.name} from this ${nounLower}?`, [
+            { text: "Cancel", style: "cancel" },
+            {
+              text: "Remove",
+              style: "destructive",
+              onPress: () =>
+                removeManualSquadMember.mutate(target.id, {
+                  onSuccess: () => setSelectedManualMember(null),
+                  onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not remove the player.")),
+                }),
+            },
+          ]);
+        }}
+      />
+
       <TeamManagerRequiredModal
         visible={challengeManagerModalVisible}
         onClose={() => setChallengeManagerModalVisible(false)}
@@ -1346,11 +1542,13 @@ export default function SquadDetailScreen() {
         onClose={() => setChallengeComposerVisible(false)}
         onSent={() => {
           setChallengeComposerVisible(false);
-          // showChallengeCta is only ever set from ChallengeTeamsScreen,
-          // which lives in HomeStackNavigator — "TeamChallenges" is a real
-          // screen there even though it isn't part of SquadsStackParamList
-          // (the type this file's own Nav is declared against).
-          (navigation.navigate as (screen: string, params?: unknown) => void)("TeamChallenges", undefined);
+          // "TeamChallenges" only exists in the Home stack — open it when
+          // this page sits there, otherwise just confirm the challenge.
+          if (navigation.getState()?.routeNames?.includes("TeamChallenges" as never)) {
+            (navigation.navigate as (screen: string, params?: unknown) => void)("TeamChallenges", undefined);
+          } else {
+            Alert.alert("Challenge sent", "The other team’s managers have been notified.");
+          }
         }}
       />
 

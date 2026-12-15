@@ -5,10 +5,11 @@ import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Image from "./images/OptimizedImage";
 import FieldInput from "./FieldInput";
-import { PaymentDetailsInputs } from "./PaymentDetailsField";
+import { PaymentDetailsInputs, RefreshDayPickerSheet } from "./PaymentDetailsField";
 import { BrandAvatar, BrandButton, BrandSheet } from "./BrandForm";
 import { BrandPill } from "./HomeWideCards";
 import { SunsetBackdrop } from "./GradientFill";
+import ScrollArrow from "./ScrollArrow";
 import { OnPrimaryContext } from "../lib/fontPolyfill";
 import { colors, cardShadow } from "../constants/theme";
 import { useAuthStore } from "../store/authStore";
@@ -22,6 +23,7 @@ import {
   useSubmitPaymentReceipt,
 } from "../hooks/usePaymentReceipts";
 import {
+  ordinalDay,
   paymentDetailsToInput,
   type PaymentDetailsInput,
   type PaymentEntityType,
@@ -108,7 +110,20 @@ function StatusLine({ receipt }: { receipt: PaymentReceipt }) {
   );
 }
 
-function ReceiptImage({ uri, onPress }: { uri: string; onPress: () => void }) {
+function ReceiptImage({ uri, onPress, removed }: { uri: string; onPress: () => void; removed?: boolean }) {
+  // The image file is cleared from storage 24h after a game/event finishes;
+  // the receipt (and its approved/rejected status) is kept.
+  if (removed) {
+    return (
+      <View
+        className="items-center justify-center"
+        style={{ width: "100%", height: 170, borderRadius: 12, backgroundColor: colors.surfaceRaised, gap: 6 }}
+      >
+        <Ionicons name="image-outline" size={26} color={colors.muted} />
+        <Text className="text-muted font-bold" style={{ fontSize: 12.5 }}>Receipt image removed</Text>
+      </View>
+    );
+  }
   return (
     <Pressable onPress={onPress} accessibilityLabel="View payment receipt">
       <Image
@@ -129,32 +144,6 @@ function ReceiptImage({ uri, onPress }: { uri: string; onPress: () => void }) {
 
 const RECEIPT_CARD_WIDTH = 250;
 const RECEIPT_CARD_GAP = 10;
-
-function ScrollArrow({ side, enabled, onPress }: { side: "left" | "right"; enabled: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={!enabled}
-      accessibilityRole="button"
-      accessibilityLabel={side === "left" ? "Scroll left" : "Scroll right"}
-      hitSlop={6}
-      className="bg-surface border border-border items-center justify-center"
-      style={{
-        position: "absolute",
-        top: 110,
-        [side]: -6,
-        width: 34,
-        height: 34,
-        borderRadius: 17,
-        opacity: enabled ? 1 : 0.4,
-        zIndex: 2,
-        ...cardShadow,
-      }}
-    >
-      <Ionicons name={side === "left" ? "chevron-back" : "chevron-forward"} size={18} color={enabled ? colors.primaryDark : colors.muted} />
-    </Pressable>
-  );
-}
 
 // Horizontal row of receipt cards with a scroll arrow on each side; an
 // arrow dims once there's nothing more to scroll that way.
@@ -186,8 +175,8 @@ function ReceiptCarousel({ children }: { children: ReactNode }) {
       >
         {children}
       </ScrollView>
-      <ScrollArrow side="left" enabled={canLeft} onPress={() => scrollBy(-1)} />
-      <ScrollArrow side="right" enabled={canRight} onPress={() => scrollBy(1)} />
+      <ScrollArrow side="left" enabled={canLeft} onPress={() => scrollBy(-1)} top={110} />
+      <ScrollArrow side="right" enabled={canRight} onPress={() => scrollBy(1)} top={110} />
     </View>
   );
 }
@@ -196,13 +185,20 @@ export default function PaymentSection({
   entityType,
   entityId,
   viewerKey,
+  allowMonthlyRefresh,
+  teamCaptains,
   style,
 }: {
+  // Tournaments: the fee is per team and only each team's captain pays and
+  // uploads the receipt (captain user id → team name).
+  teamCaptains?: Map<string, string>;
   entityType: PaymentEntityType;
   entityId: string;
   // Changes whenever the viewer's membership changes (joined / requested /
   // left) so their upload access is re-checked straight away.
   viewerKey?: string;
+  // Training camps and clubs: monthly receipt refresh (toggle + date).
+  allowMonthlyRefresh?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const insets = useSafeAreaInsets();
@@ -219,6 +215,7 @@ export default function PaymentSection({
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [editVisible, setEditVisible] = useState(false);
   const [draft, setDraft] = useState<PaymentDetailsInput | null>(null);
+  const [refreshPickerVisible, setRefreshPickerVisible] = useState(false);
 
   const details = data?.details;
   if (!data || !userId) return null;
@@ -226,6 +223,7 @@ export default function PaymentSection({
   const role = data.role;
   const isHost = role === "host";
 
+  const teamMode = !!teamCaptains;
   const editSheet = (
     <BrandSheet
       visible={editVisible}
@@ -237,7 +235,7 @@ export default function PaymentSection({
       subtitle="Leave every field empty to remove payment details."
       footer={<BrandButton label="Save" onPress={() => handleSaveDetails()} loading={saveDetails.isPending} />}
     >
-      {draft && <PaymentDetailsInputs value={draft} onChange={setDraft} showEntryFee />}
+      {draft && <PaymentDetailsInputs value={draft} onChange={setDraft} showEntryFee allowMonthlyRefresh={allowMonthlyRefresh} perTeamFee={teamMode} />}
     </BrandSheet>
   );
 
@@ -265,13 +263,23 @@ export default function PaymentSection({
     );
   }
 
-  const canUpload = role === "member" || role === "pending";
+  const canUpload = (role === "member" || role === "pending") && (!teamCaptains || teamCaptains.has(userId));
   const myReceipt = data.receipts.find((r) => r.user_id === userId) ?? null;
   const otherReceipts = data.receipts.filter((r) => r.user_id !== userId);
   const showAllReceipts = isHost || role === "member";
 
   const hasBank = !!(details.bank_name || details.account_title || details.account_number);
   const hasWallet = !!(details.wallet_name || details.wallet_account_title || details.wallet_number);
+  const refreshDay = allowMonthlyRefresh ? details.monthly_refresh_day ?? null : null;
+  const handleSaveRefreshDay = (day: number) => {
+    saveDetails.mutate(
+      { ...paymentDetailsToInput(details), refreshDay: String(day) },
+      {
+        onSuccess: () => setRefreshPickerVisible(false),
+        onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not save the refresh date. Try again.")),
+      }
+    );
+  };
   const entryFee = details.individual_entry_fee != null && details.individual_entry_fee > 0 ? details.individual_entry_fee : null;
   const editPill = isHost ? (
     <Pressable onPress={openEdit} hitSlop={8}>
@@ -338,20 +346,25 @@ export default function PaymentSection({
         <OnPrimaryContext.Provider value>
           <View
             className="flex-row items-center"
-            style={{ ...cardShadow, borderRadius: 18, overflow: "hidden", padding: 14, gap: 12, backgroundColor: colors.primary, marginBottom: hasBank || hasWallet ? 18 : 0 }}
+            style={{ ...cardShadow, borderRadius: 16, overflow: "hidden", paddingVertical: 9, paddingHorizontal: 12, gap: 10, backgroundColor: colors.primary, marginBottom: hasBank || hasWallet ? 16 : 0 }}
           >
-            <SunsetBackdrop radius={18} />
-            <View className="items-center justify-center" style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: "rgba(11,11,20,0.14)" }}>
-              <Ionicons name="cash-outline" size={24} color={colors.onPrimary} />
+            <SunsetBackdrop radius={16} />
+            <View className="items-center justify-center" style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: "rgba(11,11,20,0.14)" }}>
+              <Ionicons name="cash-outline" size={19} color={colors.onPrimary} />
             </View>
             <View className="flex-1">
-              <Text className="font-bold" style={{ fontSize: 10.5, letterSpacing: 1.3, textTransform: "uppercase", color: colors.onPrimary }}>
-                Individual Entry Fee
+              <Text className="font-bold" style={{ fontSize: 9.5, letterSpacing: 1.2, textTransform: "uppercase", color: colors.onPrimary }}>
+                {teamMode ? "Team Entry Fee" : "Individual Entry Fee"}
               </Text>
-              <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 34, lineHeight: 38, color: colors.onPrimary }} numberOfLines={1} adjustsFontSizeToFit>
-                Rs {entryFee.toLocaleString()}
-              </Text>
-              <Text className="font-semibold" style={{ fontSize: 11.5, color: colors.onPrimary }}>per player</Text>
+              <View className="flex-row items-baseline" style={{ gap: 6 }}>
+                {/* Non-breaking space + right padding: Android under-measures this
+                    italic font, which wrapped the amount onto a hidden 2nd line
+                    and left only "Rs" visible. */}
+                <Text style={{ flexShrink: 1, fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 24, lineHeight: 28, paddingRight: 4, color: colors.onPrimary }} numberOfLines={1} adjustsFontSizeToFit>
+                  {`Rs ${entryFee.toLocaleString()}`}
+                </Text>
+                <Text className="font-semibold" style={{ fontSize: 11, color: colors.onPrimary }}>{teamMode ? "per team" : "per player"}</Text>
+              </View>
             </View>
             {!(hasBank || hasWallet) && editPill}
           </View>
@@ -375,7 +388,9 @@ export default function PaymentSection({
           <View className="flex-row items-center" style={{ gap: 8, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: colors.primaryLight }}>
             <Ionicons name="information-circle" size={17} color={colors.primaryDark} />
             <Text className="font-bold flex-1" style={{ fontSize: 12.5, color: colors.primaryDark }}>
-              Pay the host using these details, then upload your receipt.
+              {teamMode
+                ? "Team captains: pay the host using these details, then upload your team's receipt."
+                : "Pay the host using these details, then upload your receipt."}
             </Text>
           </View>
         )}
@@ -413,6 +428,36 @@ export default function PaymentSection({
       </>
       )}
 
+      {/* Training camp: receipts are cleared every month on this date. */}
+      {refreshDay ? (
+        <View
+          className="bg-surface border border-border flex-row items-center"
+          style={{ ...cardShadow, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 11, gap: 10, marginTop: 12 }}
+        >
+          <View className="items-center justify-center" style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.primaryLight }}>
+            <Ionicons name="refresh" size={17} color={colors.primaryDark} />
+          </View>
+          <View className="flex-1">
+            <Text className="text-ink font-bold" style={{ fontSize: 13.5 }}>Receipts refresh monthly</Text>
+            <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 1 }}>Every month on the {ordinalDay(refreshDay)}</Text>
+          </View>
+          {isHost && (
+            <Pressable onPress={() => setRefreshPickerVisible(true)} hitSlop={8}>
+              <BrandPill label="Change" kind="soft" />
+            </Pressable>
+          )}
+        </View>
+      ) : null}
+      {isHost && allowMonthlyRefresh && (
+        <RefreshDayPickerSheet
+          visible={refreshPickerVisible}
+          value={refreshDay}
+          onClose={() => setRefreshPickerVisible(false)}
+          onSelect={handleSaveRefreshDay}
+          saving={saveDetails.isPending}
+        />
+      )}
+
       {/* Your own receipt (non-host) */}
       {canUpload && !myReceipt && (
         <BrandButton
@@ -425,8 +470,10 @@ export default function PaymentSection({
       )}
       {canUpload && myReceipt && (
         <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 12, marginTop: 12 }}>
-          <Text className="text-ink font-black" style={{ fontSize: 15, marginBottom: 9 }}>Your Payment Receipt</Text>
-          <ReceiptImage uri={myReceipt.image_url} onPress={() => setViewerUri(myReceipt.image_url)} />
+          <Text className="text-ink font-black" style={{ fontSize: 15, marginBottom: 9 }}>
+            {teamCaptains ? `Team Payment Receipt${teamCaptains.get(userId) ? ` · ${teamCaptains.get(userId)}` : ""}` : "Your Payment Receipt"}
+          </Text>
+          <ReceiptImage uri={myReceipt.image_url} removed={!!myReceipt.image_deleted_at} onPress={() => setViewerUri(myReceipt.image_url)} />
           <StatusLine receipt={myReceipt} />
           {myReceipt.status !== "approved" && (
             <View className="flex-row" style={{ gap: 8, marginTop: 11 }}>
@@ -470,9 +517,14 @@ export default function PaymentSection({
                 <View key={r.id} className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, padding: 12, width: RECEIPT_CARD_WIDTH }}>
                   <View className="flex-row items-center" style={{ gap: 10, marginBottom: 9 }}>
                     <BrandAvatar name={name} uri={r.profiles?.avatar} size={34} />
-                    <Text className="text-ink font-bold flex-1" style={{ fontSize: 13.5 }} numberOfLines={1}>{name}</Text>
+                    <View className="flex-1">
+                      <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>{name}</Text>
+                      {teamCaptains?.get(r.user_id) ? (
+                        <Text className="text-muted" style={{ fontSize: 11.5 }} numberOfLines={1}>Captain · {teamCaptains?.get(r.user_id)}</Text>
+                      ) : null}
+                    </View>
                   </View>
-                  <ReceiptImage uri={r.image_url} onPress={() => setViewerUri(r.image_url)} />
+                  <ReceiptImage uri={r.image_url} removed={!!r.image_deleted_at} onPress={() => setViewerUri(r.image_url)} />
                   <StatusLine receipt={r} />
                   {isHost && r.status === "pending" && (
                     <View className="flex-row" style={{ gap: 8, marginTop: 11 }}>

@@ -24,6 +24,7 @@ import {
 import AddFriendNoteModal from "../../components/AddFriendNoteModal";
 import { showReportBlockActions } from "../../lib/moderationActions";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { useGlobalSportFilter } from "../../store/sportFilterStore";
 import { useAuthStore } from "../../store/authStore";
 import { useSports } from "../../hooks/useSports";
 import { computeRating, computeRankingRating, getRatingTierInfo } from "../../lib/playerRating";
@@ -36,6 +37,7 @@ import JerseyNumberCard from "../../components/JerseyNumberCard";
 import PlayerCricketOverview, { usePlayerCricketMatches } from "../../components/PlayerCricketOverview";
 import PlayerCricketStatistics from "../../components/PlayerCricketStatistics";
 import PlayerCricketMatches from "../../components/PlayerCricketMatches";
+import { PlayerAllSportsMatches, PlayerAllSportsTournaments, PlayerAllSportsClubs } from "../../components/PlayerAllSportsLists";
 import PlayerTeamSquadsList from "../../components/PlayerTeamSquadsList";
 import PlayerCricketTournaments from "../../components/PlayerCricketTournaments";
 import PlayerCricketClubs from "../../components/PlayerCricketClubs";
@@ -60,6 +62,9 @@ import {
 } from "../../hooks/useImportedCricketStats";
 import type { HomeStackParamList } from "../../navigation/HomeStackNavigator";
 import { OnDarkBannerContext } from "../../lib/fontPolyfill";
+import { useQuery } from "@tanstack/react-query";
+import PlayerShareModal from "../../components/playerShare/PlayerShareModal";
+import { fetchProfileVisibility, primarySportOf } from "../../lib/playerShare/playerShareData";
 
 export type ProfileTab = "profile" | "overview" | "statistics" | "matches" | "teams" | "tournaments" | "clubs" | "insights" | "compare";
 
@@ -81,16 +86,16 @@ function ProfileTabBar({
 }) {
   // Brandbook: tabs inside the dark header.
   return (
-    <View style={{ marginTop: 16, marginHorizontal: -16, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
+    <View style={{ marginTop: 8, marginHorizontal: -16, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 18 }}>
         {tabs.map(([key, label]) => {
           const isActive = key === active;
           return (
-            <Pressable key={key} onPress={() => onChange(key)} style={{ paddingTop: 13 }}>
+            <Pressable key={key} onPress={() => onChange(key)} style={{ paddingTop: 10 }}>
               <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 15, color: isActive ? "#FFFFFF" : "rgba(255,255,255,0.5)", letterSpacing: 1.4, textTransform: "uppercase" }}>
                 {label.toUpperCase()}
               </Text>
-              <View style={{ height: 3, marginTop: 10, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
+              <View style={{ height: 3, marginTop: 8, borderRadius: 2, backgroundColor: isActive ? colors.blaze : "transparent" }} />
             </Pressable>
           );
         })}
@@ -123,8 +128,19 @@ export default function PlayerProfileScreen() {
   // If the list this was opened from had no sport filter on, tapping a
   // "Sports Played" card below applies that one sport's filter right here
   // instead — tapping the same one again clears it back to unfiltered.
-  const [filterSportId, setFilterSportId] = useState(route.params.sportId);
-  const [filterSportName, setFilterSportName] = useState(route.params.sportName);
+  // Starts on the sport this profile was opened for, else the app-wide sport
+  // filter (sportFilterStore); picking a sport here also updates that filter.
+  const [globalSportId, setGlobalSportId] = useGlobalSportFilter();
+  const [filterSportId, setLocalSportId] = useState(route.params.sportId ?? globalSportId);
+  const [pickedSportName, setFilterSportName] = useState(route.params.sportId ? route.params.sportName : undefined);
+  const setFilterSportId = (id: string | undefined) => {
+    setLocalSportId(id);
+    setGlobalSportId(id);
+  };
+  const { data: allSports } = useSports();
+  const filterSportName = filterSportId
+    ? pickedSportName ?? (allSports ?? []).find((s) => s.id === filterSportId)?.name
+    : undefined;
   const { data: player, isLoading, refetch, isRefetching } = usePlayerPublicProfile(route.params.userId, filterSportId);
   // The "Filter By Sports" list is the sport selector, so it always lists every
   // sport (the filtered profile above only returns the selected one).
@@ -258,7 +274,6 @@ export default function PlayerProfileScreen() {
   const genericSport: GenericSport | null = resolvedSportKind && resolvedSportKind !== "cricket" ? resolvedSportKind : null;
   const [activeTab, setActiveTab] = useState<ProfileTab>("profile");
   const [sportSheetOpen, setSportSheetOpen] = useState(false);
-  const { data: allSports } = useSports();
 
   const handleSelectSportCard = (sportId: string, sportName: string) => {
     if (filterSportId === sportId) {
@@ -312,11 +327,25 @@ export default function PlayerProfileScreen() {
   const rating = computeRankingRating(player);
   const tier = getRatingTierInfo(rating);
 
+  // Share Profile: a player can only share their OWN profile — the button
+  // never shows on anyone else's profile. (A private profile still shares,
+  // with a note that the link shows a private notice.)
+  const [shareOpen, setShareOpen] = useState(!!route.params.openShare && isOwnProfile);
+  const { data: profileVisibility } = useQuery({
+    queryKey: ["profileVisibility", route.params.userId],
+    queryFn: () => fetchProfileVisibility(route.params.userId),
+    enabled: isOwnProfile,
+    staleTime: 60_000,
+  });
+  const canShareProfile = !!player?.userCode && isOwnProfile;
+  const shareBreakdown = addImportedToBreakdown(allSportsProfile?.sportBreakdown ?? [], importedBySport, allSports);
+  const shareSport = primarySportOf(filterSportId, filterSportName, shareBreakdown);
+
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
       {/* Brandbook header: back, title, sport filter pill, message / more,
           the identity block with the friend + follow actions, and tabs. */}
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 6, paddingHorizontal: 16 }}>
         <View className="flex-row items-center" style={{ gap: 8, minHeight: 40 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
           <BrandHeaderTitle title="Player Profile" />
@@ -380,7 +409,7 @@ export default function PlayerProfileScreen() {
         {/* Action pills row — sport filter, friend action, Follow — kept
             reachable from every tab (not just Player Profile), since changing
             the sport filter is what decides which other tabs even show. */}
-        <View className="flex-row flex-wrap items-center" style={{ gap: 6, marginTop: 14 }}>
+        <View className="flex-row flex-wrap items-center" style={{ gap: 6, marginTop: 9 }}>
 
           {!isOwnProfile && friendStatus?.state === "request_received" && !isBlockedByViewer && (
             <>
@@ -581,6 +610,14 @@ export default function PlayerProfileScreen() {
                     <PlayerSportCompare sport={genericSport} fullName={player.fullName} displayName={player.fullName} />
                   )}
                 </>
+              ) : activeTab !== "profile" && !filterSportId && player.fullName && ["matches", "teams", "tournaments", "clubs"].includes(activeTab) ? (
+                // "All Sports": these four tabs list every sport's items together.
+                <>
+                  {activeTab === "matches" && <PlayerAllSportsMatches fullName={player.fullName} />}
+                  {activeTab === "teams" && <PlayerTeamSquadsList userId={route.params.userId} />}
+                  {activeTab === "tournaments" && <PlayerAllSportsTournaments fullName={player.fullName} userId={route.params.userId} />}
+                  {activeTab === "clubs" && <PlayerAllSportsClubs userId={route.params.userId} />}
+                </>
               ) : activeTab !== "profile" ? (
                 // "All Sports" (or a sport with no scorecard module) — the
                 // tabs are always shown now, so this tells the viewer what
@@ -588,6 +625,28 @@ export default function PlayerProfileScreen() {
                 <SelectSportPrompt onPickSport={() => setSportSheetOpen(true)} />
               ) : (
                 // "Player Profile" tab (the default).
+                <>
+                {canShareProfile ? (
+                  <Pressable
+                    onPress={() => setShareOpen(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Share player profile"
+                    style={{ marginBottom: 14 }}
+                  >
+                    <GradientFill className="flex-row items-center rounded-2xl" style={{ paddingHorizontal: 14, paddingVertical: 12, gap: 12 }}>
+                      <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "rgba(11,11,20,0.14)", alignItems: "center", justifyContent: "center" }}>
+                        <Ionicons name="share-social" size={20} color={colors.onPrimary} />
+                      </View>
+                      <View className="flex-1">
+                        <Text className="font-extrabold" style={{ color: colors.onPrimary, fontSize: 15 }}>Share Profile</Text>
+                        <Text style={{ color: colors.onPrimary, opacity: 0.75, fontSize: 12, marginTop: 1 }} numberOfLines={1}>
+                          Player card, stats & QR code
+                        </Text>
+                      </View>
+                      <Ionicons name="chevron-forward" size={18} color={colors.onPrimary} />
+                    </GradientFill>
+                  </Pressable>
+                ) : null}
                 <PlayerStatCards
                   data={{
                     rating,
@@ -619,6 +678,7 @@ export default function PlayerProfileScreen() {
                   onSelectSport={handleSelectSportCard}
                   hideSportsFilter
                 />
+                </>
               )}
 
               {player.jerseyNumber != null && activeTab === "profile" && (
@@ -626,6 +686,18 @@ export default function PlayerProfileScreen() {
               )}
             </View>
           </ScrollView>
+          {canShareProfile ? (
+            <PlayerShareModal
+              visible={shareOpen}
+              onClose={() => setShareOpen(false)}
+              userId={route.params.userId}
+              player={player}
+              sportId={shareSport.sportId}
+              sportName={shareSport.sportName}
+              breakdown={shareBreakdown}
+              isPrivateOwnProfile={isOwnProfile && profileVisibility === "private"}
+            />
+          ) : null}
         </>
       )}
     </View>

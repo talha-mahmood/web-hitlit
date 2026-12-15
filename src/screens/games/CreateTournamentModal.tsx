@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useSportFilterStore } from "../../store/sportFilterStore";
 import BrandHeader from "../../components/BrandHeader";
 import { Modal, View, Text, Pressable, ScrollView, TextInput, Alert, ActivityIndicator } from "react-native";
 import Animated from "react-native-reanimated";
@@ -172,7 +173,18 @@ function formatDateDisplay(iso: string): string {
   return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-export default function CreateTournamentModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+// `openedOver`: "list" (default) — opened from the Games/Tournaments list,
+// which the new game's page replaces; "home" — opened straight from Home's
+// Create (+) button, so the new game's page is pushed on top of Home.
+export default function CreateTournamentModal({
+  visible,
+  onClose,
+  openedOver = "list",
+}: {
+  visible: boolean;
+  onClose: () => void;
+  openedOver?: "list" | "home";
+}) {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
@@ -182,10 +194,17 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
   const { data: sports } = useSports();
 
   const [title, setTitle] = useState("");
-  const [sportId, setSportId] = useState<string | null>(null);
+  const [sportId, setSportId] = useState<string | null>(() => useSportFilterStore.getState().sportId);
+  // Defaults to the app-wide sport pick (sportFilterStore) — also when it
+  // changed since this sheet was first mounted.
+  const globalSportId = useSportFilterStore((s) => s.sportId);
+  useEffect(() => {
+    if (visible && !sportId && globalSportId && (sports ?? []).some((s) => s.id === globalSportId)) setSportId(globalSportId);
+  }, [visible, sportId, globalSportId, sports]);
   const [location, setLocation] = useState<LocationChoiceResult | null>(null);
   const [locationModalVisible, setLocationModalVisible] = useState(false);
-  const [startDate, setStartDate] = useState(todayIso());
+  // Required — starts empty so the host has to pick the day.
+  const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState<string | null>(null);
   const [startDatePickerVisible, setStartDatePickerVisible] = useState(false);
   const [endDatePickerVisible, setEndDatePickerVisible] = useState(false);
@@ -230,6 +249,10 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
       Alert.alert("Missing Info", "Please select a tournament type.");
       return;
     }
+    if (!startDate) {
+      Alert.alert("Missing Info", "Please select a start date.");
+      return;
+    }
     if (!startTime || !endTime) {
       Alert.alert("Missing Info", "Please select a time.");
       return;
@@ -250,6 +273,10 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
     }
     if (tournamentFormat === "POOL" && teams < 4) {
       Alert.alert("Missing Info", "Groups + Knockout needs at least 4 teams.");
+      return;
+    }
+    if (!imageAsset) {
+      Alert.alert("Missing Info", "Please upload a banner image for your tournament.");
       return;
     }
     setSubmitting(true);
@@ -316,7 +343,8 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
 
       await savePaymentDetailsAfterCreate("game", game.id, paymentDetails, "tournament");
 
-      navigation.replace("TournamentMatches", { gameId: game.id });
+      if (openedOver === "home") navigation.navigate("TournamentMatches", { gameId: game.id });
+      else navigation.replace("TournamentMatches", { gameId: game.id });
       navigatedAway = true;
       onClose();
 
@@ -379,6 +407,7 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
             onChange={setImageAsset}
             title={title.trim() || "Your Tournament"}
             preview={<BrandGameTile id={title.trim() || "new-tournament"} sport={selectedSportName} size={64} />}
+            required
           />
         </View>
         <BrandLabel required>Tournament Name</BrandLabel>
@@ -408,9 +437,11 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
 
         <View className="flex-row" style={{ gap: 8, marginTop: 14 }}>
           <View style={{ flex: 1 }}>
-            <BrandLabel>Start Date</BrandLabel>
+            <BrandLabel required>Start Date</BrandLabel>
             <BrandInputBox icon="calendar-outline" onPress={() => setStartDatePickerVisible(true)}>
-              <Text numberOfLines={1} className="text-ink" style={{ fontSize: 13.5 }}>{formatDateDisplay(startDate)}</Text>
+              <Text numberOfLines={1} style={{ fontSize: 13.5, color: startDate ? colors.ink : colors.muted }}>
+                {startDate ? formatDateDisplay(startDate) : "Select date"}
+              </Text>
             </BrandInputBox>
           </View>
           <View style={{ flex: 1 }}>
@@ -470,47 +501,49 @@ export default function CreateTournamentModal({ visible, onClose }: { visible: b
           }}
         />
 
-        <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} />
+        <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} perTeam />
         <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
-      </BrandSheet>
 
-      <LocationChoiceModal
-        visible={locationModalVisible}
-        onClose={() => setLocationModalVisible(false)}
-        sportId={sportId}
-        onConfirm={(result) => setLocation(result)}
-      />
-      <SelectTimeRangeModal
-        visible={timePickerVisible}
-        onClose={() => setTimePickerVisible(false)}
-        initialStartTime={startTime ?? "09:00"}
-        initialEndTime={endTime ?? "10:00"}
-        description="Set your tournament's start time and end time."
-        onConfirm={(start, end) => {
-          setStartTime(start);
-          setEndTime(end);
-          setTimePickerVisible(false);
-        }}
-      />
-      <CalendarPickerModal
-        visible={startDatePickerVisible}
-        onClose={() => setStartDatePickerVisible(false)}
-        value={startDate}
-        title="Select Start Date"
-        minDateIso={todayIso()}
-        onConfirm={(iso) => {
-          setStartDate(iso);
-          if (endDate && endDate < iso) setEndDate(null);
-        }}
-      />
-      <CalendarPickerModal
-        visible={endDatePickerVisible}
-        onClose={() => setEndDatePickerVisible(false)}
-        value={endDate ?? startDate}
-        title="Select End Date"
-        minDateIso={startDate}
-        onConfirm={(iso) => setEndDate(iso)}
-      />
+        {/* Pickers live INSIDE the sheet so iOS opens them on top of it (a
+          second Modal next to an open one is refused on iPhone). */}
+        <LocationChoiceModal
+          visible={locationModalVisible}
+          onClose={() => setLocationModalVisible(false)}
+          sportId={sportId}
+          onConfirm={(result) => setLocation(result)}
+        />
+        <SelectTimeRangeModal
+          visible={timePickerVisible}
+          onClose={() => setTimePickerVisible(false)}
+          initialStartTime={startTime ?? "09:00"}
+          initialEndTime={endTime ?? "10:00"}
+          description="Set your tournament's start time and end time."
+          onConfirm={(start, end) => {
+            setStartTime(start);
+            setEndTime(end);
+            setTimePickerVisible(false);
+          }}
+        />
+        <CalendarPickerModal
+          visible={startDatePickerVisible}
+          onClose={() => setStartDatePickerVisible(false)}
+          value={startDate || todayIso()}
+          title="Select Start Date"
+          minDateIso={todayIso()}
+          onConfirm={(iso) => {
+            setStartDate(iso);
+            if (endDate && endDate < iso) setEndDate(null);
+          }}
+        />
+        <CalendarPickerModal
+          visible={endDatePickerVisible}
+          onClose={() => setEndDatePickerVisible(false)}
+          value={endDate ?? (startDate || todayIso())}
+          title="Select End Date"
+          minDateIso={startDate || todayIso()}
+          onConfirm={(iso) => setEndDate(iso)}
+        />
+      </BrandSheet>
     </>
   );
 }

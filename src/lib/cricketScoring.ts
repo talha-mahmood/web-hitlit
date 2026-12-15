@@ -111,6 +111,10 @@ export type InningsState = {
   // or they're out too, matching real Last Man Stand club-cricket rules
   // (off by default — standard ICC "all out at totalPlayers-1" applies).
   lastManStand: boolean;
+  // More → Total Wickets: when set, the innings also ends once this many
+  // wickets have fallen (never more than the side's own all-out count).
+  // null = no custom limit, the normal all-out rule alone applies.
+  wicketsLimit: number | null;
   runs: number;
   wickets: number;
   legalBalls: number;
@@ -252,13 +256,15 @@ export function createInitialInningsState(
   // in extras.penalty since it didn't happen on a tracked delivery of this
   // innings.
   startingRuns = 0,
-  lastManStand = false
+  lastManStand = false,
+  wicketsLimit: number | null = null
 ): InningsState {
   const state: InningsState = {
     battingTeam,
     oversLimit,
     totalPlayers,
     lastManStand,
+    wicketsLimit: wicketsLimit && wicketsLimit > 0 ? wicketsLimit : null,
     runs: startingRuns,
     wickets: 0,
     legalBalls: 0,
@@ -399,6 +405,13 @@ export function applyBall(prev: InningsState, ball: BallEvent): InningsState {
     // next ball.
     if (ball.dismissedName === state.striker) state.striker = null;
     else if (ball.dismissedName === state.nonStriker) state.nonStriker = null;
+    // Last Man Stand: once only one batter is left (e.g. a 2-player side
+    // after its first wicket), there's no one to send in — the survivor
+    // takes strike and keeps batting alone until they're out too.
+    if (state.lastManStand && state.wickets === state.totalPlayers - 1 && !state.striker && state.nonStriker) {
+      state.striker = state.nonStriker;
+      state.nonStriker = null;
+    }
   }
 
   // Strike rotates on odd runs actually run.
@@ -419,7 +432,9 @@ export function applyBall(prev: InningsState, ball: BallEvent): InningsState {
     state.runsInCurrentOver = 0;
   }
 
-  const allOut = state.lastManStand ? state.wickets >= state.totalPlayers : state.wickets >= state.totalPlayers - 1;
+  const allOut =
+    (state.lastManStand ? state.wickets >= state.totalPlayers : state.wickets >= state.totalPlayers - 1) ||
+    (state.wicketsLimit !== null && state.wickets >= state.wicketsLimit);
   const oversUp = state.legalBalls >= state.oversLimit * 6;
   if (allOut || oversUp) state.isComplete = true;
 
@@ -446,7 +461,8 @@ export function replayInnings(
   openingStriker: string,
   openingNonStriker: string,
   startingRuns = 0,
-  lastManStand = false
+  lastManStand = false,
+  wicketsLimit: number | null = null
 ): InningsState {
   let state = createInitialInningsState(
     battingTeam,
@@ -455,12 +471,21 @@ export function replayInnings(
     openingStriker,
     openingNonStriker,
     startingRuns,
-    lastManStand
+    lastManStand,
+    wicketsLimit
   );
   for (const ball of balls) {
     state = applyBall(state, ball);
   }
   return state;
+}
+
+// Wickets the batting side still has in hand — the normal all-out count,
+// capped by a custom More → Total Wickets limit when one is set.
+export function wicketsRemaining(state: InningsState): number {
+  const natural = state.lastManStand ? state.totalPlayers - state.wickets : state.totalPlayers - 1 - state.wickets;
+  if (state.wicketsLimit === null || state.wicketsLimit === undefined) return natural;
+  return Math.max(0, Math.min(natural, state.wicketsLimit - state.wickets));
 }
 
 export function matchResultSummary(
@@ -472,9 +497,7 @@ export function matchResultSummary(
   const battingSecond = secondInnings.battingTeam === "A" ? teamAName : teamBName;
   const battingFirst = firstInnings.battingTeam === "A" ? teamAName : teamBName;
   if (secondInnings.runs > firstInnings.runs) {
-    const wicketsInHand = secondInnings.lastManStand
-      ? secondInnings.totalPlayers - secondInnings.wickets
-      : secondInnings.totalPlayers - 1 - secondInnings.wickets;
+    const wicketsInHand = wicketsRemaining(secondInnings);
     return `${battingSecond} won by ${wicketsInHand} wicket${wicketsInHand === 1 ? "" : "s"}`;
   }
   if (secondInnings.runs < firstInnings.runs) {

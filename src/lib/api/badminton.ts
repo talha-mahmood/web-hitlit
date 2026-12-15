@@ -1,3 +1,4 @@
+import { isTimeoutError, TIMEOUT_USER_MESSAGE } from "../network/requestTimeout";
 import { supabase } from "../supabase";
 import { OFFLINE_PATTERN } from "../friendlyError";
 import type { Database } from "../../types/database.types";
@@ -15,6 +16,7 @@ const MATCH_DETAIL_SELECT = "*, badminton_rallies(*)";
 // something a player should see.
 export function friendlyBadmintonError(err: unknown, fallback: string): string {
   const message = err instanceof Error ? err.message : "";
+  if (isTimeoutError(err)) return TIMEOUT_USER_MESSAGE;
   if (OFFLINE_PATTERN.test(message)) {
     return "You're offline — please check your internet connection and try again.";
   }

@@ -97,14 +97,17 @@ export async function uploadOptimizedImage({
 
   // Never upscale; only shrink images bigger than the display needs. The
   // aspect ratio is kept, and WebP keeps PNG transparency.
-  const maxDimension = bucket === "avatars" ? 512 : 1600;
+  // Chat photos are shrunk harder (they only live 24 hours) to keep storage
+  // use as small as possible.
+  const isChatImage = bucket === "chat-images";
+  const maxDimension = bucket === "avatars" ? 512 : isChatImage ? 1080 : 1600;
   let rendered;
   try {
     const context = ImageManipulator.manipulate(uri);
     const scale = width > 0 && height > 0 ? Math.min(1, maxDimension / Math.max(width, height)) : 1;
     if (scale < 1) context.resize({ width: Math.round(width * scale), height: Math.round(height * scale) });
     const image = await context.renderAsync();
-    rendered = await image.saveAsync({ format: SaveFormat.WEBP, compress: 0.82 });
+    rendered = await image.saveAsync({ format: SaveFormat.WEBP, compress: isChatImage ? 0.6 : 0.82 });
   } catch {
     throw new ImageUploadError("Could not process this image. Please try another one.");
   }

@@ -15,7 +15,7 @@ type Nav = NativeStackNavigationProp<HomeStackParamList, "PlayerProfile">;
 // these sports only register a LiveScoring route — it's the one screen that
 // shows a match whether it's still live or already completed, and it's
 // already reachable for any match via the same select-any RLS pattern.
-const SCORECARD_ROUTE: Record<GenericSport, keyof HomeStackParamList> = {
+export const SCORECARD_ROUTE: Record<GenericSport, keyof HomeStackParamList> = {
   football: "FootballLiveScoring",
   padel: "PadelLiveScoring",
   badminton: "BadmintonLiveScoring",

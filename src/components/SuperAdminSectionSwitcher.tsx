@@ -11,15 +11,16 @@ import { signOutGoogle } from "../lib/googleAuth";
 import { signOutWithPushCleanup } from "../lib/pushNotifications";
 
 type Nav = NativeStackNavigationProp<SuperAdminStackParamList>;
-type SectionKey = "venues" | "games" | "groups" | "teams" | "clubs" | "trainingCamps" | "events" | "moderation" | "users" | "import" | "importTeam";
+type SectionKey = "ownerRequests" | "venues" | "games" | "groups" | "teams" | "clubs" | "trainingCamps" | "events" | "moderation" | "users" | "import" | "importTeam";
 
 const ITEMS: {
   key: SectionKey;
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
-  screen: "AllVenuesList" | "AllGamesList" | "AllGroupsList" | "AllTeamsList" | "AllClubsList" | "AllTrainingCampsList" | "AllEventsList" | "AdminModeration" | "AllUsersList" | "ImportPlayerProfile" | "ImportTeamStats";
+  screen: "VenueOwnerRequests" | "AllVenuesList" | "AllGamesList" | "AllGroupsList" | "AllTeamsList" | "AllClubsList" | "AllTrainingCampsList" | "AllEventsList" | "AdminModeration" | "AllUsersList" | "ImportPlayerProfile" | "ImportTeamStats";
 }[] = [
   { key: "venues", label: "Venues", icon: "business-outline", screen: "AllVenuesList" },
+  { key: "ownerRequests", label: "Requested Venue Owners", icon: "person-add-outline", screen: "VenueOwnerRequests" },
   { key: "games", label: "Games", icon: "trophy-outline", screen: "AllGamesList" },
   { key: "groups", label: "Groups", icon: "people-outline", screen: "AllGroupsList" },
   { key: "teams", label: "Teams", icon: "shield-outline", screen: "AllTeamsList" },

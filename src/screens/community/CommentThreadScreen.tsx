@@ -38,6 +38,7 @@ import MentionText from "../../components/MentionText";
 import type { Mention } from "../../lib/mentionParser";
 import { shareComment } from "../../lib/commentShareLink";
 import PollMessageCard from "../../components/PollMessageCard";
+import { PlayerRatingWrap } from "../../components/RatingBadge";
 
 type Route = RouteProp<CommunityStackParamList, "CommentThread">;
 type Nav = NativeStackNavigationProp<CommunityStackParamList, "CommentThread">;
@@ -123,7 +124,7 @@ function CommentBubble({
     >
       <View className="flex-row items-start" style={{ gap: 10 }}>
         <Pressable onPress={onOpenProfile} hitSlop={4}>
-          <Avatar name={comment.profiles?.full_name ?? null} avatar={comment.profiles?.avatar ?? null} />
+          <PlayerRatingWrap userId={comment.user_id} size={36}><Avatar name={comment.profiles?.full_name ?? null} avatar={comment.profiles?.avatar ?? null} /></PlayerRatingWrap>
         </Pressable>
         <View className="flex-1">
           <View className="flex-row items-center justify-between">
@@ -158,7 +159,9 @@ function CommentBubble({
             </Pressable>
             <Pressable onPress={onReply} className="flex-row items-center" style={{ gap: 5 }} hitSlop={8}>
               <Ionicons name="arrow-undo-outline" size={16} color={colors.primary} />
-              <Text className="text-primary text-xs font-medium">Reply</Text>
+              <Text className="text-primary text-xs font-medium">
+                {`${comment.replyCount} ${comment.replyCount === 1 ? "Reply" : "Replies"}`}
+              </Text>
             </Pressable>
             <Pressable onPress={onShare} className="flex-row items-center" style={{ gap: 5 }} hitSlop={8}>
               <Ionicons name="share-social-outline" size={16} color={colors.muted} />
@@ -319,7 +322,7 @@ export default function CommentThreadScreen() {
     >
       <BrandHeader
         className="flex-row items-center px-4 pb-4"
-        style={{ paddingTop: insets.top + 16, gap: 12 }}
+        style={{ paddingTop: insets.top + 8, gap: 12 }}
       >
         <BrandIconButton onPress={() => navigation.goBack()} />
         <Text className="text-jazba-white flex-1 font-black" style={{ fontSize: 23 }}>Comment</Text>

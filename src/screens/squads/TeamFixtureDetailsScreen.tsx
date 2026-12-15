@@ -49,6 +49,7 @@ const liveRoute = (table: string): keyof HomeStackParamList => {
 };
 
 const dateTime = (value: string) => new Intl.DateTimeFormat("en-PK", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Karachi" }).format(new Date(value));
+const endTime = (value: string) => new Intl.DateTimeFormat("en-PK", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Karachi" }).format(new Date(value));
 
 export default function TeamFixtureDetailsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
@@ -164,7 +165,7 @@ export default function TeamFixtureDetailsScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18, marginBottom: 20 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 11, marginBottom: 20 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
           <BrandHeaderTitle title="Team Fixture" subtitle="Confirmed match details" />
@@ -210,7 +211,7 @@ export default function TeamFixtureDetailsScreen() {
             <View className="bg-surface border border-border" style={{ ...cardShadow, borderRadius: 18, marginTop: 12, overflow: "hidden" }}>
               {([
                 { icon: "location-outline", label: "Venue", value: fixture.venue },
-                { icon: "calendar-outline", label: "Date and time", value: dateTime(fixture.scheduled_at) },
+                { icon: "calendar-outline", label: "Date and time", value: fixture.scheduled_end_at ? `${dateTime(fixture.scheduled_at)} – ${endTime(fixture.scheduled_end_at)}` : dateTime(fixture.scheduled_at) },
                 { icon: "trophy-outline", label: "Sport and format", value: `${fixture.sportName} · ${fixture.match_format}` },
                 { icon: "flag-outline", label: "Status", value: fixture.status.charAt(0).toUpperCase() + fixture.status.slice(1) },
                 ...(fixture.result ? [{ icon: "ribbon-outline" as const, label: "Final result", value: fixture.result }] : []),

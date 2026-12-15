@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { useSportFilterStore } from "../../store/sportFilterStore";
+import ScorecardVenueField from "../../components/ScorecardVenueField";
 import BrandHeader from "../../components/BrandHeader";
 import { BrandIconButton } from "../../components/BrandHeaderParts";
 import { View, Text, Pressable, ScrollView, Alert, ActivityIndicator, KeyboardAvoidingView, Platform } from "react-native";
@@ -8,7 +10,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQueryClient } from "@tanstack/react-query";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { useAudioPlayer } from "expo-audio";
 import { colors, cardShadow, primaryButtonShadow } from "../../constants/theme";
 import { useAuthStore } from "../../store/authStore";
 import { useSports } from "../../hooks/useSports";
@@ -18,12 +22,14 @@ import { useLinkCricketMatch } from "../../hooks/useTournamentMatches";
 import { linkTeamFixtureScorecard } from "../../lib/api/teamChallenges";
 import { PillRow } from "../../components/GameFormControls";
 import FieldInput from "../../components/FieldInput";
-import AddPlayersFromGroupModal from "../../components/AddPlayersFromGroupModal";
-import AddPlayersFromFriendsModal from "../../components/AddPlayersFromFriendsModal";
+import AddManualMemberModal, { type ManualPlayerInput } from "../../components/AddManualMemberModal";
+import { recordManualPlayerIdentity } from "../../lib/api/manualPlayers";
+import { getFriendlyErrorMessage } from "../../lib/friendlyError";
+import { MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL } from "../../lib/gameFormHelpers";
+import AddMatchTeamModal, { AddTeamButton, AddPlayerManuallyButton, AddedTeamChip } from "../../components/AddMatchTeamModal";
 import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import { namesClash, entryCollides, disambiguateRoster, describeRosterIssue, type NamedEntry } from "../../lib/matchNameValidation";
 import type { ScorecardStackParamList } from "../../navigation/ScorecardStackNavigator";
-import { SHORT_NAME_MAX_LENGTH } from "../../lib/nameValidation";
 
 // A roster entry typed by hand has no real identity behind it (sourceId:
 // null) — two of those with the same name are genuinely indistinguishable,
@@ -70,6 +76,91 @@ function CardSection({
   );
 }
 
+// A real-looking metal coin face: milled gold rim, a brushed inner disc and an
+// embossed emblem — a crown for Heads, a star shield for Tails.
+const COIN_SIZE = 84;
+function CoinFace({ side, size = COIN_SIZE }: { side: "HEADS" | "TAILS"; size?: number }) {
+  const rim = Math.round(size * 0.08);
+  const inner = size - rim * 2;
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden" }}>
+      <LinearGradient
+        colors={["#FFF3B0", "#E2B93B", "#A47A12", "#E9C44F", "#FFF0A6"]}
+        locations={[0, 0.3, 0.55, 0.8, 1]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }}
+      />
+      {/* Milled edge — fine radial ticks around the rim. */}
+      {Array.from({ length: 48 }).map((_, i) => (
+        <View
+          key={i}
+          style={{
+            position: "absolute",
+            left: size / 2 - 0.5,
+            top: 0,
+            width: 1,
+            height: size,
+            transform: [{ rotate: `${(i * 360) / 48}deg` }],
+          }}
+        >
+          <View style={{ width: 1, height: rim * 0.8, backgroundColor: "rgba(110,78,8,0.45)" }} />
+          <View style={{ flex: 1 }} />
+          <View style={{ width: 1, height: rim * 0.8, backgroundColor: "rgba(110,78,8,0.45)" }} />
+        </View>
+      ))}
+      <View
+        style={{
+          position: "absolute",
+          left: rim,
+          top: rim,
+          width: inner,
+          height: inner,
+          borderRadius: inner / 2,
+          overflow: "hidden",
+          borderWidth: 1.5,
+          borderColor: "rgba(120,86,10,0.55)",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <LinearGradient
+          colors={["#B8860B", "#F5D468", "#FFE98F", "#D4A62A", "#9C720E"]}
+          locations={[0, 0.3, 0.5, 0.72, 1]}
+          start={{ x: 1, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }}
+        />
+        <View
+          style={{
+            position: "absolute",
+            left: inner * 0.08,
+            top: inner * 0.08,
+            width: inner * 0.84,
+            height: inner * 0.84,
+            borderRadius: inner * 0.42,
+            borderWidth: 1,
+            borderColor: "rgba(255,248,210,0.65)",
+          }}
+        />
+        {/* Embossed emblem: a light highlight offset behind a dark engraving. */}
+        <View>
+          <MaterialCommunityIcons
+            name={side === "HEADS" ? "crown" : "shield-star"}
+            size={inner * 0.46}
+            color="rgba(255,250,220,0.8)"
+            style={{ position: "absolute", left: -1, top: -1 }}
+          />
+          <MaterialCommunityIcons name={side === "HEADS" ? "crown" : "shield-star"} size={inner * 0.46} color="#7A5608" />
+        </View>
+        <Text style={{ fontSize: Math.max(7, inner * 0.13), fontWeight: "900", letterSpacing: 1.2, color: "#7A5608", marginTop: -2 }}>
+          {side}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 // A coin that spins (rotateY) and hops (translateY) for ~1.4s, picks its own
 // 50/50 outcome internally, then reports it once the animation actually
 // finishes — the caller never knows the result until the coin visually lands.
@@ -81,10 +172,10 @@ function CoinFlip({ onLand }: { onLand: (side: "HEADS" | "TAILS") => void }) {
     const landedHeads = Math.random() < 0.5;
     // A few full spins before settling on the face that matches the result —
     // 0deg reads as the front (Heads) face, 180deg as the back (Tails) face.
-    const finalDeg = 4 * 360 + (landedHeads ? 0 : 180);
+    const finalDeg = 6 * 360 + (landedHeads ? 0 : 180);
     lift.value = withSequence(
-      withTiming(-28, { duration: 450, easing: Easing.out(Easing.quad) }),
-      withTiming(0, { duration: 950, easing: Easing.in(Easing.quad) })
+      withTiming(-46, { duration: 560, easing: Easing.out(Easing.quad) }),
+      withTiming(0, { duration: 840, easing: Easing.in(Easing.quad) })
     );
     rotation.value = withTiming(finalDeg, { duration: 1400, easing: Easing.out(Easing.cubic) }, (finished) => {
       if (finished) runOnJS(onLand)(landedHeads ? "HEADS" : "TAILS");
@@ -92,30 +183,40 @@ function CoinFlip({ onLand }: { onLand: (side: "HEADS" | "TAILS") => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ perspective: 800 }, { translateY: lift.value }, { rotateY: `${rotation.value}deg` }],
+  // Flips about the horizontal axis like a thumb-tossed coin; whichever face
+  // points at the viewer is the one drawn (works on both platforms, unlike
+  // backfaceVisibility on nested views).
+  const coinStyle = useAnimatedStyle(() => ({
+    transform: [{ perspective: 800 }, { translateY: lift.value }, { rotateX: `${rotation.value}deg` }],
+  }));
+  const headsStyle = useAnimatedStyle(() => {
+    const d = ((rotation.value % 360) + 360) % 360;
+    return { opacity: d < 90 || d >= 270 ? 1 : 0 };
+  });
+  const tailsStyle = useAnimatedStyle(() => {
+    const d = ((rotation.value % 360) + 360) % 360;
+    // Drawn upside-down so it reads correctly after the half turn.
+    return { opacity: d >= 90 && d < 270 ? 1 : 0, transform: [{ rotateX: "180deg" }] };
+  });
+  // A soft shadow on the "table" that shrinks while the coin is in the air.
+  const shadowStyle = useAnimatedStyle(() => ({
+    transform: [{ scaleX: 1 + lift.value / 92 }],
+    opacity: 0.35 + lift.value / 140,
   }));
 
   return (
-    <View className="items-center justify-center" style={{ height: 96 }}>
-      <Animated.View
-        style={[
-          {
-            width: 64,
-            height: 64,
-            borderRadius: 32,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: colors.primary,
-            borderWidth: 3,
-            borderColor: colors.primaryDark,
-          },
-          animatedStyle,
-        ]}
-      >
-        <SunsetBackdrop radius={32} />
-        <Ionicons name="disc-outline" size={28} color="#0B0B14" />
+    <View className="items-center justify-center" style={{ height: 150, paddingTop: 30 }}>
+      <Animated.View style={[{ width: COIN_SIZE, height: COIN_SIZE }, coinStyle]}>
+        <Animated.View style={[{ position: "absolute" }, headsStyle]}>
+          <CoinFace side="HEADS" />
+        </Animated.View>
+        <Animated.View style={[{ position: "absolute" }, tailsStyle]}>
+          <CoinFace side="TAILS" />
+        </Animated.View>
       </Animated.View>
+      <Animated.View
+        style={[{ width: COIN_SIZE * 0.8, height: 8, borderRadius: 8, backgroundColor: "#000", marginTop: 6 }, shadowStyle]}
+      />
       <Text className="text-muted text-xs mt-3">Flipping...</Text>
     </View>
   );
@@ -144,23 +245,34 @@ function TeamCard({
   otherTeamName: string;
   otherTeamPlayers: PlayerEntry[];
 }) {
-  const [draft, setDraft] = useState("");
-  const [showGroupModal, setShowGroupModal] = useState(false);
-  const [showFriendsModal, setShowFriendsModal] = useState(false);
+  const [showManualModal, setShowManualModal] = useState(false);
+  const [showTeamModal, setShowTeamModal] = useState(false);
+  // The app team added with "Add Team" (its name becomes this side's name).
+  const [addedTeamName, setAddedTeamName] = useState<string | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
+  const nameFixed = nameLocked || !!addedTeamName;
 
-  const addPlayer = () => {
-    const trimmed = draft.trim();
-    if (!trimmed) return;
-    // Typed by hand, so it has no sourceId — can't be proven different from
-    // an existing same-named entry, so any collision here still blocks.
-    if (entryCollides({ name: trimmed, sourceId: null }, [...players, ...otherTeamPlayers])) {
-      setAddError("Someone with this name is already in the match.");
-      return;
+  // "Add Player Manually" sheet: name only, or Gmail + name. A Gmail is
+  // saved privately so the player's stats follow them when they sign in
+  // with it. Names already in the match are skipped.
+  const addManualPlayers = (entries: ManualPlayerInput[]) => {
+    const next = [...players];
+    const skipped: string[] = [];
+    for (const e of entries) {
+      if (entryCollides({ name: e.name, sourceId: null }, [...next, ...otherTeamPlayers])) {
+        skipped.push(e.name);
+        continue;
+      }
+      next.push({ name: e.name, sourceId: null });
+      if (e.email) {
+        recordManualPlayerIdentity(e.name, e.email).catch((err) =>
+          Alert.alert("Gmail Not Saved", `${e.name} was added, but their Gmail couldn't be saved. ${getFriendlyErrorMessage(err, "")}`.trim())
+        );
+      }
     }
-    onPlayersChange([...players, { name: trimmed, sourceId: null }]);
-    setDraft("");
-    setAddError(null);
+    onPlayersChange(next);
+    setShowManualModal(false);
+    setAddError(skipped.length > 0 ? `Already in the match: ${skipped.join(", ")}` : null);
   };
 
   const teamNameClash = namesClash(name, otherTeamName);
@@ -202,10 +314,10 @@ function TeamCard({
           onChangeText={onNameChange}
           placeholder={letter === "A" ? "e.g. Strikers" : "e.g. Warriors"}
           maxLength={40}
-          editable={!nameLocked}
-          containerStyle={nameLocked ? lockedFieldStyle() : undefined}
+          editable={!nameFixed}
+          containerStyle={nameFixed ? lockedFieldStyle() : undefined}
           right={
-            name.length > 0 && !nameLocked ? (
+            name.length > 0 && !nameFixed ? (
               <Pressable onPress={() => onNameChange("")} hitSlop={8}>
                 <Ionicons name="close" size={18} color={colors.muted} />
               </Pressable>
@@ -222,65 +334,26 @@ function TeamCard({
           Team {letter} Players <Text className="text-red-500">*</Text>
         </Text>
         {!playersLocked && (
-        <View className="flex-row items-center" style={{ gap: 8 }}>
-          <View className="flex-1">
-            <FieldInput maxLength={SHORT_NAME_MAX_LENGTH}
-              value={draft}
-              onChangeText={(v) => {
-                setDraft(v);
-                setAddError(null);
-              }}
-              placeholder="Add player name"
-              onSubmitEditing={addPlayer}
-              returnKeyType="done"
-              left={<Ionicons name="person-outline" size={17} color={colors.muted} style={{ marginRight: 8 }} />}
-            />
-          </View>
-          <Pressable
-            onPress={addPlayer}
-            disabled={!draft.trim()}
-          >
-            {draft.trim() ? (
-              <GradientFill className="w-11 h-11 rounded-xl items-center justify-center">
-                <Ionicons name="add" size={20} color="white" />
-              </GradientFill>
-            ) : (
-              <View className="w-11 h-11 rounded-xl items-center justify-center bg-gray-200">
-                <Ionicons name="add" size={20} color="white" />
-              </View>
-            )}
-          </Pressable>
-        </View>
+        <AddPlayerManuallyButton onPress={() => setShowManualModal(true)} />
         )}
         {addError && (
           <Text className="text-xs mt-1.5" style={{ color: colors.danger }}>
             {addError}
           </Text>
         )}
-        {!playersLocked && (
-          <>
-            <Pressable
-              onPress={() => setShowGroupModal(true)}
-              className="flex-row items-center justify-center rounded-xl py-2.5 mt-2.5"
-              style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
-            >
-              <Ionicons name="people-outline" size={16} color={colors.primaryDark} />
-              <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
-                Add From a Team
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setShowFriendsModal(true)}
-              className="flex-row items-center justify-center rounded-xl py-2.5 mt-2"
-              style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
-            >
-              <Ionicons name="person-add-outline" size={16} color={colors.primaryDark} />
-              <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
-                Add Friends
-              </Text>
-            </Pressable>
-          </>
-        )}
+        {!playersLocked &&
+          (addedTeamName ? (
+            <AddedTeamChip
+              name={addedTeamName}
+              onRemove={() => {
+                setAddedTeamName(null);
+                onNameChange("");
+                onPlayersChange([]);
+              }}
+            />
+          ) : (
+            <AddTeamButton onPress={() => setShowTeamModal(true)} />
+          ))}
         {playersLocked && players.length < 2 && (
           <Text className="text-xs mt-1" style={{ color: colors.danger }}>
             Cricket needs at least 2 players per team — add more players to this team in the tournament first.
@@ -306,17 +379,24 @@ function TeamCard({
         )}
       </View>
 
-      <AddPlayersFromGroupModal
-        visible={showGroupModal}
-        onClose={() => setShowGroupModal(false)}
-        excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
-        onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
+      <AddManualMemberModal
+        visible={showManualModal}
+        onClose={() => setShowManualModal(false)}
+        submitting={false}
+        maxPlayers={Math.max(1, MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL - players.length)}
+        onSubmit={addManualPlayers}
       />
-      <AddPlayersFromFriendsModal
-        visible={showFriendsModal}
-        onClose={() => setShowFriendsModal(false)}
-        excludedUserIds={[...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id)}
-        onAdd={(picked) => onPlayersChange([...players, ...picked.map((p) => ({ name: p.name, sourceId: p.userId }))])}
+
+      <AddMatchTeamModal
+        sport="cricket"
+        visible={showTeamModal}
+        onClose={() => setShowTeamModal(false)}
+        excludedUserIds={otherTeamPlayers.map((p) => p.sourceId).filter((id): id is string => !!id)}
+        onAdd={(team) => {
+          setAddedTeamName(team.name);
+          onNameChange(team.name);
+          onPlayersChange(team.players.map((p) => ({ name: p.name, sourceId: p.userId })));
+        }}
       />
     </View>
   );
@@ -359,11 +439,21 @@ export default function NewMatchScreen() {
   const [tossCallSide, setTossCallSide] = useState<"HEADS" | "TAILS" | null>(null);
   const [tossFlipping, setTossFlipping] = useState(false);
   const [tossResultSide, setTossResultSide] = useState<"HEADS" | "TAILS" | null>(null);
+  // Thumb flick → spin → landing clinks, timed to the CoinFlip animation.
+  const coinPlayer = useAudioPlayer(require("../../../assets/sounds/coin-toss.wav"));
   // Standard ICC rule by default — off. On means the last batsman keeps
   // playing alone once their team is down to one, instead of the innings
   // ending at totalPlayers-1 wickets.
   const [lastManStand, setLastManStand] = useState<"on" | "off">("off");
   const [venue, setVenue] = useState(prefill?.venue ?? teamFixture?.venue ?? "");
+
+  // Under 10 overs an innings is only ever a T10 — every other format is
+  // locked, and a format already picked switches to T10.
+  const oversNumber = oversLimit ? parseInt(oversLimit, 10) : NaN;
+  const onlyT10 = Number.isFinite(oversNumber) && oversNumber > 0 && oversNumber < 10;
+  useEffect(() => {
+    if (onlyT10 && format !== null && format !== "T10") setFormat("T10");
+  }, [onlyT10, format]);
 
   // A match started from a booked tournament game already knows its sport
   // (Hard Ball/Tape Ball/Outdoor Cricket) — only a standalone "quick
@@ -376,6 +466,13 @@ export default function NewMatchScreen() {
     ["hard ball", "tape ball"].includes(s.name.trim().toLowerCase())
   );
   const [cricketSportId, setCricketSportId] = useState<string | null>(null);
+  // Starts on the app-wide sport pick (sportFilterStore) when that's Hard
+  // Ball or Tape Ball.
+  const globalSportId = useSportFilterStore((s) => s.sportId);
+  useEffect(() => {
+    if (!cricketSportId && globalSportId && cricketSportOptions.some((s) => s.id === globalSportId)) setCricketSportId(globalSportId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [globalSportId, allSports]);
 
   // Surfaced below the Start button when disabled — the first unmet
   // requirement, in the order a host would naturally fill the form, instead
@@ -436,7 +533,7 @@ export default function NewMatchScreen() {
 
   return (
     <KeyboardAvoidingView className="flex-1 bg-app" behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <BrandHeader className="overflow-hidden" style={{ paddingTop: insets.top + 16, paddingBottom: 16 }}>
+      <BrandHeader className="overflow-hidden" style={{ paddingTop: insets.top + 8, paddingBottom: 11 }}>
         <View
           pointerEvents="none"
           style={{
@@ -548,12 +645,11 @@ export default function NewMatchScreen() {
             <TeamCard letter="B" name={teamBName} onNameChange={setTeamBName} players={teamBPlayers} onPlayersChange={setTeamBPlayers} otherTeamName={teamAName} otherTeamPlayers={teamAPlayers} />
 
             <CardSection icon="location-outline" title="Venue">
-              <FieldInput
-                value={venue}
-                onChangeText={setVenue}
-                placeholder="e.g. Karachi Cricket Ground"
-                maxLength={60}
-              />
+              <ScorecardVenueField
+            value={venue}
+            onChange={setVenue}
+            placeholder="e.g. Karachi Cricket Ground"
+          />
             </CardSection>
           </>
         )}
@@ -588,13 +684,16 @@ export default function NewMatchScreen() {
           <PillRow
             options={[
               { label: "T10", value: "T10" as const },
-              { label: "T20", value: "T20" as const },
-              { label: "One Day", value: "ODI" as const },
-              { label: "Club Cricket", value: "Club" as const },
+              { label: "T20", value: "T20" as const, disabled: onlyT10 },
+              { label: "One Day", value: "ODI" as const, disabled: onlyT10 },
+              { label: "Test", value: "Club" as const, disabled: onlyT10 },
             ]}
             value={format}
             onChange={setFormat}
           />
+          {onlyT10 ? (
+            <Text className="text-muted text-xs mt-2">Less than 10 overs — only T10 can be selected.</Text>
+          ) : null}
         </CardSection>
 
         <CardSection icon="shuffle-outline" title="Toss Mode">
@@ -648,12 +747,7 @@ export default function NewMatchScreen() {
             <CardSection icon="disc-outline" title="Coin Toss">
               {tossResultSide ? (
                 <View className="items-center">
-                  <View
-                    className="items-center justify-center rounded-full"
-                    style={{ width: 64, height: 64, backgroundColor: colors.primaryLight, borderWidth: 2, borderColor: colors.primary }}
-                  >
-                    <Ionicons name="disc-outline" size={28} color={colors.primary} />
-                  </View>
+                  <CoinFace side={tossResultSide} />
                   <Text className="text-ink font-bold text-sm mt-3">
                     {tossResultSide === "HEADS" ? "Heads!" : "Tails!"}
                   </Text>
@@ -699,7 +793,15 @@ export default function NewMatchScreen() {
                     {tossCallSide === "HEADS" ? "Tails" : tossCallSide === "TAILS" ? "Heads" : "the other side"}.
                   </Text>
                   <Pressable
-                    onPress={() => setTossFlipping(true)}
+                    onPress={() => {
+                      try {
+                        void coinPlayer.seekTo(0).catch(() => undefined);
+                        coinPlayer.play();
+                      } catch {
+                        // Sound is a nicety — never block the toss on it.
+                      }
+                      setTossFlipping(true);
+                    }}
                     disabled={!tossCallSide}
                     className="mt-3"
                     style={tossCallSide ? primaryButtonShadow : undefined}

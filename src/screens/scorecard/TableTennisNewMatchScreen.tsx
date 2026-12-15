@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ScorecardVenueField from "../../components/ScorecardVenueField";
 import { View, Text, Pressable, ScrollView, Alert, ActivityIndicator, KeyboardAvoidingView, Platform } from "react-native";
 import { BrandButton } from "../../components/BrandForm";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -12,8 +13,7 @@ import { useLinkScorecardMatch } from "../../hooks/useTournamentMatches";
 import { linkTeamFixtureScorecard } from "../../lib/api/teamChallenges";
 import { PillRow } from "../../components/GameFormControls";
 import FieldInput from "../../components/FieldInput";
-import AddPlayersFromGroupModal from "../../components/AddPlayersFromGroupModal";
-import AddPlayersFromFriendsModal from "../../components/AddPlayersFromFriendsModal";
+import AddMatchTeamModal, { AddTeamButton, AddedTeamChip } from "../../components/AddMatchTeamModal";
 import { namesClash, entryCollides, hasBlockingDuplicateNames, disambiguateRoster, type NamedEntry } from "../../lib/matchNameValidation";
 import type { PlayMode, Team } from "../../lib/tableTennisScoring";
 
@@ -108,24 +108,14 @@ function TeamCard({
   otherTeamPlayers: [PlayerEntry, PlayerEntry];
 }) {
   const isDoubles = playMode === "DOUBLES";
-  const [showGroupModal, setShowGroupModal] = useState(false);
-  const [showFriendsModal, setShowFriendsModal] = useState(false);
-  const emptySlotCount = players.filter((p) => !p.name.trim()).length;
+  const [showTeamModal, setShowTeamModal] = useState(false);
+  // Doubles "Add Team": the app team added to this side (its name is used).
+  const [addedTeamName, setAddedTeamName] = useState<string | null>(null);
+  const fieldsFixed = locked || !!addedTeamName;
   const teamNameClash = namesClash(name, otherTeamName);
   const slot0Duplicate = isDoubles && !!players[0].name.trim() && entryCollides(players[0], [players[1], ...otherTeamPlayers]);
   const slot1Duplicate = isDoubles && !!players[1].name.trim() && entryCollides(players[1], [players[0], ...otherTeamPlayers]);
 
-  const handleAddFromGroup = (picked: { userId: string; name: string }[]) => {
-    const next: [PlayerEntry, PlayerEntry] = [...players];
-    let i = 0;
-    for (let slot = 0; slot < 2 && i < picked.length; slot++) {
-      if (!next[slot].name.trim()) {
-        next[slot] = { name: picked[i].name, sourceId: picked[i].userId };
-        i++;
-      }
-    }
-    onPlayersChange(next);
-  };
 
   return (
     <View className="bg-surface rounded-2xl overflow-hidden mb-4" style={cardShadow}>
@@ -145,37 +135,13 @@ function TeamCard({
           onChangeText={onNameChange}
           placeholder={letter === "A" ? "e.g. Alex" : "e.g. Sam"}
           maxLength={40}
-          editable={!locked}
-          containerStyle={locked ? lockedFieldStyle() : undefined}
+          editable={!fieldsFixed}
+          containerStyle={fieldsFixed ? lockedFieldStyle() : undefined}
         />
         {teamNameClash && (
           <Text className="text-xs mt-1.5" style={{ color: colors.danger }}>
             {isDoubles ? "Team A and Team B can't have the same name." : "Player A and Player B can't have the same name."}
           </Text>
-        )}
-        {!isDoubles && !locked && (
-          <>
-            <Pressable
-              onPress={() => setShowGroupModal(true)}
-              className="flex-row items-center justify-center rounded-xl py-2.5 mt-2.5"
-              style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
-            >
-              <Ionicons name="people-outline" size={16} color={colors.primaryDark} />
-              <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
-                Add From a Team
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setShowFriendsModal(true)}
-              className="flex-row items-center justify-center rounded-xl py-2.5 mt-2"
-              style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
-            >
-              <Ionicons name="person-add-outline" size={16} color={colors.primaryDark} />
-              <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
-                Add Friends
-              </Text>
-            </Pressable>
-          </>
         )}
 
         {playMode === "DOUBLES" && (
@@ -188,8 +154,8 @@ function TeamCard({
               onChangeText={(v) => onPlayersChange([{ name: v, sourceId: null }, players[1]])}
               placeholder="e.g. Alex"
               maxLength={40}
-              editable={!locked}
-              containerStyle={locked ? lockedFieldStyle() : undefined}
+              editable={!fieldsFixed}
+              containerStyle={fieldsFixed ? lockedFieldStyle() : undefined}
               left={<Ionicons name="person-outline" size={17} color={colors.muted} style={{ marginRight: 8 }} />}
             />
             {slot0Duplicate && (
@@ -205,8 +171,8 @@ function TeamCard({
               onChangeText={(v) => onPlayersChange([players[0], { name: v, sourceId: null }])}
               placeholder="e.g. Jo"
               maxLength={40}
-              editable={!locked}
-              containerStyle={locked ? lockedFieldStyle() : undefined}
+              editable={!fieldsFixed}
+              containerStyle={fieldsFixed ? lockedFieldStyle() : undefined}
               left={<Ionicons name="person-outline" size={17} color={colors.muted} style={{ marginRight: 8 }} />}
             />
             {slot1Duplicate && (
@@ -214,47 +180,37 @@ function TeamCard({
                 Someone with this name is already in the match.
               </Text>
             )}
-            {!locked && emptySlotCount > 0 && (
-              <>
-                <Pressable
-                  onPress={() => setShowGroupModal(true)}
-                  className="flex-row items-center justify-center rounded-xl py-2.5 mt-2.5"
-                  style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
-                >
-                  <Ionicons name="people-outline" size={16} color={colors.primaryDark} />
-                  <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
-                    Add From a Team
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => setShowFriendsModal(true)}
-                  className="flex-row items-center justify-center rounded-xl py-2.5 mt-2"
-                  style={{ gap: 6, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed" }}
-                >
-                  <Ionicons name="person-add-outline" size={16} color={colors.primaryDark} />
-                  <Text className="text-sm font-semibold" style={{ color: colors.primaryDark }}>
-                    Add Friends
-                  </Text>
-                </Pressable>
-              </>
-            )}
+            {!locked &&
+              (addedTeamName ? (
+                <AddedTeamChip
+                  name={addedTeamName}
+                  onRemove={() => {
+                    setAddedTeamName(null);
+                    onNameChange("");
+                    onPlayersChange([{ name: "", sourceId: null }, { name: "", sourceId: null }]);
+                  }}
+                />
+              ) : (
+                <AddTeamButton onPress={() => setShowTeamModal(true)} />
+              ))}
           </>
         )}
       </View>
 
-      <AddPlayersFromGroupModal
-        visible={showGroupModal}
-        onClose={() => setShowGroupModal(false)}
-        excludedUserIds={isDoubles ? [...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id) : []}
-        maxSelect={isDoubles ? emptySlotCount : 1}
-        onAdd={(picked) => (isDoubles ? handleAddFromGroup(picked) : onNameChange(picked[0].name))}
-      />
-      <AddPlayersFromFriendsModal
-        visible={showFriendsModal}
-        onClose={() => setShowFriendsModal(false)}
-        excludedUserIds={isDoubles ? [...players, ...otherTeamPlayers].map((p) => p.sourceId).filter((id): id is string => !!id) : []}
-        maxSelect={isDoubles ? emptySlotCount : 1}
-        onAdd={(picked) => (isDoubles ? handleAddFromGroup(picked) : onNameChange(picked[0].name))}
+      <AddMatchTeamModal
+        sport="table tennis"
+        requiredSize={2}
+        visible={showTeamModal}
+        onClose={() => setShowTeamModal(false)}
+        excludedUserIds={otherTeamPlayers.map((p) => p.sourceId).filter((id): id is string => !!id)}
+        onAdd={(team) => {
+          setAddedTeamName(team.name);
+          onNameChange(team.name);
+          onPlayersChange([
+            { name: team.players[0].name, sourceId: team.players[0].userId },
+            { name: team.players[1].name, sourceId: team.players[1].userId },
+          ]);
+        }}
       />
     </View>
   );
@@ -401,13 +357,12 @@ export default function TableTennisNewMatchScreen() {
         )}
 
         <CardSection icon="location-outline" title="Venue">
-          <FieldInput
+          <ScorecardVenueField
             value={venue}
-            onChangeText={setVenue}
+            onChange={setVenue}
             placeholder="e.g. Table Tennis Club Karachi"
-            maxLength={60}
-            editable={!prefill}
-            containerStyle={prefill ? lockedFieldStyle() : undefined}
+            locked={!!prefill}
+            lockedStyle={prefill ? lockedFieldStyle() : undefined}
           />
         </CardSection>
 

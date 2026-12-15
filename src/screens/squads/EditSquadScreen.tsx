@@ -133,7 +133,7 @@ function EditSquadForm({ squad }: { squad: SquadDetail }) {
   return (
     <KeyboardAvoidingView className="flex-1 bg-app" behavior={Platform.OS === "ios" ? "padding" : "height"}>
       {/* Header */}
-      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
+      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 8 }}>
         <BrandIconButton onPress={() => navigation.goBack()} />
         <Text className="text-ink flex-1 font-black" style={{ fontSize: 23 }}>Edit {noun}</Text>
         <BrandHeaderPill active label="Save" onPress={(updateSquad.isPending) ? undefined : handleSave} />
@@ -248,7 +248,7 @@ export default function EditSquadScreen() {
     const noun = squad.group_type === "club" ? "Club" : squad.group_type === "training_camp" ? "Training Camp" : "Team";
     return (
       <View className="flex-1 bg-app">
-        <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
+        <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 8 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
           <Text className="text-ink font-black" style={{ fontSize: 23 }}>Edit {noun}</Text>
         </BrandHeader>

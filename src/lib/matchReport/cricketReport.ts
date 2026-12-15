@@ -62,7 +62,8 @@ function buildOverRows(
   battingTeam: "A" | "B",
   oversLimit: number,
   totalPlayers: number,
-  lastManStand: boolean
+  lastManStand: boolean,
+  wicketsLimit: number | null = null
 ): OverRow[] {
   if (balls.length === 0) return [];
   let state = createInitialInningsState(
@@ -72,7 +73,8 @@ function buildOverRows(
     balls[0].strikerName,
     balls[0].nonStrikerName ?? "",
     0,
-    lastManStand
+    lastManStand,
+    wicketsLimit
   );
   const rows: OverRow[] = [];
   let symbols: string[] = [];
@@ -235,10 +237,11 @@ export function buildCricketMatchReportHtml(
             balls[0].strikerName,
             balls[0].nonStrikerName ?? "",
             0,
-            match.last_man_stand
+            match.last_man_stand,
+            match.wickets_limit ?? null
           )
         : null;
-      const overRows = buildOverRows(balls, inn.batting_team as "A" | "B", match.overs_limit, totalPlayers, match.last_man_stand);
+      const overRows = buildOverRows(balls, inn.batting_team as "A" | "B", match.overs_limit, totalPlayers, match.last_man_stand, match.wickets_limit ?? null);
       return { inn, teamName, state, overRows };
     })
     .filter((x): x is typeof x & { state: InningsState } => x.state !== null);

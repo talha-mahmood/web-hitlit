@@ -11,6 +11,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
+import { TeamRatingWrap } from "../../components/RatingBadge";
 import { SkeletonBlock } from "../../components/Skeleton";
 import { useTeamChallenges, useTeamFixtures, useRespondToTeamChallenge, useCancelTeamChallenge } from "../../hooks/useSquads";
 import { useMyOwnedSquads, useMySquads } from "../../hooks/useSquadTeamFill";
@@ -28,7 +29,9 @@ const formatTime = (value: string) => new Intl.DateTimeFormat("en-PK", { hour: "
 function TeamBadge({ team }: { team: TeamChallenge["sender"] }) {
   return (
     <View className="flex-1 items-center" style={{ gap: 6 }}>
-      <GeneratedEntityVisual id={team.id} name={team.name} sport={team.sports?.name} kind="team" imageUrl={team.icon_url} size={28} />
+      <TeamRatingWrap teamName={team.name} sportName={team.sports?.name} size={28}>
+        <GeneratedEntityVisual id={team.id} name={team.name} sport={team.sports?.name} kind="team" imageUrl={team.icon_url} size={28} />
+      </TeamRatingWrap>
       <Text className="text-center text-ink font-semibold" numberOfLines={1} style={{ fontSize: 10.5 }}>{team.name}</Text>
     </View>
   );
@@ -159,7 +162,7 @@ export default function TeamChallengesScreen() {
       <BrandVsRow home={item.home.name} away={item.away.name} />
       <View className="flex-row items-center" style={{ gap: 5, marginTop: 10 }}>
         <Ionicons name="calendar-outline" size={12} color={colors.muted} />
-        <Text className="text-muted flex-1" numberOfLines={1} style={{ fontSize: 11.5 }}>{formatDate(item.scheduled_at)} · {formatTime(item.scheduled_at)} · {item.venue}</Text>
+        <Text className="text-muted flex-1" numberOfLines={1} style={{ fontSize: 11.5 }}>{formatDate(item.scheduled_at)} · {formatTime(item.scheduled_at)}{item.scheduled_end_at ? `–${formatTime(item.scheduled_end_at)}` : ""} · {item.venue}</Text>
       </View>
       {item.result ? <Text className="text-ink font-bold" style={{ fontSize: 13, marginTop: 8 }}>{item.result}</Text> : null}
     </Pressable>
@@ -179,7 +182,7 @@ export default function TeamChallengesScreen() {
         <BrandVsRow home={item.sender.name} away={item.receiver.name} />
         <View className="flex-row items-center" style={{ gap: 5, marginTop: 10 }}>
           <Ionicons name="calendar-outline" size={12} color={colors.muted} />
-          <Text className="text-muted flex-1" numberOfLines={1} style={{ fontSize: 11.5 }}>{formatDate(item.scheduled_at)} · {formatTime(item.scheduled_at)} · {item.venue}</Text>
+          <Text className="text-muted flex-1" numberOfLines={1} style={{ fontSize: 11.5 }}>{formatDate(item.scheduled_at)} · {formatTime(item.scheduled_at)}{item.scheduled_end_at ? `–${formatTime(item.scheduled_end_at)}` : ""} · {item.venue}</Text>
         </View>
         {item.fixture ? <Text className="font-semibold" style={{ fontSize: 11, marginTop: 4, color: colors.primaryDark }}>Confirmed fixture · {item.fixture.id.slice(0, 8).toUpperCase()}</Text> : null}
         {item.status === "pending" ? (
@@ -209,7 +212,7 @@ export default function TeamChallengesScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18, marginBottom: 20 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 11, marginBottom: 20 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => navigation.goBack()} />
           <BrandHeaderTitle title="Team Challenges" subtitle="Requests and confirmed fixtures" />

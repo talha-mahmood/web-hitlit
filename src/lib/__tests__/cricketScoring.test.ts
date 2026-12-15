@@ -69,6 +69,30 @@ describe("Last Man Stand", () => {
     expect(state.isComplete).toBe(true);
   });
 
+  it("2-player side: when the striker is out, the survivor takes strike and bats on alone", () => {
+    let state = createInitialInningsState("A", 5, 2, "P1", "P2", 0, true);
+    state = applyBall(state, ball({ seq: 1, isWicket: true, wicketType: "BOWLED", dismissedName: "P1", strikerName: "P1", runsBatted: 0 }));
+    // Not "innings complete" — P2 moves onto strike with no one at the other end.
+    expect(state.wickets).toBe(1);
+    expect(state.isComplete).toBe(false);
+    expect(state.striker).toBe("P2");
+    expect(state.nonStriker).toBeNull();
+
+    state = applyBall(state, ball({ seq: 2, strikerName: "P2", nonStrikerName: null, runsBatted: 2 }));
+    expect(state.battingStats["P2"].runs).toBe(2);
+    expect(state.isComplete).toBe(false);
+
+    state = applyBall(state, ball({ seq: 3, isWicket: true, wicketType: "BOWLED", dismissedName: "P2", strikerName: "P2", nonStrikerName: null, runsBatted: 0 }));
+    expect(state.wickets).toBe(2);
+    expect(state.isComplete).toBe(true);
+  });
+
+  it("2-player side with Last Man Stand off: innings ends after the first wicket", () => {
+    let state = createInitialInningsState("A", 5, 2, "P1", "P2");
+    state = applyBall(state, ball({ seq: 1, isWicket: true, wicketType: "BOWLED", dismissedName: "P1", strikerName: "P1", runsBatted: 0 }));
+    expect(state.isComplete).toBe(true);
+  });
+
   it("matchResultSummary counts wickets in hand correctly under Last Man Stand", () => {
     const firstInnings = applyBall(createInitialInningsState("A", 5, 3, "X1", "X2"), ball({ seq: 1, runsBatted: 5 }));
     let secondInnings = createInitialInningsState("B", 5, 3, "P1", "P2", 0, true);
@@ -113,5 +137,38 @@ describe("Bonus (penalty) runs", () => {
     state = applyBall(state, ball({ seq: 1, runsBatted: 1 }));
     state = applyBall(state, ball({ seq: 2, extraType: "PENALTY", runsBatted: 0, extraRuns: 5, bowlerName: "B9" }));
     expect(state.currentBowler).toBe("B1");
+  });
+});
+
+describe("Total Wickets (wicketsLimit)", () => {
+  const { replayInnings: replay, wicketsRemaining: remaining } = jest.requireActual("../cricketScoring") as typeof import("../cricketScoring");
+  const wicketBall = (seq: number, out: string, striker: string, nonStriker: string) => ({
+    seq,
+    strikerName: striker,
+    nonStrikerName: nonStriker,
+    bowlerName: "Bowler",
+    runsBatted: 0,
+    extraType: null,
+    extraRuns: 0,
+    isWicket: true,
+    wicketType: "BOWLED" as const,
+    dismissedName: out,
+    fielderName: null,
+  });
+
+  it("ends the innings once the custom wickets limit falls", () => {
+    const balls = [wicketBall(1, "A", "A", "B"), wicketBall(2, "C", "C", "B")];
+    const noLimit = replay(balls as never, "A", 10, 11, "A", "B", 0, false, null);
+    expect(noLimit.isComplete).toBe(false);
+    const limited = replay(balls as never, "A", 10, 11, "A", "B", 0, false, 2);
+    expect(limited.isComplete).toBe(true);
+    expect(remaining(limited)).toBe(0);
+  });
+
+  it("caps wickets in hand by the limit", () => {
+    const st = replay([wicketBall(1, "A", "A", "B")] as never, "A", 10, 11, "A", "B", 0, false, 5);
+    expect(remaining(st)).toBe(4);
+    const natural = replay([wicketBall(1, "A", "A", "B")] as never, "A", 10, 11, "A", "B", 0, false, null);
+    expect(remaining(natural)).toBe(9);
   });
 });

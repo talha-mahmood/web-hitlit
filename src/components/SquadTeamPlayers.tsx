@@ -10,17 +10,20 @@ import { computePlayerFigures } from "../lib/playerCricketStats";
 import type { SquadDetail } from "../lib/api/squads";
 import type { SquadsStackParamList } from "../navigation/SquadsStackNavigator";
 import { SkeletonCardRows } from "./Skeleton";
+import { PlayerRatingWrap } from "./RatingBadge";
 
 type Nav = NativeStackNavigationProp<SquadsStackParamList>;
 type SortMode = "az" | "matches";
 
 function PlayerRow({
+  userId,
   name,
   avatar,
   played,
   showMatches,
   onPress,
 }: {
+  userId: string;
   name: string;
   avatar: string | null;
   played: number;
@@ -29,6 +32,7 @@ function PlayerRow({
 }) {
   return (
     <Pressable onPress={onPress} className="flex-row items-center bg-surface rounded-2xl p-3 mb-2" style={{ gap: 12, ...cardShadow }}>
+      <PlayerRatingWrap userId={userId} size={44}>
       {avatar ? (
         <Image source={{ uri: avatar }} className="w-11 h-11 rounded-full bg-primary-light" />
       ) : (
@@ -36,6 +40,7 @@ function PlayerRow({
           <Text className="text-primary font-bold">{name.charAt(0).toUpperCase()}</Text>
         </View>
       )}
+      </PlayerRatingWrap>
       <Text className="text-ink font-semibold text-sm flex-1" numberOfLines={1}>
         {name}
       </Text>
@@ -96,6 +101,7 @@ export default function SquadTeamPlayers({ squad, isCricket }: { squad: SquadDet
       {sorted.map((r) => (
         <PlayerRow
           key={r.id}
+          userId={r.userId}
           name={r.name}
           avatar={r.avatar}
           played={r.played}

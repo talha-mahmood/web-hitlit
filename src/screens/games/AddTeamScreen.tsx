@@ -20,13 +20,15 @@ import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { supabase } from "../../lib/supabase";
 import { respondToSquadInvite } from "../../lib/api/squadTeamFill";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { PlayerRatingWrap } from "../../components/RatingBadge";
 
 type Route = RouteProp<GamesStackParamList, "AddTeam">;
 type Nav = NativeStackNavigationProp<GamesStackParamList, "AddTeam">;
 
-function MemberRow({ name, avatar }: { name: string | null; avatar: string | null }) {
+function MemberRow({ userId, name, avatar }: { userId?: string | null; name: string | null; avatar: string | null }) {
   return (
     <View className="flex-row items-center border border-border rounded-xl px-3 py-2.5 mb-2" style={{ gap: 10 }}>
+      <PlayerRatingWrap userId={userId} size={36}>
       {avatar ? (
         <Image source={{ uri: avatar }} className="w-9 h-9 rounded-full" />
       ) : (
@@ -34,6 +36,7 @@ function MemberRow({ name, avatar }: { name: string | null; avatar: string | nul
           <Text className="text-primary font-bold text-xs">{(name ?? "?").charAt(0).toUpperCase()}</Text>
         </View>
       )}
+      </PlayerRatingWrap>
       <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>
         {name ?? "Member"}
       </Text>
@@ -85,6 +88,23 @@ export default function AddTeamScreen() {
       const sports = data.sports as { name: string } | { name: string }[] | null;
       const name = Array.isArray(sports) ? sports[0]?.name : sports?.name;
       return { sportId: data.sport_id as string | null, name: name ?? null };
+    },
+  });
+  // Teams already holding a slot in this game/tournament — one team can only
+  // play one side, so they're shown but can't be picked again.
+  const { data: usedSquadIds } = useQuery({
+    queryKey: ["addTeamUsedSquads", params.gameId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("tournament_teams")
+        .select("id, filled_by_squad_id, status")
+        .eq("game_id", params.gameId)
+        .neq("status", "REJECTED")
+        .not("filled_by_squad_id", "is", null);
+      if (error) throw new Error(error.message);
+      return new Set(
+        (data ?? []).filter((t) => t.id !== params.teamId).map((t) => t.filled_by_squad_id as string)
+      );
     },
   });
   const gameSportId = gameSport?.sportId ?? null;
@@ -173,7 +193,7 @@ export default function AddTeamScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      <BrandHeader className="px-4 pb-4" style={{ paddingTop: insets.top + 12 }}>
+      <BrandHeader className="px-4 pb-4" style={{ paddingTop: insets.top + 8 }}>
         <View className="flex-row items-center justify-center">
           <Pressable onPress={handleBack} hitSlop={10} style={{ position: "absolute", left: 0 }}>
             <Ionicons name={selectedSquadId && !params.squadId ? "arrow-back" : "close"} size={22} color="white" />
@@ -209,7 +229,8 @@ export default function AddTeamScreen() {
             ) : (
               <View style={{ gap: 8 }}>
                 {teamSquads.map((s) => {
-                  const eligible = genderEligible(s);
+                  const alreadyAdded = !!usedSquadIds?.has(s.id);
+                  const eligible = genderEligible(s) && !alreadyAdded;
                   const c = eligibleCountFor(s);
                   return (
                     <Pressable
@@ -227,7 +248,11 @@ export default function AddTeamScreen() {
                           {s.name}
                         </Text>
                         <Text className="text-muted text-xs mt-0.5">
-                          {eligible ? `${c}/${required} players` : `Open to ${params.gameGender} players only`}
+                          {alreadyAdded
+                            ? "Already added to this match"
+                            : eligible
+                              ? `${c}/${required} players`
+                              : `Open to ${params.gameGender} players only`}
                         </Text>
                       </View>
                       <Ionicons name="chevron-forward" size={18} color={colors.muted} />
@@ -258,7 +283,7 @@ export default function AddTeamScreen() {
                   {count}/{required} players added
                 </Text>
                 {activeMembers.map((m) => (
-                  <MemberRow key={m.id} name={m.profiles?.full_name ?? null} avatar={m.profiles?.avatar ?? null} />
+                  <MemberRow key={m.id} userId={m.user_id} name={m.profiles?.full_name ?? null} avatar={m.profiles?.avatar ?? null} />
                 ))}
                 <View className="mt-3">
                   <AddMemberByIdField
@@ -307,7 +332,7 @@ export default function AddTeamScreen() {
                   {squad.name} — {count}/{required} players
                 </Text>
                 {activeMembers.map((m) => (
-                  <MemberRow key={m.id} name={m.profiles?.full_name ?? null} avatar={m.profiles?.avatar ?? null} />
+                  <MemberRow key={m.id} userId={m.user_id} name={m.profiles?.full_name ?? null} avatar={m.profiles?.avatar ?? null} />
                 ))}
                 <Pressable
                   onPress={() => handleConfirm(activeMembers.map((m) => m.user_id))}
@@ -340,6 +365,7 @@ export default function AddTeamScreen() {
                       className="flex-row items-center border rounded-xl px-3 py-2.5 mb-2"
                       style={{ borderColor: selected ? colors.primary : colors.border, gap: 10 }}
                     >
+                      <PlayerRatingWrap userId={m.user_id} size={36}>
                       {m.profiles?.avatar ? (
                         <Image source={{ uri: m.profiles.avatar }} className="w-9 h-9 rounded-full" />
                       ) : (
@@ -347,6 +373,7 @@ export default function AddTeamScreen() {
                           <Text className="text-primary font-bold text-xs">{name.charAt(0).toUpperCase()}</Text>
                         </View>
                       )}
+                      </PlayerRatingWrap>
                       <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>
                         {name}
                       </Text>

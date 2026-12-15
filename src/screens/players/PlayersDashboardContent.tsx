@@ -1,19 +1,19 @@
 import PullToRefresh from "../../components/PullToRefresh";
-import { useMemo, useState } from "react";
+import { useSportFilterStore } from "../../store/sportFilterStore";
+import { useEffect, useMemo, useState } from "react";
 import { View, Text, FlatList, Pressable } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { Ionicons } from "@expo/vector-icons";
 import { useSports } from "../../hooks/useSports";
-import { useTopPlayers } from "../../hooks/usePlayers";
+import { useTopPlayersPaged } from "../../hooks/usePlayers";
 import type { TopPlayer } from "../../lib/api/players";
-import { computeRankingRating, getRatingTierInfo } from "../../lib/playerRating";
+import { computeRankingRating, formatRating, getRatingTierInfo } from "../../lib/playerRating";
 import { colors, cardShadow } from "../../constants/theme";
 import GradientFill from "../../components/GradientFill";
 import SelectSportModal from "../../components/SelectSportModal";
 import Bouncy from "../../components/Bouncy";
 import FieldInput from "../../components/FieldInput";
 import { SkeletonCardRows } from "../../components/Skeleton";
-import { useIncrementalList } from "../../hooks/useIncrementalList";
 import ListLoadingFooter from "../../components/ListLoadingFooter";
 
 function PlayerRow({
@@ -61,7 +61,7 @@ function PlayerRow({
       </View>
       <Ionicons name="flame" size={13} color={tier.color} />
       <Text className="text-ink" style={{ fontFamily: "BarlowCondensed-BlackItalic", fontSize: 21, minWidth: 30, textAlign: "right" }}>
-        {rating}
+        {formatRating(rating)}
       </Text>
     </Pressable>
   );
@@ -75,40 +75,39 @@ export default function PlayersDashboardContent({
 }: {
   onPressPlayer: (userId: string, sport?: { id: string; name: string }) => void;
 }) {
-  const [sportId, setSportId] = useState<string | null>(null);
+  // App-wide, saved sport filter (sportFilterStore.ts).
+  const sportId = useSportFilterStore((s) => s.sportId);
+  const setSportId = useSportFilterStore((s) => s.setSportId);
   const [search, setSearch] = useState("");
   const [sportSheetOpen, setSportSheetOpen] = useState(false);
   const { data: sports } = useSports();
-  const { data: players, isLoading, refetch, isRefetching } = useTopPlayers(sportId ?? undefined);
+  // Search runs on the server, a moment after typing stops.
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+  // 20 players per page, ranked and searched by the database; the next page
+  // loads as the list is scrolled.
+  const {
+    data: pages,
+    isLoading,
+    refetch,
+    isRefetching,
+    isPlaceholderData,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useTopPlayersPaged(sportId ?? undefined, debouncedSearch);
 
   const selectedSport = useMemo(() => {
     const match = sportId ? (sports ?? []).find((s) => s.id === sportId) : undefined;
     return match ? { id: match.id, name: match.name } : undefined;
   }, [sportId, sports]);
 
-  const rankedPlayers = useMemo(
-    () =>
-      [...(players ?? [])].sort(
-        (a, b) =>
-          computeRankingRating(b) - computeRankingRating(a) ||
-          b.matchesPlayedTotal - a.matchesPlayedTotal ||
-          b.gamesPlayedTotal - a.gamesPlayedTotal
-      ),
-    [players]
-  );
-
-  // A player keeps their real rank in the full ranking while searching, so
-  // "3" next to a name always means third overall (for the selected sport).
-  const visiblePlayers = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    const withRank = rankedPlayers.map((player, index) => ({ player, rank: index + 1 }));
-    if (!query) return withRank;
-    return withRank.filter(
-      ({ player }) =>
-        (player.fullName ?? "").toLowerCase().includes(query) ||
-        (player.userCode ?? "").toLowerCase().includes(query)
-    );
-  }, [rankedPlayers, search]);
+  // A player keeps their real overall rank while searching, so "3" next to a
+  // name always means third overall (for the selected sport).
+  const visiblePlayers = useMemo(() => (pages?.pages ?? []).flat(), [pages]);
 
   // The search bar/filter button render immediately regardless of load
   // state — only the player list area below swaps between a skeleton and
@@ -146,8 +145,6 @@ export default function PlayersDashboardContent({
     </View>
   );
 
-  const listPage = useIncrementalList(visiblePlayers);
-
   return (
     <>
     {searchAndFilterRow}
@@ -157,16 +154,18 @@ export default function PlayersDashboardContent({
       </View>
     ) : (
       <FlatList
-        data={listPage.visible}
-        // Cards appear 10 at a time as the list is scrolled.
-        onEndReached={listPage.loadMore}
+        data={visiblePlayers}
+        // The next 20 players load as the list is scrolled.
+        onEndReached={() => {
+          if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+        }}
         onEndReachedThreshold={0.6}
-        ListFooterComponent={<ListLoadingFooter visible={listPage.hasMore} />}
+        ListFooterComponent={<ListLoadingFooter visible={!!hasNextPage} />}
         keyboardShouldPersistTaps="handled"
         keyExtractor={(item) => item.player.userId}
         style={{ marginHorizontal: 14 }}
         contentContainerStyle={{ paddingBottom: 40 }}
-        refreshControl={<PullToRefresh refreshing={isRefetching} onRefresh={refetch} />}
+        refreshControl={<PullToRefresh refreshing={isRefetching && !isPlaceholderData && !isFetchingNextPage} onRefresh={refetch} />}
         ListEmptyComponent={
           <View className="items-center mt-16" style={{ gap: 12 }}>
             <Ionicons name="trophy-outline" size={48} color={colors.border} />

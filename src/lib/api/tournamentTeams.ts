@@ -24,7 +24,7 @@ export type TournamentTeam = TeamRow & {
 
 const TEAM_SELECT =
   "*, tournament_team_members(id, status, user_id, manual_name, joined_at, skill_level, location, profiles(id, full_name, avatar)), " +
-  "filled_by_squad:squads!tournament_teams_filled_by_squad_id_fkey(id, name, icon_url, group_type, sports(name))";
+  "filled_by_squad:squads!tournament_teams_filled_by_squad_id_fkey(id, name, icon_url, cover_url, group_type, sports(name))";
 
 export async function fetchTeamsForTournament(gameId: string): Promise<TournamentTeam[]> {
   const { data, error } = await supabase
@@ -52,7 +52,7 @@ export async function createTeam(
     .single();
   if (error) {
     if (isUniqueViolation(error)) {
-      throw new Error("A team with this name already exists in this tournament. Please choose a different name.");
+      throw new Error("Another team here already has this name. Please choose a different name.");
     }
     throw new Error(error.message);
   }
@@ -179,8 +179,13 @@ export async function requestToJoinTeam(
 // every normal INSERT policy on this table requires user_id = auth.uid(),
 // which can never be true for a manual, account-less member). Lands as
 // JOINED immediately, same as any other host-initiated add.
-export async function addManualTeamMember(teamId: string, name: string): Promise<void> {
-  const { error } = await supabase.rpc("add_manual_team_member", { p_team_id: teamId, p_name: name });
+export async function addManualTeamMember(teamId: string, name: string, email?: string | null): Promise<void> {
+  // p_email is only sent when there is one, so the name-only add keeps
+  // working exactly as before.
+  const { error } = await supabase.rpc(
+    "add_manual_team_member",
+    email ? { p_team_id: teamId, p_name: name, p_email: email } : { p_team_id: teamId, p_name: name }
+  );
   if (error) throw new Error(error.message);
 }
 
@@ -192,7 +197,7 @@ export async function updateTeamName(teamId: string, name: string): Promise<void
   const { error } = await supabase.from("tournament_teams").update({ name }).eq("id", teamId);
   if (error) {
     if (isUniqueViolation(error)) {
-      throw new Error("A team with this name already exists in this tournament. Please choose a different name.");
+      throw new Error("Another team here already has this name. Please choose a different name.");
     }
     throw new Error(error.message);
   }
@@ -262,4 +267,14 @@ export async function rejectPendingTeam(teamId: string): Promise<void> {
 export async function setTeamManualStatus(teamId: string, manualStatus: ManualTeamStatus): Promise<void> {
   const { error } = await supabase.from("tournament_teams").update({ manual_status: manualStatus }).eq("id", teamId);
   if (error) throw new Error(error.message);
+}
+
+// The team's captain — the one who uploads the team's payment receipt in a
+// tournament: the recorded captain while they're a joined member, otherwise
+// the first player who joined the team.
+export function teamCaptainUserId(team: Pick<TournamentTeam, "captain_id" | "tournament_team_members">): string | null {
+  const joined = team.tournament_team_members.filter((m) => m.status === "JOINED" && m.user_id);
+  if (team.captain_id && joined.some((m) => m.user_id === team.captain_id)) return team.captain_id;
+  const first = [...joined].sort((a, b) => (a.joined_at ?? "").localeCompare(b.joined_at ?? ""))[0];
+  return first?.user_id ?? null;
 }

@@ -53,10 +53,19 @@ export type PromoSlide = {
 // screen-edge-to-edge, etc.), so this component makes no assumption about
 // its own placement/padding.
 const FALLBACK_WIDTH = Dimensions.get("window").width - 28;
-const CARD_HEIGHT = 160;
+const DEFAULT_CARD_HEIGHT = 160;
+// Below this height the card switches to a compact one-row banner layout.
+const COMPACT_BELOW = 120;
+// Between COMPACT_BELOW and this height: a medium layout — a one-line title
+// (shrinks a little if long), two-line subtitle and a smaller button, all
+// centred with even padding so nothing touches or overflows the card's edges.
+const MEDIUM_BELOW = 160;
 const AUTO_ADVANCE_MS = 4500;
 
-function PromoCard({ slide, width }: { slide: PromoSlide; width: number }) {
+function PromoCard({ slide, width, height: CARD_HEIGHT }: { slide: PromoSlide; width: number; height: number }) {
+  const compact = CARD_HEIGHT < COMPACT_BELOW;
+  const medium = !compact && CARD_HEIGHT < MEDIUM_BELOW;
+  const artSize = compact ? Math.round(CARD_HEIGHT * 0.72) : 96;
   if (slide.image) {
     return (
       <Pressable
@@ -81,7 +90,7 @@ function PromoCard({ slide, width }: { slide: PromoSlide; width: number }) {
           colors={slide.bgGradient ?? [slide.bgColor, slide.bgColor]}
           start={{ x: 0, y: 0.2 }}
           end={{ x: 1, y: 0.8 }}
-          style={{ width, height: CARD_HEIGHT, borderRadius: 20, overflow: "hidden", padding: 16, justifyContent: "space-between" }}
+          style={{ width, height: CARD_HEIGHT, borderRadius: compact ? 16 : 20, overflow: "hidden", paddingHorizontal: compact ? 12 : medium ? 18 : 16, paddingTop: compact ? 8 : medium ? 12 : 16, paddingBottom: compact ? 8 : medium ? 22 : 16, justifyContent: compact || medium ? "center" : "space-between" }}
         >
           {/* Diagonal jersey stripes. */}
           {Array.from({ length: 14 }).map((_, i) => (
@@ -102,9 +111,9 @@ function PromoCard({ slide, width }: { slide: PromoSlide; width: number }) {
           {slide.artIcon ? (
             <View
               pointerEvents="none"
-              style={{ position: "absolute", right: 16, top: (CARD_HEIGHT - 96) / 2, transform: [{ rotate: "-8deg" }], shadowColor: "#000", shadowOpacity: 0.28, shadowRadius: 7, shadowOffset: { width: 0, height: 8 } }}
+              style={{ position: "absolute", right: compact ? 12 : 16, top: (CARD_HEIGHT - artSize) / 2, transform: [{ rotate: "-8deg" }], shadowColor: "#000", shadowOpacity: 0.28, shadowRadius: 7, shadowOffset: { width: 0, height: 8 } }}
             >
-              {slide.artIcon(96)}
+              {slide.artIcon(artSize)}
             </View>
           ) : slide.art ? (
             <Image
@@ -123,11 +132,13 @@ function PromoCard({ slide, width }: { slide: PromoSlide; width: number }) {
 
           <View>
             <Text
-              numberOfLines={2}
+              numberOfLines={compact || medium ? 1 : 2}
+              adjustsFontSizeToFit={medium}
+              minimumFontScale={0.8}
               style={{
                 fontFamily: "BarlowCondensed-ExtraBoldItalic",
-                fontSize: 30,
-                lineHeight: 27,
+                fontSize: compact ? 22 : medium ? 25 : 30,
+                lineHeight: compact ? 23 : medium ? 25 : 27,
                 textTransform: "uppercase",
                 color: textColor,
                 maxWidth: "62%",
@@ -136,19 +147,19 @@ function PromoCard({ slide, width }: { slide: PromoSlide; width: number }) {
             >
               {slide.title}
             </Text>
-            <Text numberOfLines={2} style={{ fontSize: 11.5, lineHeight: 15.5, color: textColor, maxWidth: "56%", marginTop: 6, opacity: 0.9 }}>
+            <Text numberOfLines={compact ? 1 : 2} style={{ fontSize: compact ? 11 : 11.5, lineHeight: 15.5, color: textColor, maxWidth: compact ? "66%" : medium ? "62%" : "56%", marginTop: compact ? 2 : medium ? 4 : 6, opacity: 0.9 }}>
               {slide.subtitle}
             </Text>
           </View>
 
-          {slide.cta ? (
+          {slide.cta && !compact ? (
             <View
               className="flex-row items-center self-start"
-              style={{ height: 30, paddingHorizontal: 12, borderRadius: 10, backgroundColor: ctaBg, gap: 6 }}
+              style={{ height: medium ? 26 : 30, marginTop: medium ? 9 : 0, paddingHorizontal: medium ? 10 : 12, borderRadius: medium ? 9 : 10, backgroundColor: ctaBg, gap: 6 }}
             >
               {/* An orange CTA uses the Sunset gradient, like every other orange button. */}
-              {ctaBg.toUpperCase() === "#FF5A1F" ? <SunsetBackdrop radius={10} /> : null}
-              <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 14, letterSpacing: 0.8, textTransform: "uppercase", color: ctaTextColor }}>
+              {ctaBg.toUpperCase() === "#FF5A1F" ? <SunsetBackdrop radius={medium ? 9 : 10} /> : null}
+              <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: medium ? 13 : 14, letterSpacing: 0.8, textTransform: "uppercase", color: ctaTextColor }}>
                 {slide.cta}
               </Text>
               <Ionicons name="arrow-forward" size={13} color={ctaTextColor} />
@@ -160,7 +171,13 @@ function PromoCard({ slide, width }: { slide: PromoSlide; width: number }) {
   );
 }
 
-export default function PromoCarousel({ slides }: { slides: PromoSlide[] }) {
+// dotsOnLight: the carousel sits on the light page background (not inside a
+// dark banner), so the inactive dots need a visible neutral color.
+export default function PromoCarousel({ slides, height = DEFAULT_CARD_HEIGHT, dotsOnLight = false }: { slides: PromoSlide[]; height?: number; dotsOnLight?: boolean }) {
+  const compact = height < COMPACT_BELOW;
+  // Medium banner: the dots sit inside the banner too, on a small dark pill
+  // so they read on every slide colour.
+  const medium = !compact && height < MEDIUM_BELOW;
   const [width, setWidth] = useState(FALLBACK_WIDTH);
   const [activeIndex, setActiveIndex] = useState(0);
   const listRef = useRef<FlatList<PromoSlide>>(null);
@@ -202,19 +219,44 @@ export default function PromoCarousel({ slides }: { slides: PromoSlide[] }) {
         onMomentumScrollEnd={handleMomentumEnd}
         renderItem={({ item }) => (
           <View style={{ width }}>
-            <PromoCard slide={item} width={width} />
+            <PromoCard slide={item} width={width} height={height} />
           </View>
         )}
       />
       {slides.length > 1 && (
-        <View className="flex-row justify-center" style={{ gap: 6, marginTop: 12 }}>
-          {slides.map((s, i) =>
-            i === activeIndex ? (
-              <LinearGradient key={s.key} colors={colors.sunset} locations={colors.sunsetLocations} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 22, height: 7, borderRadius: 4 }} />
-            ) : (
-              <View key={s.key} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.25)" }} />
-            )
-          )}
+        // Compact banner: the dots sit inside the card's bottom edge so they
+        // take no extra height.
+        <View
+          className="flex-row justify-center"
+          pointerEvents="none"
+          style={
+            compact
+              ? { gap: 5, position: "absolute", left: 0, right: 0, bottom: 4 }
+              : medium
+                ? { position: "absolute", left: 0, right: 0, bottom: 8 }
+                : { gap: 6, marginTop: 12 }
+          }
+        >
+          <View
+            className="flex-row items-center"
+            style={medium ? { gap: 5, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 8, backgroundColor: "rgba(11,11,20,0.28)" } : { gap: compact ? 5 : 6 }}
+          >
+            {slides.map((s, i) =>
+              i === activeIndex ? (
+                <LinearGradient key={s.key} colors={colors.sunset} locations={colors.sunsetLocations} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: medium ? 16 : 22, height: medium ? 6 : 7, borderRadius: 4 }} />
+              ) : (
+                <View
+                  key={s.key}
+                  style={{
+                    width: medium ? 6 : 7,
+                    height: medium ? 6 : 7,
+                    borderRadius: 4,
+                    backgroundColor: medium ? "rgba(255,255,255,0.6)" : dotsOnLight && !compact ? colors.border : "rgba(255,255,255,0.25)",
+                  }}
+                />
+              )
+            )}
+          </View>
         </View>
       )}
     </View>

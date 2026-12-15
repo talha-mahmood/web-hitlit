@@ -1,6 +1,7 @@
 import PullToRefresh from "../../components/PullToRefresh";
+import { useDetailHeaderHeight } from "../../lib/detailHeader";
 import PaymentSection from "../../components/PaymentSection";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View, Text, ScrollView, Pressable, Alert, ActivityIndicator, Modal, TextInput } from "react-native";
 import Image from "../../components/images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -49,6 +50,7 @@ import CoverImageBackdrop from "../../components/CoverImageBackdrop";
 import { BrandPill } from "../../components/HomeWideCards";
 import { BrandButton, BrandNote } from "../../components/BrandForm";
 import { SkeletonDetailHeader } from "../../components/Skeleton";
+import { PlayerRatingWrap } from "../../components/RatingBadge";
 
 type DetailRoute = RouteProp<GamesStackParamList, "GameDetail">;
 type Nav = NativeStackNavigationProp<GamesStackParamList, "GameDetail">;
@@ -189,6 +191,7 @@ function InfoRow({
 const AVATAR_COLORS = ["#2F5BFF", "#C2370A", "#15803D", "#6D28D9", "#B45309", "#0369A1", "#BE185D"];
 
 function PlayerAvatar({
+  userId,
   name,
   avatar,
   isCreator,
@@ -196,6 +199,8 @@ function PlayerAvatar({
   onRemove,
   onPressAvatar,
 }: {
+  // The player shown (for their rating badge).
+  userId?: string | null;
   name: string | null;
   avatar: string | null;
   isCreator: boolean;
@@ -210,6 +215,7 @@ function PlayerAvatar({
   return (
     <View className="items-center" style={{ width: "20%" }}>
       <Pressable onPress={onPressAvatar} disabled={!onPressAvatar}>
+        <PlayerRatingWrap userId={userId} size={42}>
         {isManual ? (
           <Image source={require("../../../assets/avatar.png")} style={{ width: 42, height: 42, borderRadius: 21 }} />
         ) : avatar ? (
@@ -219,6 +225,7 @@ function PlayerAvatar({
             <Text style={{ color: "#FFFFFF", fontSize: 13 }} className="font-extrabold">{initials}</Text>
           </View>
         )}
+        </PlayerRatingWrap>
         {isCreator && (
           <View style={{ position: "absolute", bottom: -5, alignSelf: "center", backgroundColor: colors.ember, paddingHorizontal: 4, borderRadius: 4 }}>
             <Text style={{ color: "#0B0B14", fontSize: 7, letterSpacing: 0.4 }} className="font-extrabold">HOST</Text>
@@ -253,13 +260,14 @@ function skillLevelLabel(skill: string | null): string {
   return skill.charAt(0).toUpperCase() + skill.slice(1);
 }
 
-function PendingRequestRow({ name, avatar, skill, location, onApprove, onReject, onPressAvatar, disabled, approveDisabled }: { name: string | null; avatar: string | null; skill: string | null; location: string | null; onApprove: () => void; onReject: () => void; onPressAvatar?: () => void; disabled: boolean; approveDisabled?: boolean }) {
+function PendingRequestRow({ userId, name, avatar, skill, location, onApprove, onReject, onPressAvatar, disabled, approveDisabled }: { userId?: string | null; name: string | null; avatar: string | null; skill: string | null; location: string | null; onApprove: () => void; onReject: () => void; onPressAvatar?: () => void; disabled: boolean; approveDisabled?: boolean }) {
   const initials = (name ?? "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
   const bg = AVATAR_COLORS[(name ?? "").length % AVATAR_COLORS.length];
   return (
     <View className="bg-surface border border-border mb-2" style={{ ...cardShadow, borderRadius: 18, paddingVertical: 11, paddingHorizontal: 14 }}>
       <View className="flex-row items-center" style={{ gap: 11 }}>
         <Pressable onPress={onPressAvatar} disabled={!onPressAvatar}>
+          <PlayerRatingWrap userId={userId} size={38}>
           {avatar ? (
             <Image source={{ uri: avatar }} style={{ width: 38, height: 38, borderRadius: 19 }} />
           ) : (
@@ -267,6 +275,7 @@ function PendingRequestRow({ name, avatar, skill, location, onApprove, onReject,
               <Text style={{ color: "#FFFFFF", fontSize: 12 }} className="font-extrabold">{initials}</Text>
             </View>
           )}
+          </PlayerRatingWrap>
         </Pressable>
         <View className="flex-1">
           <Text className="text-ink font-bold" style={{ fontSize: 13.5 }} numberOfLines={1}>
@@ -297,6 +306,7 @@ export default function GameDetailScreen() {
   const { params } = useRoute<DetailRoute>();
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
+  const headerHeight = useDetailHeaderHeight();
   const userId = useAuthStore((s) => s.session?.user.id);
   const [codeCopied, setCodeCopied] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -343,7 +353,16 @@ export default function GameDetailScreen() {
   const declineTeamInvite = useDeclineTeamInvite(params.gameId);
   const { isDismissed: isInviteDismissed, dismiss: dismissInvite } = useDismissedInvites();
 
-  if (isLoading) {
+  // Any team-based game (a tournament, or a regular game with Team A/Team
+  // B) lives on the tabbed Hub — the same page its card opens. Notifications,
+  // @mentions and other links that land here for one hop straight over to
+  // it, so the user always sees the current details page.
+  const isTeamBasedGame = game?.number_of_teams != null;
+  useEffect(() => {
+    if (isTeamBasedGame) navigation.replace("TournamentMatches", { gameId: params.gameId });
+  }, [isTeamBasedGame, navigation, params.gameId]);
+
+  if (isLoading || isTeamBasedGame) {
     return (
       <View className="flex-1 bg-app px-4 pt-4">
         <SkeletonDetailHeader />
@@ -634,7 +653,7 @@ export default function GameDetailScreen() {
           locations={[0, 0.45, 1]}
           style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
         />
-        <View style={{ paddingTop: insets.top + 10, paddingBottom: 20, paddingHorizontal: 16, minHeight: insets.top + 250, justifyContent: "space-between" }}>
+        <View style={{ paddingTop: insets.top + 10, paddingBottom: 20, paddingHorizontal: 16, minHeight: headerHeight, justifyContent: "space-between" }}>
           <View className="flex-row items-center" style={{ gap: 8 }}>
             <BrandIconButton onPress={() => navigation.goBack()} style={{ backgroundColor: "rgba(11,11,20,0.55)" }} />
             <View className="flex-1" />
@@ -918,6 +937,7 @@ export default function GameDetailScreen() {
                 {joinedPlayers.map((p) => (
                   <PlayerAvatar
                     key={p.id}
+                    userId={p.user_id}
                     name={p.profiles?.full_name ?? p.manual_name ?? null}
                     avatar={p.profiles?.avatar ?? null}
                     isManual={!p.user_id}
@@ -948,7 +968,7 @@ export default function GameDetailScreen() {
                 </View>
                 <BrandNote>Approve players before they're added to the game.</BrandNote>
                 {pendingRequests.map((p) => (
-                  <PendingRequestRow key={p.id} name={p.profiles?.full_name ?? null} avatar={p.profiles?.avatar ?? null} skill={p.skill_level} location={p.location} disabled={isApprovingOrRejecting} approveDisabled={isFull || isCancelled || hasEnded} onApprove={() => handleApprove(p.id, p.profiles?.full_name ?? null)} onReject={() => handleReject(p.id, p.profiles?.full_name ?? null)} onPressAvatar={p.user_id ? () => navigation.navigate("PlayerProfile", { userId: p.user_id as string }) : undefined} />
+                  <PendingRequestRow key={p.id} userId={p.user_id} name={p.profiles?.full_name ?? null} avatar={p.profiles?.avatar ?? null} skill={p.skill_level} location={p.location} disabled={isApprovingOrRejecting} approveDisabled={isFull || isCancelled || hasEnded} onApprove={() => handleApprove(p.id, p.profiles?.full_name ?? null)} onReject={() => handleReject(p.id, p.profiles?.full_name ?? null)} onPressAvatar={p.user_id ? () => navigation.navigate("PlayerProfile", { userId: p.user_id as string }) : undefined} />
                 ))}
                 {isFull && <Text className="text-orange-600 text-xs mt-2">Game is full — reject remaining requests or remove a player to approve more.</Text>}
                 {!isFull && (isCancelled || hasEnded) && <Text className="text-orange-600 text-xs mt-2">This game has ended — you can no longer approve new players, but you can still reject requests.</Text>}
@@ -962,6 +982,7 @@ export default function GameDetailScreen() {
           <View className="flex-row items-center" style={{ gap: 6 }}>
             {(game.hosts?.length ? game.hosts : game.profiles ? [game.profiles] : []).map((host) => (
               <Pressable key={host.id} onPress={() => navigation.navigate("PlayerProfile", { userId: host.id })}>
+                <PlayerRatingWrap userId={host.id} size={40}>
                 {host.avatar ? (
                   <Image source={{ uri: host.avatar }} className="w-10 h-10 rounded-full bg-primary-light" />
                 ) : (
@@ -969,6 +990,7 @@ export default function GameDetailScreen() {
                     <Text className="text-primary font-bold">{(host.full_name ?? "?").charAt(0).toUpperCase()}</Text>
                   </View>
                 )}
+                </PlayerRatingWrap>
               </Pressable>
             ))}
           </View>
@@ -1122,12 +1144,12 @@ export default function GameDetailScreen() {
           onClose={() => setShowAddManualPlayer(false)}
           submitting={addingManualPlayer}
           maxPlayers={emptySlots}
-          onSubmit={async (names) => {
+          onSubmit={async (players) => {
             setAddingManualPlayer(true);
             let addedCount = 0;
             try {
-              for (const name of names) {
-                await addManualPlayer.mutateAsync(name);
+              for (const { name, email } of players) {
+                await addManualPlayer.mutateAsync({ name, email });
                 addedCount++;
               }
               setShowAddManualPlayer(false);
@@ -1135,7 +1157,7 @@ export default function GameDetailScreen() {
               if (addedCount > 0) {
                 Alert.alert(
                   "Some Players Weren't Added",
-                  `Added ${addedCount} of ${names.length} player(s). ${getFriendlyErrorMessage(err, "Could not add the rest.")}`
+                  `Added ${addedCount} of ${players.length} player(s). ${getFriendlyErrorMessage(err, "Could not add the rest.")}`
                 );
                 setShowAddManualPlayer(false);
               } else {

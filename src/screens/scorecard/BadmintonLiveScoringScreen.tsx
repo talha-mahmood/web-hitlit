@@ -262,7 +262,7 @@ export default function BadmintonLiveScoringScreen() {
     const winnerName = state.winner === "A" ? match.team_a_name : match.team_b_name;
     return (
       <View className="flex-1 bg-app">
-        <BrandHeader style={{ paddingTop: insets.top + 16, paddingBottom: 14, marginBottom: 14 }}>
+        <BrandHeader style={{ paddingTop: insets.top + 8, paddingBottom: 11, marginBottom: 14 }}>
           <View className="flex-row items-center px-4 pb-3" style={{ gap: 6 }}>
             <BrandIconButton onPress={() => leaveScorecard()} />
             <View className="flex-1">
@@ -373,7 +373,7 @@ export default function BadmintonLiveScoringScreen() {
 
   return (
     <View className="flex-1 bg-app">
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18, marginBottom: 16 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 11, marginBottom: 16 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           <BrandIconButton onPress={() => leaveScorecard()} />
           <BrandHeaderTitle title="Badminton" subtitle={`${match.team_a_name} vs ${match.team_b_name} · ${isDoubles ? "Doubles" : "Singles"}`} />
@@ -527,6 +527,19 @@ export default function BadmintonLiveScoringScreen() {
                   {state.indicatorFor ? ` — ${state.indicatorFor === "A" ? match.team_a_name : match.team_b_name}` : ""}
                 </Text>
               </View>
+            )}
+            {/* BWF 3×15 (15-point matches only): interval at 8, and a
+                change of ends at 8 in the deciding game. */}
+            {state.intervalNotice && (
+              <View className="flex-row items-center rounded-[10px] px-3 py-1 mt-2" style={{ gap: 6, backgroundColor: colors.infoLight }}>
+                <Ionicons name={state.intervalNotice === "INTERVAL_CHANGE_ENDS" ? "swap-horizontal" : "pause-circle-outline"} size={14} color={colors.court} />
+                <Text style={{ fontFamily: "BarlowCondensed-ExtraBoldItalic", fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase", color: colors.court }}>
+                  {state.intervalNotice === "INTERVAL_CHANGE_ENDS" ? "Interval — change ends" : "Interval"}
+                </Text>
+              </View>
+            )}
+            {state.ruleSet === "BWF_3X15" && (
+              <Text className="text-muted mt-2" style={{ fontSize: 11 }}>BWF 3×15 scoring</Text>
             )}
           </View>
         </View>

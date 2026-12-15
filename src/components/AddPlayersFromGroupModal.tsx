@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Modal, View, Text, Pressable, ActivityIndicator, ScrollView } from "react-native";
+import { Modal, View, Text, Pressable, ActivityIndicator, ScrollView, TextInput, Keyboard } from "react-native";
 import Image from "./images/OptimizedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -7,7 +7,19 @@ import { colors, heroShadow, primaryButtonShadow } from "../constants/theme";
 import GradientFill from "./GradientFill";
 import { useAuthStore } from "../store/authStore";
 import { useMySquads } from "../hooks/useSquadTeamFill";
-import type { SquadListItem } from "../lib/api/squads";
+import { fetchSquadByCode, type SquadListItem } from "../lib/api/squads";
+import { isCricketFamily } from "../lib/api/sports";
+import { PlayerRatingWrap } from "./RatingBadge";
+
+// Which teams belong to this match's sport ("cricket" covers Hard Ball,
+// Tape Ball and every other cricket variant).
+export type MatchSport = "cricket" | "football" | "badminton" | "padel" | "tennis" | "pickleball" | "table tennis";
+export function squadMatchesSport(squad: SquadListItem, sport: MatchSport | undefined): boolean {
+  if (!sport) return true;
+  const name = squad.sports?.name ?? null;
+  if (!name) return false;
+  return sport === "cricket" ? isCricketFamily(name) : name.trim().toLowerCase() === sport;
+}
 
 // Lets a host fill in a scorecard match's player name fields from a group
 // they belong to instead of typing each one by hand. Purely a text
@@ -20,7 +32,10 @@ export default function AddPlayersFromGroupModal({
   onAdd,
   excludedUserIds,
   maxSelect = Infinity,
+  sport,
 }: {
+  // Only this sport's teams are listed / found by ID.
+  sport?: MatchSport;
   visible: boolean;
   onClose: () => void;
   // Each pick carries its own real account id (profiles.id, i.e. the
@@ -44,19 +59,61 @@ export default function AddPlayersFromGroupModal({
 }) {
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
-  const { data: squads, isLoading } = useMySquads(userId);
+  const { data: mySquads, isLoading } = useMySquads(userId);
   const [selectedSquad, setSelectedSquad] = useState<SquadListItem | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  // "Add team by ID": teams found by their ID code, added to the list.
+  const [teamCode, setTeamCode] = useState("");
+  const [finding, setFinding] = useState(false);
+  const [findMessage, setFindMessage] = useState<string | null>(null);
+  const [foundSquad, setFoundSquad] = useState<SquadListItem | null>(null);
+  const [addedById, setAddedById] = useState<SquadListItem[]>([]);
+  const squads = [
+    ...(mySquads ?? []).filter((s) => squadMatchesSport(s, sport)),
+    ...addedById.filter((a) => !(mySquads ?? []).some((s) => s.id === a.id)),
+  ];
 
   useEffect(() => {
     if (!visible) {
       setSelectedSquad(null);
       setSelectedIds(new Set());
-    } else if ((squads ?? []).length === 1 && !selectedSquad) {
-      setSelectedSquad(squads![0]);
+      setTeamCode("");
+      setFindMessage(null);
+      setFoundSquad(null);
+    } else if (squads.length === 1 && !selectedSquad) {
+      setSelectedSquad(squads[0]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, squads?.length]);
+  }, [visible, squads.length]);
+
+  const handleFind = async () => {
+    const code = teamCode.trim();
+    if (!code || finding) return;
+    Keyboard.dismiss();
+    setFinding(true);
+    setFindMessage(null);
+    setFoundSquad(null);
+    try {
+      const found = await fetchSquadByCode(code);
+      // A team of another sport is treated as not found.
+      if (!found || !squadMatchesSport(found, sport)) setFindMessage("No team found with this ID.");
+      else setFoundSquad(found);
+    } catch {
+      setFindMessage("Could not search right now. Try again.");
+    } finally {
+      setFinding(false);
+    }
+  };
+
+  const handleAddFound = () => {
+    if (!foundSquad) return;
+    const squad = foundSquad;
+    setAddedById((prev) => (prev.some((p) => p.id === squad.id) ? prev : [...prev, squad]));
+    setSelectedSquad(squad);
+    setSelectedIds(new Set());
+    setFoundSquad(null);
+    setTeamCode("");
+  };
 
   const excludedIds = new Set(excludedUserIds);
   const activeMembers = (selectedSquad?.squad_members ?? []).filter((m) => m.status === "ACTIVE");
@@ -99,17 +156,66 @@ export default function AddPlayersFromGroupModal({
             </Pressable>
           </View>
 
+          {/* Add team by ID */}
+          <Text className="text-muted text-xs font-semibold mt-2 mb-2">Add Team by ID</Text>
+          <View className="flex-row items-center" style={{ gap: 8 }}>
+            <View
+              className="flex-1 flex-row items-center border border-border rounded-xl px-3"
+              style={{ height: 44, backgroundColor: colors.surface, gap: 6 }}
+            >
+              <Ionicons name="key-outline" size={15} color={colors.muted} />
+              <TextInput
+                value={teamCode}
+                onChangeText={(t) => {
+                  setTeamCode(t.toUpperCase());
+                  setFindMessage(null);
+                  setFoundSquad(null);
+                }}
+                placeholder="Enter team ID"
+                placeholderTextColor={colors.muted}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                maxLength={12}
+                returnKeyType="search"
+                onSubmitEditing={handleFind}
+                style={{ flex: 1, color: colors.ink, fontSize: 14 }}
+              />
+            </View>
+            <Pressable onPress={handleFind} disabled={!teamCode.trim() || finding} style={{ opacity: !teamCode.trim() ? 0.5 : 1 }}>
+              <GradientFill className="rounded-xl items-center justify-center" style={{ height: 44, paddingHorizontal: 16 }}>
+                {finding ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Text className="font-bold text-sm text-jazba-white">Find</Text>}
+              </GradientFill>
+            </Pressable>
+          </View>
+          {findMessage ? <Text className="text-danger text-xs mt-2">{findMessage}</Text> : null}
+          {foundSquad ? (
+            <View className="flex-row items-center border border-border rounded-xl px-3 py-2.5 mt-2" style={{ gap: 10, backgroundColor: colors.surface }}>
+              <Ionicons name="people" size={18} color={colors.primary} />
+              <View className="flex-1">
+                <Text className="text-ink text-sm font-bold" numberOfLines={1}>{foundSquad.name}</Text>
+                <Text className="text-muted text-xs" numberOfLines={1}>
+                  {[foundSquad.sports?.name, `${foundSquad.squad_members.filter((m) => m.status === "ACTIVE").length} members`].filter(Boolean).join(" · ")}
+                </Text>
+              </View>
+              <Pressable onPress={handleAddFound} hitSlop={6}>
+                <GradientFill className="rounded-full items-center justify-center" style={{ height: 32, paddingHorizontal: 14 }}>
+                  <Text className="font-bold text-xs text-jazba-white">Add</Text>
+                </GradientFill>
+              </Pressable>
+            </View>
+          ) : null}
+
           {isLoading ? (
             <ActivityIndicator color={colors.primary} className="mt-6 mb-6" />
-          ) : (squads ?? []).length === 0 ? (
+          ) : squads.length === 0 ? (
             <Text className="text-muted text-sm mt-4 mb-2">
-              You're not in any teams yet — join or create one to add players from it here.
+              You're not in any teams of this sport yet — add one by its ID above, or join or create one to add players from it here.
             </Text>
           ) : (
             <>
-              <Text className="text-muted text-xs font-semibold mt-2 mb-2">Choose a Team</Text>
+              <Text className="text-muted text-xs font-semibold mt-4 mb-2">Choose a Team</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
-                {(squads ?? []).map((s) => {
+                {squads.map((s) => {
                   const selected = selectedSquad?.id === s.id;
                   return (
                     <Pressable
@@ -165,6 +271,7 @@ export default function AddPlayersFromGroupModal({
                               opacity: alreadyAdded ? 0.5 : 1,
                             }}
                           >
+                            <PlayerRatingWrap userId={m.user_id} size={36}>
                             {m.profiles?.avatar ? (
                               <Image source={{ uri: m.profiles.avatar }} className="w-9 h-9 rounded-full" />
                             ) : (
@@ -172,6 +279,7 @@ export default function AddPlayersFromGroupModal({
                                 <Text className="text-primary font-bold text-xs">{(name || "?").charAt(0).toUpperCase()}</Text>
                               </View>
                             )}
+                            </PlayerRatingWrap>
                             <Text className="text-ink text-sm font-medium flex-1" numberOfLines={1}>
                               {name || "Unnamed player"}
                             </Text>

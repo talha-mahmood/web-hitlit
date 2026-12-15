@@ -81,3 +81,5 @@ yarn-error.*
 #brandbook
 HitLit-Brandbook
 HitLit-Brandbook-V2
+# local Expo modules: Gradle build output
+/modules/*/android/build/

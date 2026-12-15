@@ -31,12 +31,27 @@ import GradientFill, { SunsetBackdrop } from "../../components/GradientFill";
 import type { SquadsStackParamList } from "../../navigation/SquadsStackNavigator";
 import { markSquadChatRead, type SquadMessage } from "../../lib/api/squadMessages";
 import ChatIcon from "../../components/ChatIcon";
+import {
+  ChatTagSuggestions,
+  TaggedMessageText,
+  useChatTagging,
+  useChatImageDraft,
+  ChatPhotoButton,
+  ChatImageDraftPreview,
+  ChatMessagePhoto,
+  ChatImageViewer,
+  messagePreviewText,
+} from "../../components/ChatExtras";
+import { useChatTagOptions } from "../../hooks/useChatMembers";
+import { uploadChatImage, type ChatImageUpload } from "../../lib/chatImages";
+import type { Mention } from "../../lib/mentionParser";
 import SeenByModal from "../../components/SeenByModal";
 import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import PollCreateModal from "../../components/PollCreateModal";
 import PollMessageCard from "../../components/PollMessageCard";
 import { useCreatePoll } from "../../hooks/usePolls";
 import { containsObjectionableContent } from "../../lib/contentFilter";
+import { PlayerRatingWrap } from "../../components/RatingBadge";
 
 type ChatRoute = RouteProp<SquadsStackParamList, "SquadChat">;
 type Nav = NativeStackNavigationProp<SquadsStackParamList, "SquadChat">;
@@ -63,7 +78,7 @@ function QuotedPreview({ parent, isOwn, onPress }: { parent: SquadMessage; isOwn
         {parent.profiles?.full_name ?? "Member"}
       </Text>
       <Text className={`text-xs ${isOwn ? "text-jazba-white/80" : "text-muted"}`} numberOfLines={1} style={parent.deleted_at ? { fontStyle: "italic" } : undefined}>
-        {parent.deleted_at ? "This message was deleted" : parent.message}
+        {parent.deleted_at ? "This message was deleted" : messagePreviewText(parent)}
       </Text>
     </Pressable>
   );
@@ -80,6 +95,8 @@ function MessageBubble({
   onDelete,
   onJumpToParent,
   onPressAvatar,
+  onPressMention,
+  onOpenImage,
 }: {
   message: SquadMessage;
   isOwn: boolean;
@@ -91,6 +108,8 @@ function MessageBubble({
   onDelete: () => void;
   onJumpToParent: () => void;
   onPressAvatar: () => void;
+  onPressMention: (mention: Mention) => void;
+  onOpenImage: (uri: string) => void;
 }) {
   const name = message.profiles?.full_name ?? "Member";
   const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
@@ -107,6 +126,7 @@ function MessageBubble({
     >
       {!isOwn && (
         <Pressable onPress={onPressAvatar}>
+          <PlayerRatingWrap userId={message.sender_id} size={30}>
           {message.profiles?.avatar ? (
             <Image source={{ uri: message.profiles.avatar }} style={{ width: 30, height: 30, borderRadius: 15 }} />
           ) : (
@@ -114,6 +134,7 @@ function MessageBubble({
               <Text style={{ color: "#FFFFFF", fontSize: 10.5 }} className="font-extrabold">{initials}</Text>
             </View>
           )}
+          </PlayerRatingWrap>
         </Pressable>
       )}
       <View style={{ maxWidth: "76%" }}>
@@ -148,7 +169,18 @@ function MessageBubble({
               ) : (
                 <>
                   {parent && <QuotedPreview parent={parent} isOwn={isOwn} onPress={onJumpToParent} />}
-                  <Text style={{ fontSize: 13.5, lineHeight: 19, color: isOwn ? colors.onPrimary : colors.ink }}>{message.message}</Text>
+                  <ChatMessagePhoto message={message} isOwn={isOwn} onOpen={onOpenImage} />
+                  {!message.message.trim() ? null : message.mentions && message.mentions.length > 0 ? (
+                    <TaggedMessageText
+                      body={message.message}
+                      mentions={message.mentions}
+                      color={isOwn ? colors.onPrimary : colors.ink}
+                      mentionColor={isOwn ? colors.onPrimary : colors.primaryDark}
+                      onPressMention={onPressMention}
+                    />
+                  ) : (
+                    <Text style={{ fontSize: 13.5, lineHeight: 19, color: isOwn ? colors.onPrimary : colors.ink }}>{message.message}</Text>
+                  )}
                 </>
               )}
               <View className="flex-row items-center justify-end" style={{ gap: 8, marginTop: 4 }}>
@@ -179,7 +211,13 @@ export default function SquadChatScreen() {
   const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.session?.user.id);
   const listRef = useRef<FlatList>(null);
-  const [draft, setDraft] = useState("");
+  // Draft text + @tags (players and "@all").
+  const tagOptionsAll = useChatTagOptions("squad", params.squadId, userId);
+  const tagging = useChatTagging(tagOptionsAll);
+  const draft = tagging.draft;
+  const imageDraft = useChatImageDraft();
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [viewerUri, setViewerUri] = useState<string | null>(null);
   const [replyTarget, setReplyTarget] = useState<SquadMessage | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [seenByTarget, setSeenByTarget] = useState<SquadMessage | null>(null);
@@ -254,25 +292,46 @@ export default function SquadChatScreen() {
     });
   }, [params.squadId, userId, messages?.length, qc]);
 
-  const handleSend = () => {
+  const handleSend = async () => {
     const text = draft.trim();
-    if (!text || !userId) return;
-    if (containsObjectionableContent(text)) {
+    const pickedImage = imageDraft.asset;
+    if ((!text && !pickedImage) || !userId || uploadingImage) return;
+    if (text && containsObjectionableContent(text)) {
       Alert.alert("Message not sent", "Your message contains language that violates our community guidelines.");
       return;
     }
-    setDraft("");
+    // Worked out against the trimmed text, since trimming shifts positions.
+    const mentions = tagging.mentionsFor(text);
+    // Photo first (compressed + uploaded), then the message carrying it.
+    let image: ChatImageUpload | undefined;
+    if (pickedImage) {
+      setUploadingImage(true);
+      try {
+        image = await uploadChatImage(pickedImage, userId);
+      } catch (err) {
+        setUploadingImage(false);
+        Alert.alert("Photo not sent", getFriendlyErrorMessage(err, "Could not upload the photo. Try again."));
+        return;
+      }
+      setUploadingImage(false);
+      imageDraft.clear();
+    }
+    const before = tagging.clear();
     const parentId = replyTarget?.id;
     setReplyTarget(null);
     sendMessage.mutate(
-      { senderId: userId, message: text, parentId },
+      { senderId: userId, message: text, parentId, mentions, image },
       {
         onError: (err) => {
           Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send message."));
-          setDraft(text);
+          tagging.restore(before);
         },
       }
     );
+  };
+
+  const handlePressMention = (mention: Mention) => {
+    if (mention.entityType === "player") navigation.navigate("PlayerProfile", { userId: mention.entityId });
   };
 
   const handleCreatePoll = (question: string, options: string[]) => {
@@ -324,7 +383,7 @@ export default function SquadChatScreen() {
       />
 
       {/* Header */}
-      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 16 }}>
+      <BrandHeader className="flex-row items-center px-4 pb-4" style={{ paddingTop: insets.top + 8 }}>
         <BrandIconButton onPress={() => navigation.goBack()} />
         <View className="flex-1" style={{ marginLeft: 12 }}>
           <Text className="text-ink font-black" style={{ fontSize: 23 }} numberOfLines={1}>
@@ -370,6 +429,8 @@ export default function SquadChatScreen() {
               onDelete={() => handleDelete(item)}
               onJumpToParent={() => item.parent_id && handleJumpToParent(item.parent_id)}
               onPressAvatar={() => navigation.navigate("PlayerProfile", { userId: item.sender_id })}
+              onPressMention={handlePressMention}
+              onOpenImage={setViewerUri}
               onLongPress={() => {
                 if (!userId) return;
                 if (item.sender_id === userId) {
@@ -432,7 +493,7 @@ export default function SquadChatScreen() {
               Replying to {replyTarget.profiles?.full_name ?? "Member"}
             </Text>
             <Text className="text-muted text-xs" numberOfLines={1}>
-              {replyTarget.message}
+              {messagePreviewText(replyTarget)}
             </Text>
           </View>
           <Pressable onPress={() => setReplyTarget(null)} hitSlop={8}>
@@ -440,6 +501,13 @@ export default function SquadChatScreen() {
           </Pressable>
         </View>
       )}
+
+      {/* @tag suggestions — "@all" and the members. */}
+      <ChatTagSuggestions options={tagging.tagOptions} onSelect={tagging.selectTag} />
+
+      {imageDraft.asset ? (
+        <ChatImageDraftPreview uri={imageDraft.asset.uri} onRemove={imageDraft.clear} uploading={uploadingImage} />
+      ) : null}
 
       {/* Composer */}
       <View
@@ -460,10 +528,13 @@ export default function SquadChatScreen() {
         >
           <Ionicons name="bar-chart-outline" size={19} color={colors.primary} />
         </Pressable>
+        <ChatPhotoButton onPress={imageDraft.pick} disabled={uploadingImage} />
         <TextInput
           value={draft}
-          onChangeText={setDraft}
-          placeholder={`Message the ${groupNoun}...`}
+          onChangeText={tagging.onChangeText}
+          onSelectionChange={(e) => tagging.onSelectionChange(e.nativeEvent.selection)}
+          selection={tagging.forcedSelection}
+          placeholder={imageDraft.asset ? "Add a caption... (optional)" : `Message the ${groupNoun}... (@ to tag)`}
           placeholderTextColor={colors.muted}
           className="flex-1 border border-border rounded-2xl px-4 py-2.5 text-ink"
           style={{ maxHeight: 140, textAlignVertical: "top" }}
@@ -472,10 +543,10 @@ export default function SquadChatScreen() {
         />
         <Pressable
           onPress={handleSend}
-          disabled={!draft.trim() || sendMessage.isPending}
-          style={draft.trim() ? cardShadow : undefined}
+          disabled={(!draft.trim() && !imageDraft.asset) || sendMessage.isPending || uploadingImage}
+          style={draft.trim() || imageDraft.asset ? cardShadow : undefined}
         >
-          {draft.trim() ? (
+          {draft.trim() || imageDraft.asset ? (
             <GradientFill className="w-11 h-11 rounded-full items-center justify-center">
               <Ionicons name="send" size={17} color="white" />
             </GradientFill>
@@ -494,6 +565,8 @@ export default function SquadChatScreen() {
         isLoading={seenByLoading}
         onPressUser={(id) => navigation.navigate("PlayerProfile", { userId: id })}
       />
+
+      <ChatImageViewer uri={viewerUri} onClose={() => setViewerUri(null)} />
 
       <PollCreateModal
         visible={pollModalOpen}

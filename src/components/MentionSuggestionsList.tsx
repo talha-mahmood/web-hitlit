@@ -15,6 +15,7 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors, heroShadow } from "../constants/theme";
 import type { MentionSuggestion, MentionFilterType } from "../lib/api/mentions";
 import type { MentionEntityType } from "../lib/mentionParser";
+import { PlayerRatingWrap } from "./RatingBadge";
 
 // "Team"/"Club" icons match CreateSquadScreen's own type-picker chips, for
 // the same kinds — kept consistent rather than inventing new iconography
@@ -46,6 +47,7 @@ const TYPE_META: Record<MentionEntityType, { icon: keyof typeof MaterialCommunit
   squad: { icon: "account-group", bg: "#FDF2F8", fg: "#DB2777", label: "Group" },
   event: { icon: "calendar-star", bg: "#ECFDF5", fg: "#059669", label: "Event" },
   team: { icon: "shield-account", bg: "#FDF2F8", fg: "#DB2777", label: "Team" },
+  all: { icon: "account-group", bg: colors.primaryLight, fg: colors.primaryDark, label: "Everyone" },
 };
 
 function SuggestionRow({ item, onPress }: { item: MentionSuggestion; onPress: () => void }) {
@@ -56,6 +58,7 @@ function SuggestionRow({ item, onPress }: { item: MentionSuggestion; onPress: ()
       className="flex-row items-center px-3 py-2.5"
       style={{ gap: 10 }}
     >
+      <PlayerRatingWrap userId={item.entityType === "player" ? item.entityId : null} size={36}>
       {item.entityType === "player" && item.avatar ? (
         <Image source={{ uri: item.avatar }} style={{ width: 36, height: 36, borderRadius: 18 }} />
       ) : (
@@ -66,6 +69,7 @@ function SuggestionRow({ item, onPress }: { item: MentionSuggestion; onPress: ()
           <MaterialCommunityIcons name={meta.icon} size={18} color={meta.fg} />
         </View>
       )}
+      </PlayerRatingWrap>
       <View className="flex-1">
         <Text className="text-ink font-bold text-sm" numberOfLines={1}>
           {item.displayName}

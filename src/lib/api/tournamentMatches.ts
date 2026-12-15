@@ -32,7 +32,7 @@ export type TournamentMatch = MatchRow & {
 // its icon can show that squad's real visual and link to its detail page.
 const TEAM_FIELDS =
   "id, name, tournament_team_members(status, profiles(full_name)), " +
-  "filled_by_squad:squads!tournament_teams_filled_by_squad_id_fkey(id, name, icon_url, group_type, sports(name))";
+  "filled_by_squad:squads!tournament_teams_filled_by_squad_id_fkey(id, name, icon_url, cover_url, group_type, sports(name))";
 const MATCH_SELECT = `*, team_a:tournament_teams!tournament_matches_team_a_id_fkey(${TEAM_FIELDS}), team_b:tournament_teams!tournament_matches_team_b_id_fkey(${TEAM_FIELDS}), winner_team:tournament_teams!tournament_matches_winner_team_id_fkey(${TEAM_FIELDS})`;
 
 // The exact shape of a squads(...) join via tournament_teams.filled_by_squad_id
@@ -43,6 +43,9 @@ export type JoinedSquad = {
   id: string;
   name: string;
   icon_url: string | null;
+  // The team page's header image — preferred over icon_url (most teams only
+  // have a cover, see CreateSquadScreen).
+  cover_url?: string | null;
   group_type: string;
   sports: { name: string | null } | null;
 } | null;
@@ -71,7 +74,7 @@ export function toSquadVisual(squad: JoinedSquad): SquadVisual | null {
     name: squad.name,
     sport: squad.sports?.name ?? null,
     kind: squad.group_type === "team" ? "team" : "squad",
-    imageUrl: squad.icon_url,
+    imageUrl: squad.cover_url ?? squad.icon_url,
   };
 }
 
@@ -92,6 +95,21 @@ export async function fetchMatchesForTournament(gameId: string): Promise<Tournam
   return ((data ?? []) as unknown as (MatchRow & { team_a: TeamWithMembers | null; team_b: TeamWithMembers | null; winner_team: TeamWithMembers | null })[]).map(
     (m) => ({ ...m, team_a: toDisplayTeam(m.team_a), team_b: toDisplayTeam(m.team_b), winner_team: toDisplayTeam(m.winner_team) })
   );
+}
+
+// The tournament/game match a cricket scorecard is linked to (null for a
+// standalone Scorecard-tab match) — same team shape as the match cards.
+export async function fetchTournamentMatchByCricketMatchId(cricketMatchId: string): Promise<TournamentMatch | null> {
+  const { data, error } = await supabase
+    .from("tournament_matches")
+    .select(MATCH_SELECT)
+    .eq("cricket_match_id", cricketMatchId)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  const m = data as unknown as MatchRow & { team_a: TeamWithMembers | null; team_b: TeamWithMembers | null; winner_team: TeamWithMembers | null };
+  return { ...m, team_a: toDisplayTeam(m.team_a), team_b: toDisplayTeam(m.team_b), winner_team: toDisplayTeam(m.winner_team) };
 }
 
 // Shared by every round's generation — a bye (no second team) is inserted
@@ -457,13 +475,15 @@ export async function computeTournamentMatchNRREntries(
       inningsA.cricket_balls.map(ballRowToEvent),
       cm.overs_limit,
       cm.team_a_players.length,
-      cm.last_man_stand
+      cm.last_man_stand,
+      cm.wickets_limit ?? null
     );
     const resultB = computeInningsForNRR(
       inningsB.cricket_balls.map(ballRowToEvent),
       cm.overs_limit,
       cm.team_b_players.length,
-      cm.last_man_stand
+      cm.last_man_stand,
+      cm.wickets_limit ?? null
     );
 
     byMatch.set(m.id, [

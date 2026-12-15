@@ -100,7 +100,8 @@ export function useRequestToJoinTeam(gameId: string) {
 export function useAddManualTeamMember(gameId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ teamId, name }: { teamId: string; name: string }) => addManualTeamMember(teamId, name),
+    mutationFn: ({ teamId, name, email }: { teamId: string; name: string; email?: string | null }) =>
+      addManualTeamMember(teamId, name, email),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["tournamentTeams", gameId] });
     },

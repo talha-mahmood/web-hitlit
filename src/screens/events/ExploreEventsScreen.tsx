@@ -1,27 +1,25 @@
 import PullToRefresh from "../../components/PullToRefresh";
-import { View, Text, FlatList, ScrollView, Pressable, Alert } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { EventListingCard, useEventCardActions } from "../../components/ListingCards";
+import { useEntryFees } from "../../hooks/useEntryFees";
+import { View, Text, FlatList, ScrollView, Pressable } from "react-native";
 import BrandHeader from "../../components/BrandHeader";
-import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, brandHeaderSearchStyle } from "../../components/BrandHeaderParts";
-import { BrandGameTile } from "../../components/BrandSportVisual";
-import { BrandPill } from "../../components/HomeWideCards";
+import { BrandHeaderPill, BrandHeaderTitle, BrandIconButton, listSearchStyle } from "../../components/BrandHeaderParts";
 import GeneratedEntityVisual from "../../components/GeneratedEntityVisual";
-import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { useEvents, useJoinEvent, useLeaveEvent } from "../../hooks/useEvents";
+import { useEvents } from "../../hooks/useEvents";
 import { isEventLive, hasEventEnded } from "../../lib/api/events";
 import { useDeviceLocation } from "../../hooks/useDeviceLocation";
-import { distanceKm } from "../../lib/distance";
+import { distanceKm, sortNearestFirst } from "../../lib/distance";
 import FieldInput from "../../components/FieldInput";
 import SelectDistanceModal from "../../components/SelectDistanceModal";
 import SelectLocationModal from "../../components/SelectLocationModal";
 import Bouncy from "../../components/Bouncy";
 import AvatarStack from "../../components/AvatarStack";
-import { colors, cardShadow, primaryButtonShadow, LIST_CARD_MIN_HEIGHT } from "../../constants/theme";
+import { colors } from "../../constants/theme";
 import GradientFill from "../../components/GradientFill";
 import { SkeletonCardRows } from "../../components/Skeleton";
 import type { CommunityStackParamList } from "../../navigation/CommunityStackNavigator";
@@ -29,96 +27,10 @@ import type { EventListItem } from "../../lib/api/events";
 import { useAuthStore } from "../../store/authStore";
 import { useProfileStore } from "../../store/profileStore";
 import { matchesLocationQuery } from "../../lib/locationFilter";
-import { getFriendlyErrorMessage } from "../../lib/friendlyError";
 import { useIncrementalList } from "../../hooks/useIncrementalList";
 import ListLoadingFooter from "../../components/ListLoadingFooter";
 
 type Nav = NativeStackNavigationProp<CommunityStackParamList, "ExploreEvents">;
-
-function EventCard({
-  event,
-  onPress,
-  onJoinPress,
-  onCancelRequestPress,
-  currentUserId,
-  myGender,
-  index,
-}: {
-  event: EventListItem;
-  onPress: () => void;
-  onJoinPress: () => void;
-  // Withdraws the user's own pending join request.
-  onCancelRequestPress: () => void;
-  currentUserId?: string;
-  myGender?: string | null;
-  index: number;
-}) {
-  const active = event.event_members.filter((m) => m.status === "ACTIVE");
-  // Owner-closed via "Block New Join Requests" on the event's own page.
-  const isClosedToJoins = event.join_requests_blocked;
-  const isMyEvent = event.event_owner_id === currentUserId;
-  // An event owner auto-joins their own event as captain, so hasJoined
-  // already covers them too — no separate "My Event" badge needed.
-  const hasJoined = event.event_members.some((m) => m.user_id === currentUserId && m.status === "ACTIVE");
-  const hasRequested = event.event_members.some((m) => m.user_id === currentUserId && m.status === "PENDING");
-  // A Male Only/Female Only event can't be joined by someone who doesn't
-  // match — enforced server-side too (event_members RLS), this just keeps
-  // the CTA from offering something that would be rejected.
-  const isGenderRestricted =
-    event.gender !== "mixed" && (!myGender || myGender !== event.gender) && !hasJoined && !hasRequested;
-  // The name/location/members rows keep clear of the icon disc on the right.
-  const rightGutter = { paddingRight: 92 };
-
-  return (
-    <Animated.View entering={FadeInDown.duration(400).delay(Math.min(index, 8) * 60)}>
-      <Bouncy
-        onPress={onPress}
-        style={{ ...cardShadow, backgroundColor: colors.surface, borderRadius: 18 }}
-        scaleTo={0.98}
-      >
-        {/* Brandbook list card: tile · condensed name · type/place line ·
-            status pill. */}
-        <View className="border border-border bg-surface flex-row" style={{ borderRadius: 18, padding: 12, gap: 12, alignItems: "center" }}>
-          <BrandGameTile id={event.id} sport={event.event_type} imageUrl={event.icon_url} size={60} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text className="text-ink font-black" style={{ fontSize: 17 }} numberOfLines={1}>
-              {event.name}
-            </Text>
-            <Text className="text-muted" style={{ fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
-              {event.event_type}{event.location ? ` · ${event.location}` : ""} · {active.length} member{active.length !== 1 ? "s" : ""}
-            </Text>
-            <View className="flex-row" style={{ marginTop: 8 }}>
-              {hasEventEnded(event.event_date, event.end_date, event.end_time) ? (
-                <BrandPill label="Ended" kind="mute" />
-              ) : isClosedToJoins && !hasJoined ? (
-                <BrandPill label="Closed" kind="mute" />
-              ) : !isMyEvent && isGenderRestricted ? (
-                <BrandPill label={event.gender === "male" ? "Male Only" : "Female Only"} kind="mute" />
-              ) : (
-                hasRequested && !hasJoined && !isMyEvent ? (
-                  <View className="flex-row" style={{ gap: 6 }}>
-                    <BrandPill label="Requested" kind="mute" />
-                    <Bouncy onPress={onCancelRequestPress} scaleTo={0.94}>
-                      <BrandPill label="Cancel" kind="line" />
-                    </Bouncy>
-                  </View>
-                ) : (
-                  <Bouncy onPress={hasJoined || isMyEvent ? undefined : onJoinPress} scaleTo={0.94}>
-                    {hasJoined || isMyEvent ? (
-                      <BrandPill label="Joined" kind="soft" />
-                    ) : (
-                      <BrandPill label="Join" kind="pri" />
-                    )}
-                  </Bouncy>
-                )
-              )}
-            </View>
-          </View>
-        </View>
-      </Bouncy>
-    </Animated.View>
-  );
-}
 
 export default function ExploreEventsScreen() {
   const navigation = useNavigation<Nav>();
@@ -182,60 +94,45 @@ export default function ExploreEventsScreen() {
 
   // Join-request modal is a single shared instance (not one per card) —
   // this tracks which event (if any) it's currently open for.
-  const joinEvent = useJoinEvent();
-  const leaveEvent = useLeaveEvent();
-  const handleCancelRequest = (event: EventListItem) => {
-    if (!userId) return;
-    Alert.alert("Cancel Request", `Withdraw your request to join "${event.name}"?`, [
-      { text: "Keep Request", style: "cancel" },
-      {
-        text: "Withdraw",
-        style: "destructive",
-        onPress: () =>
-          leaveEvent.mutate(
-            { eventId: event.id, userId },
-            { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not withdraw. Try again.")) }
-          ),
-      },
-    ]);
-  };
-  // "Join" sends the request straight away — no extra sheet.
-  const handleSubmitJoinRequest = (target: EventListItem) => {
-    if (!userId || joinEvent.isPending) return;
-    joinEvent.mutate(
-      { eventId: target.id, userId, location: "" },
-      {
-        onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")),
-      }
-    );
-  };
+  // Join / withdraw-request actions behind each card's buttons (shared with
+  // Home's near-you rows — ListingCards.tsx).
+  const eventActions = useEventCardActions();
 
-  const listPage = useIncrementalList(events ?? []);
+  // Nearest first (same rule as Home's near-you rows — see sortNearestFirst).
+  const nearestEvents = useMemo(
+    () => sortNearestFirst(events ?? [], myCoords, (e) => ({ lat: e.profiles?.latitude, lng: e.profiles?.longitude })),
+    [events, myCoords]
+  );
+  const listPage = useIncrementalList(nearestEvents);
+  const { data: entryFees } = useEntryFees((events ?? []).map((e) => e.id));
 
   return (
     <View className="flex-1 bg-app">
       {/* Brandbook header: title, Host, search and filter pills inside the
           dark banner. Search, hosting and filtering are unchanged. */}
-      <BrandHeader style={{ paddingTop: insets.top + 10, paddingBottom: 14, paddingHorizontal: 16 }}>
+      <BrandHeader style={{ paddingTop: insets.top + 8, paddingBottom: 11, paddingHorizontal: 16 }}>
         <View className="flex-row items-center" style={{ gap: 10, minHeight: 40 }}>
           {navigation.canGoBack() && <BrandIconButton onPress={() => navigation.goBack()} />}
           <BrandHeaderTitle title="Events" subtitle="Find and join events nearby" />
           <BrandHeaderPill active icon="add" label="Host" onPress={() => navigation.navigate("HostEvent")} />
         </View>
-        <View style={{ marginTop: 14 }}>
+      </BrandHeader>
+      {/* Search and filters sit on the page, right under the header. */}
+      <View style={{ paddingHorizontal: 16, paddingTop: 2 }}>
+        <View style={{ marginTop: 10 }}>
           <FieldInput
             value={searchInput}
             onChangeText={setSearchInput}
             placeholder="Search events..."
-            placeholderTextColor="rgba(255,255,255,0.6)"
+            placeholderTextColor={colors.muted}
             autoCapitalize="none"
             autoCorrect={false}
-            containerStyle={brandHeaderSearchStyle}
+            containerStyle={listSearchStyle}
             style={{ fontSize: 14 }}
-            left={<Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.6)" style={{ marginRight: 10 }} />}
+            left={<Ionicons name="search-outline" size={18} color={colors.muted} style={{ marginRight: 10 }} />}
           />
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
           {(
             [
               { key: "all", label: "All" },
@@ -247,7 +144,7 @@ export default function ExploreEventsScreen() {
           ).map((p) => {
             const active = listFilter === p.key;
             return (
-              <BrandHeaderPill
+              <BrandHeaderPill tone="light"
                 key={p.key}
                 label={p.label}
                 active={active}
@@ -260,13 +157,13 @@ export default function ExploreEventsScreen() {
           })}
         </ScrollView>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
-          <BrandHeaderPill
+          <BrandHeaderPill tone="light"
             icon="location-outline"
             active={locationTags.length > 0}
             label={locationTags.length === 0 ? "Location" : locationTags.length === 1 ? locationTags[0] : `${locationTags.length} locations`}
             onPress={() => setLocationOpen(true)}
           />
-          <BrandHeaderPill
+          <BrandHeaderPill tone="light"
             label={distanceKmFilter != null ? `${distanceKmFilter} km` : "Distance"}
             trailingIcon="chevron-down"
             active={distanceKmFilter != null}
@@ -276,7 +173,7 @@ export default function ExploreEventsScreen() {
             }}
           />
         </ScrollView>
-      </BrandHeader>
+      </View>
       <View style={{ height: 16 }} />
 
       <SelectDistanceModal
@@ -354,14 +251,15 @@ export default function ExploreEventsScreen() {
             )
           }
           renderItem={({ item, index }) => (
-            <EventCard
+            <EventListingCard
               event={item}
               currentUserId={userId}
               myGender={myGender}
+              individualFee={entryFees?.get(item.id)}
               index={index}
               onPress={() => navigation.navigate("EventDetail", { eventId: item.id })}
-              onJoinPress={() => handleSubmitJoinRequest(item)}
-              onCancelRequestPress={() => handleCancelRequest(item)}
+              onJoinPress={() => eventActions.join(item)}
+              onCancelRequestPress={() => eventActions.cancelRequest(item)}
             />
           )}
         />

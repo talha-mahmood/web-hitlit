@@ -85,7 +85,7 @@ export type HomeStackParamList = {
   AddTeam: AddTeamParams;
   PlayersDashboard: undefined;
   // sportId/sportName: set when opened from Top Players with a sport filter on.
-  PlayerProfile: { userId: string; sportId?: string; sportName?: string };
+  PlayerProfile: { userId: string; sportId?: string; sportName?: string; openShare?: boolean };
   FollowingList: { userId: string; name?: string };
   DirectChat: { friendshipId: string; otherUserId?: string; otherUserName?: string };
   ManualScore: ManualScoreParams;
@@ -114,6 +114,8 @@ export type HomeStackParamList = {
   ExploreClubs: undefined;
   // "Teams near you" row — same pattern, locked to team-type squads.
   ExploreTeams: undefined;
+  // "Training camps near you" row — same pattern, locked to training camps.
+  ExploreTrainingCamps: undefined;
   CreateSquad: CreateSquadRouteParams;
   SquadDetail: { squadId: string; initialTab?: "manage"; showChallengeCta?: boolean };
   SquadChat: { squadId: string; squadName?: string };
@@ -177,6 +179,9 @@ export default function HomeStackNavigator() {
       </Stack.Screen>
       <Stack.Screen name="ExploreTeams">
         {(props) => <SquadsListScreen {...props} lockedGroupType="team" />}
+      </Stack.Screen>
+      <Stack.Screen name="ExploreTrainingCamps">
+        {(props) => <SquadsListScreen key="training_camp" {...props} lockedGroupType="training_camp" />}
       </Stack.Screen>
       <Stack.Screen name="CreateSquad" component={CreateSquadScreen} />
       <Stack.Screen name="SquadDetail" component={SquadDetailScreen} />
