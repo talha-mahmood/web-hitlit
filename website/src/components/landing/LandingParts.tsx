@@ -38,7 +38,7 @@ export function Reveal({ children, className = "", delay = 0 }: { children: Reac
 export function SectionHeading({ index, label, note, title, aside }: { index: string; label: string; note?: string; title: ReactNode; aside?: ReactNode }) {
   return (
     <Reveal className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-      <h2 className="max-w-4xl font-display text-[46px] font-black uppercase italic leading-[0.9] text-ink sm:text-[68px] lg:text-[88px]">{title}</h2>
+      <h2 className="max-w-6xl font-display text-[46px] font-black uppercase italic leading-[0.9] text-ink sm:text-[68px] lg:text-[88px]">{title}</h2>
       <div className="flex shrink-0 flex-col gap-4 lg:items-end lg:pb-3 lg:text-right">
         <div className="space-y-2">
           <Meta>
