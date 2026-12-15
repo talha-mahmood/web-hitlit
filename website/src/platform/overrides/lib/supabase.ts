@@ -5,6 +5,7 @@
 // session has to be picked up from the URL.
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@app/types/database.types";
+import { timeoutFetch } from "@app/lib/network/requestTimeout";
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -20,6 +21,8 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
     detectSessionInUrl: true,
     flowType: "pkce",
   },
+  // Same app-wide request time limit as the mobile app.
+  global: { fetch: timeoutFetch },
 });
 
 // Mirrors the app's AppState handling: only run the token refresh loop

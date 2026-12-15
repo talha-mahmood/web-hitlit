@@ -121,7 +121,7 @@ async function loadImage(blob: Blob): Promise<HTMLImageElement> {
 }
 
 // Never upscales; keeps the aspect ratio; WebP keeps PNG transparency.
-async function convertToWebp(blob: Blob, maxDimension: number): Promise<Blob> {
+async function convertToWebp(blob: Blob, maxDimension: number, quality = 0.82): Promise<Blob> {
   let img: HTMLImageElement;
   try {
     img = await loadImage(blob);
@@ -137,7 +137,7 @@ async function convertToWebp(blob: Blob, maxDimension: number): Promise<Blob> {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new ImageUploadError("Could not process this image. Please try another one.");
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  const out = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/webp", 0.82));
+  const out = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/webp", quality));
   // A browser without WebP encoding hands back PNG; refuse rather than
   // store a mislabelled file.
   if (!out || out.type !== "image/webp") {
@@ -153,7 +153,9 @@ export async function uploadImage(
   const source: Blob = asset.file ?? (await (await fetch(asset.uri)).blob());
   // Checked again here so no caller can skip it.
   await validateImageForUpload(source);
-  const webp = await convertToWebp(source, opts.bucket === "avatars" ? 512 : 1600);
+  // Chat photos only live 24 hours, so they are shrunk harder (as in the app).
+  const isChatImage = opts.bucket === "chat-images";
+  const webp = await convertToWebp(source, opts.bucket === "avatars" ? 512 : isChatImage ? 1080 : 1600, isChatImage ? 0.6 : 0.82);
 
   const random = Math.random().toString(36).slice(2, 10);
   const path = `${opts.pathPrefix}/${Date.now()}-${random}.webp`;

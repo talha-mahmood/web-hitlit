@@ -6,6 +6,7 @@ import { searchUsers, type UserSearchResult } from "@app/lib/api/users";
 import { imageUrl } from "@/lib/cn";
 import { Ionicon, MCIcon } from "../icons/Icon";
 import { Avatar } from "../ui/Avatar";
+import { PlayerRatingWrap, TeamRatingWrap } from "../ui/RatingBadge";
 import Spinner from "../ui/Spinner";
 
 // Building blocks shared by the cricket and generic-sport player tabs
@@ -108,6 +109,7 @@ export function EntityCard({
   pillLabel,
   sportName = "cricket",
   onPress,
+  ratingTeamName,
 }: {
   photoUrl?: string | null;
   title: string;
@@ -116,6 +118,8 @@ export function EntityCard({
   pillLabel?: string | null;
   sportName?: string;
   onPress?: () => void;
+  /** A real team: shows its rating on the icon. */
+  ratingTeamName?: string | null;
 }) {
   const sportPhoto = imageUrl(getSportImage(sportName));
   const glyph = getSportIcon(sportName);
@@ -134,7 +138,17 @@ export function EntityCard({
       </span>
       <span className="block px-4 pr-[72px]">
         <span className="mb-1 flex items-center gap-[7px]">
-          {photoUrl ? <img src={photoUrl} alt="" className="h-[22px] w-[22px] rounded-md object-cover" /> : null}
+          {photoUrl || ratingTeamName ? (
+            <TeamRatingWrap teamName={ratingTeamName} sportName={sportName} size={28}>
+              {photoUrl ? (
+                <img src={photoUrl} alt="" className="h-7 w-7 rounded-md object-cover" />
+              ) : (
+                <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary-light">
+                  <MCIcon name={glyph.icon} size={16} color={glyph.fg} />
+                </span>
+              )}
+            </TeamRatingWrap>
+          ) : null}
           <span className="flex-1 truncate text-[15.5px] font-extrabold text-ink">{title}</span>
         </span>
         {subtitle ? (
@@ -216,7 +230,9 @@ export function ComparePlayerSearch({ onSelect }: { onSelect: (u: UserSearchResu
               }}
               className="flex w-full items-center gap-2.5 px-4 py-3 text-left hover:bg-gray-50"
             >
-              <Avatar url={u.avatar} name={u.full_name} size={32} />
+              <PlayerRatingWrap userId={u.id} size={32}>
+                <Avatar url={u.avatar} name={u.full_name} size={32} />
+              </PlayerRatingWrap>
               <span className="flex-1 truncate text-sm font-semibold text-ink">{u.full_name ?? "Player"}</span>
             </button>
           ))}

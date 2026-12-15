@@ -1,10 +1,13 @@
 import { colors } from "@app/constants/theme";
-import { ballRowToEvent, type CricketMatchDetail, type CricketInnings, type CricketBallRow } from "@app/lib/api/cricket";
-import { replayInnings, formatOvers, computeRunRate, groupBallsByOver, type BallEvent, type InningsState } from "@app/lib/cricketScoring";
-import { describeBallCommentary, computePartnerships, computePlayerOfTheMatch } from "@app/lib/cricketCommentary";
+import type { CricketMatchDetail, CricketInnings, CricketBallRow } from "@app/lib/api/cricket";
+import { formatOvers, computeRunRate, type BallEvent, type InningsState } from "@app/lib/cricketScoring";
+import { computePartnerships, computePlayerOfTheMatch } from "@app/lib/cricketCommentary";
 import { Ionicon } from "../icons/Icon";
 import Spinner from "../ui/Spinner";
 import { TeamCrest, TEAM_A_COLOR, TEAM_B_COLOR } from "../scorecard/ScorecardParts";
+
+const INNINGS_ORDINAL = ["1st", "2nd", "3rd", "4th"];
+export const inningsLabel = (n: number | undefined) => `${INNINGS_ORDINAL[(n ?? 1) - 1] ?? `${n}th`} Innings`;
 
 // Short label for one delivery — Wd/Nb/B/Lb/P shorthand for extras, the
 // runs scored, or "W" (an extra that was also a run out keeps its shorthand).
@@ -78,7 +81,7 @@ export function InningsCard({ teamName, inningsNumber, color, state, balls, allP
           <div className="min-w-0">
             <p className="truncate text-base font-bold text-ink">{teamName}</p>
             <p className="mt-0.5 truncate text-xs text-muted">
-              {inningsNumber === 1 ? "1st" : "2nd"} Innings · {state.isComplete ? "Completed" : "Batting"}
+              {inningsLabel(inningsNumber)} · {state.isComplete ? "Completed" : "Batting"}
             </p>
           </div>
         </div>
@@ -253,7 +256,7 @@ function EmptyBalls() {
 }
 
 // Completed-match Summary: each side's score with its top 3 batters against
-// the opposing top 3 bowlers, Winner, Player of the Match, share actions.
+// the top 3 bowlers who bowled at them, Winner, Player of the Match, share actions.
 export function SummaryTab({
   match,
   scorecardInnings,
@@ -271,35 +274,27 @@ export function SummaryTab({
 }) {
   if (scorecardInnings.length === 0) return <EmptyBalls />;
   const potm = computePlayerOfTheMatch(scorecardInnings);
-  const [first, second] = scorecardInnings;
-  let winnerName: string | null = null;
-  let winnerColor = TEAM_A_COLOR;
-  if (first && second) {
-    if (second.state.runs > first.state.runs) {
-      winnerName = second.teamName;
-      winnerColor = teamColor(second.inn.batting_team);
-    } else if (first.state.runs > second.state.runs) {
-      winnerName = first.teamName;
-      winnerColor = teamColor(first.inn.batting_team);
-    }
-  }
+  // Added up per side, as a Test has two innings each.
+  const runsOf = (team: "A" | "B") => scorecardInnings.filter((si) => si.inn.batting_team === team).reduce((sum, si) => sum + si.state.runs, 0);
+  const runsA = runsOf("A");
+  const runsB = runsOf("B");
+  const decided = scorecardInnings.length > 1 && runsA !== runsB && match.result_summary !== "Match drawn";
+  const winnerName = decided ? (runsA > runsB ? match.team_a_name : match.team_b_name) : null;
+  const winnerColor = runsA > runsB ? TEAM_A_COLOR : TEAM_B_COLOR;
 
   return (
     <div>
       <div className="grid gap-4 md:grid-cols-2">
         {scorecardInnings.map((si) => {
           const color = teamColor(si.inn.batting_team);
-          const opposing = scorecardInnings.find((o) => o.inn.id !== si.inn.id);
           const topBatters = si.state.battingOrder
             .map((n) => si.state.battingStats[n])
             .sort((a, b) => b.runs - a.runs)
             .slice(0, 3);
-          const topBowlers = opposing
-            ? opposing.state.bowlingOrder
-                .map((n) => opposing.state.bowlingStats[n])
-                .sort((a, b) => b.wickets - a.wickets || a.runsConceded - b.runsConceded)
-                .slice(0, 3)
-            : [];
+          const topBowlers = si.state.bowlingOrder
+            .map((n) => si.state.bowlingStats[n])
+            .sort((a, b) => b.wickets - a.wickets || a.runsConceded - b.runsConceded)
+            .slice(0, 3);
           return (
             <section key={si.inn.id} className="rounded-2xl bg-surface p-4 shadow-card">
               <div className="mb-3 flex items-center justify-between gap-2">
@@ -359,134 +354,17 @@ export function SummaryTab({
             </>
           )}
         </button>
-        <button type="button" onClick={onShareSummary} disabled={generatingSummaryImage} className="flex flex-1 items-center justify-center gap-2 rounded-2xl border-[1.5px] border-border py-3.5 text-sm font-semibold text-ink hover:bg-gray-50">
+        <button type="button" onClick={onShareSummary} disabled={generatingSummaryImage} className="press flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand py-3.5 font-sans-only text-sm font-extrabold text-obsidian shadow-cta">
           {generatingSummaryImage ? (
-            <Spinner size={18} color={colors.ink} />
+            <Spinner size={18} color={colors.onPrimary} />
           ) : (
             <>
-              <Ionicon name="share-social-outline" size={18} color={colors.ink} />
+              <Ionicon name="share-social" size={18} color={colors.onPrimary} />
               Share Match Summary
             </>
           )}
         </button>
       </div>
-    </div>
-  );
-}
-
-// Completed-match Balls: reverse-chronological, over-grouped commentary for
-// the selected innings, each over headed by a snapshot replayed to its end.
-export function BallsTab({ match, scorecardInnings, selectedInningsNumber, onSelectInnings }: { match: CricketMatchDetail; scorecardInnings: ScorecardInningsEntry[]; selectedInningsNumber: number; onSelectInnings: (n: number) => void }) {
-  if (scorecardInnings.length === 0) return <EmptyBalls />;
-  const selected = scorecardInnings.find((si) => si.inn.innings_number === selectedInningsNumber) ?? scorecardInnings[scorecardInnings.length - 1];
-  const battingTeamLetter = selected.inn.batting_team as "A" | "B";
-  const battingPlayers = battingTeamLetter === "A" ? match.team_a_players : match.team_b_players;
-  const startingRuns = battingTeamLetter === "A" ? match.team_a_penalty_runs : match.team_b_penalty_runs;
-  const chronBalls = [...selected.inn.cricket_balls].sort((a, b) => a.seq - b.seq).map(ballRowToEvent);
-  const overs = groupBallsByOver(chronBalls);
-
-  let consumed = 0;
-  const overGroups = overs.map((over, overIdx) => {
-    consumed += over.length;
-    const snapshot = replayInnings(chronBalls.slice(0, consumed), battingTeamLetter, match.overs_limit, battingPlayers.length, chronBalls[0].strikerName, chronBalls[0].nonStrikerName ?? "", startingRuns, match.last_man_stand);
-    let legalSoFar = 0;
-    const labeled = over.map((b) => {
-      const label = `${overIdx + 1}.${legalSoFar + 1}`;
-      if (b.extraType !== "WIDE" && b.extraType !== "NOBALL" && b.extraType !== "PENALTY") legalSoFar += 1;
-      return { ball: b, label };
-    });
-    return { over: labeled, state: snapshot, runsInOver: over.reduce((s, b) => s + b.runsBatted + b.extraRuns, 0) };
-  });
-
-  return (
-    <div>
-      {scorecardInnings.length > 1 && (
-        <SegmentedPill
-          options={scorecardInnings.map((si) => ({ key: String(si.inn.innings_number), label: si.inn.innings_number === 1 ? "1st Innings" : "2nd Innings" }))}
-          selected={String(selectedInningsNumber)}
-          onSelect={(k) => onSelectInnings(Number(k))}
-        />
-      )}
-      {[...overGroups].reverse().map((group, gi) => {
-        const lastBall = group.over[group.over.length - 1].ball;
-        const strikerStat = group.state.striker ? group.state.battingStats[group.state.striker] : undefined;
-        const nonStrikerStat = group.state.nonStriker ? group.state.battingStats[group.state.nonStriker] : undefined;
-        const bowlerStat = group.state.bowlingStats[lastBall.bowlerName];
-        return (
-          <div key={gi} className="mb-[18px]">
-            <div className="mb-2 rounded-2xl bg-gray-50 px-3.5 py-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1 text-sm font-semibold text-ink">
-                  {group.state.striker && (
-                    <p className="truncate">
-                      {group.state.striker} {strikerStat ? `${strikerStat.runs}(${strikerStat.balls})` : ""}
-                    </p>
-                  )}
-                  {group.state.nonStriker && (
-                    <p className="mt-0.5 truncate">
-                      {group.state.nonStriker} {nonStrikerStat ? `${nonStrikerStat.runs}(${nonStrikerStat.balls})` : ""}
-                    </p>
-                  )}
-                </div>
-                <div className="text-right">
-                  <p className="truncate text-sm font-semibold text-ink">{lastBall.bowlerName}</p>
-                  {bowlerStat && (
-                    <p className="mt-0.5 text-xs text-muted">
-                      {formatOvers(bowlerStat.legalBalls)} - {bowlerStat.maidens} - {bowlerStat.runsConceded} - {bowlerStat.wickets}
-                    </p>
-                  )}
-                </div>
-              </div>
-              <div className="mt-2.5 flex items-center justify-between border-t border-border pt-2 text-xs font-semibold text-muted">
-                <span>Overs {formatOvers(group.state.legalBalls)}</span>
-                <span>Runs {group.runsInOver}</span>
-                <span>
-                  Score {group.state.runs}-{group.state.wickets}
-                </span>
-              </div>
-            </div>
-            {[...group.over].reverse().map(({ ball, label }, bi) => (
-              <div key={bi} className={`flex items-start gap-2.5 py-2.5 ${bi < group.over.length - 1 ? "border-b border-border" : ""}`}>
-                <span className="mt-0.5 w-8 text-xs font-semibold text-muted">{label}</span>
-                <span
-                  className="flex shrink-0 items-center justify-center rounded-full text-center text-[11px] font-bold"
-                  style={{ width: ball.isWicket ? 30 : 26, height: ball.isWicket ? 30 : 26, backgroundColor: ball.isWicket ? colors.danger : colors.border, color: ball.isWicket ? "white" : colors.ink }}
-                >
-                  {ballLabel(ball)}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-ink">
-                    {ball.bowlerName} to {ball.strikerName}
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted">{describeBallCommentary(ball)}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-// Completed-match Info: match metadata already on hand.
-export function InfoTab({ match }: { match: CricketMatchDetail }) {
-  const rows = [
-    { label: "Venue", value: match.venue || "Not set" },
-    { label: "Overs", value: `${match.overs_limit} ${match.overs_limit === 1 ? "over" : "overs"}` },
-    { label: "Toss", value: match.toss_winner ? `${match.toss_winner} chose to ${match.toss_decision ?? "—"}` : "—" },
-    { label: "Last Man Stand", value: match.last_man_stand ? "On" : "Off" },
-    { label: "Scoring Code", value: match.scoring_code ?? "—" },
-    { label: "Completed", value: match.completed_at ? new Date(match.completed_at).toLocaleString("en-PK", { dateStyle: "medium", timeStyle: "short" }) : "—" },
-  ];
-  return (
-    <div className="rounded-2xl bg-surface p-4 shadow-card lg:max-w-xl">
-      {rows.map((r, i) => (
-        <div key={r.label} className={`flex items-center justify-between gap-3 py-2.5 ${i > 0 ? "border-t border-border" : ""}`}>
-          <span className="text-sm text-muted">{r.label}</span>
-          <span className="truncate text-sm font-semibold text-ink">{r.value}</span>
-        </div>
-      ))}
     </div>
   );
 }

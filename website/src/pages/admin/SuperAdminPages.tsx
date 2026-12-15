@@ -20,7 +20,6 @@ import {
   useSetUserActive,
 } from "@app/hooks/useSuperadmin";
 import { useAuthStore } from "@app/store/authStore";
-import { isValidName, NAME_REQUIREMENT_HINT } from "@app/lib/nameValidation";
 import { formatCommunityTimeAgo } from "@app/lib/communityTime";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import type { ContentReport } from "@app/lib/api/moderation";
@@ -29,12 +28,14 @@ import type { SquadGroupType } from "@app/lib/api/squads";
 import { Alert } from "@/lib/alert";
 import { Ionicon } from "@/components/icons/Icon";
 import { Avatar } from "@/components/ui/Avatar";
-import FieldInput from "@/components/ui/FieldInput";
+import { PlayerRatingWrap } from "@/components/ui/RatingBadge";
+import VenueFormFields from "@/components/admin/VenueFormFields";
+import { buildVenuePayload, emptyVenueForm, type VenueFormState } from "@/lib/venueForm";
 import Spinner from "@/components/ui/Spinner";
 import { SkeletonCardRows } from "@/components/ui/Skeleton";
 import { SuperAdminHeader, type SuperSection } from "@/components/admin/AdminMenus";
 import { BrandPill } from "@/components/home/BrandVisuals";
-import { AdminPageHeader, CyclingSearchField, EmptyBox, FieldLabel, GlassIconButton, GradientAction, PageBody, TextArea, useAdminPaths } from "@/components/admin/AdminParts";
+import { AdminPageHeader, CyclingSearchField, EmptyBox, GlassIconButton, GradientAction, PageBody, useAdminPaths } from "@/components/admin/AdminParts";
 import { useAppNavigate } from "@/routes/navigation";
 
 const confirmDestructive = (title: string, message: string, label: string, onConfirm: () => void) =>
@@ -396,7 +397,9 @@ export function AllUsersListPage() {
         const ejected = u.isactive === false;
         return (
           <div key={u.id} className="flex items-center gap-3 rounded-[18px] border border-border bg-surface p-3.5 shadow-card">
-            <Avatar url={u.avatar} name={u.full_name ?? "?"} size={44} />
+            <PlayerRatingWrap userId={u.id} size={44}>
+              <Avatar url={u.avatar} name={u.full_name ?? "?"} size={44} />
+            </PlayerRatingWrap>
             <div className="mr-2 min-w-0 flex-1">
               <p className="flex items-center gap-1.5">
                 <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-ink">{u.full_name ?? "Unnamed"}</span>
@@ -427,60 +430,46 @@ export function CreateVenuePage() {
   const p = useAdminPaths();
   const navigate = useAppNavigate();
   const createVenue = useCreateVenue();
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [address, setAddress] = useState("");
-  const [city, setCity] = useState("");
-  const [startTime, setStartTime] = useState("06:00");
-  const [endTime, setEndTime] = useState("23:00");
-  const [latitude, setLatitude] = useState("");
-  const [longitude, setLongitude] = useState("");
+  const [form, setForm] = useState<VenueFormState>(emptyVenueForm);
+  const [preparing, setPreparing] = useState(false);
 
-  const create = () => {
-    if (!isValidName(name)) return Alert.alert("Invalid Name", `Venue name must be ${NAME_REQUIREMENT_HINT}.`);
-    if (!/^\d{2}:\d{2}$/.test(startTime) || !/^\d{2}:\d{2}$/.test(endTime)) return Alert.alert("Invalid Time", "Operating hours must be in HH:MM format, e.g. 06:00.");
+  const create = async () => {
+    if (preparing || createVenue.isPending) return;
+    if (!form.startTime || !form.endTime) return Alert.alert("Invalid Time", "Operating hours must be in HH:MM format, e.g. 06:00.");
+    setPreparing(true);
+    const v = await buildVenuePayload(form);
+    setPreparing(false);
+    if (!v) return;
     createVenue.mutate(
       {
-        name: name.trim(),
-        description: description.trim(),
-        address: address.trim(),
-        city: city.trim(),
-        startTime,
-        endTime,
-        latitude: latitude ? parseFloat(latitude) : null,
-        longitude: longitude ? parseFloat(longitude) : null,
+        name: v.name,
+        description: v.description ?? "",
+        address: v.address ?? "",
+        city: v.city ?? "",
+        startTime: v.start_time ?? form.startTime,
+        endTime: v.end_time ?? form.endTime,
+        latitude: v.latitude,
+        longitude: v.longitude,
+        isactive: v.isactive,
+        extra: {
+          maps_link: v.maps_link,
+          contact_phone: v.contact_phone,
+          whatsapp_number: v.whatsapp_number,
+          rating: v.rating,
+          rules_and_policies: v.rules_and_policies,
+          amenities: v.amenities,
+        },
       },
       { onSuccess: (venue) => navigate(p.admins(venue.id), { replace: true, state: { currentAdminEmail: null } }), onError: onErr("Could not create venue.") }
     );
   };
 
-  const field = (label: string, value: string, set: (v: string) => void, placeholder: string, maxLength?: number, inputMode?: "decimal") => (
-    <div className="mb-4">
-      <FieldLabel>{label}</FieldLabel>
-      <FieldInput value={value} onChange={(e) => set(e.target.value)} placeholder={placeholder} maxLength={maxLength} inputMode={inputMode} aria-label={label} />
-    </div>
-  );
-
   return (
     <>
-      <AdminPageHeader narrow title="Create Venue" backTo={p.home} right={<GradientAction label="Create" onPress={create} pending={createVenue.isPending} />} />
+      <AdminPageHeader narrow title="Create Venue" backTo={p.home} right={<GradientAction label="Create" onPress={create} pending={createVenue.isPending || preparing} />} />
       <PageBody narrow>
-        <form onSubmit={(e) => (e.preventDefault(), create())}>
-          {field("Venue Name", name, setName, "e.g. Elite Sports Arena", 80)}
-          <div className="mb-4">
-            <FieldLabel>Description</FieldLabel>
-            <TextArea value={description} onChange={setDescription} placeholder="Describe this venue..." maxLength={500} label="Description" />
-          </div>
-          {field("Address", address, setAddress, "Street address", 200)}
-          {field("City", city, setCity, "e.g. Karachi", 60)}
-          <div className="grid grid-cols-2 gap-3">
-            {field("Opens (HH:MM)", startTime, setStartTime, "06:00", 5)}
-            {field("Closes (HH:MM)", endTime, setEndTime, "23:00", 5)}
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            {field("Latitude (optional)", latitude, setLatitude, "24.8607", undefined, "decimal")}
-            {field("Longitude (optional)", longitude, setLongitude, "67.0011", undefined, "decimal")}
-          </div>
+        <form onSubmit={(e) => (e.preventDefault(), void create())}>
+          <VenueFormFields value={form} onChange={setForm} />
           <button type="submit" className="hidden" />
         </form>
       </PageBody>

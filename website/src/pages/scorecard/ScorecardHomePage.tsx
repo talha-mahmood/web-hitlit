@@ -1,4 +1,7 @@
 import { colors } from "@app/constants/theme";
+import { useSports } from "@app/hooks/useSports";
+import { classifySportKind } from "@app/lib/genericSportStats";
+import { useSportFilterStore } from "@app/store/sportFilterStore";
 import { getSportImage } from "@app/lib/sportImages";
 import { getSportIcon } from "@app/lib/sportIcons";
 import { imageUrl } from "@/lib/cn";
@@ -20,7 +23,7 @@ const SPORTS: { sportName: string; slug: MatchSport; title: string; subtitle: st
 // Brandbook 061 sport row: the sport photo on a dark Blaze-tinted tile,
 // condensed title, one-line description and a chevron chip that fills
 // with the sunset on hover / press.
-function SportCard({ sportName, title, subtitle, onPress }: { sportName: string; title: string; subtitle: string; onPress: () => void }) {
+function SportCard({ sportName, title, subtitle, picked, onPress }: { picked: boolean; sportName: string; title: string; subtitle: string; onPress: () => void }) {
   const photo = imageUrl(getSportImage(sportName));
   const { icon, fg } = getSportIcon(sportName);
   // Phones: the app's sport row. Tablets and up: a tile with the sport
@@ -29,7 +32,7 @@ function SportCard({ sportName, title, subtitle, onPress }: { sportName: string;
     <button
       type="button"
       onClick={onPress}
-      className="group flex w-full items-center gap-2.5 rounded-3xl border-[1.5px] border-border bg-surface p-[9px] text-left shadow-card transition hover:border-primary hover:bg-gradient-to-br hover:from-[#FFE8DE] hover:to-primary-light active:scale-[0.97] md:h-full md:flex-col md:items-stretch md:gap-0 md:p-0 md:hover:-translate-y-0.5 md:hover:bg-none md:hover:shadow-[0_18px_40px_rgba(0,0,0,0.22)] md:active:scale-100"
+      className={`group flex w-full items-center gap-2.5 rounded-3xl border-[1.5px] ${picked ? "border-primary" : "border-border"} bg-surface p-[9px] text-left shadow-card transition hover:border-primary hover:bg-gradient-to-br hover:from-[#FFE8DE] hover:to-primary-light active:scale-[0.97] md:h-full md:flex-col md:items-stretch md:gap-0 md:p-0 md:hover:-translate-y-0.5 md:hover:bg-none md:hover:shadow-[0_18px_40px_rgba(0,0,0,0.22)] md:active:scale-100`}
     >
       <span className="flex h-[60px] w-[60px] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#3A1609] to-[#14141F] p-[7px] md:h-[128px] md:w-full md:rounded-b-none md:rounded-t-[22px] md:p-5">
         {photo ? <img src={photo} alt="" className="h-full w-full object-contain transition-transform duration-300 md:group-hover:scale-105" /> : <MCIcon name={icon} size={28} color={fg} />}
@@ -58,6 +61,13 @@ function SportCard({ sportName, title, subtitle, onPress }: { sportName: string;
 // Port of ScorecardHomeScreen: the seven scorecard sports.
 export default function ScorecardHomePage() {
   const navigate = useAppNavigate();
+  // The site-wide sport pick is outlined and listed first.
+  const sportId = useSportFilterStore((s) => s.sportId);
+  const { data: allSports } = useSports();
+  const pickedName = allSports?.find((s) => s.id === sportId)?.name;
+  const kind = classifySportKind(pickedName);
+  const picked = pickedName ? SPORTS.find((s) => s.sportName === pickedName.trim().toLowerCase() || s.sportName === kind)?.sportName : undefined;
+  const ordered = [...SPORTS].sort((a, b) => Number(b.sportName === picked) - Number(a.sportName === picked));
   return (
     <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
       <PlainHeader
@@ -68,8 +78,8 @@ export default function ScorecardHomePage() {
       />
 
       <div className="grid gap-[15px] px-4 pb-10 pt-3.5 sm:px-6 md:grid-cols-3 md:gap-4 lg:grid-cols-4 lg:px-0 lg:pt-6 xl:grid-cols-5">
-        {SPORTS.map((s) => (
-          <SportCard key={s.slug} sportName={s.sportName} title={s.title} subtitle={s.subtitle} onPress={() => navigate(`${paths.scorecard}/${s.slug}`)} />
+        {ordered.map((s) => (
+          <SportCard key={s.slug} sportName={s.sportName} title={s.title} subtitle={s.subtitle} picked={s.sportName === picked} onPress={() => navigate(`${paths.scorecard}/${s.slug}`)} />
         ))}
       </div>
     </div>

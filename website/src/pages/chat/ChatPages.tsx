@@ -14,13 +14,15 @@ import { markSquadChatRead } from "@app/lib/api/squadMessages";
 import { useDirectMessages, useSendDirectMessage } from "@app/hooks/useDirectMessages";
 import { useOtherParticipant } from "@app/hooks/useFriends";
 import { markDirectChatRead } from "@app/lib/api/directMessages";
+import type { Mention } from "@app/lib/mentionParser";
 import { useAuthStore } from "@app/store/authStore";
 import { Avatar } from "@/components/ui/Avatar";
+import { PlayerRatingWrap } from "@/components/ui/RatingBadge";
 import { useAppNavigate } from "@/routes/navigation";
 import { getSportIcon } from "@app/lib/sportIcons";
 import { MCIcon } from "@/components/icons/Icon";
 import ChatRoom, { type ChatMessage } from "@/components/chat/ChatRoom";
-import { useGameTagOptions } from "@/components/chat/ChatTagging";
+import { useChatTagOptions, useGameTagOptions } from "@/components/chat/ChatTagging";
 import { paths } from "@/routes/paths";
 
 type ChatState = { gameTitle?: string; isTournament?: boolean; sportName?: string; teamName?: string; squadName?: string; eventName?: string } | null;
@@ -33,6 +35,19 @@ function SportWatermark({ sportName, iconName }: { sportName?: string; iconName?
       <MCIcon name={icon} size={130} color={colors.primary} className="pointer-events-none absolute bottom-32 right-2.5 opacity-[0.07]" style={{ transform: "rotate(-18deg)" }} />
     </>
   );
+}
+
+// @tagging for team / squad / event chats: "@all" and the chat's members.
+function useMemberTagging(kind: "team" | "squad" | "event", id: string) {
+  const navigate = useAppNavigate();
+  const userId = useAuthStore((s) => s.session?.user.id);
+  const tagOptions = useChatTagOptions(kind, id, userId);
+  return {
+    tagOptions,
+    onPressMention: (mention: Mention) => {
+      if (mention.entityType === "player") navigate(paths.player(mention.entityId));
+    },
+  };
 }
 
 export function GameChatPage() {
@@ -75,17 +90,19 @@ export function GameChatPage() {
 
 export function TeamChatPage() {
   const { teamId = "" } = useParams();
+  const tagging = useMemberTagging("team", teamId);
   const state = useLocation().state as ChatState;
   const sport = getSportIcon(state?.sportName ?? "");
   return (
     <ChatRoom
       kind="team"
+      {...tagging}
       contextId={teamId}
       title="Team Chat"
       subtitle={state?.teamName}
       subtitleIcon={<MCIcon name={sport.icon} size={13} color={sport.fg} />}
       watermarkIcon={<SportWatermark sportName={state?.sportName} />}
-      placeholder="Message your team..."
+      placeholder="Message your team... (@ to tag)"
       emptyText="No messages yet. Say hi to your team!"
       fallbackName="Member"
       reportSource="team_message"
@@ -100,17 +117,19 @@ export function TeamChatPage() {
 
 export function SquadChatPage() {
   const { squadId = "" } = useParams();
+  const tagging = useMemberTagging("squad", squadId);
   const state = useLocation().state as ChatState;
   const { data: squad } = useSquadDetail(squadId);
   return (
     <ChatRoom
       kind="squad"
+      {...tagging}
       contextId={squadId}
       title="Squad Chat"
       subtitle={state?.squadName ?? squad?.name}
       subtitleIcon={<MCIcon name="account-group" size={13} color={colors.primaryDark} />}
       watermarkIcon={<SportWatermark iconName="account-group" />}
-      placeholder="Message the squad..."
+      placeholder="Message the squad... (@ to tag)"
       emptyText="No messages yet. Say hi to the squad!"
       fallbackName="Member"
       reportSource="squad_message"
@@ -126,17 +145,19 @@ export function SquadChatPage() {
 // Port of EventChatScreen (same chat as the squad one, calendar motif).
 export function EventChatPage() {
   const { eventId = "" } = useParams();
+  const tagging = useMemberTagging("event", eventId);
   const state = useLocation().state as ChatState;
   const { data: event } = useEventDetail(eventId);
   return (
     <ChatRoom
       kind="event"
+      {...tagging}
       contextId={eventId}
       title="Event Chat"
       subtitle={state?.eventName ?? event?.name}
       subtitleIcon={<MCIcon name="calendar" size={13} color={colors.primaryDark} />}
       watermarkIcon={<SportWatermark iconName="calendar-star" />}
-      placeholder="Message the event..."
+      placeholder="Message the event... (@ to tag)"
       emptyText="No messages yet. Say hi to the event!"
       fallbackName="Member"
       reportSource="event_message"
@@ -176,7 +197,9 @@ export function DirectChatPage() {
           onClick={() => otherUserId && navigate(paths.player(otherUserId))}
           className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
         >
-          <Avatar url={participant?.avatar ?? null} name={otherUserName} size={40} />
+          <PlayerRatingWrap userId={otherUserId} size={40}>
+            <Avatar url={participant?.avatar ?? null} name={otherUserName} size={40} />
+          </PlayerRatingWrap>
           <span className="truncate text-lg font-extrabold text-white">{otherUserName}</span>
         </button>
       }
@@ -190,6 +213,7 @@ export function DirectChatPage() {
       unreadKey="directChatUnread"
       backFallback={otherUserId ? paths.player(otherUserId) : paths.community}
       allowPolls={false}
+      allowPhotos={false}
     />
   );
 }

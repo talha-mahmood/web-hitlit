@@ -15,15 +15,18 @@ import { supabase } from "@app/lib/supabase";
 import { Alert } from "@/lib/alert";
 import { Ionicon } from "@/components/icons/Icon";
 import { Avatar } from "@/components/ui/Avatar";
+import { PlayerRatingWrap } from "@/components/ui/RatingBadge";
 import Spinner from "@/components/ui/Spinner";
 import { AddMemberByIdField } from "@/components/squads/AddMemberById";
 import { useAppNavigate, useGoBack } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
 
-function MemberRow({ name, avatar }: { name: string | null; avatar: string | null }) {
+function MemberRow({ userId, name, avatar }: { userId?: string | null; name: string | null; avatar: string | null }) {
   return (
     <div className="mb-2 flex items-center gap-2.5 rounded-xl border border-border px-3 py-2.5">
-      <Avatar url={avatar} name={name ?? "?"} size={36} />
+      <PlayerRatingWrap userId={userId} size={36}>
+        <Avatar url={avatar} name={name ?? "?"} size={36} />
+      </PlayerRatingWrap>
       <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{name ?? "Member"}</span>
       <Ionicon name="checkmark-circle" size={18} color={colors.primary} />
     </div>
@@ -72,6 +75,20 @@ function AddTeamFlow({ params }: { params: AddTeamParams }) {
       return { sportId: data.sport_id as string | null, name: name ?? null };
     },
   });
+  // Teams already holding a slot here: one team can only play one side.
+  const { data: usedSquadIds } = useQuery({
+    queryKey: ["addTeamUsedSquads", params.gameId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("tournament_teams")
+        .select("id, filled_by_squad_id, status")
+        .eq("game_id", params.gameId)
+        .neq("status", "REJECTED")
+        .not("filled_by_squad_id", "is", null);
+      if (error) throw new Error(error.message);
+      return new Set((data ?? []).filter((t) => t.id !== params.teamId).map((t) => t.filled_by_squad_id as string));
+    },
+  });
   const gameSportId = gameSport?.sportId ?? null;
   const sportLabel = gameSport?.name ?? null;
   const teamSquads = (ownedSquads ?? []).filter((s) => s.group_type === "team" && (!gameSportId || s.sports?.id === gameSportId));
@@ -104,8 +121,7 @@ function AddTeamFlow({ params }: { params: AddTeamParams }) {
             qc.invalidateQueries({ queryKey: ["pendingSquadInvites"] });
           }
           Alert.alert("Team Added", `"${squad.name}" has been added to this match.`);
-          const { data: gameRow } = await supabase.from("games").select("game_type").eq("id", params.gameId).single();
-          navigate(gameRow?.game_type === "TOURNAMENT" ? paths.tournamentMatches(params.gameId) : paths.game(params.gameId), { replace: true });
+          navigate(paths.tournamentMatches(params.gameId), { replace: true });
         },
         onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not register this team.")),
       }
@@ -164,7 +180,8 @@ function AddTeamFlow({ params }: { params: AddTeamParams }) {
             ) : (
               <div className="flex flex-col gap-2">
                 {teamSquads.map((s) => {
-                  const eligible = genderEligible(s);
+                  const alreadyAdded = !!usedSquadIds?.has(s.id);
+                  const eligible = genderEligible(s) && !alreadyAdded;
                   return (
                     <button
                       key={s.id}
@@ -177,7 +194,7 @@ function AddTeamFlow({ params }: { params: AddTeamParams }) {
                       <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-light text-xs font-bold text-primary">{s.name.charAt(0).toUpperCase()}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold text-ink">{s.name}</span>
-                        <span className="mt-0.5 block text-xs text-muted">{eligible ? `${eligibleCountFor(s)}/${required} players` : `Open to ${params.gameGender} players only`}</span>
+                        <span className="mt-0.5 block text-xs text-muted">{alreadyAdded ? "Already added to this match" : eligible ? `${eligibleCountFor(s)}/${required} players` : `Open to ${params.gameGender} players only`}</span>
                       </span>
                       <Ionicon name="chevron-forward" size={18} color={colors.muted} />
                     </button>
@@ -207,7 +224,7 @@ function AddTeamFlow({ params }: { params: AddTeamParams }) {
                   {count}/{required} players added
                 </p>
                 {activeMembers.map((m) => (
-                  <MemberRow key={m.id} name={m.profiles?.full_name ?? null} avatar={m.profiles?.avatar ?? null} />
+                  <MemberRow key={m.id} userId={m.user_id} name={m.profiles?.full_name ?? null} avatar={m.profiles?.avatar ?? null} />
                 ))}
                 <div className="mt-3">
                   <AddMemberByIdField squadId={squad.id} excludeUserIds={[squad.squad_owner_id, ...squad.squad_members.map((m) => m.user_id)]} />
@@ -246,7 +263,7 @@ function AddTeamFlow({ params }: { params: AddTeamParams }) {
                   {squad.name} — {count}/{required} players
                 </p>
                 {activeMembers.map((m) => (
-                  <MemberRow key={m.id} name={m.profiles?.full_name ?? null} avatar={m.profiles?.avatar ?? null} />
+                  <MemberRow key={m.id} userId={m.user_id} name={m.profiles?.full_name ?? null} avatar={m.profiles?.avatar ?? null} />
                 ))}
                 {confirmButton(
                   activeMembers.map((m) => m.user_id),
@@ -270,7 +287,9 @@ function AddTeamFlow({ params }: { params: AddTeamParams }) {
                       onClick={() => togglePick(m.user_id)}
                       className={`mb-2 flex w-full items-center gap-2.5 rounded-xl border bg-surface px-3 py-2.5 text-left ${selected ? "border-primary" : "border-border"}`}
                     >
-                      <Avatar url={m.profiles?.avatar} name={name} size={36} />
+                      <PlayerRatingWrap userId={m.user_id} size={36}>
+                        <Avatar url={m.profiles?.avatar} name={name} size={36} />
+                      </PlayerRatingWrap>
                       <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{name}</span>
                       <Ionicon name={selected ? "checkmark-circle" : "ellipse-outline"} size={22} color={selected ? colors.primary : colors.border} />
                     </button>

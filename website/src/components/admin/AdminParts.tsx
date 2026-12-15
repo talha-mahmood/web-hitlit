@@ -42,6 +42,8 @@ export function adminPaths(role: AdminRole) {
     admins: (id: string) => `${venue(id)}/admins`,
     // superadmin-only sections
     createVenue: `${base}/venues/new`,
+    ownerRequests: `${base}/venue-requests`,
+    ownerRequest: (id: string) => `${base}/venue-requests/${id}`,
     games: `${base}/games`,
     groups: `${base}/groups`,
     teams: `${base}/teams`,

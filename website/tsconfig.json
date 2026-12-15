@@ -55,6 +55,9 @@
       "@app/lib/shareImage": [
         "./src/platform/overrides/lib/shareImage.ts"
       ],
+      "@app/lib/shareLinks": [
+        "./src/platform/overrides/lib/shareLinks.ts"
+      ],
       "@app/lib/sportImages": [
         "./src/platform/overrides/lib/sportImages.ts"
       ],

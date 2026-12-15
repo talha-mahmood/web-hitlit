@@ -1,4 +1,5 @@
 import * as Location from "expo-location";
+import { fetchWithTimeout } from "./network/requestTimeout";
 
 // This app is Pakistan-only — a sensible, central default map center (used
 // when location permission is denied/unavailable) beats blocking any map
@@ -67,6 +68,35 @@ export async function detectCurrentCoordinates(): Promise<{
   };
 }
 
+// "Area, city" of where the device is right now, for a join request — so the
+// host sees where it was sent from. Never throws and never holds the request
+// up for long: no permission / no fix / slow GPS → null after a few seconds
+// and the request is sent without a location.
+export async function currentLocationLabelForRequest(timeoutMs = 6000): Promise<string | null> {
+  const detect = (async () => {
+    try {
+      const current = await Location.getForegroundPermissionsAsync();
+      let status = current.status;
+      if (status !== "granted" && current.canAskAgain) {
+        status = (await Location.requestForegroundPermissionsAsync()).status;
+      }
+      if (status !== "granted") return null;
+      const position =
+        (await Location.getLastKnownPositionAsync({ maxAge: 10 * 60 * 1000 })) ??
+        (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+      const [address] = await Location.reverseGeocodeAsync({
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+      });
+      return address ? formatAddress(address) : null;
+    } catch {
+      return null;
+    }
+  })();
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs));
+  return Promise.race([detect, timeout]);
+}
+
 // Reverse-geocodes an arbitrary point (not necessarily the device's own
 // location) — used by the OpenStreetMap manual-location picker once the
 // host taps/drags a pin, to turn their pick into a readable label without
@@ -121,9 +151,9 @@ export async function getDeviceCoordsForMapCenter(): Promise<{ latitude: number;
 // something rather than leaving the host with a blank result.
 export async function reverseGeocodeViaNominatim(latitude: number, longitude: number): Promise<string> {
   try {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json&zoom=18`,
-      { headers: { "User-Agent": "HitLit-App/1.0", "Accept-Language": "en" } }
+      { headers: { "User-Agent": "HitLit-App/1.0", "Accept-Language": "en" }, timeoutMs: 15_000 }
     );
     const data = (await res.json()) as { display_name?: string };
     if (data.display_name) return data.display_name;

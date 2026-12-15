@@ -14,6 +14,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      app_update_policy: {
+        Row: { platform: string; min_supported_version: string; release_notes: string | null; updated_at: string }
+        Insert: { platform: string; min_supported_version?: string; release_notes?: string | null; updated_at?: string }
+        Update: { platform?: string; min_supported_version?: string; release_notes?: string | null; updated_at?: string }
+        Relationships: []
+      }
       badminton_matches: {
         Row: {
           completed_at: string | null
@@ -673,6 +679,7 @@ export type Database = {
           format: string
           id: string
           last_man_stand: boolean
+          wickets_limit: number | null
           overs_limit: number
           result_summary: string | null
           scoring_code: string | null
@@ -696,6 +703,7 @@ export type Database = {
           format?: string
           id?: string
           last_man_stand?: boolean
+          wickets_limit?: number | null
           overs_limit: number
           result_summary?: string | null
           scoring_code?: string | null
@@ -719,6 +727,7 @@ export type Database = {
           format?: string
           id?: string
           last_man_stand?: boolean
+          wickets_limit?: number | null
           overs_limit?: number
           result_summary?: string | null
           scoring_code?: string | null
@@ -851,6 +860,8 @@ export type Database = {
           entity_id: string
           entity_type: string
           individual_entry_fee: number | null
+          last_receipts_refresh: string | null
+          monthly_refresh_day: number | null
           updated_at: string
           wallet_account_title: string | null
           wallet_name: string | null
@@ -865,6 +876,8 @@ export type Database = {
           entity_id: string
           entity_type: string
           individual_entry_fee?: number | null
+          last_receipts_refresh?: string | null
+          monthly_refresh_day?: number | null
           updated_at?: string
           wallet_account_title?: string | null
           wallet_name?: string | null
@@ -879,6 +892,8 @@ export type Database = {
           entity_id?: string
           entity_type?: string
           individual_entry_fee?: number | null
+          last_receipts_refresh?: string | null
+          monthly_refresh_day?: number | null
           updated_at?: string
           wallet_account_title?: string | null
           wallet_name?: string | null
@@ -975,6 +990,10 @@ export type Database = {
       }
       event_messages: {
         Row: {
+          image_expires_at: string | null
+          image_path: string | null
+          image_url: string | null
+          mentions: Json | null
           created_at: string
           deleted_at: string | null
           event_id: string
@@ -986,6 +1005,10 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          image_expires_at?: string | null
+          image_path?: string | null
+          image_url?: string | null
+          mentions?: Json | null
           created_at?: string
           deleted_at?: string | null
           event_id: string
@@ -997,6 +1020,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          image_expires_at?: string | null
+          image_path?: string | null
+          image_url?: string | null
+          mentions?: Json | null
           created_at?: string
           deleted_at?: string | null
           event_id?: string
@@ -1654,6 +1681,9 @@ export type Database = {
       }
       game_messages: {
         Row: {
+          image_expires_at: string | null
+          image_path: string | null
+          image_url: string | null
           created_at: string
           deleted_at: string | null
           game_id: string
@@ -1667,6 +1697,9 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          image_expires_at?: string | null
+          image_path?: string | null
+          image_url?: string | null
           created_at?: string
           deleted_at?: string | null
           game_id: string
@@ -1680,6 +1713,9 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          image_expires_at?: string | null
+          image_path?: string | null
+          image_url?: string | null
           created_at?: string
           deleted_at?: string | null
           game_id?: string
@@ -1847,6 +1883,7 @@ export type Database = {
       }
       games: {
         Row: {
+          join_mode: string
           cover_url: string | null
           booking_id: string | null
           bring_equipment: boolean
@@ -1896,6 +1933,7 @@ export type Database = {
           visibility: Database["public"]["Enums"]["game_visibility_type"]
         }
         Insert: {
+          join_mode?: string
           cover_url?: string | null
           booking_id?: string | null
           bring_equipment?: boolean
@@ -1945,6 +1983,7 @@ export type Database = {
           visibility?: Database["public"]["Enums"]["game_visibility_type"]
         }
         Update: {
+          join_mode?: string
           cover_url?: string | null
           booking_id?: string | null
           bring_equipment?: boolean
@@ -2272,6 +2311,7 @@ export type Database = {
           entity_type: string
           id: string
           image_url: string
+          image_deleted_at: string | null
           reject_reason: string | null
           reviewed_at: string | null
           reviewed_by: string | null
@@ -2285,6 +2325,7 @@ export type Database = {
           entity_type: string
           id?: string
           image_url: string
+          image_deleted_at?: string | null
           reject_reason?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -2298,6 +2339,7 @@ export type Database = {
           entity_type?: string
           id?: string
           image_url?: string
+          image_deleted_at?: string | null
           reject_reason?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -3037,6 +3079,75 @@ export type Database = {
           },
         ]
       }
+      manual_player_identities: {
+        Row: {
+          added_by: string | null
+          claimed_at: string | null
+          claimed_user_id: string | null
+          created_at: string
+          display_name: string
+          email: string
+          id: string
+          member_id: string | null
+          member_kind: string
+        }
+        Insert: {
+          added_by?: string | null
+          claimed_at?: string | null
+          claimed_user_id?: string | null
+          created_at?: string
+          display_name: string
+          email: string
+          id?: string
+          member_id?: string | null
+          member_kind: string
+        }
+        Update: {
+          added_by?: string | null
+          claimed_at?: string | null
+          claimed_user_id?: string | null
+          created_at?: string
+          display_name?: string
+          email?: string
+          id?: string
+          member_id?: string | null
+          member_kind?: string
+        }
+        Relationships: []
+      }
+      squad_manual_members: {
+        Row: {
+          claimed_at: string | null
+          claimed_user_id: string | null
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          id: string
+          manual_name: string
+          squad_id: string
+        }
+        Insert: {
+          claimed_at?: string | null
+          claimed_user_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          id?: string
+          manual_name: string
+          squad_id: string
+        }
+        Update: {
+          claimed_at?: string | null
+          claimed_user_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          id?: string
+          manual_name?: string
+          squad_id?: string
+        }
+        Relationships: []
+      }
       squad_members: {
         Row: {
           created_at: string
@@ -3096,6 +3207,10 @@ export type Database = {
       }
       squad_messages: {
         Row: {
+          image_expires_at: string | null
+          image_path: string | null
+          image_url: string | null
+          mentions: Json | null
           created_at: string
           deleted_at: string | null
           id: string
@@ -3108,6 +3223,10 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          image_expires_at?: string | null
+          image_path?: string | null
+          image_url?: string | null
+          mentions?: Json | null
           created_at?: string
           deleted_at?: string | null
           id?: string
@@ -3120,6 +3239,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          image_expires_at?: string | null
+          image_path?: string | null
+          image_url?: string | null
+          mentions?: Json | null
           created_at?: string
           deleted_at?: string | null
           id?: string
@@ -3382,6 +3505,7 @@ export type Database = {
           responded_at: string | null
           responded_by: string | null
           scheduled_at: string
+          scheduled_end_at: string | null
           sender_squad_id: string
           sport_id: string
           status: string
@@ -3399,6 +3523,7 @@ export type Database = {
           responded_at?: string | null
           responded_by?: string | null
           scheduled_at: string
+          scheduled_end_at?: string | null
           sender_squad_id: string
           sport_id: string
           status?: string
@@ -3416,6 +3541,7 @@ export type Database = {
           responded_at?: string | null
           responded_by?: string | null
           scheduled_at?: string
+          scheduled_end_at?: string | null
           sender_squad_id?: string
           sport_id?: string
           status?: string
@@ -3492,6 +3618,7 @@ export type Database = {
           match_format: string
           result: string | null
           scheduled_at: string
+          scheduled_end_at: string | null
           scorecard_match_id: string | null
           scorecard_table: string | null
           sport_id: string
@@ -3511,6 +3638,7 @@ export type Database = {
           match_format: string
           result?: string | null
           scheduled_at: string
+          scheduled_end_at?: string | null
           scorecard_match_id?: string | null
           scorecard_table?: string | null
           sport_id: string
@@ -3530,6 +3658,7 @@ export type Database = {
           match_format?: string
           result?: string | null
           scheduled_at?: string
+          scheduled_end_at?: string | null
           scorecard_match_id?: string | null
           scorecard_table?: string | null
           sport_id?: string
@@ -3585,6 +3714,10 @@ export type Database = {
       }
       team_messages: {
         Row: {
+          image_expires_at: string | null
+          image_path: string | null
+          image_url: string | null
+          mentions: Json | null
           created_at: string
           deleted_at: string | null
           id: string
@@ -3597,6 +3730,10 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          image_expires_at?: string | null
+          image_path?: string | null
+          image_url?: string | null
+          mentions?: Json | null
           created_at?: string
           deleted_at?: string | null
           id?: string
@@ -3609,6 +3746,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          image_expires_at?: string | null
+          image_path?: string | null
+          image_url?: string | null
+          mentions?: Json | null
           created_at?: string
           deleted_at?: string | null
           id?: string
@@ -4353,9 +4494,85 @@ export type Database = {
           },
         ]
       }
+      venue_owner_requests: {
+        Row: {
+          id: string
+          user_id: string
+          status: string
+          name: string
+          description: string | null
+          address: string | null
+          city: string | null
+          maps_link: string | null
+          latitude: number | null
+          longitude: number | null
+          start_time: string | null
+          end_time: string | null
+          contact_phone: string | null
+          whatsapp_number: string | null
+          rules_and_policies: string | null
+          amenities: string[]
+          venue_id: string | null
+          rejection_seen: boolean
+          reviewed_by: string | null
+          reviewed_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          status?: string
+          name: string
+          description?: string | null
+          address?: string | null
+          city?: string | null
+          maps_link?: string | null
+          latitude?: number | null
+          longitude?: number | null
+          start_time?: string | null
+          end_time?: string | null
+          contact_phone?: string | null
+          whatsapp_number?: string | null
+          rules_and_policies?: string | null
+          amenities?: string[]
+          venue_id?: string | null
+          rejection_seen?: boolean
+          reviewed_by?: string | null
+          reviewed_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          status?: string
+          name?: string
+          description?: string | null
+          address?: string | null
+          city?: string | null
+          maps_link?: string | null
+          latitude?: number | null
+          longitude?: number | null
+          start_time?: string | null
+          end_time?: string | null
+          contact_phone?: string | null
+          whatsapp_number?: string | null
+          rules_and_policies?: string | null
+          amenities?: string[]
+          venue_id?: string | null
+          rejection_seen?: boolean
+          reviewed_by?: string | null
+          reviewed_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       venues: {
         Row: {
           address: string | null
+          amenities: string[]
           boosted_until: string | null
           city: string | null
           contact_phone: string | null
@@ -4379,6 +4596,7 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          amenities?: string[]
           boosted_until?: string | null
           city?: string | null
           contact_phone?: string | null
@@ -4402,6 +4620,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          amenities?: string[]
           boosted_until?: string | null
           city?: string | null
           contact_phone?: string | null
@@ -4457,6 +4676,7 @@ export type Database = {
           p_bank_name: string
           p_id: string
           p_individual_entry_fee?: number | null
+          p_monthly_refresh_day?: number | null
           p_type: string
           p_wallet_account_title: string
           p_wallet_name: string
@@ -4481,12 +4701,26 @@ export type Database = {
       }
       accept_team_invite: { Args: { p_invite_id: string }; Returns: undefined }
       add_manual_game_player: {
-        Args: { p_game_id: string; p_name: string }
+        Args: { p_email?: string; p_game_id: string; p_name: string }
         Returns: string
       }
       add_manual_team_member: {
-        Args: { p_name: string; p_team_id: string }
+        Args: { p_email?: string; p_name: string; p_team_id: string }
         Returns: string
+      }
+      add_manual_squad_member: {
+        Args: { p_email?: string; p_name: string; p_squad_id: string }
+        Returns: string
+      }
+      claim_manual_player_identities: { Args: never; Returns: number }
+      record_manual_player_identity: {
+        Args: { p_email: string; p_name: string }
+        Returns: undefined
+      }
+      remove_manual_squad_member: { Args: { p_id: string }; Returns: undefined }
+      set_manual_player_email: {
+        Args: { p_email: string; p_kind: string; p_member_id: string }
+        Returns: undefined
       }
       can_view_poll: { Args: { p_poll_id: string }; Returns: boolean }
       cancel_friend_request: {
@@ -4570,6 +4804,14 @@ export type Database = {
           regular_games_played: number
         }[]
       }
+      get_player_ratings: {
+        Args: { p_user_ids: string[] }
+        Returns: {
+          matches_played: number
+          matches_won: number
+          user_id: string
+        }[]
+      }
       get_player_public_stats: {
         Args: { p_sport_id?: string; p_user_id: string }
         Returns: {
@@ -4604,6 +4846,10 @@ export type Database = {
           user_id: string
         }[]
       }
+      approve_venue_owner_request: { Args: { request_id: string }; Returns: string }
+      ack_venue_owner_rejection: { Args: { request_id: string }; Returns: undefined }
+      venue_owner_eligible: { Args: Record<PropertyKey, never>; Returns: boolean }
+      reject_venue_owner_request: { Args: { request_id: string }; Returns: undefined }
       grant_venue_admin: {
         Args: { target_user_id: string; target_venue_id: string }
         Returns: undefined
@@ -4687,6 +4933,7 @@ export type Database = {
               p_receiver_squad_id: string
               p_scheduled_at: string
               p_sender_squad_id: string
+              p_scheduled_end_at?: string | null
               p_sport_id: string
               p_total_players: number
               p_venue: string

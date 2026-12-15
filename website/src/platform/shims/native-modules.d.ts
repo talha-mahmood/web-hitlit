@@ -37,7 +37,20 @@ declare module "expo-image-manipulator";
 declare module "expo-sharing";
 declare module "expo-file-system";
 declare module "expo-print";
-declare module "expo-location";
+declare module "expo" {
+  export function requireOptionalNativeModule<T>(name: string): T | null;
+}
+declare module "expo-location" {
+  export type LocationGeocodedAddress = { name: string | null; district: string | null; city: string | null; region: string | null };
+  type Position = { coords: { latitude: number; longitude: number } };
+  type Permission = { status: string; canAskAgain: boolean };
+  export const Accuracy: { Balanced: number };
+  export function requestForegroundPermissionsAsync(): Promise<Permission>;
+  export function getForegroundPermissionsAsync(): Promise<Permission>;
+  export function getCurrentPositionAsync(options?: unknown): Promise<Position>;
+  export function getLastKnownPositionAsync(options?: unknown): Promise<Position | null>;
+  export function reverseGeocodeAsync(point: { latitude: number; longitude: number }): Promise<LocationGeocodedAddress[]>;
+}
 declare module "expo-notifications";
 declare module "expo-constants";
 declare module "expo-linear-gradient";
@@ -47,3 +60,6 @@ declare module "@react-native-google-signin/google-signin";
 declare module "react-native-reanimated";
 declare module "react-native-url-polyfill/auto";
 declare module "nativewind";
+declare module "qrcode/lib/core/qrcode" {
+  export function create(text: string, opts: { errorCorrectionLevel: "L" | "M" | "Q" | "H" }): { modules: { size: number; data: Uint8Array } };
+}

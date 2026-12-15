@@ -31,6 +31,8 @@ const TournamentTeamDetailPage = lazy(() => import("@/pages/games/TournamentTeam
 const GameShareRedirect = lazy(() => import("@/pages/games/ShareLinkRedirect").then((m) => ({ default: m.GameShareRedirect })));
 const EventShareRedirect = lazy(() => import("@/pages/games/ShareLinkRedirect").then((m) => ({ default: m.EventShareRedirect })));
 const SquadShareRedirect = lazy(() => import("@/pages/games/ShareLinkRedirect").then((m) => ({ default: m.SquadShareRedirect })));
+const PlayerShareRedirect = lazy(() => import("@/pages/games/ShareLinkRedirect").then((m) => ({ default: m.PlayerShareRedirect })));
+const MatchShareRedirect = lazy(() => import("@/pages/games/ShareLinkRedirect").then((m) => ({ default: m.MatchShareRedirect })));
 const EventChatPage = lazy(() => import("@/pages/chat/ChatPages").then((m) => ({ default: m.EventChatPage })));
 const GameChatPage = lazy(() => import("@/pages/chat/ChatPages").then((m) => ({ default: m.GameChatPage })));
 const SquadChatPage = lazy(() => import("@/pages/chat/ChatPages").then((m) => ({ default: m.SquadChatPage })));
@@ -89,6 +91,8 @@ export default function UserRoutes() {
         <Route path="game/:id" element={<GameShareRedirect />} />
         <Route path="event/:id" element={<EventShareRedirect />} />
         <Route path="squad/:id" element={<SquadShareRedirect />} />
+        <Route path="player/:slug" element={<PlayerShareRedirect />} />
+        <Route path="match/:id" element={<MatchShareRedirect />} />
         <Route path="games/:gameId/chat" element={<GameChatPage />} />
         <Route path="games/:gameId/add-team" element={<AddTeamPage />} />
         <Route path="teams/:teamId/chat" element={<TeamChatPage />} />

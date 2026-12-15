@@ -173,6 +173,7 @@ export function VenueAdminLayout() {
 // ───── Superadmin ─────
 const SECTIONS = [
   { key: "venues", label: "Venues", icon: "business-outline" },
+  { key: "ownerRequests", label: "Requested Venue Owners", icon: "person-add-outline" },
   { key: "games", label: "Games", icon: "trophy-outline" },
   { key: "groups", label: "Groups", icon: "people-outline" },
   { key: "teams", label: "Teams", icon: "shield-outline" },
@@ -188,7 +189,7 @@ export type SuperSection = (typeof SECTIONS)[number]["key"];
 
 function useSectionPath() {
   const p = useAdminPaths();
-  return (key: SuperSection) => ({ venues: p.home, games: p.games, groups: p.groups, teams: p.teams, clubs: p.clubs, trainingCamps: p.trainingCamps, events: p.events, moderation: p.reports, users: p.users, import: p.importProfile, importTeam: p.importTeam })[key];
+  return (key: SuperSection) => ({ venues: p.home, ownerRequests: p.ownerRequests, games: p.games, groups: p.groups, teams: p.teams, clubs: p.clubs, trainingCamps: p.trainingCamps, events: p.events, moderation: p.reports, users: p.users, import: p.importProfile, importTeam: p.importTeam })[key];
 }
 
 function SectionList({ active }: { active: SuperSection | null }) {
@@ -268,7 +269,9 @@ export function SuperAdminLayout() {
   const { pathname } = useLocation();
   const p = useAdminPaths();
   const profile = useProfileStore((s) => s.profile);
-  const active: SuperSection | null = pathname.startsWith(p.games)
+  const active: SuperSection | null = pathname.startsWith(p.ownerRequests)
+    ? "ownerRequests"
+    : pathname.startsWith(p.games)
     ? "games"
     : pathname.startsWith(p.groups)
       ? "groups"

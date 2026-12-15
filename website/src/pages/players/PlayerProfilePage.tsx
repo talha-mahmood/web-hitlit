@@ -15,7 +15,10 @@ import {
 import { useDirectChatUnreadCount } from "@app/hooks/useDirectMessages";
 import { useImportedCricketTotalsBySport, importedTotalsForFilter, addImportedToBreakdown } from "@app/hooks/useImportedCricketStats";
 import { useSports } from "@app/hooks/useSports";
+import { useGlobalSportFilter } from "@app/store/sportFilterStore";
+import { primarySportOf } from "@app/lib/playerShare/playerShareData";
 import { useAuthStore } from "@app/store/authStore";
+import { useProfileStore } from "@app/store/profileStore";
 import { computeRating, computeRankingRating, getRatingTierInfo } from "@app/lib/playerRating";
 import { sportChartColor } from "@app/lib/sportIcons";
 import { classifySportKind, aggregateGeneric, type GenericSport } from "@app/lib/genericSportStats";
@@ -28,6 +31,8 @@ import Spinner from "@/components/ui/Spinner";
 import { ChatIcon } from "@/components/ui/Decor";
 import { SkeletonDetailHeader } from "@/components/ui/Skeleton";
 import { SelectSportSheet } from "@/components/filters/FilterSheets";
+import { ALL_SPORTS_TABS, PlayerAllSportsMatches, PlayerAllSportsTournaments } from "@/components/players/PlayerAllSports";
+import PlayerShareModal from "@/components/players/PlayerShareModal";
 import PlayerStatCards, { JerseyNumberCard } from "@/components/players/PlayerStatCards";
 import AddFriendNoteModal from "@/components/players/AddFriendNoteModal";
 import {
@@ -38,6 +43,7 @@ import {
   PlayerCricketClubs,
   PlayerCricketInsights,
   PlayerCricketCompare,
+  PlayerClubs,
 } from "@/components/players/PlayerCricketTabs";
 import {
   PlayerSportOverview,
@@ -81,8 +87,17 @@ export default function PlayerProfilePage() {
   const goBack = useGoBack("/community/players");
   const viewerId = useAuthStore((s) => s.session?.user.id);
 
-  const [filterSportId, setFilterSportId] = useState<string | undefined>(search.get("sport") ?? undefined);
-  const [filterSportName, setFilterSportName] = useState<string | undefined>(search.get("sportName") ?? undefined);
+  // Starts on the sport this profile was opened for, else the site-wide sport
+  // filter; picking a sport here also updates that filter.
+  const [globalSportId, setGlobalSportId] = useGlobalSportFilter();
+  const [filterSportId, setLocalSportId] = useState<string | undefined>(search.get("sport") ?? globalSportId);
+  const setFilterSportId = (id: string | undefined) => {
+    setLocalSportId(id);
+    setGlobalSportId(id);
+  };
+  const { data: allSports } = useSports();
+  const openedSportName = filterSportId === search.get("sport") ? (search.get("sportName") ?? undefined) : undefined;
+  const filterSportName = filterSportId ? ((allSports ?? []).find((s) => s.id === filterSportId)?.name ?? openedSportName) : undefined;
   const { data: player, isLoading } = usePlayerPublicProfile(userId, filterSportId);
   // "Sports Played" always lists every sport (the filtered profile above
   // only returns the selected one).
@@ -171,17 +186,8 @@ export default function PlayerProfilePage() {
   const genericSport: GenericSport | null = sportKind && sportKind !== "cricket" ? sportKind : null;
   const [activeTab, setActiveTab] = useState<ProfileTab>("profile");
   const [sportSheetOpen, setSportSheetOpen] = useState(false);
-  const { data: allSports } = useSports();
 
-  const handleSelectSportCard = (id: string, name: string) => {
-    if (filterSportId === id) {
-      setFilterSportId(undefined);
-      setFilterSportName(undefined);
-    } else {
-      setFilterSportId(id);
-      setFilterSportName(name);
-    }
-  };
+  const handleSelectSportCard = (id: string) => setFilterSportId(filterSportId === id ? undefined : id);
 
   // With a sport filtered, this tab's numbers come from the same per-sport
   // match queries the Overview tab uses, so the two can't drift apart.
@@ -198,6 +204,11 @@ export default function PlayerProfilePage() {
   const rating = computeRankingRating(player);
   const tier = getRatingTierInfo(rating);
   const name = player?.fullName ?? "Player";
+  // Share Profile: only ever shown on your own profile, as in the app.
+  const ownVisibility = useProfileStore((s) => s.profile?.visibility);
+  const [shareOpen, setShareOpen] = useState(false);
+  const shareBreakdown = addImportedToBreakdown(allSportsProfile?.sportBreakdown ?? [], importedBySport, allSports);
+  const shareSport = primarySportOf(filterSportId, filterSportName, shareBreakdown);
 
   return (
     <div className="mx-auto max-w-7xl lg:px-8 lg:pt-6">
@@ -292,6 +303,12 @@ export default function PlayerProfilePage() {
             </button>
             </>
           )}
+          {isOwnProfile && !!player?.userCode && (
+            <button type="button" onClick={() => setShareOpen(true)} className={`${pillBase} bg-blaze text-obsidian`}>
+              <Ionicon name="share-social" size={14} color="#0B0B14" />
+              Share Profile
+            </button>
+          )}
           <button type="button" onClick={() => navigate(paths.following(userId, player?.fullName))} aria-label="See who this player follows" className={`${pillBase} border-[1.5px] border-border bg-surface text-ink`}>
             <Ionicon name="heart-outline" size={14} color={colors.ink} />
             {followingCount} Following
@@ -319,10 +336,22 @@ export default function PlayerProfilePage() {
         selectedSportId={filterSportId}
         onApply={(id) => {
           setFilterSportId(id);
-          setFilterSportName(id ? (allSports ?? []).find((s) => s.id === id)?.name : undefined);
           setSportSheetOpen(false);
         }}
       />
+
+      {isOwnProfile && player && (
+        <PlayerShareModal
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+          userId={userId}
+          player={player}
+          sportId={shareSport.sportId}
+          sportName={shareSport.sportName}
+          breakdown={shareBreakdown}
+          isPrivateOwnProfile={ownVisibility === "private"}
+        />
+      )}
 
       <AddFriendNoteModal
         open={friendNoteModalOpen}
@@ -360,7 +389,14 @@ export default function PlayerProfilePage() {
               {activeTab === "insights" && <PlayerSportInsights sport={genericSport} fullName={player.fullName} />}
               {activeTab === "compare" && <PlayerSportCompare sport={genericSport} fullName={player.fullName} displayName={player.fullName} />}
             </>
-          ) : activeTab !== "profile" ? (
+          ) : !filterSportId && player?.fullName && ALL_SPORTS_TABS.includes(activeTab) ? (
+          <>
+            {activeTab === "matches" && <PlayerAllSportsMatches fullName={player.fullName} />}
+            {activeTab === "teams" && <PlayerTeamSquadsList userId={userId} />}
+            {activeTab === "tournaments" && <PlayerAllSportsTournaments fullName={player.fullName} userId={userId} />}
+            {activeTab === "clubs" && <PlayerClubs userId={userId} fallbackSport="cricket" />}
+          </>
+        ) : activeTab !== "profile" ? (
             <SelectSportPrompt onPickSport={() => setSportSheetOpen(true)} />
           ) : (
             <PlayerStatCards

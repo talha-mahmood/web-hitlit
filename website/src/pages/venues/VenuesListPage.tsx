@@ -4,8 +4,8 @@ import { colors } from "@app/constants/theme";
 import { useSports } from "@app/hooks/useSports";
 import { useVenues } from "@app/hooks/useVenues";
 import { useDeviceLocation } from "@app/hooks/useDeviceLocation";
-import { distanceKm, formatDistanceKm } from "@app/lib/distance";
-import type { VenueListItem } from "@app/lib/api/venues";
+import { distanceKm, formatDistanceKm, sortNearestFirst } from "@app/lib/distance";
+import { isVenueBoosted, type VenueListItem } from "@app/lib/api/venues";
 import { useUrlTextParam } from "@/lib/useUrlTextParam";
 import { Ionicon } from "@/components/icons/Icon";
 import FieldInput from "@/components/ui/FieldInput";
@@ -24,6 +24,7 @@ import {
   SelectSportSheet,
   type PriceRange,
 } from "@/components/filters/FilterSheets";
+import { useSportFilter } from "@/lib/useSportFilter";
 import { useAppNavigate } from "@/routes/navigation";
 import { paths } from "@/routes/paths";
 
@@ -99,7 +100,7 @@ export default function VenuesListPage() {
   const [params, setParams] = useSearchParams();
 
   const [search, setSearch] = useUrlTextParam("q");
-  const selectedSportId = params.get("sport") ?? undefined;
+  const [selectedSportId, setSelectedSportId] = useSportFilter();
   const locationTags = useMemo(() => (params.get("loc") ? params.get("loc")!.split("|").filter(Boolean) : []), [params]);
   const kmParam = Number(params.get("km"));
   const distanceKmFilter = (DISTANCE_OPTIONS_KM as readonly number[]).includes(kmParam) ? kmParam : null;
@@ -147,20 +148,8 @@ export default function VenuesListPage() {
           return startingPrice >= priceRangeFilter.min && (priceRangeFilter.max == null || startingPrice < priceRangeFilter.max);
         })
       : byDistance;
-  // With no filter/search applied, list venues nearest → farthest from the
-  // user (once their location is known); venues without coordinates go
-  // last. Any active filter keeps the list in its normal order.
-  const noFilterApplied = !search.trim() && !selectedSportId && locationTags.length === 0 && distanceKmFilter == null && priceRangeFilter == null;
-  const venues =
-    noFilterApplied && myCoords && filteredVenues
-      ? [...filteredVenues]
-          .map((v) => ({
-            v,
-            d: v.latitude != null && v.longitude != null ? distanceKm(myCoords.latitude, myCoords.longitude, v.latitude, v.longitude) : Infinity,
-          }))
-          .sort((a, b) => a.d - b.d)
-          .map(({ v }) => v)
-      : filteredVenues;
+  // Nearest first with every filter still applied; boosted venues on top.
+  const venues = sortNearestFirst(filteredVenues ?? [], myCoords, (v) => ({ lat: v.latitude, lng: v.longitude })).sort((a, b) => Number(isVenueBoosted(b)) - Number(isVenueBoosted(a)));
   // Cards appear 10 at a time as the list is scrolled.
   const listPage = useIncrementalList(venues ?? []);
 
@@ -260,7 +249,7 @@ export default function VenuesListPage() {
         sports={sports ?? []}
         selectedSportId={selectedSportId}
         onApply={(id) => {
-          setParam("sport", id ?? null);
+          setSelectedSportId(id);
           setSportOpen(false);
         }}
       />

@@ -80,3 +80,9 @@ export function computeRankingRating(stats: RankingRatingInputs | undefined): nu
   const gamesPlayedShare = Math.min(100, (stats.matchesPlayedTotal / RANKING_GAMES_PLAYED_FULL_MARKS) * 100);
   return Math.round(winShare * RANKING_WIN_WEIGHT + gamesPlayedShare * RANKING_GAMES_PLAYED_WEIGHT);
 }
+
+// Shown on a 10.0 scale: the 0-100 rating above / 10, one decimal
+// (51 → "5.1", 100 → "10.0"). Tiers and ranking still use the 0-100 value.
+export function formatRating(rating: number): string {
+  return (Math.max(0, Math.min(100, rating)) / 10).toFixed(1);
+}

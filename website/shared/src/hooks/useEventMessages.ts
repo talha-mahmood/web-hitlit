@@ -1,4 +1,6 @@
 import { useEffect } from "react";
+import type { Mention } from "../lib/mentionParser";
+import type { ChatImageUpload } from "../lib/chatImages";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   fetchEventMessages,
@@ -53,8 +55,21 @@ export function useEventMessages(eventId: string) {
 export function useSendEventMessage(eventId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ senderId, message, parentId, pollId }: { senderId: string; message: string; parentId?: string; pollId?: string }) =>
-      sendEventMessage(eventId, senderId, message, parentId, pollId),
+    mutationFn: ({
+      senderId,
+      message,
+      parentId,
+      pollId,
+      mentions,
+      image,
+    }: {
+      senderId: string;
+      message: string;
+      parentId?: string;
+      pollId?: string;
+      mentions?: Mention[];
+      image?: ChatImageUpload;
+    }) => sendEventMessage(eventId, senderId, message, parentId, pollId, mentions, image),
     // Don't rely only on the realtime INSERT to show the sender's own
     // message — when that event doesn't arrive the message was saved but
     // stayed invisible until the chat was reopened. Refetching is harmless

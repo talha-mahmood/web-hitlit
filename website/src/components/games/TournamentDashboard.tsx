@@ -30,7 +30,10 @@ import { disambiguateRoster } from "@app/lib/matchNameValidation";
 import type { TournamentPool } from "@app/lib/api/tournamentPools";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import { computeFixtures, computeStandings, applyHeadToHeadTiebreak, knockoutRoundLabel, getRoundWinners, TOURNAMENT_FORMAT_LABEL } from "@app/lib/tournamentFixtures";
+import { useProfileNames } from "@app/hooks/useProfileNames";
 import { Alert } from "@/lib/alert";
+import { ScoreThisMatchButton } from "@/components/games/StatusParts";
+import { TeamRatingWrap } from "@/components/ui/RatingBadge";
 import { Ionicon } from "@/components/icons/Icon";
 import Spinner from "@/components/ui/Spinner";
 import FieldInput from "@/components/ui/FieldInput";
@@ -143,7 +146,9 @@ export function TeamIdentityIcon({ team, size = 28 }: { team: { id: string; name
       }}
       className="shrink-0"
     >
-      <GeneratedEntityVisual id={sq.id} name={sq.name} sport={sq.sport} kind={sq.kind} imageUrl={sq.imageUrl} size={size} />
+      <TeamRatingWrap teamName={sq.kind === "team" ? sq.name : null} sportName={sq.sport} size={size}>
+        <GeneratedEntityVisual id={sq.id} name={sq.name} sport={sq.sport} kind={sq.kind} imageUrl={sq.imageUrl} size={size} />
+      </TeamRatingWrap>
     </button>
   );
 }
@@ -348,13 +353,7 @@ export function MatchRow({ match, matchNumber, h }: { match: TournamentMatch; ma
         <div className="mt-3 flex flex-col gap-2">
           {showScoring && (
             <>
-              <button type="button" onClick={() => h.onGoToScorecard(match)} className="press flex items-center justify-between rounded-btn bg-brand px-4 py-3.5 font-display text-[16px] font-extrabold tracking-[0.05em] text-obsidian shadow-cta">
-                <span className="flex items-center gap-2">
-                  <Ionicon name="clipboard-outline" size={17} color="#0B0B14" />
-                  Go To Scorecard
-                </span>
-                <Ionicon name="chevron-forward" size={16} color="#0B0B14" />
-              </button>
+              <ScoreThisMatchButton onPress={() => h.onGoToScorecard(match)} />
               {outlineAction("pencil-outline", "Enter Score Manually", () => h.onEnterScoreManually(match))}
             </>
           )}
@@ -795,6 +794,8 @@ function useDashboardCore(gameId: string, readyMessage: string) {
   const setMatchScorer = useSetMatchScorer(gameId);
   const updateSchedule = useUpdateMatchSchedule(gameId);
   const [scorerMatchId, setScorerMatchId] = useState<string | null>(null);
+  // Names of scorers picked from outside the tournament.
+  const { data: outsideScorerNames } = useProfileNames((matches ?? []).map((m) => m.scorer_user_id));
   const [scheduleMatchId, setScheduleMatchId] = useState<string | null>(null);
 
   if (gameLoading || teamsLoading || !game) return { loading: true as const };
@@ -853,7 +854,7 @@ function useDashboardCore(gameId: string, readyMessage: string) {
     nrrByTeam,
     teamStatusById,
     liveCricketMatchIds: liveIds,
-    getScorerName: (m) => (m.scorer_user_id ? (scorerNameById.get(m.scorer_user_id) ?? null) : null),
+    getScorerName: (m) => (m.scorer_user_id ? (scorerNameById.get(m.scorer_user_id) ?? outsideScorerNames?.get(m.scorer_user_id) ?? "Assigned scorer") : null),
     onGoToScorecard: (m) => {
       if (!requireReady(m)) return;
       const prefill = buildPrefill(m);
@@ -1057,8 +1058,9 @@ export function TournamentDashboardTab({ gameId }: { gameId: string }) {
 export function TournamentScoringTab({ gameId }: { gameId: string }) {
   const core = useDashboardCore(gameId, "Both teams in this match need their full roster filled and approved before scoring can continue.");
   if (core.loading || core.matchesLoading) return <TabSpinner />;
-  const list = core.all.filter((m) => m.status === "COMPLETED" || !!m.cricket_match_id).sort((a, b) => a.round - b.round || a.sort_order - b.sort_order);
-  if (list.length === 0) return <p className="px-6 pt-12 text-center text-[13px] text-muted">Live and completed scorecards will show up here once matches get underway.</p>;
+  // Plus every match this viewer scores, so they can start it from here.
+  const list = core.all.filter((m) => m.status === "COMPLETED" || !!m.cricket_match_id || (!!core.userId && m.scorer_user_id === core.userId)).sort((a, b) => a.round - b.round || a.sort_order - b.sort_order);
+  if (list.length === 0) return <p className="px-6 pt-12 text-center text-[13px] text-muted">Live and completed scorecards, and matches you're the scorer of, will show up here.</p>;
   const h = { ...core.h, isHost: false };
   return (
     <div className="grid gap-3 px-4 pb-10 pt-4 lg:grid-cols-2 lg:px-0">

@@ -11,14 +11,14 @@ import {
   useSavePaymentDetails,
   useSubmitPaymentReceipt,
 } from "@app/hooks/usePaymentReceipts";
-import { paymentDetailsToInput, type PaymentDetailsInput, type PaymentEntityType, type PaymentReceipt } from "@app/lib/api/paymentReceipts";
+import { ordinalDay, paymentDetailsToInput, type PaymentDetailsInput, type PaymentEntityType, type PaymentReceipt } from "@app/lib/api/paymentReceipts";
 import { Alert } from "@/lib/alert";
 import { Ionicon } from "@/components/icons/Icon";
 import { Avatar } from "@/components/ui/Avatar";
 import { BrandButton } from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import { BrandPill } from "@/components/home/BrandVisuals";
-import { PaymentDetailsInputs } from "./PaymentDetailsField";
+import { PaymentDetailsInputs, RefreshDayPickerSheet } from "./PaymentDetailsField";
 
 // Port of the app's PaymentSection.tsx — the "Payment Details" block on a
 // game / tournament / event / club / training camp details page. Only shows
@@ -98,7 +98,17 @@ function StatusLine({ receipt }: { receipt: PaymentReceipt }) {
   );
 }
 
-function ReceiptImage({ uri, onPress }: { uri: string; onPress: () => void }) {
+function ReceiptImage({ uri, onPress, removed }: { uri: string; onPress: () => void; removed?: boolean }) {
+  // The image file is cleared 24h after a game/event finishes; the receipt
+  // and its approved/rejected status stay.
+  if (removed) {
+    return (
+      <div className="flex h-[170px] w-full flex-col items-center justify-center gap-1.5 rounded-xl bg-surface-raised">
+        <Ionicon name="image-outline" size={26} color={colors.muted} />
+        <p className="text-[12.5px] font-bold text-muted">Receipt image removed</p>
+      </div>
+    );
+  }
   return (
     <button type="button" onClick={onPress} aria-label="View payment receipt" className="relative block w-full">
       <img src={uri} alt="Payment receipt" className="h-[170px] w-full rounded-xl bg-surface-raised object-cover" />
@@ -161,6 +171,8 @@ export default function PaymentSection({
   entityType,
   entityId,
   viewerKey,
+  allowMonthlyRefresh,
+  teamCaptains,
   className = "",
 }: {
   entityType: PaymentEntityType;
@@ -168,6 +180,11 @@ export default function PaymentSection({
   // Changes whenever the viewer's membership changes (joined / requested /
   // left) so their upload access is re-checked straight away.
   viewerKey?: string;
+  // Training camps and clubs: monthly receipt refresh (toggle and date).
+  allowMonthlyRefresh?: boolean;
+  // Tournaments and "as a Team" games: the fee is per team and only each
+  // team's captain pays and uploads the receipt (captain user id → team name).
+  teamCaptains?: Map<string, string>;
   className?: string;
 }) {
   const userId = useAuthStore((s) => s.session?.user.id);
@@ -183,6 +200,7 @@ export default function PaymentSection({
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [editVisible, setEditVisible] = useState(false);
   const [draft, setDraft] = useState<PaymentDetailsInput | null>(null);
+  const [refreshPickerOpen, setRefreshPickerOpen] = useState(false);
 
   useEffect(() => {
     if (!viewerUri) return;
@@ -196,6 +214,7 @@ export default function PaymentSection({
 
   const role = data.role;
   const isHost = role === "host";
+  const teamMode = !!teamCaptains;
 
   const handleSaveDetails = () => {
     if (!draft) return;
@@ -216,7 +235,7 @@ export default function PaymentSection({
       subtitle="Leave every field empty to remove payment details."
       footer={<BrandButton label="Save" onClick={handleSaveDetails} loading={saveDetails.isPending} />}
     >
-      <div className="pb-2">{draft && <PaymentDetailsInputs value={draft} onChange={setDraft} showEntryFee />}</div>
+      <div className="pb-2">{draft && <PaymentDetailsInputs value={draft} onChange={setDraft} showEntryFee allowMonthlyRefresh={allowMonthlyRefresh} perTeamFee={teamMode} />}</div>
     </Modal>
   );
 
@@ -236,13 +255,22 @@ export default function PaymentSection({
     );
   }
 
-  const canUpload = role === "member" || role === "pending";
+  const canUpload = (role === "member" || role === "pending") && (!teamCaptains || teamCaptains.has(userId));
   const myReceipt = data.receipts.find((r) => r.user_id === userId) ?? null;
   const otherReceipts = data.receipts.filter((r) => r.user_id !== userId);
   const showAllReceipts = isHost || role === "member";
 
   const hasBank = !!(details.bank_name || details.account_title || details.account_number);
   const hasWallet = !!(details.wallet_name || details.wallet_account_title || details.wallet_number);
+  const refreshDay = allowMonthlyRefresh ? (details.monthly_refresh_day ?? null) : null;
+  const handleSaveRefreshDay = (day: number) =>
+    saveDetails.mutate(
+      { ...paymentDetailsToInput(details), refreshDay: String(day) },
+      {
+        onSuccess: () => setRefreshPickerOpen(false),
+        onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not save the refresh date. Try again.")),
+      }
+    );
   const entryFee = details.individual_entry_fee != null && details.individual_entry_fee > 0 ? details.individual_entry_fee : null;
   const editPill = isHost ? (
     <button type="button" onClick={openEdit} aria-label="Edit payment details">
@@ -307,14 +335,16 @@ export default function PaymentSection({
     <div className={className}>
       {/* Individual Entry Fee — Blaze card above the payment details. */}
       {entryFee !== null && (
-        <div className={`relative flex items-center gap-3 overflow-hidden rounded-[18px] bg-brand p-3.5 text-obsidian shadow-card ${hasBank || hasWallet ? "mb-[18px]" : ""}`}>
-          <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[14px] bg-[rgba(11,11,20,0.14)]">
-            <Ionicon name="cash-outline" size={24} color={colors.onPrimary} />
+        <div className={`relative flex items-center gap-2.5 overflow-hidden rounded-2xl bg-brand px-3 py-[9px] text-obsidian shadow-card ${hasBank || hasWallet ? "mb-4" : ""}`}>
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-[rgba(11,11,20,0.14)]">
+            <Ionicon name="cash-outline" size={19} color={colors.onPrimary} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="font-sans-only text-[10.5px] font-bold uppercase tracking-[0.13em] text-obsidian">Individual Entry Fee</p>
-            <p className="truncate font-display text-[34px] font-extrabold leading-[38px] text-obsidian">Rs {entryFee.toLocaleString()}</p>
-            <p className="font-sans-only text-[11.5px] font-semibold text-obsidian">per player</p>
+            <p className="font-sans-only text-[9.5px] font-bold uppercase tracking-[0.13em] text-obsidian">{teamMode ? "Team" : "Individual"} Entry Fee</p>
+            <p className="flex items-baseline gap-1.5">
+              <span className="truncate pr-1 font-display text-[24px] font-extrabold leading-7 text-obsidian">Rs {entryFee.toLocaleString()}</span>
+              <span className="shrink-0 font-sans-only text-[11px] font-semibold text-obsidian">per {teamMode ? "team" : "player"}</span>
+            </p>
           </div>
           {!(hasBank || hasWallet) && editPill}
         </div>
@@ -333,7 +363,7 @@ export default function PaymentSection({
             {!isHost && (
               <div className="flex items-center gap-2 bg-primary-light px-3.5 py-2.5">
                 <Ionicon name="information-circle" size={17} color={colors.primaryDark} />
-                <p className="flex-1 text-[12.5px] font-bold text-primary-dark">Pay the host using these details, then upload your receipt.</p>
+                <p className="flex-1 text-[12.5px] font-bold text-primary-dark">{teamMode ? "Team captains: pay the host using these details, then upload your team's receipt." : "Pay the host using these details, then upload your receipt."}</p>
               </div>
             )}
             <div className="px-3.5 pb-1.5 pt-2.5">
@@ -370,14 +400,35 @@ export default function PaymentSection({
         </>
       )}
 
+      {/* Training camps and clubs: receipts are cleared every month on this date. */}
+      {refreshDay ? (
+        <div className="mt-3 flex items-center gap-2.5 rounded-[18px] border border-border bg-surface px-3.5 py-[11px] shadow-card">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-primary-light">
+            <Ionicon name="refresh" size={17} color={colors.primaryDark} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13.5px] font-bold text-ink">Receipts refresh monthly</p>
+            <p className="mt-px text-[11.5px] text-muted">Every month on the {ordinalDay(refreshDay)}</p>
+          </div>
+          {isHost && (
+            <button type="button" onClick={() => setRefreshPickerOpen(true)} aria-label="Change refresh date">
+              <BrandPill label="Change" kind="soft" />
+            </button>
+          )}
+        </div>
+      ) : null}
+      {isHost && allowMonthlyRefresh && (
+        <RefreshDayPickerSheet open={refreshPickerOpen} value={refreshDay} onClose={() => setRefreshPickerOpen(false)} onSelect={handleSaveRefreshDay} saving={saveDetails.isPending} />
+      )}
+
       {/* Your own receipt (non-host) */}
       {canUpload && !myReceipt && (
         <BrandButton label="Upload Payment Receipt" icon="cloud-upload-outline" onClick={handleUpload} loading={submitReceipt.isPending} className="mt-3" />
       )}
       {canUpload && myReceipt && (
         <div className="mt-3 rounded-[18px] border border-border bg-surface p-3 shadow-card sm:max-w-sm">
-          <p className="mb-[9px] text-[15px] font-black text-ink">Your Payment Receipt</p>
-          <ReceiptImage uri={myReceipt.image_url} onPress={() => setViewerUri(myReceipt.image_url)} />
+          <p className="mb-[9px] text-[15px] font-black text-ink">{teamCaptains ? `Team Payment Receipt${teamCaptains.get(userId) ? ` · ${teamCaptains.get(userId)}` : ""}` : "Your Payment Receipt"}</p>
+          <ReceiptImage uri={myReceipt.image_url} removed={!!myReceipt.image_deleted_at} onPress={() => setViewerUri(myReceipt.image_url)} />
           <StatusLine receipt={myReceipt} />
           {myReceipt.status !== "approved" && (
             <div className="mt-[11px] flex gap-2">
@@ -402,9 +453,12 @@ export default function PaymentSection({
                 <div key={r.id} className="shrink-0 snap-start rounded-[18px] border border-border bg-surface p-3 shadow-card" style={{ width: RECEIPT_CARD_WIDTH }}>
                   <div className="mb-[9px] flex items-center gap-2.5">
                     <Avatar url={r.profiles?.avatar} name={name} size={34} />
-                    <p className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-ink">{name}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13.5px] font-bold text-ink">{name}</p>
+                      {teamCaptains?.get(r.user_id) && <p className="truncate text-[11.5px] text-muted">Captain · {teamCaptains.get(r.user_id)}</p>}
+                    </div>
                   </div>
-                  <ReceiptImage uri={r.image_url} onPress={() => setViewerUri(r.image_url)} />
+                  <ReceiptImage uri={r.image_url} removed={!!r.image_deleted_at} onPress={() => setViewerUri(r.image_url)} />
                   <StatusLine receipt={r} />
                   {isHost && r.status === "pending" && (
                     <div className="mt-[11px] flex gap-2">

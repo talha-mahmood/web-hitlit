@@ -7,6 +7,8 @@ import { usePlayerPublicProfile } from "@app/hooks/usePlayers";
 import { useFollowState, useFollowingList } from "@app/hooks/usePlayerFollows";
 import { useFriendsList } from "@app/hooks/useFriends";
 import { useSports } from "@app/hooks/useSports";
+import { useGlobalSportFilter } from "@app/store/sportFilterStore";
+import { primarySportOf } from "@app/lib/playerShare/playerShareData";
 import { computeRating, computeRankingRating, getRatingTierInfo } from "@app/lib/playerRating";
 import { sportChartColor } from "@app/lib/sportIcons";
 import { classifySportKind, aggregateGeneric, type GenericSport } from "@app/lib/genericSportStats";
@@ -19,6 +21,8 @@ import { Ionicon, MCIcon } from "@/components/icons/Icon";
 import FilterPill from "@/components/filters/FilterPill";
 import Spinner from "@/components/ui/Spinner";
 import { SelectSportSheet } from "@/components/filters/FilterSheets";
+import { ALL_SPORTS_TABS, PlayerAllSportsMatches, PlayerAllSportsTournaments } from "@/components/players/PlayerAllSports";
+import PlayerShareModal from "@/components/players/PlayerShareModal";
 import PlayerStatCards, { JerseyNumberCard } from "@/components/players/PlayerStatCards";
 import {
   PlayerCricketOverview,
@@ -28,6 +32,7 @@ import {
   PlayerCricketClubs,
   PlayerCricketInsights,
   PlayerCricketCompare,
+  PlayerClubs,
 } from "@/components/players/PlayerCricketTabs";
 import {
   PlayerSportOverview,
@@ -71,10 +76,12 @@ export default function ProfilePage() {
   const updateProfile = useProfileStore((s) => s.updateProfile);
   const userId = useAuthStore((s) => s.session?.user.id);
 
-  const [filterSportId, setFilterSportId] = useState<string | undefined>(undefined);
-  const [filterSportName, setFilterSportName] = useState<string | undefined>(undefined);
+  // The site-wide sport filter: the sport picked on Home is already selected
+  // here, and picking one here applies everywhere.
+  const [filterSportId, setFilterSportId] = useGlobalSportFilter();
   const [sportSheetOpen, setSportSheetOpen] = useState(false);
   const { data: allSports } = useSports();
+  const filterSportName = filterSportId ? (allSports ?? []).find((s) => s.id === filterSportId)?.name : undefined;
   const { data: stats, isLoading } = useProfileStats(userId, filterSportId);
   const { data: player } = usePlayerPublicProfile(userId, filterSportId);
   const { data: allSportsProfile } = usePlayerPublicProfile(userId);
@@ -101,10 +108,9 @@ export default function ProfilePage() {
   const [userIdCopied, setUserIdCopied] = useState(false);
   const tab = activeTab;
 
-  const setSport = (id: string | undefined, name: string | undefined) => {
-    setFilterSportId(id);
-    setFilterSportName(name);
-  };
+  const [shareOpen, setShareOpen] = useState(false);
+  const shareBreakdown = addImportedToBreakdown(allSportsProfile?.sportBreakdown ?? [], importedBySport, allSports);
+  const shareSport = primarySportOf(filterSportId, filterSportName, shareBreakdown);
 
   const handleCopyUserId = async () => {
     if (!profile?.user_code) return;
@@ -145,6 +151,12 @@ export default function ProfilePage() {
           </button>
           <h1 className="min-w-0 flex-1 truncate font-display text-[23px] font-black uppercase italic leading-tight text-white sm:text-[27px]">Profile</h1>
           <FilterPill active label={filterSportName ?? "All Sports"} trailingIcon="chevron-down" onPress={() => setSportSheetOpen(true)} />
+          {!!player?.userCode && (
+            <button type="button" onClick={() => setShareOpen(true)} aria-label="Share my player profile" className="press flex h-[30px] shrink-0 items-center gap-[5px] rounded-full bg-blaze px-3 text-xs font-bold text-obsidian">
+              <Ionicon name="share-social" size={13} color="#0B0B14" />
+              <span className="hidden sm:inline">Share Profile</span>
+            </button>
+          )}
           <button type="button" onClick={() => navigate(paths.accountSettings)} aria-label="Account settings" title="Account settings" className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/10 transition hover:bg-white/15 active:scale-90">
             <Ionicon name="settings-outline" size={19} color="#FFFFFF" />
           </button>
@@ -244,6 +256,13 @@ export default function ProfilePage() {
             {tab === "insights" && <PlayerSportInsights sport={genericSport} fullName={player.fullName} />}
             {tab === "compare" && <PlayerSportCompare sport={genericSport} fullName={player.fullName} displayName={player.fullName} />}
           </>
+        ) : !filterSportId && player?.fullName && ALL_SPORTS_TABS.includes(tab) ? (
+          <>
+            {tab === "matches" && <PlayerAllSportsMatches fullName={player.fullName} />}
+            {tab === "teams" && userId && <PlayerTeamSquadsList userId={userId} />}
+            {tab === "tournaments" && <PlayerAllSportsTournaments fullName={player.fullName} userId={userId} />}
+            {tab === "clubs" && userId && <PlayerClubs userId={userId} fallbackSport="cricket" />}
+          </>
         ) : tab !== "profile" ? (
           <SelectSportPrompt onPickSport={() => setSportSheetOpen(true)} />
         ) : (
@@ -274,12 +293,25 @@ export default function ProfilePage() {
             filterSportId={filterSportId}
             filterSportName={filterSportName}
             sportsPlayed={addImportedToBreakdown(allSportsProfile?.sportBreakdown ?? [], importedBySport, allSports)}
-            onSelectSport={(id, name) => (filterSportId === id ? setSport(undefined, undefined) : setSport(id, name))}
+            onSelectSport={(id) => setFilterSportId(filterSportId === id ? undefined : id)}
             hideSportsFilter
           />
         )}
         {profile?.jersey_number != null && tab === "profile" && <JerseyNumberCard number={profile.jersey_number} />}
       </div>
+
+      {player && userId && (
+        <PlayerShareModal
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+          userId={userId}
+          player={player}
+          sportId={shareSport.sportId}
+          sportName={shareSport.sportName}
+          breakdown={shareBreakdown}
+          isPrivateOwnProfile={profile?.visibility === "private"}
+        />
+      )}
 
       <SelectSportSheet
         open={sportSheetOpen}
@@ -287,7 +319,7 @@ export default function ProfilePage() {
         sports={allSports ?? []}
         selectedSportId={filterSportId}
         onApply={(id) => {
-          setSport(id, id ? (allSports ?? []).find((s) => s.id === id)?.name : undefined);
+          setFilterSportId(id);
           setSportSheetOpen(false);
         }}
       />

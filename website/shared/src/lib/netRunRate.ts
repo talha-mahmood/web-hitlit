@@ -12,12 +12,15 @@ export function computeInningsForNRR(
   balls: BallEvent[],
   oversLimit: number,
   totalPlayers: number,
-  lastManStand = false
+  lastManStand = false,
+  wicketsLimit: number | null = null
 ): InningsReplayResult {
   const runs = balls.reduce((sum, b) => sum + b.runsBatted + b.extraRuns, 0);
   const legalBalls = balls.filter((b) => b.extraType !== "WIDE" && b.extraType !== "NOBALL" && b.extraType !== "PENALTY").length;
   const wickets = balls.filter((b) => b.isWicket).length;
-  const allOut = lastManStand ? wickets >= totalPlayers : wickets >= totalPlayers - 1;
+  const allOut =
+    (lastManStand ? wickets >= totalPlayers : wickets >= totalPlayers - 1) ||
+    (!!wicketsLimit && wicketsLimit > 0 && wickets >= wicketsLimit);
   return { runs, legalBalls: allOut ? oversLimit * 6 : legalBalls };
 }
 

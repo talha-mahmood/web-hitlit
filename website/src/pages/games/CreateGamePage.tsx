@@ -9,6 +9,8 @@ import { isCricketFamily } from "@app/lib/api/sports";
 import { addHostToFirstTeam, createTournamentTeamPlaceholders } from "@app/lib/api/tournamentTeams";
 import { createPools } from "@app/lib/api/tournamentPools";
 import { generateMatches, generatePoolMatches } from "@app/lib/api/tournamentMatches";
+import { squadFillTournamentTeam } from "@app/lib/api/squadTeamFill";
+import { useSportFilterStore } from "@app/store/sportFilterStore";
 import { useAuthStore } from "@app/store/authStore";
 import { useProfileStore } from "@app/store/profileStore";
 import type { Database } from "@app/types/database.types";
@@ -25,6 +27,7 @@ import {
   NUMBER_OF_GROUPS_OPTIONS,
   addMinutesWithOverflow,
   addDays,
+  formatTime12,
   isTimeSlotPast,
 } from "@app/lib/gameFormHelpers";
 import { computeKnockoutFixtures, distributeTeamsIntoGroups, leagueRoundsAndMatchesPerTeam } from "@app/lib/tournamentFixtures";
@@ -34,6 +37,8 @@ import { supabase } from "@app/lib/supabase";
 import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
 import { Alert } from "@/lib/alert";
 import { imageUrl } from "@/lib/cn";
+import { matchSportOf } from "@/lib/matchSport";
+import AddMatchTeamModal, { AddTeamButton, AddedTeamChip, type AddedMatchTeam } from "@/components/scorecard/AddMatchTeamModal";
 import { Ionicon, MCIcon } from "@/components/icons/Icon";
 import Spinner from "@/components/ui/Spinner";
 import FieldInput from "@/components/ui/FieldInput";
@@ -160,7 +165,7 @@ export default function CreateGamePage() {
   // No Game Type field any more: fixed by the route the host came through
   // (Host Game vs Host Tournament).
   const gameType: GameType = forcedTournament ? "TOURNAMENT" : "REGULAR";
-  const [sportId, setSportId] = useState<string | null>(null);
+  const [sportId, setSportId] = useState<string | null>(() => useSportFilterStore.getState().sportId);
   const [venueId, setVenueId] = useState<string | null>(null);
   const [customVenueName, setCustomVenueName] = useState<string | null>(null);
   const { data: venues, isLoading: venuesLoading } = useVenues({ sportId: sportId ?? undefined });
@@ -171,7 +176,7 @@ export default function CreateGamePage() {
   // Sticky once a pin is confirmed, so clearing the (optional) address text
   // doesn't make the field itself disappear.
   const [addressFieldVisible, setAddressFieldVisible] = useState(false);
-  const [selectedDate, setSelectedDate] = useState(DAYS[0].iso);
+  const [selectedDate, setSelectedDate] = useState("");
   const [startTime, setStartTime] = useState<string | null>(null);
   const [duration, setDuration] = useState<number>(1);
   const [durationDays, setDurationDays] = useState<number>(1);
@@ -186,6 +191,13 @@ export default function CreateGamePage() {
   const [skillLevel, setSkillLevel] = useState<SkillLevel | null>(null);
   const [gender, setGender] = useState<Gender>("mixed");
   const [description, setDescription] = useState("");
+  // Games: players join one by one (the host starts on Team A), or whole
+  // teams claim Team A / Team B, like a tournament.
+  const [createAs, setCreateAs] = useState<"player" | "team">("player");
+  const [hostTeam, setHostTeam] = useState<AddedMatchTeam | null>(null);
+  const [addTeamOpen, setAddTeamOpen] = useState(false);
+  // The picked lineup is for this sport and exactly this team size.
+  useEffect(() => setHostTeam(null), [sportId, playersPerTeam]);
   const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsInput>(EMPTY_PAYMENT_DETAILS);
 
   // Step tracker follows the scroll position (tournaments only).
@@ -289,7 +301,7 @@ export default function CreateGamePage() {
         : [{ label: "Everyone", value: "mixed" }];
   const isCricket = isCricketFamily(sportName);
   const isFootball = (sportName ?? "").toLowerCase().includes("football");
-  // A cricket or football side is at most 11 players.
+  // A cricket or football side is capped at the app's own limit.
   const playersPerTeamOptions = isCricket
     ? PLAYERS_PER_TEAM_OPTIONS.filter((n) => n !== 1 && n <= MAX_PLAYERS_PER_TEAM_CRICKET_FOOTBALL)
     : !isFootball && sportName
@@ -302,8 +314,10 @@ export default function CreateGamePage() {
     if (!isValidName(title)) return Alert.alert("Invalid Title", `${isTournament ? "Tournament" : "Game"} title must be ${NAME_REQUIREMENT_HINT}.`);
     if (!sportId) return Alert.alert("Missing Info", "Please select a sport.");
     if (!venueId && !customVenueName) return Alert.alert("Missing Info", "Please select or enter a venue.");
+    if (isTournament && !coverAsset) return Alert.alert("Missing Info", "Please upload a banner image for your tournament.");
+    if (!selectedDate) return Alert.alert("Missing Info", `Please select a ${isTournament ? "start " : ""}date.`);
     if (!startTime) return Alert.alert("Missing Info", "Please select a start time.");
-    if (selectedDate === DAYS[0].iso && isTimeSlotPast(selectedDate, startTime)) return Alert.alert("Invalid Start Time", "That time has already passed. Please pick a later start time.");
+    if (isTimeSlotPast(selectedDate, startTime)) return Alert.alert("Invalid Start Time", "That time has already passed. Please pick a later start time.");
     if (!skillLevel) return Alert.alert("Missing Info", "Please select a skill level.");
     if (isTournament && !tournamentFormat) return Alert.alert("Missing Info", "Please select a tournament format (Knockout, League, Pool, or Manual).");
     if (isTournament && tournamentFormat === "POOL" && (!numberOfGroups || !qualifiersPerGroup))
@@ -356,6 +370,7 @@ export default function CreateGamePage() {
         // pop-ups); the fee is the optional Individual Entry Fee below.
         entryFee: 0,
         gameType,
+        ...(isTournament ? {} : { joinMode: createAs }),
         numberOfTeams: isTournament ? teams : 2,
         playersPerTeam: perTeam,
         tournamentFormat: isTournament ? tournamentFormat : null,
@@ -389,8 +404,14 @@ export default function CreateGamePage() {
         }
       } else {
         const gameTeams = await createTournamentTeamPlaceholders(game.id, ["Team A", "Team B"]);
-        // The host starts out on Team A.
-        await addHostToFirstTeam(gameTeams, userId);
+        // As a player, the host starts out on Team A. As a team, the host's
+        // own team (when added) claims it.
+        if (createAs === "player") await addHostToFirstTeam(gameTeams, userId);
+        else if (hostTeam) {
+          const teamA = gameTeams.find((t) => t.name === "Team A") ?? gameTeams[0];
+          if (teamA) await squadFillTournamentTeam(teamA.id, hostTeam.squadId, hostTeam.players.map((p) => p.userId), hostTeam.name);
+        }
+        queryClient.invalidateQueries({ queryKey: ["tournamentTeams", game.id] });
       }
       // The cover uploads once the game exists (game-icons RLS checks the
       // creator via this row). A failed upload doesn't undo the create.
@@ -482,6 +503,7 @@ export default function CreateGamePage() {
             asset={coverAsset}
             onChange={setCoverAsset}
             title={title.trim() || (isTournament ? "Your Tournament" : "Your Game")}
+            required={isTournament}
             preview={<BrandGameTile id={title.trim() || (isTournament ? "new-tournament" : "new-game")} sport={sportName} size={64} />}
           />
         </div>
@@ -526,7 +548,7 @@ export default function CreateGamePage() {
                   onChange={(e) => setCustomVenueName(e.target.value)}
                   placeholder="Enter the exact address"
                   rows={2}
-                  className="w-full resize-none rounded-card border-[1.5px] border-border px-4 py-3 text-ink outline-none focus:border-primary focus:bg-primary-light"
+                  className="w-full resize-none rounded-card border-[1.5px] border-border bg-surface px-4 py-3 text-ink outline-none focus:border-primary focus:bg-primary-light"
                 />
               </div>
             )}
@@ -559,7 +581,7 @@ export default function CreateGamePage() {
               className="flex flex-col items-center px-3 py-2.5"
               onPress={() => {
                 setSelectedDate(d.iso);
-                if (startTime && d.iso === DAYS[0].iso && isTimeSlotPast(d.iso, startTime)) setStartTime(null);
+                if (startTime && isTimeSlotPast(d.iso, startTime)) setStartTime(null);
               }}
             >
               <span className={`block text-xs ${selectedDate === d.iso ? "text-white" : "text-muted"}`}>{d.day}</span>
@@ -582,13 +604,8 @@ export default function CreateGamePage() {
         )}
 
         <SectionLabel title={isTournament ? "Start Time (Each Day)" : "Start Time"} required icon="time-outline" compact />
-        <Chips>
-          {TIME_SLOTS.filter((t) => !(selectedDate === DAYS[0].iso && isTimeSlotPast(selectedDate, t.value))).map((t) => (
-            <Chip key={t.value} selected={startTime === t.value} onPress={() => setStartTime(t.value)} className="px-3 py-2.5">
-              {t.label}
-            </Chip>
-          ))}
-        </Chips>
+        <FieldInput type="time" value={startTime ?? ""} onChange={(e) => setStartTime(e.target.value || null)} aria-label="Start time" containerClassName="sm:max-w-[260px]" />
+        {startTime && selectedDate && isTimeSlotPast(selectedDate, startTime) && <p className="mt-1.5 text-xs text-danger">That time has already passed. Pick a later time.</p>}
 
         <SectionLabel title={isTournament ? "Hours (Each Day)" : "Duration"} icon={isTournament ? "hourglass-outline" : "timer-outline"} compact />
         <Chips>
@@ -678,6 +695,22 @@ export default function CreateGamePage() {
             <SectionLabel title="Players per Team" required icon="person-outline" compact />
             {countChips(playersPerTeamOptions, playersPerTeam, setPlayersPerTeam)}
             <InfoBox text="Regular games default to 2 teams (Team A and Team B) — this sets how many players join each side." />
+            <SectionLabel title="Create As" icon="person-add-outline" compact />
+            <PillRow<"player" | "team">
+              options={[
+                { label: "Create as a Player", value: "player" },
+                { label: "Create as a Team", value: "team" },
+              ]}
+              value={createAs}
+              onChange={setCreateAs}
+            />
+            <p className="mt-2 text-xs text-muted">{createAs === "player" ? "Players join Team A / Team B one by one. You'll be added to Team A." : "Teams join by adding one of their teams."}</p>
+            {createAs === "team" &&
+              (hostTeam ? (
+                <AddedTeamChip name={hostTeam.name} onRemove={() => setHostTeam(null)} />
+              ) : (
+                <AddTeamButton onPress={() => (sportId && playersPerTeam ? setAddTeamOpen(true) : Alert.alert("Missing Info", "Please select a sport and team size first."))} />
+              ))}
           </>
         )}
 
@@ -706,14 +739,14 @@ export default function CreateGamePage() {
             placeholder="Add any additional details (meeting point, rules, prizes, etc.)"
             maxLength={500}
             rows={3}
-            className="h-[88px] w-full resize-none rounded-card border-[1.5px] border-border px-4 pb-5 pt-3 text-ink outline-none placeholder:text-muted focus:border-primary focus:bg-primary-light"
+            className="h-[88px] w-full resize-none rounded-card border-[1.5px] border-border bg-surface px-4 pb-5 pt-3 text-ink outline-none placeholder:text-muted focus:border-primary focus:bg-primary-light"
           />
           <span className="absolute bottom-2 right-3 text-xs text-muted">{description.length}/500</span>
         </div>
         <p className="mt-1 text-xs text-muted">Add any additional details (meeting point, rules, prizes, etc.).</p>
 
         {/* Payment Details (optional) */}
-        <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} />
+        <EntryFeeField value={paymentDetails} onChange={setPaymentDetails} perTeam={isTournament || createAs === "team"} />
         <PaymentDetailsField value={paymentDetails} onChange={setPaymentDetails} />
 
         {isTournament && (
@@ -767,9 +800,9 @@ export default function CreateGamePage() {
               </p>
               <p>
                 <b className="font-semibold">Schedule: </b>
-                {formatDateIso(selectedDate)}
-                {durationDays > 1 ? ` – ${formatDateIso(addDays(selectedDate, durationDays - 1))}` : ""}
-                {startTime ? ` · starts ${TIME_SLOTS.find((t) => t.value === startTime)?.label ?? startTime}` : ""}
+                {selectedDate ? formatDateIso(selectedDate) : "Not selected yet"}
+                {selectedDate && durationDays > 1 ? ` – ${formatDateIso(addDays(selectedDate, durationDays - 1))}` : ""}
+                {startTime ? ` · starts ${formatTime12(startTime)}` : ""}
               </p>
             </div>
           </div>
@@ -786,6 +819,7 @@ export default function CreateGamePage() {
           )}
         </button>
       </form>
+      <AddMatchTeamModal open={addTeamOpen} onClose={() => setAddTeamOpen(false)} sport={matchSportOf(sportName)} requiredSize={playersPerTeam ?? undefined} onAdd={setHostTeam} />
     </div>
   );
 }

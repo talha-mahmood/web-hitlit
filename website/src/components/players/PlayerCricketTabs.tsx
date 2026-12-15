@@ -1,3 +1,4 @@
+import type { CricketMatchDetail } from "@app/lib/api/cricket";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { colors } from "@app/constants/theme";
@@ -354,43 +355,47 @@ export function PlayerCricketStatistics({ fullName, sportId, userId }: { fullNam
   );
 }
 
-export function PlayerCricketMatches({ fullName, sportId }: { fullName: string; sportId?: string | null }) {
+export function CricketMatchRow({ match }: { match: CricketMatchDetail }) {
   const navigate = useAppNavigate();
+  const isLive = match.status === "IN_PROGRESS";
+  const scores = matchTeamScores(match);
+  const dateLabel = new Date(match.created_at).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" });
+  const side = (name: string, color: string, sc: typeof scores.A) => (
+    <div className="flex items-center justify-between">
+      <span className="flex min-w-0 flex-1 items-center gap-2.5">
+        <TeamCrest color={color} size={32} icon="cricket" />
+        <span className="truncate text-sm font-bold text-ink">{name}</span>
+      </span>
+      <span className="text-sm font-bold text-ink">{sc ? `${sc.runs}-${sc.wickets} (${sc.oversLabel})` : ""}</span>
+    </div>
+  );
+  return (
+    <button type="button" onClick={() => navigate(paths.match("cricket", match.id))} className="press rounded-2xl bg-surface p-4 text-left shadow-card hover:shadow-hero">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <span className="truncate text-xs font-semibold text-muted">
+          Open Match, {match.format === "Club" ? "Test" : match.format}, {dateLabel}
+          {match.venue ? ` - ${match.venue}` : ""}
+        </span>
+        <span className="text-xs font-bold" style={{ color: isLive ? colors.danger : colors.muted }}>
+          {isLive ? "LIVE" : "Completed"}
+        </span>
+      </div>
+      {side(match.team_a_name, colors.primary, scores.A)}
+      <div className="mt-2">{side(match.team_b_name, "rgb(var(--jz-blue-700))", scores.B)}</div>
+      {!isLive && match.result_summary ? <p className="mt-3 truncate text-xs font-semibold text-primary">{match.result_summary}</p> : null}
+    </button>
+  );
+}
+
+export function PlayerCricketMatches({ fullName, sportId }: { fullName: string; sportId?: string | null }) {
   const { data: matches, isLoading } = usePlayerCricketMatches(fullName, sportId);
   if (isLoading) return <Loading />;
   if (!matches || matches.length === 0) return <EmptyTab icon="baseball-outline" label="No matches yet" />;
   return (
     <div className="mt-4 flex flex-col gap-3">
-      {matches.map((match) => {
-        const isLive = match.status === "IN_PROGRESS";
-        const scores = matchTeamScores(match);
-        const dateLabel = new Date(match.created_at).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" });
-        const side = (name: string, color: string, sc: typeof scores.A) => (
-          <div className="flex items-center justify-between">
-            <span className="flex min-w-0 flex-1 items-center gap-2.5">
-              <TeamCrest color={color} size={32} icon="cricket" />
-              <span className="truncate text-sm font-bold text-ink">{name}</span>
-            </span>
-            <span className="text-sm font-bold text-ink">{sc ? `${sc.runs}-${sc.wickets} (${sc.oversLabel})` : ""}</span>
-          </div>
-        );
-        return (
-          <button key={match.id} type="button" onClick={() => navigate(paths.match("cricket", match.id))} className="press rounded-2xl bg-surface p-4 text-left shadow-card hover:shadow-hero">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <span className="truncate text-xs font-semibold text-muted">
-                Open Match, {match.format}, {dateLabel}
-                {match.venue ? ` - ${match.venue}` : ""}
-              </span>
-              <span className="text-xs font-bold" style={{ color: isLive ? colors.danger : colors.muted }}>
-                {isLive ? "LIVE" : "Completed"}
-              </span>
-            </div>
-            {side(match.team_a_name, colors.primary, scores.A)}
-            <div className="mt-2">{side(match.team_b_name, "rgb(var(--jz-blue-700))", scores.B)}</div>
-            {!isLive && match.result_summary ? <p className="mt-3 truncate text-xs font-semibold text-primary">{match.result_summary}</p> : null}
-          </button>
-        );
-      })}
+      {matches.map((match) => (
+        <CricketMatchRow key={match.id} match={match} />
+      ))}
     </div>
   );
 }
@@ -454,11 +459,11 @@ export function PlayerCricketTournaments({ fullName, sportId, userId }: { fullNa
 const CRICKET_SPORT_NAMES = ["hard ball", "tape ball", "outdoor cricket"];
 
 // Clubs: groups explicitly created as type "club" for a sport in `sportNames`.
-export function PlayerClubs({ userId, sportNames, fallbackSport }: { userId: string; sportNames: string[]; fallbackSport: string }) {
+export function PlayerClubs({ userId, sportNames, fallbackSport }: { userId: string; sportNames?: string[]; fallbackSport: string }) {
   const navigate = useAppNavigate();
   const { data: squads } = useQuery({ queryKey: ["playerClubs", userId], queryFn: () => fetchMySquads(userId) });
   if (!squads) return <Loading />;
-  const clubs = squads.filter((s) => s.group_type === "club" && sportNames.includes((s.sports?.name ?? "").toLowerCase()));
+  const clubs = squads.filter((s) => s.group_type === "club" && (!sportNames || sportNames.includes((s.sports?.name ?? "").toLowerCase())));
   if (clubs.length === 0) return <EmptyTab icon="shield-outline" label="No clubs yet" />;
   return (
     <div className="mt-4">

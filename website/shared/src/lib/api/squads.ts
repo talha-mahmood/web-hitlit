@@ -1,4 +1,5 @@
 import { supabase } from "../supabase";
+import { currentLocationLabelForRequest } from "../locationPicker";
 import { isUniqueViolation } from "../nameValidation";
 import type { Database } from "../../types/database.types";
 
@@ -312,13 +313,15 @@ export async function joinSquad(
   skillLevel: Database["public"]["Enums"]["skill_level_type"] | null,
   location: string
 ): Promise<void> {
+  // Where the request is sent from (shown to the host on the request).
+  const where = location.trim() || (await currentLocationLabelForRequest());
   const { error } = await supabase.from("squad_members").insert({
     squad_id: squadId,
     user_id: userId,
     role: "member",
     status: "PENDING",
     skill_level: skillLevel,
-    location: location || null,
+    location: where || null,
   });
   if (error) throw new Error(error.message);
 }
@@ -459,4 +462,20 @@ export async function addSquadMemberDirect(squadId: string, userId: string): Pro
 export async function disbandSquad(squadId: string): Promise<void> {
   const { error } = await supabase.from("squads").delete().eq("id", squadId);
   if (error) throw new Error(error.message);
+}
+
+// One team/club/camp by its exact ID code (e.g. "AB12CD"), for "Add team by
+// ID" pickers — null when no group has that code.
+export async function fetchSquadByCode(code: string): Promise<SquadListItem | null> {
+  const clean = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!clean) return null;
+  const { data, error } = await supabase
+    .from("squads")
+    .select(LIST_SELECT)
+    .ilike("squad_code", clean)
+    .is("deleted_at", null)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as SquadListItem | null) ?? null;
 }

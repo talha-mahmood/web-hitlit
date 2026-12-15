@@ -4,6 +4,7 @@ import { colors } from "@app/constants/theme";
 import { useFollowingList } from "@app/hooks/usePlayerFollows";
 import { Ionicon } from "@/components/icons/Icon";
 import { Avatar } from "@/components/ui/Avatar";
+import { TeamRatingWrap } from "@/components/ui/RatingBadge";
 import PlainHeader from "@/components/ui/PlainHeader";
 import Spinner from "@/components/ui/Spinner";
 import GeneratedEntityVisual from "@/components/GeneratedEntityVisual";
@@ -91,7 +92,11 @@ export default function FollowingListPage() {
                 key={s.squadId}
                 divider={i > 0}
                 onOpen={() => navigate(paths.squad(s.squadId))}
-                visual={<GeneratedEntityVisual id={s.squadId} name={s.name} sport={s.sportName} kind={s.groupType === "club" ? "squad" : "team"} imageUrl={s.iconUrl} size={38} className="shrink-0 overflow-hidden rounded-xl" />}
+                visual={
+                  <TeamRatingWrap teamName={s.groupType === "team" ? s.name : null} sportName={s.sportName} size={38}>
+                    <GeneratedEntityVisual id={s.squadId} name={s.name} sport={s.sportName} kind={s.groupType === "club" ? "squad" : "team"} imageUrl={s.iconUrl} size={38} className="shrink-0 overflow-hidden rounded-xl" />
+                  </TeamRatingWrap>
+                }
                 title={s.name}
                 subtitle={[s.groupType === "club" ? "Club" : "Team", s.sportName].filter(Boolean).join(" · ")}
               />

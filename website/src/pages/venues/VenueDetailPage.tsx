@@ -104,7 +104,8 @@ export default function VenueDetailPage() {
   }
 
   const images = [...venue.venue_images].sort((a, b) => a.display_order - b.display_order).map((i) => ({ id: i.id, url: i.image_url }));
-  const amenities = Array.from(new Set(venue.court.flatMap((c) => c.amenities ?? [])));
+  // Amenities belong to the venue now; older venues still have them per court.
+  const amenities = (venue as { amenities?: string[] | null }).amenities ?? Array.from(new Set(venue.court.flatMap((c) => c.amenities ?? [])));
   const locationText = venue.address ? `${venue.address}, ${venue.city}` : venue.city;
   const activeCourts = venue.court.filter((c) => c.isactive);
 
@@ -238,6 +239,7 @@ export default function VenueDetailPage() {
                       </span>
                     </span>
                     <span className="flex shrink-0 flex-col items-end">
+                      <span className="text-[10px] text-muted">Estimated price</span>
                       <span className="font-display text-[18px] font-black text-ink">Rs {court.price_per_hour.toLocaleString()}</span>
                       <span className="text-[10px] text-muted">per hour</span>
                     </span>

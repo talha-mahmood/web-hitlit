@@ -3,6 +3,7 @@ import { uniqueChannelName } from "../realtimeChannel";
 import type { Database, Json } from "../../types/database.types";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { Mention } from "../mentionParser";
+import type { ChatImageUpload } from "../chatImages";
 
 type GameMessageRow = Database["public"]["Tables"]["game_messages"]["Row"];
 
@@ -13,6 +14,10 @@ export type GameMessage = Pick<
   profiles: { id: string; full_name: string | null; avatar: string | null } | null;
   // @tagged players / teams (null for a message without tags).
   mentions?: Mention[] | null;
+  // A photo (deleted from storage 24 hours after it was sent).
+  image_url?: string | null;
+  image_path?: string | null;
+  image_expires_at?: string | null;
 };
 
 // "*" (rather than a fixed column list) so the chat keeps loading even on a
@@ -44,7 +49,8 @@ export async function sendGameMessage(
   message: string,
   parentId?: string,
   pollId?: string,
-  mentions?: Mention[]
+  mentions?: Mention[],
+  image?: ChatImageUpload
 ): Promise<void> {
   const { error } = await supabase.from("game_messages").insert({
     game_id: gameId,
@@ -54,6 +60,7 @@ export async function sendGameMessage(
     poll_id: pollId ?? null,
     // Only sent when something was tagged.
     ...(mentions && mentions.length > 0 ? { mentions: mentions as unknown as Json } : {}),
+    ...(image ? { image_url: image.url, image_path: image.path, image_expires_at: image.expiresAt } : {}),
   });
   if (error) throw new Error(error.message);
 }
@@ -122,6 +129,9 @@ export function subscribeToGameMessages(
           deleted_at: row.deleted_at,
           poll_id: row.poll_id,
           mentions: toMentions((row as { mentions?: unknown }).mentions),
+          image_url: row.image_url ?? null,
+          image_path: row.image_path ?? null,
+          image_expires_at: row.image_expires_at ?? null,
           profiles: data ?? null,
         });
       }
@@ -141,6 +151,9 @@ export function subscribeToGameMessages(
           deleted_at: row.deleted_at,
           poll_id: row.poll_id,
           mentions: toMentions((row as { mentions?: unknown }).mentions),
+          image_url: row.image_url ?? null,
+          image_path: row.image_path ?? null,
+          image_expires_at: row.image_expires_at ?? null,
           profiles: null,
         });
       }

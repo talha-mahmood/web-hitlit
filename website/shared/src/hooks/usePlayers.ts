@@ -1,17 +1,21 @@
 import { useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchTopPlayers, fetchPlayerPublicProfile } from "../lib/api/players";
+import { useInfiniteQuery, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { fetchTopPlayers, fetchPlayerPublicProfile, fetchTopPlayersPage, TOP_PLAYERS_PAGE_SIZE } from "../lib/api/players";
 import { supabase } from "../lib/supabase";
 import { uniqueChannelName } from "../lib/realtimeChannel";
 
 export function useTopPlayers(sportId?: string) {
-  const qc = useQueryClient();
   const query = useQuery({
     queryKey: ["topPlayers", sportId ?? "all"],
     queryFn: () => fetchTopPlayers(sportId),
     staleTime: 60_000,
   });
+  useTopPlayersLiveUpdates();
+  return query;
+}
 
+function useTopPlayersLiveUpdates() {
+  const qc = useQueryClient();
   // A brand-new signup (profiles insert) or anyone's games_played/matches
   // changing (game_history/match_results) should show up here live, not
   // just after staleTime or a remount — every "topPlayers" query, regardless
@@ -33,7 +37,23 @@ export function useTopPlayers(sportId?: string) {
       supabase.removeChannel(channel);
     };
   }, [qc]);
+}
 
+// Find Players list, 20 at a time (more load as the list is scrolled).
+// Under the same "topPlayers" key prefix, so the same live updates refresh it.
+export function useTopPlayersPaged(sportId: string | undefined, search: string) {
+  const query = useInfiniteQuery({
+    queryKey: ["topPlayers", "paged", sportId ?? "all", search.trim().toLowerCase()],
+    queryFn: ({ pageParam }) => fetchTopPlayersPage(sportId, search, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage.length < TOP_PLAYERS_PAGE_SIZE ? undefined : allPages.reduce((n, p) => n + p.length, 0),
+    staleTime: 60_000,
+    // Typing in search / changing sport keeps the current rows until the
+    // new ones land, instead of flashing a skeleton.
+    placeholderData: keepPreviousData,
+  });
+  useTopPlayersLiveUpdates();
   return query;
 }
 

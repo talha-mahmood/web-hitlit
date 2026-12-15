@@ -1,5 +1,6 @@
 import { supabase } from "../supabase";
 import type { Database } from "../../types/database.types";
+import { computeRankingRating } from "../playerRating";
 
 type SkillLevel = Database["public"]["Enums"]["skill_level_type"];
 
@@ -55,6 +56,88 @@ export async function fetchTopPlayers(sportId?: string): Promise<TopPlayer[]> {
     hoursPlayedTotal: Number(row.hours_played),
     followerCount: followerCounts.get(row.user_id) ?? 0,
   }));
+}
+
+export type RankedPlayer = { player: TopPlayer; rank: number };
+export const TOP_PLAYERS_PAGE_SIZE = 20;
+
+function rankedOrder(a: TopPlayer, b: TopPlayer): number {
+  // Same order as the server's get_top_players_page.
+  return (
+    computeRankingRating(b) - computeRankingRating(a) ||
+    b.matchesPlayedTotal - a.matchesPlayedTotal ||
+    b.gamesPlayedTotal - a.gamesPlayedTotal
+  );
+}
+
+function matchesSearch(p: TopPlayer, search: string): boolean {
+  const q = search.trim().toLowerCase();
+  if (!q) return true;
+  return (p.fullName ?? "").toLowerCase().includes(q) || (p.userCode ?? "").toLowerCase().includes(q);
+}
+
+// Find Players, one page at a time: get_top_players_page returns just this
+// page, already ranked and searched, with follower counts — see
+// supabase/migrations/20261208130000_find_players_paged.sql. Until that's
+// been run, falls back to the full list (get_top_players) paged on the device.
+let pagedRpcMissing = false;
+export async function fetchTopPlayersPage(
+  sportId: string | undefined,
+  search: string,
+  offset: number,
+  limit: number = TOP_PLAYERS_PAGE_SIZE
+): Promise<RankedPlayer[]> {
+  if (!pagedRpcMissing) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data, error } = await (supabase.rpc as any)("get_top_players_page", {
+      p_sport_id: sportId ?? null,
+      p_search: search.trim() || null,
+      p_limit: limit,
+      p_offset: offset,
+    });
+    if (!error) {
+      return ((data ?? []) as {
+        rank: number;
+        user_id: string;
+        full_name: string | null;
+        avatar: string | null;
+        city: string | null;
+        skill_level: SkillLevel | null;
+        user_code: string | null;
+        tournaments_played: number;
+        games_hosted: number;
+        hours_played: number | string;
+        matches_played: number;
+        matches_won: number;
+        follower_count: number;
+      }[]).map((row) => ({
+        rank: row.rank,
+        player: {
+          userId: row.user_id,
+          fullName: row.full_name,
+          avatar: row.avatar,
+          city: row.city,
+          skillLevel: row.skill_level,
+          userCode: row.user_code,
+          gamesPlayedTotal: row.matches_played,
+          tournamentsPlayedTotal: row.tournaments_played,
+          gamesHostedTotal: row.games_hosted,
+          matchesPlayedTotal: row.matches_played,
+          matchesWonTotal: row.matches_won,
+          hoursPlayedTotal: Number(row.hours_played),
+          followerCount: row.follower_count,
+        },
+      }));
+    }
+    // Function not created yet → use the old full-list query below.
+    if (error.code !== "PGRST202" && error.code !== "42883") throw new Error(error.message);
+    pagedRpcMissing = true;
+  }
+  const all = [...(await fetchTopPlayers(sportId))].sort(rankedOrder);
+  return all
+    .map((player, index) => ({ player, rank: index + 1 }))
+    .filter(({ player }) => matchesSearch(player, search))
+    .slice(offset, offset + limit);
 }
 
 export type PlayerSportBreakdownEntry = { sportId: string; sportName: string; count: number };

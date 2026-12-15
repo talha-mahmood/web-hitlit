@@ -9,7 +9,7 @@
 // A separate module from the others rather than sharing code — badminton
 // is pure rally scoring (every rally scores, unlike pickleball's side-out
 // mode) with its own game target (21, not 6/7/11) and its own hard cap at
-// the 29-29 rule, and its server model (winner of the rally always serves
+// the 29-29 rule (or BWF 3×15's 20-20 rule when the match is set to 15 points), and its server model (winner of the rally always serves
 // next) has no equivalent elsewhere.
 
 export type Team = "A" | "B";
@@ -53,6 +53,33 @@ export type RallyAnnotation = {
 
 export type Indicator = "GAME_POINT" | "MATCH_POINT" | null;
 
+// Which rule set a match plays under — decided ONLY by the points-per-game
+// the host picked when creating the match (stored as points_to_win), never
+// by a separate switch:
+//   * 15 points  → BWF 3×15 scoring.
+//   * anything else (11, 21, custom) → the existing rules, unchanged.
+export type BadmintonRuleSet = "BWF_3X15" | "STANDARD";
+
+export function badmintonRuleSetFor(pointsToWin: number): BadmintonRuleSet {
+  return pointsToWin === 15 ? "BWF_3X15" : "STANDARD";
+}
+
+// BWF 3×15: first to 15, at 14-all a side needs a 2-point lead, at 20-all
+// the next point wins (max 21). Mid-game interval when the leading side
+// reaches 8, and in the deciding game the sides change ends then too.
+const BWF_3X15 = { cap: 21, intervalAt: 8 } as const;
+
+// Shown in the scoring screen for the rally that triggered it.
+export type IntervalNotice = "INTERVAL" | "INTERVAL_CHANGE_ENDS" | null;
+
+// One-line description of a points target's rules (match setup + info).
+export function badmintonRulesDescription(pointsToWin: number): string {
+  if (badmintonRuleSetFor(pointsToWin) === "BWF_3X15") {
+    return "BWF 3×15 scoring: first to 15 points wins the game. At 14-all a side needs a 2-point lead; at 20-all the next point wins (max 21). Interval at 8 points, and ends change at 8 in the deciding game.";
+  }
+  return `First to ${pointsToWin} points, win by 2 clear (capped at ${pointsToWin + 9}), wins the game.`;
+}
+
 export type BadmintonMatchState = {
   games: GameResult[]; // completed games, plus the in-progress one last (unless the match just finished)
   gamesWonA: number;
@@ -64,6 +91,11 @@ export type BadmintonMatchState = {
   history: RallyAnnotation[]; // one annotation per rally across the whole match
   isComplete: boolean;
   winner: Team | null;
+  ruleSet: BadmintonRuleSet;
+  // BWF 3×15 only: set right after the rally that took the leading side to
+  // 8 in the current game (interval; plus change of ends in the deciding
+  // game). Always null under the standard rules.
+  intervalNotice: IntervalNotice;
 };
 
 // First to `target`, win by 2 clear — except once either side reaches the
@@ -72,8 +104,11 @@ export type BadmintonMatchState = {
 // point wins outright regardless of margin. The cap sits 9 points above the
 // target, the same gap as the standard 21-point game's 30-point cap (the
 // spec's "29-29 rule"), scaled to whatever target the host has set.
+//
+// BWF 3×15 (target 15 only) uses its own cap of 21 instead: 14-all needs a
+// 2-point lead, 20-all is decided by the next point.
 function evaluateGame(scoreA: number, scoreB: number, target: number): Team | null {
-  const cap = target + 9;
+  const cap = badmintonRuleSetFor(target) === "BWF_3X15" ? BWF_3X15.cap : target + 9;
   if (scoreA >= cap) return "A";
   if (scoreB >= cap) return "B";
   if (scoreA >= target && scoreA - scoreB >= 2) return "A";
@@ -176,11 +211,27 @@ export function replayBadmintonMatch(rallies: RallyEvent[], config: BadmintonMat
     }
   }
 
+  const ruleSet = badmintonRuleSetFor(config.pointsToWin);
+  let intervalNotice: IntervalNotice = null;
+  if (ruleSet === "BWF_3X15" && !matchComplete && rallies.length > 0 && history.length > 0) {
+    // The last rally took its winner to exactly 8 while the other side is
+    // still below 8 → the leading side has just reached 8 in this game.
+    const last = history[history.length - 1];
+    const winnerScore = last.winner === "A" ? scoreA : scoreB;
+    const otherScore = last.winner === "A" ? scoreB : scoreA;
+    if (winnerScore === BWF_3X15.intervalAt && otherScore < BWF_3X15.intervalAt) {
+      const isDecidingGame = gamesWonA === config.gamesToWin - 1 && gamesWonB === config.gamesToWin - 1;
+      intervalNotice = isDecidingGame ? "INTERVAL_CHANGE_ENDS" : "INTERVAL";
+    }
+  }
+
   return {
     games,
     gamesWonA,
     gamesWonB,
     gamesToWin: config.gamesToWin,
+    ruleSet,
+    intervalNotice,
     server,
     indicator,
     indicatorFor,

@@ -1,6 +1,8 @@
 import { supabase } from "../supabase";
 import { uniqueChannelName } from "../realtimeChannel";
-import type { Database } from "../../types/database.types";
+import type { Database, Json } from "../../types/database.types";
+import type { Mention } from "../mentionParser";
+import type { ChatImageUpload } from "../chatImages";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
 type SquadMessageRow = Database["public"]["Tables"]["squad_messages"]["Row"];
@@ -10,10 +12,17 @@ export type SquadMessage = Pick<
   "id" | "squad_id" | "sender_id" | "message" | "created_at" | "parent_id" | "deleted_at" | "poll_id"
 > & {
   profiles: { id: string; full_name: string | null; avatar: string | null } | null;
+  // @tagged players / "@all" (null for a message without tags).
+  mentions?: Mention[] | null;
+  // A photo (deleted from storage 24 hours after it was sent).
+  image_url?: string | null;
+  image_path?: string | null;
+  image_expires_at?: string | null;
 };
 
-const MESSAGE_SELECT =
-  "id, squad_id, sender_id, message, created_at, parent_id, deleted_at, poll_id, profiles(id, full_name, avatar)";
+// "*" (rather than a fixed column list) so the chat keeps loading even on a
+// database where the newer mentions/photo columns haven't been added yet.
+const MESSAGE_SELECT = "*, profiles(id, full_name, avatar)";
 
 // One flat, chronological list — replies show inline (WhatsApp-style, with
 // a quoted preview of the message they're replying to) rather than in a
@@ -35,11 +44,20 @@ export async function sendSquadMessage(
   senderId: string,
   message: string,
   parentId?: string,
-  pollId?: string
+  pollId?: string,
+  mentions?: Mention[],
+  image?: ChatImageUpload
 ): Promise<void> {
-  const { error } = await supabase
-    .from("squad_messages")
-    .insert({ squad_id: squadId, sender_id: senderId, message, parent_id: parentId ?? null, poll_id: pollId ?? null });
+  const { error } = await supabase.from("squad_messages").insert({
+    squad_id: squadId,
+    sender_id: senderId,
+    message,
+    parent_id: parentId ?? null,
+    poll_id: pollId ?? null,
+    // Only sent when used, so plain messages work on any database version.
+    ...(mentions && mentions.length > 0 ? { mentions: mentions as unknown as Json } : {}),
+    ...(image ? { image_url: image.url, image_path: image.path, image_expires_at: image.expiresAt } : {}),
+  });
   if (error) throw new Error(error.message);
 }
 
@@ -106,6 +124,10 @@ export function subscribeToSquadMessages(
           parent_id: row.parent_id,
           deleted_at: row.deleted_at,
           poll_id: row.poll_id,
+          mentions: Array.isArray(row.mentions) ? (row.mentions as unknown as Mention[]) : null,
+          image_url: row.image_url ?? null,
+          image_path: row.image_path ?? null,
+          image_expires_at: row.image_expires_at ?? null,
           profiles: data ?? null,
         });
       }
@@ -124,6 +146,10 @@ export function subscribeToSquadMessages(
           parent_id: row.parent_id,
           deleted_at: row.deleted_at,
           poll_id: row.poll_id,
+          mentions: Array.isArray(row.mentions) ? (row.mentions as unknown as Mention[]) : null,
+          image_url: row.image_url ?? null,
+          image_path: row.image_path ?? null,
+          image_expires_at: row.image_expires_at ?? null,
           profiles: null,
         });
       }

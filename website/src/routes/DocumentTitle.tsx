@@ -42,7 +42,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/challenges\/requests\//, "Challenge Details"],
   [/^\/challenges$/, "Challenge a Team"],
   [/^\/fixtures\//, "Fixture"],
-  [/^\/players\//, "Player Profile"],
+  [/^\/players?\//, "Player Profile"],
   [/^\/messages\//, "Messages"],
   [/^\/scorecard\/manual$/, "Manual Score"],
   [/^\/scorecard\/[^/]+\/new$/, "New Match"],
@@ -58,6 +58,8 @@ const TITLES: [RegExp, string][] = [
   [/^\/profile$/, "Profile"],
   // Venue admin (owner: /admin/…, superadmin: /superadmin/…).
   [/^\/(super)?admin\/venues\/new$/, "Create Venue"],
+  [/^\/superadmin\/venue-requests\/[^/]+$/, "Venue Request"],
+  [/^\/superadmin\/venue-requests$/, "Requested Venue Owners"],
   [/^\/(super)?admin\/venues\/[^/]+\/edit$/, "Edit Venue Details"],
   [/^\/(super)?admin\/venues\/[^/]+\/photos$/, "Venue Photos"],
   [/^\/(super)?admin\/venues\/[^/]+\/courts\/new$/, "Add Court"],

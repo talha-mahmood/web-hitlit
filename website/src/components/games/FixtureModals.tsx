@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { colors } from "@app/constants/theme";
 import { DAYS, TIME_SLOTS, isTimeSlotPast, formatTime12 } from "@app/lib/gameFormHelpers";
+import { useUserSearch } from "@app/hooks/useInvites";
 import { LocationChoiceModal, SelectTimeRangeModal } from "./HubModals";
 import { Ionicon } from "../icons/Icon";
 import FieldInput from "../ui/FieldInput";
@@ -9,8 +10,8 @@ import Spinner from "../ui/Spinner";
 
 export type ScorerCandidate = { id: string; name: string; teamName: string };
 
-// Port of SelectScorerModal: any joined tournament member (or the host) can
-// be made the scorer of one match; the current scorer is highlighted.
+// Port of SelectScorerModal: the game's or tournament's own members, plus a
+// search (name or player ID) that finds any player in the app.
 export function SelectScorerModal({
   open,
   onClose,
@@ -29,35 +30,73 @@ export function SelectScorerModal({
   contextLabel?: "game" | "tournament";
 }) {
   const [pickingId, setPickingId] = useState<string | null>(null);
+  const [input, setInput] = useState("");
+  const [term, setTerm] = useState("");
   useEffect(() => {
     if (!submitting) setPickingId(null);
   }, [submitting]);
+  useEffect(() => {
+    const t = setTimeout(() => setTerm(input.trim()), 300);
+    return () => clearTimeout(t);
+  }, [input]);
+  useEffect(() => {
+    if (open) return;
+    setInput("");
+    setTerm("");
+  }, [open]);
+  const { data: results, isFetching } = useUserSearch(term, []);
+  const lowered = term.toLowerCase();
+  const memberIds = new Set(members.map((m) => m.id));
+  const listed = lowered ? members.filter((m) => m.name.toLowerCase().includes(lowered)) : members;
+  const others: ScorerCandidate[] = lowered
+    ? (results ?? []).filter((u) => !memberIds.has(u.id)).map((u) => ({ id: u.id, name: u.full_name ?? "Player", teamName: u.user_code ? `Player ID: ${u.user_code}` : "Player" }))
+    : [];
+  const row = (m: ScorerCandidate) => {
+    const isCurrent = m.id === currentScorerId;
+    return (
+      <button
+        key={m.id}
+        type="button"
+        disabled={submitting}
+        onClick={() => (setPickingId(m.id), onSelect(m.id))}
+        className={`mb-2 flex w-full items-center gap-2.5 rounded-card border-[1.5px] px-4 py-3 text-left transition ${isCurrent ? "border-primary bg-primary-light" : "border-border bg-surface hover:border-primary/40"}`}
+      >
+        <span className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold ${isCurrent ? "bg-brand text-white" : "bg-gray-100 text-muted"}`}>{m.name.charAt(0).toUpperCase()}</span>
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate text-sm ${isCurrent ? "font-bold text-primary-dark" : "font-semibold text-ink"}`}>{m.name}</span>
+          <span className="block truncate text-xs text-muted">{m.teamName}</span>
+        </span>
+        {submitting && pickingId === m.id ? <Spinner size={18} /> : isCurrent ? <Ionicon name="checkmark-circle" size={20} color={colors.primary} /> : null}
+      </button>
+    );
+  };
   return (
-    <Modal open={open} onClose={onClose} title="Select Scorer" subtitle={`Pick a ${contextLabel} member to score this match`}>
-      {members.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted">No {contextLabel} members found yet.</p>
-      ) : (
-        members.map((m) => {
-          const isCurrent = m.id === currentScorerId;
-          return (
-            <button
-              key={m.id}
-              type="button"
-              disabled={submitting}
-              onClick={() => (setPickingId(m.id), onSelect(m.id))}
-              className={`mb-2 flex w-full items-center gap-2.5 rounded-card border-[1.5px] px-4 py-3 text-left transition ${isCurrent ? "border-primary bg-primary-light" : "border-border bg-surface hover:border-primary/40"}`}
-            >
-              <span className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold ${isCurrent ? "bg-brand text-white" : "bg-gray-100 text-muted"}`}>
-                {m.name.charAt(0).toUpperCase()}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className={`block truncate text-sm ${isCurrent ? "font-bold text-primary-dark" : "font-semibold text-ink"}`}>{m.name}</span>
-                <span className="block truncate text-xs text-muted">{m.teamName}</span>
-              </span>
-              {submitting && pickingId === m.id ? <Spinner size={18} /> : isCurrent ? <Ionicon name="checkmark-circle" size={20} color={colors.primary} /> : null}
-            </button>
-          );
-        })
+    <Modal open={open} onClose={onClose} title="Select Scorer" subtitle={`Pick a ${contextLabel} member, or search any player in the app`}>
+      <div className="mb-3">
+        <FieldInput
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="Search by name or player ID"
+          aria-label="Search by name or player ID"
+          autoComplete="off"
+          spellCheck={false}
+          left={<Ionicon name="search-outline" size={18} color={colors.muted} style={{ marginRight: 8 }} />}
+        />
+      </div>
+      {listed.length > 0 ? listed.map(row) : !lowered ? <p className="py-6 text-center text-sm text-muted">No {contextLabel} members yet — search any player above.</p> : null}
+      {lowered && (
+        <>
+          <p className="mb-2 mt-2 text-xs font-bold uppercase tracking-[0.05em] text-muted">All Players</p>
+          {isFetching && others.length === 0 ? (
+            <div className="flex justify-center py-3">
+              <Spinner />
+            </div>
+          ) : others.length === 0 ? (
+            <p className="py-4 text-center text-sm text-muted">No players found.</p>
+          ) : (
+            others.map(row)
+          )}
+        </>
       )}
     </Modal>
   );

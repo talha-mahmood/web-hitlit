@@ -1,17 +1,15 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { colors } from "@app/constants/theme";
 import { useProfileStore } from "@app/store/profileStore";
 import { useAuthStore } from "@app/store/authStore";
 import { useSports } from "@app/hooks/useSports";
 import { useGames } from "@app/hooks/useGames";
-import { useSquads, useTeamChallenges, useConfirmCancelChallengeTo, useJoinSquad } from "@app/hooks/useSquads";
-import { useEvents, useJoinEvent } from "@app/hooks/useEvents";
-import { getFriendlyErrorMessage } from "@app/lib/friendlyError";
-import { useMyOwnedSquads } from "@app/hooks/useSquadTeamFill";
-import { challengeFormatsForSport } from "@app/lib/teamChallengeFormats";
+import { useSquads } from "@app/hooks/useSquads";
+import { useEntryFees } from "@app/hooks/useEntryFees";
+import { filterGamesLocally, filterSquadsLocally, filterVenuesLocally } from "@app/lib/listCache";
+import { useGlobalSportFilter } from "@app/store/sportFilterStore";
+import { useEvents } from "@app/hooks/useEvents";
 import { hasEventEnded, type EventListItem } from "@app/lib/api/events";
-import { Alert } from "@/lib/alert";
-import { TeamChallengeComposerModal, TeamManagerRequiredModal } from "@/components/challenges/ChallengeModals";
 import { useVenues } from "@app/hooks/useVenues";
 import { useDeviceLocation } from "@app/hooks/useDeviceLocation";
 import { distanceKm, formatDistanceKm } from "@app/lib/distance";
@@ -23,11 +21,13 @@ import slide3 from "@/assets/web/slide-squads.webp";
 import slide4 from "@/assets/web/slide-fourth.webp";
 import slide5 from "@/assets/web/slide-fifth.webp";
 import { Ionicon } from "@/components/icons/Icon";
-import { SkeletonBlock, SkeletonCardRows } from "@/components/ui/Skeleton";
+import { SkeletonBlock } from "@/components/ui/Skeleton";
 import Rail from "@/components/ui/Rail";
 import VenueCard from "@/components/VenueCard";
 import HomeHero, { type HeroStat } from "@/components/home/HomeHero";
-import { HomeEventCard, HomeGameRowCard, HomeSquadCard, NearbyEmptyRow, SportFilterCard } from "@/components/home/HomeCards";
+import { HomeEventCard, NearbyEmptyRow, SportFilterCard } from "@/components/home/HomeCards";
+import { GameListingCard, SquadTileCard, useEventCardActions, useGameCardActions, useSquadCardActions } from "@/components/cards/ListingCards";
+import { useChallengeFlow } from "@/components/challenges/useChallengeFlow";
 import { useAppNavigate } from "@/routes/navigation";
 import { DESKTOP_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { paths } from "@/routes/paths";
@@ -94,9 +94,7 @@ function NearbySection<T>({
   keyOf,
   render,
   onSeeAll,
-  horizontal = true,
-  desktopGrid = false,
-  previewCount = 3,
+  wide = false,
   gridCols = 5,
 }: {
   title: string;
@@ -109,15 +107,13 @@ function NearbySection<T>({
   keyOf: (item: T) => string;
   render: (entry: { item: T; km: number | null }) => ReactNode;
   onSeeAll: () => void;
-  horizontal?: boolean;
-  // A vertical (phone) list that still uses the card grid on desktop.
-  desktopGrid?: boolean;
-  previewCount?: number;
-  /** Desktop grid columns (5: every Home card row matches the venue tiles). */
+  /** Phones: one nearly full-width card at a time (games, tournaments). */
+  wide?: boolean;
+  /** Desktop grid columns. */
   gridCols?: 4 | 5;
 }) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
-  const grid = (horizontal || desktopGrid) && isDesktop;
+  const grid = isDesktop;
   // Desktop grid: one full row at most, and only whole rows so no row is left
   // half empty ("See all" in the header has the rest). A section with fewer
   // cards than one row just shows what it has.
@@ -127,16 +123,12 @@ function NearbySection<T>({
     <section className="mb-12 min-w-0">
       <SectionHeader title={title} subtitle={subtitle} icon={icon} onSeeAll={onSeeAll} />
       {isLoading ? (
-        horizontal ? (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            <SkeletonBlock height={140} radius={18} />
-            <SkeletonBlock height={140} radius={18} />
-            <SkeletonBlock height={140} radius={18} className="hidden sm:block" />
-            <SkeletonBlock height={140} radius={18} className="hidden lg:block" />
-          </div>
-        ) : (
-          <SkeletonCardRows count={2} />
-        )
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+          <SkeletonBlock height={140} radius={18} />
+          <SkeletonBlock height={140} radius={18} />
+          <SkeletonBlock height={140} radius={18} className="hidden sm:block" />
+          <SkeletonBlock height={140} radius={18} className="hidden lg:block" />
+        </div>
       ) : data.length === 0 ? (
         <NearbyEmptyRow icon={emptyIcon} label={emptyLabel} />
       ) : grid ? (
@@ -147,21 +139,15 @@ function NearbySection<T>({
             </div>
           ))}
         </div>
-      ) : horizontal ? (
+      ) : (
         <Rail>
           {/* At most 7 cards per "near you" row — the rest are under See all. */}
           {data.slice(0, NEARBY_MAX_CARDS).map((entry) => (
-            <div key={keyOf(entry.item)} className="w-[calc((100vw-38px)*0.48)] shrink-0 sm:w-[220px]">
+            <div key={keyOf(entry.item)} className={`shrink-0 ${wide ? "w-[calc(100vw-56px)] sm:w-[300px]" : "w-[calc((100vw-38px)*0.48)] sm:w-[220px]"}`}>
               {render(entry)}
             </div>
           ))}
         </Rail>
-      ) : (
-        <div className="flex flex-col gap-3">
-          {data.slice(0, Math.min(previewCount, NEARBY_MAX_CARDS)).map((entry) => (
-            <div key={keyOf(entry.item)}>{render(entry)}</div>
-          ))}
-        </div>
       )}
     </section>
   );
@@ -177,45 +163,25 @@ export default function HomePage() {
   const navigate = useAppNavigate();
   const profile = useProfileStore((s) => s.profile);
   const userId = useAuthStore((s) => s.session?.user.id);
-  const [selectedSportId, setSelectedSportId] = useState<string | null>(null);
-  const [challengeOpponent, setChallengeOpponent] = useState<SquadListItem | null>(null);
-  const [managerRequiredOpen, setManagerRequiredOpen] = useState(false);
-  const [composerOpen, setComposerOpen] = useState(false);
-  // "Join" on a Teams/Clubs/Events near-you card sends the join request
-  // straight away — the same inline join the Teams/Clubs and Events lists use.
-  const joinSquad = useJoinSquad();
-  const joinEvent = useJoinEvent();
-  const handleJoinSquad = (squad: SquadListItem) => {
-    if (!userId || joinSquad.isPending) return;
-    joinSquad.mutate(
-      { squadId: squad.id, userId, skillLevel: null, location: "" },
-      { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")) }
-    );
-  };
-  const handleJoinEvent = (event: EventListItem) => {
-    if (!userId || joinEvent.isPending) return;
-    joinEvent.mutate(
-      { eventId: event.id, userId, location: "" },
-      { onError: (err) => Alert.alert("Error", getFriendlyErrorMessage(err, "Could not send request.")) }
-    );
-  };
+  const [globalSportId, setSelectedSportId] = useGlobalSportFilter();
+  const selectedSportId = globalSportId ?? null;
+  // Card buttons work exactly as on the listing pages.
+  const gameActions = useGameCardActions();
+  const squadActions = useSquadCardActions();
+  const eventActions = useEventCardActions();
+  const challenge = useChallengeFlow(userId);
 
   const { data: sports } = useSports();
-  const { data: venues, isLoading: venuesLoading } = useVenues({ sportId: selectedSportId ?? undefined });
+  // The full lists load once and the sport filter is applied here, so picking
+  // a sport updates every section instantly.
+  const { data: allVenues, isLoading: venuesLoading } = useVenues({});
+  const venues = useMemo(() => (allVenues ? filterVenuesLocally(allVenues, globalSportId) : undefined), [allVenues, globalSportId]);
   const { coords } = useDeviceLocation();
-  const { data: games, isLoading: gamesLoading } = useGames({ sportId: selectedSportId ?? undefined });
-  const { data: squads, isLoading: squadsLoading } = useSquads({ sportId: selectedSportId ?? undefined });
+  const { data: allGames, isLoading: gamesLoading } = useGames({});
+  const games = useMemo(() => (allGames ? filterGamesLocally(allGames, { sportId: globalSportId }) : undefined), [allGames, globalSportId]);
+  const { data: allSquads, isLoading: squadsLoading } = useSquads({});
+  const squads = useMemo(() => (allSquads ? filterSquadsLocally(allSquads, { sportId: globalSportId }) : undefined), [allSquads, globalSportId]);
   const { data: events, isLoading: eventsLoading } = useEvents();
-  const { data: ownedSquads = [] } = useMyOwnedSquads(userId);
-  const managedTeams = useMemo(() => ownedSquads.filter((sq) => sq.group_type === "team" && challengeFormatsForSport(sq.sports?.name).length > 0), [ownedSquads]);
-  const managerIds = useMemo(() => managedTeams.map((t) => t.id).sort(), [managedTeams]);
-  const { data: myTeamChallenges = [] } = useTeamChallenges(managerIds);
-  const confirmCancelChallenge = useConfirmCancelChallengeTo(managerIds, myTeamChallenges);
-  // A team I manage already challenged this squad and is waiting on a reply.
-  const pendingChallengeReceiverIds = useMemo(
-    () => new Set(myTeamChallenges.filter((c) => c.status === "pending" && managerIds.includes(c.sender_squad_id)).map((c) => c.receiver_squad_id)),
-    [myTeamChallenges, managerIds]
-  );
 
   const gameLatLng = (g: GameListItem) => ({ lat: g.venues?.latitude ?? null, lng: g.venues?.longitude ?? null });
   // "Near you" is for things you can still take part in — a game that's
@@ -237,22 +203,11 @@ export default function HomePage() {
     () => withDistance((squads ?? []).filter((s) => !hasSquadEnded(s.start_date, s.end_date, s.end_time)), coords, (s: SquadListItem) => ({ lat: s.profiles?.latitude ?? null, lng: s.profiles?.longitude ?? null })),
     [squads, coords]
   );
-  // Teams you could challenge: challengeable sport, not yours, not one you're in.
-  const nearbyChallengeTeams = useMemo(
-    () =>
-      nearbySquads.filter(
-        ({ item }) =>
-          item.group_type === "team" &&
-          challengeFormatsForSport(item.sports?.name).length > 0 &&
-          item.squad_owner_id !== userId &&
-          !item.squad_members.some((m) => m.status === "ACTIVE" && m.user_id === userId)
-      ),
-    [nearbySquads, userId]
-  );
   // The app's "Teams near you" (every team, not just challengeable ones)
   // and "Clubs near you" sections.
   const nearbyTeams = useMemo(() => nearbySquads.filter(({ item }) => item.group_type === "team"), [nearbySquads]);
   const nearbyClubs = useMemo(() => nearbySquads.filter(({ item }) => item.group_type === "club"), [nearbySquads]);
+  const nearbyCamps = useMemo(() => nearbySquads.filter(({ item }) => item.group_type === "training_camp"), [nearbySquads]);
   const nearbyEvents = useMemo(
     () => withDistance((events ?? []).filter((e) => !hasEventEnded(e.event_date, e.end_date, e.end_time)), coords, (e: EventListItem) => ({ lat: e.profiles?.latitude ?? null, lng: e.profiles?.longitude ?? null })),
     [events, coords]
@@ -263,11 +218,31 @@ export default function HomePage() {
     return [...sorted].sort((a, b) => Number(isVenueBoosted(b.item)) - Number(isVenueBoosted(a.item)));
   }, [venues, coords]);
 
-  const beginChallenge = (opponent: SquadListItem) => {
-    setChallengeOpponent(opponent);
-    if (managedTeams.some((t) => t.sport_id === opponent.sport_id)) setComposerOpen(true);
-    else setManagerRequiredOpen(true);
-  };
+  const { data: entryFees } = useEntryFees(activeGames.map((g) => g.id));
+  const openGame = (g: GameListItem, joinTab = false) =>
+    navigate(g.number_of_teams != null ? `${paths.tournamentMatches(g.id)}${joinTab ? "?tab=join" : ""}` : paths.game(g.id));
+  const renderGame = ({ item }: { item: GameListItem }) => (
+    <GameListingCard
+      game={item}
+      fee={entryFees?.get(item.id)}
+      currentUserId={userId}
+      onPress={() => openGame(item)}
+      onPlusPress={() => openGame(item, true)}
+      onJoinPress={() => gameActions.join(item)}
+      onTeamJoinPress={() => gameActions.teamJoin(item)}
+    />
+  );
+  const renderSquad = ({ item }: { item: SquadListItem }) => (
+    <SquadTileCard
+      squad={item}
+      currentUserId={userId}
+      myGender={profile?.gender}
+      onPress={() => navigate(paths.squad(item.id))}
+      onJoin={() => squadActions.join(item)}
+      onCancelRequest={() => squadActions.cancelRequest(item)}
+      {...challenge.cardProps(item)}
+    />
+  );
 
   const firstName = profile?.full_name?.split(" ")[0];
   // Desktop: every sport card (plus "All sports") shares one row when they fit.
@@ -317,7 +292,7 @@ export default function HomePage() {
             {selectedSport && (
               <button
                 type="button"
-                onClick={() => setSelectedSportId(null)}
+                onClick={() => setSelectedSportId(undefined)}
                 className="flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-ink-secondary transition-colors hover:bg-gray-50"
               >
                 <Ionicon name="close" size={14} color={colors.muted} />
@@ -327,15 +302,28 @@ export default function HomePage() {
           </div>
           {/* Phones: a swipeable row. Wider screens: cards share the full row width. */}
           <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-2 pt-1 sm:mx-0 sm:grid sm:overflow-visible sm:px-0 sm:[grid-template-columns:repeat(auto-fit,minmax(112px,1fr))] lg:gap-4" style={sportGridStyle}>
-            <SportFilterCard allSports name="All sports" selected={!selectedSportId} onPress={() => setSelectedSportId(null)} />
+            <SportFilterCard allSports name="All sports" selected={!selectedSportId} onPress={() => setSelectedSportId(undefined)} />
             {(sports ?? []).map((s) => (
-              <SportFilterCard key={s.id} name={s.name} selected={selectedSportId === s.id} onPress={() => setSelectedSportId((prev) => (prev === s.id ? null : s.id))} />
+              <SportFilterCard key={s.id} name={s.name} selected={selectedSportId === s.id} onPress={() => setSelectedSportId(selectedSportId === s.id ? undefined : s.id)} />
             ))}
           </div>
         </section>
       </div>
 
       <div className="site-container pt-10 lg:pt-12">
+
+        <NearbySection
+          title="Teams near you"
+          subtitle="Join a team, or challenge one to a match"
+          icon="people"
+          data={nearbyTeams}
+          isLoading={squadsLoading}
+          emptyIcon="people-outline"
+          emptyLabel="No teams near you yet"
+          keyOf={(s: SquadListItem) => s.id}
+          render={renderSquad}
+          onSeeAll={() => navigate(paths.exploreTeams)}
+        />
 
         <NearbySection
           title="Venues near you"
@@ -351,40 +339,33 @@ export default function HomePage() {
         />
 
         <NearbySection
-          title="Challenge a Team"
-          subtitle="Teams near you that are up for a match"
-          icon="flash"
-          data={nearbyChallengeTeams}
-          isLoading={squadsLoading}
-          emptyIcon="football-outline"
-          emptyLabel="No teams for these sports near you yet"
-          keyOf={(s: SquadListItem) => s.id}
-          render={({ item, km }) => (
-            <HomeSquadCard
-              squad={item}
-              currentUserId={userId}
-              myGender={profile?.gender}
-              distanceLabel={km !== null ? formatDistanceKm(km) : undefined}
-              onChallenge={managedTeams.some((t) => t.id === item.id) ? undefined : () => beginChallenge(item)}
-              challengePending={pendingChallengeReceiverIds.has(item.id)}
-              onCancelChallenge={() => confirmCancelChallenge(item.id, item.name)}
-              onPress={() => navigate(paths.squad(item.id))}
-            />
-          )}
-          onSeeAll={() => navigate(paths.challengeTeams({ sportId: selectedSportId ?? undefined }))}
+          title="Games near you"
+          subtitle="Open games you can join nearby"
+          icon="calendar"
+          gridCols={4}
+          wide
+          data={nearbyRegularGames}
+          isLoading={gamesLoading}
+          emptyIcon="tennisball-outline"
+          emptyLabel="No games near you yet"
+          keyOf={(g: GameListItem) => g.id}
+          render={renderGame}
+          onSeeAll={() => navigate(paths.games())}
         />
 
         <NearbySection
-          title="Teams near you"
-          subtitle="Teams playing your sports nearby"
-          icon="people"
-          data={nearbyTeams}
-          isLoading={squadsLoading}
-          emptyIcon="people-outline"
-          emptyLabel="No teams near you yet"
-          keyOf={(s: SquadListItem) => s.id}
-          render={({ item }) => <HomeSquadCard squad={item} currentUserId={userId} myGender={profile?.gender} onJoin={() => handleJoinSquad(item)} onPress={() => navigate(paths.squad(item.id))} />}
-          onSeeAll={() => navigate(paths.exploreTeams)}
+          title="Tournaments near you"
+          subtitle="Tournaments happening near you"
+          icon="trophy"
+          gridCols={4}
+          wide
+          data={nearbyTournaments}
+          isLoading={gamesLoading}
+          emptyIcon="trophy-outline"
+          emptyLabel="No tournaments near you yet"
+          keyOf={(g: GameListItem) => g.id}
+          render={renderGame}
+          onSeeAll={() => navigate(paths.games({ gameType: "TOURNAMENT" }))}
         />
 
         <NearbySection
@@ -396,47 +377,21 @@ export default function HomePage() {
           emptyIcon="people-outline"
           emptyLabel="No clubs near you yet"
           keyOf={(s: SquadListItem) => s.id}
-          render={({ item }) => <HomeSquadCard squad={item} currentUserId={userId} myGender={profile?.gender} onJoin={() => handleJoinSquad(item)} onPress={() => navigate(paths.squad(item.id))} />}
+          render={renderSquad}
           onSeeAll={() => navigate(paths.exploreClubs)}
         />
 
         <NearbySection
-          title="Games near you"
-          subtitle="Open games you can join nearby"
-          icon="calendar"
-          horizontal={false}
-          desktopGrid
-          data={nearbyRegularGames}
-          isLoading={gamesLoading}
-          emptyIcon="tennisball-outline"
-          emptyLabel="No games near you yet"
-          keyOf={(g: GameListItem) => g.id}
-          render={({ item, km }) => (
-            <HomeGameRowCard
-              game={item}
-              distanceKm={km}
-              currentUserId={userId}
-              onPress={() => navigate(item.number_of_teams != null ? paths.tournamentMatches(item.id) : paths.game(item.id))}
-              // A team-based game opens straight on its Join tab to pick a
-              // team; an older flat-list game joins from its detail page.
-              onJoin={() => navigate(item.number_of_teams != null ? `${paths.tournamentMatches(item.id)}?tab=join` : paths.game(item.id))}
-            />
-          )}
-          onSeeAll={() => navigate(paths.games())}
-        />
-        <NearbySection
-          title="Tournaments near you"
-          subtitle="Tournaments happening near you"
-          icon="trophy"
-          horizontal={false}
-          desktopGrid
-          data={nearbyTournaments}
-          isLoading={gamesLoading}
-          emptyIcon="trophy-outline"
-          emptyLabel="No tournaments near you yet"
-          keyOf={(g: GameListItem) => g.id}
-          render={({ item, km }) => <HomeGameRowCard game={item} distanceKm={km} onPress={() => navigate(paths.tournamentMatches(item.id))} />}
-          onSeeAll={() => navigate(paths.games({ gameType: "TOURNAMENT" }))}
+          title="Training camps near you"
+          subtitle="Coaching and training sessions nearby"
+          icon="fitness"
+          data={nearbyCamps}
+          isLoading={squadsLoading}
+          emptyIcon="fitness-outline"
+          emptyLabel="No training camps near you yet"
+          keyOf={(s: SquadListItem) => s.id}
+          render={renderSquad}
+          onSeeAll={() => navigate(paths.trainingCamps)}
         />
 
         <NearbySection
@@ -448,7 +403,7 @@ export default function HomePage() {
           emptyIcon="calendar-outline"
           emptyLabel="No events near you yet"
           keyOf={(e: EventListItem) => e.id}
-          render={({ item }) => <HomeEventCard event={item} currentUserId={userId} myGender={profile?.gender} onJoin={() => handleJoinEvent(item)} onPress={() => navigate(paths.event(item.id))} />}
+          render={({ item }) => <HomeEventCard event={item} currentUserId={userId} myGender={profile?.gender} onJoin={() => eventActions.join(item)} onPress={() => navigate(paths.event(item.id))} />}
           onSeeAll={() => navigate(paths.events())}
         />
 
@@ -479,27 +434,8 @@ export default function HomePage() {
         </section>
       </div>
 
-      <TeamManagerRequiredModal
-        open={managerRequiredOpen}
-        onClose={() => (setManagerRequiredOpen(false), setChallengeOpponent(null))}
-        onCreateTeam={() => {
-          setManagerRequiredOpen(false);
-          // Challenge a Team resumes the challenge once the team exists.
-          const opponent = challengeOpponent;
-          navigate(paths.createSquadWith({ presetType: "team", lockType: true, presetSportId: opponent?.sport_id ?? undefined, lockSport: Boolean(opponent?.sport_id) }));
-        }}
-      />
-      <TeamChallengeComposerModal
-        open={composerOpen}
-        senderTeams={managedTeams}
-        opponent={challengeOpponent}
-        onClose={() => (setComposerOpen(false), setChallengeOpponent(null))}
-        onSent={() => {
-          setComposerOpen(false);
-          setChallengeOpponent(null);
-          Alert.alert("Challenge sent", "The other team’s managers have been notified.");
-        }}
-      />
+      {gameActions.modal}
+      {challenge.modals}
     </div>
   );
 }

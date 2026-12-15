@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Alert } from "react-native";
 import { getFriendlyErrorMessage } from "../lib/friendlyError";
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   fetchSquads,
   fetchSquadDetail,
@@ -22,6 +22,7 @@ import {
 } from "../lib/api/squads";
 import { supabase } from "../lib/supabase";
 import { uniqueChannelName } from "../lib/realtimeChannel";
+import { squadsPlaceholder } from "../lib/listCache";
 import type { Database } from "../types/database.types";
 import {
   cancelTeamChallenge,
@@ -39,8 +40,8 @@ export function useSquads(filters: { search?: string; sportId?: string; groupTyp
     queryKey: ["squads", filters],
     queryFn: () => fetchSquads(filters),
     staleTime: 30_000,
-    // See useGames' identical comment — same filter-change flash otherwise.
-    placeholderData: keepPreviousData,
+    // See useGames' identical comment — instant from Home's all-sports list.
+    placeholderData: (prev) => squadsPlaceholder(qc, filters) ?? prev,
   });
 
   // A squad being created or disbanded should show up (or disappear)
